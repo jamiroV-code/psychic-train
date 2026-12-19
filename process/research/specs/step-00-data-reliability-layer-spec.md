@@ -1,10 +1,10 @@
 ---
 name: research:step-00-data-reliability-layer-spec
-description: "Step 0 SPEC of the quant-platform roadmap: a self-healing data reliability layer before the Step 1 lake. Deterministic healing and audit (WAP + invariants), provenance-safe second sources and cross-verification, an honest status model and SQLite SLOs, and a 0 USD sandboxed LLM repair agent that ends in a Draft PR."
-keywords: step 0, data reliability, self-healing, write-audit-publish, pandera, invariants, unit shift, stuck feed, soft 403, cross-source, failover, provenance, slo, mttr, repair agent, groq, ollama, draft pr, sandbox
+description: "Step 0 SPEC of the quant-platform roadmap: a self-healing data reliability layer before the Step 1 lake. Deterministic healing and class-scoped audit (WAP + invariants), deterministic self-repair (dependency probe, declarative field maps), provenance-safe warm/cold second sources, an orthogonal status model with SQLite SLOs, and a 0 USD LLM repair agent rolled out as read-only diagnostician first, then sandboxed Draft PRs."
+keywords: step 0, data reliability, self-healing, write-audit-publish, invariants, series class, unit shift, stuck feed, soft 403, sub-source, cross-source, failover, warm backup, cold backup, provenance, slo, mttr, repair agent, diagnostician, context distiller, groq, gemini, llama-server, unix socket, draft pr, sandbox, privilege split, incident corpus, rejection memory
 date: 19-12-26
-revision: r1 (19-12-26), first draft from the Gemini Deep Research report "Self-Healing Quant Data Layer" (owner upload 19-12-26), checked against main 98b039c and the quant spec branch claude/quant-step1-specs
-status: DRAFT. No PLAN, no code. Needs owner answers Q1 to Q4 and D-47 approval, then VALIDATE.
+revision: r2 (19-12-26), owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
+status: DRAFT r2. No PLAN, no code. Next: spikes S1 to S5, D-47 approval, then VALIDATE.
 ---
 
 # Step 0: Data reliability layer (self-healing feeds)
@@ -12,214 +12,290 @@ status: DRAFT. No PLAN, no code. Needs owner answers Q1 to Q4 and D-47 approval,
 ## Summary
 
 The site and the quant stack must be able to trust every number. Today the supervisor heals short outages (retry,
-backoff, provider breaker) but every persistent fault waits for the owner, most datasets have one source, and
-correctness is checked per payload only. Step 0 adds four layers, built in this order:
+backoff, provider breaker) but every persistent fault waits for the owner, partial failures sit in `warning` with no
+detail, most datasets have one source, and correctness is checked per payload only. Step 0 adds these layers:
 
 | Layer | What it does | Runs alone? |
 |---|---|---|
-| L0 Deterministic healing | Retry, backoff, Retry-After, reconnect, token refresh through existing flows, backfill (exists today) plus a level-triggered reconcile pass | Yes, always |
-| L1 Audit and failover | Write-Audit-Publish on every write: invariants, unit-shift, stuck-feed, soft-403 and unclosed-bar checks; switch to a pre-verified second source on its own series; cross-verify key series | Yes, always |
-| L2 LLM repair agent | For a persistent code-fixable fault: record a failing fixture, diagnose, patch the adapter plus a regression test, pass 6 mechanical gates, open a Draft PR | Yes up to the Draft PR; merge per Q1 |
-| L3 Escalation | Expired key, ToS or geo block, a free tier that ended, anything outside the allow-list | Never; one Telegram message to the owner |
+| L0 Deterministic healing | Retry, backoff, Retry-After, reconnect, token refresh through existing flows, backfill (exists) plus a level-triggered reconcile pass | Yes |
+| L1 Audit and failover | Write-Audit-Publish on every write with checks scoped by series class; switch to a pre-verified second source on its own series; cross-verify key series | Yes |
+| L1.5 Deterministic self-repair | Dependency-drift probe (e.g. upgrade `ccxt` in a sandbox and re-test) and declarative field/parameter maps for fragile feeds, before any LLM | Yes, up to a Draft PR |
+| L2 LLM repair | 0D-1: read-only diagnosis + proposed diff to Telegram and the UI. 0D-2 (only after 0D-1 proves itself): sandboxed patch, 6 gates, Draft PR | Yes, up to a Draft PR. Owner merges (Q1 = A) |
+| L3 Escalation | Expired key, ToS or geo block, ended free tier, single-ticker corporate action, anything outside the allow-list | Never; one Telegram message |
 
 Hard limit, stated plainly: no system can make a provider that is down for everyone available. Step 0 guarantees
 that (a) a wrong value is never published as right, (b) a verified second source takes over within 30 s where one
-exists, and (c) a code-fixable fault has a tested fix waiting within about 10 minutes, without the owner.
+exists, with history, and (c) a code-fixable fault has a diagnosis, and later a tested Draft PR, without the owner.
 
-**Cost: 0 USD** (owner rule 19-12-26). Every component in section 8 is free; anything that needs a card or a trial is
-rejected. The 5 USD/month research budget (D-46) is not used here.
+**Cost: 0 USD** (owner rule 19-12-26). Free tiers and local software only; the 5 USD/month research budget (D-46) is
+not used here.
 
-**Sources, in conflict order:** (1) `main` at 98b039c; (2) `process/research/specs/*` on `claude/quant-step1-specs`
-(Step 1, Step 9, governance D-38 to D-46); (3) the Gemini report. Report claims that I could not check from here are
-tagged `[UNVERIFIED]` and must be measured in a spike before PLAN.
+**Sources, in conflict order:** (1) `main` at 98b039c; (2) specs on `claude/quant-step1-specs` (Step 1, Step 9, ops
+spec r2.2, governance D-38 to D-46); (3) the Gemini report; (4) owner audit of r1 (19-12-26). Claims not checked from
+here are `[UNVERIFIED]` and are covered by a spike (section i).
 
 ## (a) Facts on main that shape Step 0
 
 | # | Fact | Where | Consequence |
 |---|---|---|---|
-| F1 | The supervisor never disables a dataset on errors. `enabled=False` is set only in code or `system_toggles.json` (owner rollout switches) | `dataset_registry.py`, `freshness_supervisor.py` | "Off" and "broken" must become separate states (e) |
-| F2 | Automatic pauses: provider breaker (3 failures, 15 min, one half-open probe), budget lock until quota reset, upstream inheritance, collector proxy quarantine | `circuit_breaker.py`, `supervisor_adapters.py`, `route_source.py` | L0 already exists; Step 0 keeps it and adds the reconcile pass |
-| F3 | Schema-drift and unit-mismatch quarantine never clears by itself; every later payload is rejected until code changes | `staging_quarantine.py` | Prime trigger for L2 |
-| F4 | Screener OHLCV already has a fallback chain: Hyperliquid, then gate, mexc, kucoin, with the supplying provider recorded | `ccxt_adapter.py:110,698` | Reuse; Step 0 generalizes it to a registry field (c1) instead of adding a parallel mechanism |
-| F5 | Persistent examples on 19-12-26: L2BEAT partial since 13 Dec, `narrative_proxies` since 11 Dec, `attention_discovery` never fully green, GDELT parameter refusal fixed by hand in #320 | live `/api/freshness/summary` (memory note) | L2 acceptance drills use these shapes |
-| F6 | Step 1 `quality_flag` is a closed set (`ok`, `missing`, `provider_flagged`, `seeded_from_cache`, `backfill`, `absent`) and G1 freezes the six columns | Step 1 spec | The report's new flags (`ok_dual_verified`, `fallback_secondary`, ...) are NOT added to the lake. Verification and failover live in supervisor tables (b3, c3) |
-| F7 | Step 9 F5 health interlock already maps supervisor states to `ok / stale / unreachable / quarantined` and halts new risk; Tier 2 after 300 s | Step 9 spec | Step 0 adds no execution logic. Secondary CEX prices are never execution inputs |
-| F8 | One provider-host home `llm_client.py`; one allowed extra importer (`llm_discovery_client.py`); LLM modules may not use subprocess or git | governance D-41, guards | L2 splits into an LLM-only proposer and an LLM-free runner (d2); needs D-47 |
-| F9 | Groq free plan, verified 19-12-26 on console.groq.com/docs/rate-limits: 10 RPM, 100 RPD, 8K TPM, 200K TPD per model for `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`; cached tokens do not count | Groq docs | Budget in (d4) |
-| F10 | Narrative code is owned by the narrative thread | owner rule | L2 may not open PRs on `api/data/attention/**` or narrative modules in v1 (d3) |
+| F1 | The supervisor never disables a dataset on errors. `enabled=False` comes only from code or `system_toggles.json` | `dataset_registry.py`, `freshness_supervisor.py` | "Off" and "broken" become separate states (e) |
+| F2 | Automatic pauses: provider breaker (3 failures, 15 min, one half-open probe), budget lock to quota reset, upstream inheritance, collector proxy quarantine | `circuit_breaker.py`, `supervisor_adapters.py`, `route_source.py` | L0 exists; Step 0 keeps it |
+| F3 | Schema-drift and unit-mismatch quarantine never clears by itself | `staging_quarantine.py` | Trigger for L1.5 / L2 |
+| F4 | Screener OHLCV already falls back Hyperliquid, then gate, mexc, kucoin, recording the provider | `ccxt_adapter.py:110,698` | Becomes the first user of `sources` (c1); no parallel mechanism |
+| F5 | Live on 19-12-26: L2BEAT partial since 13 Dec, `narrative_proxies` partial since 11 Dec, `attention_discovery` never fully green, GDELT parameter refusal fixed by hand (#320) | live summary | Three of four are partial: `status="warning"` with a `partial_*` reason and no per-source detail (`supervisor_adapters.py:113,197,263,292,495`). Triggers must be per sub-source (d1) |
+| F6 | Step 1 `quality_flag` is a closed set and G1 freezes the six lake columns | Step 1 spec | No new lake flags; verification and failover live in supervisor tables |
+| F7 | Step 9 F5 interlock maps supervisor states to `ok / stale / unreachable / quarantined`; Tier 2 after 300 s | Step 9 spec | Step 0 adds no execution logic; secondary prices are never execution inputs |
+| F8 | One provider-host home `llm_client.py`; one allowed extra importer; LLM modules may not use subprocess or git | governance D-41, guards | Proposer and runner are separate (d5); D-47 |
+| F9 | Groq free plan, verified 19-12-26 (console.groq.com/docs/rate-limits): 10 RPM, 100 RPD, 8K TPM, 200K TPD per model for `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`; cached tokens do not count, but call #1 is cold | Groq docs | Hard per-call token cap and a distiller (d3) |
+| F10 | Narrative code is owned by the narrative thread | owner rule | L2 diagnoses narrative/attention feeds but never patches them in v1 (d6) |
+| F11 | Ops spec r2.2 f2: no listener on loopback or any address except api, web and `tailscaled`; f4 preflight fails on unexpected listeners and unregistered users; c4 lists every service user | ops spec | [OPS SYNC] in (g) |
 
-## (b) L1 Audit: Write-Audit-Publish and invariants
+## (b) L1 Audit: Write-Audit-Publish and class-scoped invariants
 
 ### b1. WAP on every write
 Every adapter result passes `api/data/reliability/audit.py::audit_batch(dataset_id, df, ctx) -> AuditVerdict` before
-the existing cache write (`cache._atomic_write_json`, `cache.write_ohlcv`, store writers). A failing batch goes to
-`staging_quarantine` with a closed reason code and is never written; the last good value stays, the page shows the
-state from (e). Later, Step 1's lake writer calls the same `audit_batch` before `append_batch`.
+the existing cache write. A failing batch goes to `staging_quarantine` with a closed reason code and is never written;
+the last good value stays. Step 1's lake writer later calls the same function before `append_batch`.
 
-### b2. Checks (deterministic, no network, pandas + Pandera MIT)
-1. **Transport:** HTTP 200 bodies that contain a challenge page (`Just a moment`, `Attention Required`, `Verify you are
-   human`, `cf-chl`) or miss the adapter's declared anchor keys are `soft-403`.
-2. **Unclosed bar:** a bar whose close time is after `now_utc` is dropped for 15m/1h/4h/1d (the weekly carve-out in
-   `ccxt_adapter.py:480` stays). Applies to Hyperliquid `candleSnapshot` and Kraken OHLC style payloads.
-3. **Pandera schema per dataset class:** OHLC ordering `low <= min(open,close) <= max(open,close) <= high`, price > 0,
-   volume >= 0, strictly increasing UTC timestamps, `event_ts <= now + 120 s`, no 0 where the provider sent null.
-   Funding bounds from Step 5. `lazy=True` so one pass lists every failure.
-4. **Unit shift:** for a positive value `x_t` and the rolling 24-point median `m_t`, quarantine with `unit-mismatch`
-   when `min_k |log10(x_t/m_t) - k| <= 0.08` for `k in {±2, ±3, ±6, ±9}`. `[UNVERIFIED: report's 0 false positives on 976
-   BTC bars; re-measure on our own archives in the spike]`.
-5. **Stuck feed (per calendar profile):** `crypto_24x7` 15m/1h: 4 identical closes with volume 0 is `stuck`;
-   `xnys_cash`: only inside sessions; macro: off, staleness only.
-6. **Jump:** |1h log return| > 8 rolling MADs is held, not rejected: published `ok` if a second source confirms it within
-   tolerance (c2), quarantined if the second source disagrees, published with an `unverified-extreme` note if no second
-   source exists.
-7. **Feed-specific:** ALFRED `alfredgraph.csv` must return every requested vintage column (max 12 per call);
-   TGA (millions) and RRP (dollars) carry declared units.
+### b2. Series semantic class (new `DatasetSpec` / per-column field)
+Each series is one of `price_level`, `stock_macro` (balances, levels like WALCL, TGA, TVL), `flow_volume` (volume, ETF
+flows, on-chain flows), `rate_bounded` (funding, yields, percentages), `count_social` (mentions, pageviews, articles).
+Every check below names the classes it applies to; an unlisted class is never checked by it.
 
-### b3. Storage
-`supervisor.sqlite3` gets one new table `audit_results(dataset_id, run_id, verdict, reasons_json, checked_utc)` with
-90-day retention. No lake column changes (F6).
+### b3. Checks
+| Check | Classes | Rule |
+|---|---|---|
+| Transport / soft-403 | all | HTTP 200 body with a challenge page (`Just a moment`, `Attention Required`, `Verify you are human`, `cf-chl`) or missing declared anchor keys ⇒ `soft-403` |
+| Unclosed bar | `price_level`, `flow_volume` bars | Close time after `now_utc` dropped for 15m to 1d (weekly carve-out at `ccxt_adapter.py:480` kept) |
+| Schema contract | all | Per class: OHLC ordering, price > 0, volume ≥ 0, increasing UTC timestamps, `event_ts ≤ now + 120 s`, no 0 where the provider sent null; funding bounds from Step 5 |
+| Unit shift 10^k | `price_level`, `stock_macro` only | `min_k |log10(x_t/m_t) − k| ≤ 0.08`, `k ∈ {±2, ±3, ±6, ±9}`, `m_t` = rolling 24-point median. Never on volume, funding or flows |
+| Scope of a unit shift | as above | All tickers of one provider shift together ⇒ parser/unit bug, eligible for L1.5/L2. One ticker shifts ⇒ likely split or redenomination ⇒ L3 escalation, never an adapter patch |
+| Stuck | `price_level` crypto | Last bar timestamp not advancing for 2 TTLs, or venue A flat while the verified second venue moved > 15 bps over the same window. Zero-volume identical bars alone never trigger (illiquid tail coins on weekends) |
+| Stuck | `stock_macro`, `rate_bounded` macro | Off; staleness only |
+| Jump | `price_level` | |1h log return| > 8 rolling MADs is held: `ok` if a second source confirms within tolerance, quarantined if it disagrees, published with an `unverified-extreme` note if none exists |
+| Feed-specific | named feeds | ALFRED returns every requested vintage column (max 12 per call); TGA (millions) vs RRP (dollars) declared units |
+
+### b4. Implementation choice
+Row-level contracts use **Pandera (MIT)** `DataFrameModel`s, one per class, so they double as machine-readable schema
+docs for L2's distiller. The stateful checks (soft-403, unclosed bar, rolling unit shift, stuck, jump) are a small
+plain-Python module with no extra dependency. If the spike shows Pandera adds over 50 MB RSS or 2 s import time to
+`mysite-api`, replace it with a ≤ 150-line validator (S5).
+
+### b5. Storage
+`supervisor.sqlite3`: `audit_results(dataset_id, subsource_id, run_id, verdict, reasons_json, checked_utc)`, 90-day
+retention. No lake column changes (F6).
 
 ## (c) L1 Failover and cross-verification
 
-### c1. Registry field
-`DatasetSpec.sources: tuple[SourceSpec, ...]` ordered primary first; `SourceSpec(source_id, adapter_id, tolerance,
-verified_utc)`. A secondary is usable only after a recorded verification run (`verified_utc` not older than 30 days,
-renewed by a weekly shadow job). The Screener chain (F4) becomes the first user of the field.
+### c1. Registry fields
+`DatasetSpec.sources: tuple[SourceSpec, ...]`, primary first; `SourceSpec(source_id, adapter_id, mode, tolerance,
+lookback_days, quota_key, verified_utc)`. The Screener chain (F4) is the first user.
 
-### c2. Rules
-- Each source writes its own series (`<TICKER>@<provider>` today, Step 1 `source_id` later). Two sources are never
-  merged into one series and never rebased silently.
-- The display read picks the healthiest verified source and returns `active_source_id`, `is_fallback`,
-  `fallback_since_utc`, `switchover_basis_bps` (last measured gap before the switch).
-- Backtests (Steps 5 and 6) read exactly one series id and refuse mixed sources.
-- Hyperliquid execution inputs are never replaced (F7). Bybit and OKX are used only to tell "Hyperliquid is down" from
-  "our uplink is down", and for jump checks.
+### c2. Two backup modes
+- **Warm cross-checked** (tier A: BTC, ETH, Hyperliquid majors, FRED liquidity): the secondary is fetched on a light
+  schedule (hourly for crypto, daily for macro), its own rolling window stays filled, and every fetch is also the
+  cross-check. `verified_utc` renews from these fetches; no separate weekly job.
+- **Cold on demand** (everything else): nothing runs while the primary is healthy. On primary failure the secondary
+  fetches the last `lookback_days` (14 to 30) in one REST call into its own series, so the chart renders at once.
+  Verified at first switch by comparing the overlap with the last good primary bars; a gap over tolerance shows the
+  data as `fallback_active` with an "unverified overlap" note.
+- Every secondary call is charged to its `quota_key` in the existing budget table. CoinGecko demo shares Pair Trading's
+  10K/month: Step 0 may use at most 10 % of it, and never when Pair Trading's budget is below 30 %.
 
-### c3. Second sources (from the report; every limit is re-checked in the spike against the provider's own docs)
+### c3. Rules
+- Each source writes its own series (`<TICKER>@<provider>` today, Step 1 `source_id` later). Never merged, never
+  rebased silently. Backtests read one series id and refuse mixed sources.
+- The display read returns `active_source_id`, `is_fallback`, `fallback_since_utc`, `switchover_basis_bps`.
+- Hyperliquid execution inputs are never replaced (F7). Bybit and OKX only tell "Hyperliquid down" from "our uplink
+  down", and serve jump checks.
 
-| Class | Primary today | Second source (0 USD) | Verify rule |
-|---|---|---|---|
-| Hyperliquid perps OHLCV, funding, OI | Hyperliquid `/info` | Bybit V5, OKX V5 | BTC/ETH 1h close vs median ≤ 25 bps (≤ 100 bps on vol spikes); top-50 alts ≤ 75 bps |
-| Spot OHLCV (Screener, Pairs, PT) | Hyperliquid, gate, mexc, kucoin | Kraken, Coinbase public | 3-venue median, drop > 1.5σ or > 50 bps |
-| FRED liquidity (WALCL, WDTGAL, RRPONTSYD, DTWEXBGS) | FRED/ALFRED | Treasury Fiscal Data (TGA), NY Fed Markets (RRP), Fed DDP (H.4.1) | same observation date ≤ 0.05 %, units declared |
-| Equities | LSE adapter | Tiingo free, Finnhub free `[UNVERIFIED: terms for this use]` | adjusted close ≤ 15 bps |
-| DefiLlama stablecoins | DefiLlama | CoinGecko demo | top-5 stablecoin cap ≤ 2 % |
-| On-chain L2 | growthepie, L2BEAT | each other, Blockscout | compare 7-day % change, not dollars |
-| ETF flows (Farside, HTML) | Farside | none verified | issuer sum = reported total; marked single-source |
-| News | GDELT | RSS feeds, Finnhub news | volume floor (6 empty windows in a row = broken) |
-| Social / attention | various | Wikimedia pageviews replaces pytrends | missing stays NULL, never 0 |
+### c4. Second sources (each limit and reachability re-checked in spike S1)
+| Class | Primary | Second source (0 USD) | Mode | Verify rule |
+|---|---|---|---|---|
+| Hyperliquid perps OHLCV, funding, OI | Hyperliquid `/info` | Bybit V5, OKX V5 `[S1: reachable from a Belgian IP]` | warm | BTC/ETH 1h close vs median ≤ 25 bps (≤ 100 on vol spikes); top-50 alts ≤ 75 bps |
+| Spot OHLCV (Screener, Pairs, PT) | Hyperliquid, gate, mexc, kucoin | Kraken, Coinbase public | warm for majors, cold for the rest | 3-venue median, drop > 1.5σ or > 50 bps |
+| FRED liquidity | FRED/ALFRED | Treasury Fiscal Data (TGA), NY Fed Markets (RRP), Fed DDP (H.4.1) | warm (daily) | same observation date ≤ 0.05 %, declared units |
+| Equities | LSE adapter | `[S1: Tiingo free covers US tickers, not .L; find a free LSE source or mark single-source]` | cold | adjusted close ≤ 15 bps |
+| DefiLlama stablecoins | DefiLlama | CoinGecko demo (within the c2 quota share) | cold | top-5 stablecoin cap ≤ 2 % |
+| On-chain L2 | growthepie, L2BEAT | each other, Blockscout | cold | 7-day % change, not dollars |
+| ETF flows | Farside (HTML) | none verified | single | issuer sum = reported total |
+| News | GDELT | RSS feeds, Finnhub news | cold | 6 empty windows in a row = broken |
+| Social / attention | various | Wikimedia pageviews replaces pytrends | cold | missing stays NULL, never 0 |
 
-Classes with no free second source are shown as `healthy_single` (e), never as verified.
+Classes with no free second source show `healthy_single`, never verified.
 
-## (d) L2 LLM repair agent (0 USD)
+## (d) L1.5 and L2: repair
 
-### d1. Trigger
-A dataset enters a repair episode only when all hold: status `unavailable` or quarantined for at least 2 TTLs (min
-30 min); last error class is code-fixable (`schema_drift`, `malformed_payload`, `unit-mismatch`, parameter refusal
-4xx other than 401/403/429); the failure fingerprint `sha256(dataset_id, exception_type, normalized_schema_diff)` has no
-episode in the last 24 h; no Draft PR is open for that adapter. 401, 403-auth, 429, 503, ToS and geo blocks go to L3
-in Python before any LLM call.
+### d1. Trigger, per sub-source
+Adapters report `DatasetRunResult.subsources: list[SubsourceResult(subsource_id, status, error_code, detail_hash)]`
+(new optional field; the `partial_*` paths in F5 fill it first). A **sub-source** (an endpoint, provider or source
+inside a dataset) enters an episode when all hold:
+- it failed ≥ 3 consecutive runs or for ≥ 2 TTLs (min 30 min), whatever the whole dataset's status;
+- the error class is code-fixable: `schema_drift`, `malformed_payload`, provider-wide `unit-mismatch`, a parameter
+  refusal (4xx other than 401, 403-auth, 429), a declared anchor missing;
+- the fingerprint `sha256(dataset_id, subsource_id, exception_type, normalized_schema_diff)` is not suppressed (d7)
+  and has no episode in the last 24 h; no Draft PR is open for that adapter.
+401, 403-auth, 429, 503, ToS, geo blocks and single-ticker unit shifts go to L3 in Python, before any model call.
+L1 failover (c2) for that sub-source starts at the same threshold.
 
-### d2. Two processes
-- **Proposer** `api/data/repair/proposer.py`: calls only `llm_client.py`; no subprocess, git, file writes or network
-  of its own. Input: a redacted bundle (traceback, schema diff, the adapter source, the fixture), `redact_secrets()`
-  applied, no keys, tokens, URLs with keys, or local paths. Output: JSON `{root_cause, fix_spec, unified_diff,
-  regression_test}`.
-- **Runner** `api/scripts/repair_runner.py`: no LLM import. Own systemd unit `mysite-repair-runner.service`,
-  `User=mysite-repair`, `ProtectSystem=strict`, in the research batch slice so it never starves the API or exec.
-  Creates an ephemeral worktree from a clean `origin/main` under `/tmp/repair-<uuid>` (no `.env`, no data, hooks off),
-  runs the gates, deletes the worktree.
+### d2. L1.5 deterministic self-repair (no LLM)
+1. **Dependency drift probe:** if the adapter goes through a third-party client (`ccxt`, `telethon`, ...), the runner
+   (d5) builds a sandbox with that one package upgraded (`uv lock --upgrade-package <pkg>`) and replays the incident
+   fixture plus one live probe. If it passes, the result is a Draft PR that changes only `uv.lock` (and
+   `pyproject.toml` if a floor moves).
+2. **Declarative field and parameter maps:** fragile feeds (Farside, L2BEAT, growthepie, GDELT first) read their
+   selectors, field names and request parameters from `api/data/reliability/adapter_mappings.json` (typed, schema-
+   checked). The runner tries known alias candidates from the failing payload's skeleton (same type, similar name);
+   a match that passes the gates becomes a 2-line config Draft PR. Aliases carry `added_utc`; an alias unseen for 90
+   days is listed for pruning in the next Draft PR.
+3. Only if both fail does L2 run.
 
-### d3. The six gates (all must pass, else the episode ends with a Telegram note and no PR)
-1. **Allow-list:** diff touches only `api/data/<x>_adapter.py` (or the dataset's declared adapter module) plus one new
-   `api/tests/regressions/test_repair_<id>.py`; ≤ 150 changed lines; no existing test edited or deleted; no
-   `subprocess`, `os.system`, `eval`, `exec`, new hosts, raw parquet writes. Never `api/data/repair/**`,
-   `llm_client.py`, `dataset_registry.py`, `api/tests/tooling_guards/**`, `api/execution/**`, `process/**`, owner files,
-   narrative or attention modules (F10).
-2. **Fail-to-pass:** the new regression test, run on the recorded fixture with network denied, fails before the patch
-   and passes after.
-3. **Pass-to-pass:** the adapter's existing tests and all tooling guards pass, network denied.
-4. **Golden parity:** stored golden fixtures for that adapter give byte-identical output, and every b2 check passes.
-5. **Independent review:** a second model writes its own fix spec from the bug report first, then judges whether the
-   diff meets it without hard-coding the fixture. Different model from the proposer.
-6. **Shadow run:** the patched adapter fetches live into a temp dir (no cache writes) for one window and agrees with
-   the second source within (c3) tolerance where one exists.
+### d3. Context distiller (deterministic, in the runner)
+The model never sees whole files or raw payloads. The runner sends: the AST-extracted failing function and its
+imports (≤ 1K tokens), a structural skeleton of the failing payload (keys, types, two truncated sample rows, ≤ 400
+tokens), the old skeleton from the golden fixture, the traceback tail, the Pandera contract for the class. Hard cap
+per Groq call: input + max output < 5,500 tokens, measured with the model's tokenizer before sending; over the cap ⇒
+route to Gemini (d4) or abstain.
 
-Up to 2 proposer retries per episode. Then 24 h cooldown for that fingerprint.
-
-### d4. Model routing and budget (all free)
+### d4. Model routing (all free; Q3 answered)
 | Role | Model | Cap per day |
 |---|---|---|
 | Triage / abstain | Groq `openai/gpt-oss-20b` | 40 req, 60K tokens |
-| Patch + test | Groq `openai/gpt-oss-120b` | 30 req, 80K tokens (Step 8 discovery keeps its 20, narrative its share) |
-| Review | Groq `qwen/qwen3.8-27b` (preview) | 30 req, 60K tokens |
-| Fallback when Groq is exhausted or down | local `qwen3:30b-a3b` or `gpt-oss:20b` via Ollama on 127.0.0.1, unloaded after each job | unlimited, CPU-bound `[UNVERIFIED: speed and RAM on the laptop; measure with llama-bench]` |
+| Diagnosis + patch | Groq `openai/gpt-oss-120b` | 30 req, 80K tokens (Step 8's 20 and narrative's share kept) |
+| Independent review | Groq `qwen/qwen3.8-27b` (preview) | 30 req, 60K tokens |
+| Large context or Groq exhausted | Gemini free tier `[S3: current free model and limits; EEA no-training terms]` | per its free limits, ≤ 50 % of them |
+| Last fallback | local `qwen3:30b-a3b` via `llama-server` on a Unix socket, loaded per job and unloaded after `[S4: RAM, speed, socket support]` | CPU-bound |
 
-A cached 2.5K-token playbook prefix, about 5K uncached tokens per call, ≥ 40 s between calls. One episode = 3 to 5
-calls, so 6 to 10 episodes a day fit. `llm_client.py` reads Groq's `x-ratelimit-remaining-*` headers and stops at
-the Step 0 cap or under 20 % remaining, then uses the local model. Gemini free and SambaNova free are optional
-extra fallbacks (Q3).
+`llm_client.py` reads `x-ratelimit-remaining-*` headers and moves down the table at the Step 0 cap or under 20 %
+remaining. SambaNova: not used.
 
-### d5. Output
-Branch `repair/<dataset>-<yyyymmdd>-<hash>`, one Draft PR with: root cause, diff, gate results 1 to 6, shadow
-comparison, the fixture. Telegram: one line with the link. The page shows `pr_ready` (e). Merge per Q1.
+### d5. Processes and privilege split (0D-2)
+| Unit | Holds | Runs | Network |
+|---|---|---|---|
+| `mysite-repair-propose` (proposer, `api/data/repair/proposer.py`) | LLM keys via `llm_client.py` only | model calls on the distilled bundle | provider hosts only |
+| `mysite-repair-test` (runner, `api/scripts/repair_runner.py`) | no secrets | worktree, gates 1 to 4, distiller | `IPAddressDeny=any` |
+| shadow child (spawned by the runner) | empty environment | gate 6 live fetch of the patched adapter | outbound only to the adapter's registered host(s), via a per-run nftables set or systemd `IPAddressAllow` |
+| `mysite-repair-pr` (publisher) | GitHub token (Q2, 0D-2 only) | reads the validated `.patch` + JSON report, pushes `repair/*`, opens a Draft PR via REST | `api.github.com` only |
 
-## (e) Honest status model
+The publisher never imports or runs adapter code. The proposer never runs code. LLM-patched code never runs where a
+secret is.
 
-Seven states, mutually exclusive, computed from supervisor state + `audit_results` + repair episodes; shown by
-`<FreshnessStrip />`, `<ChartStatus />` and `/system`:
+### d6. Gates (0D-2; all must pass, else a Telegram note and no PR)
+1. **Allow-list:** only the dataset's declared adapter module (or `adapter_mappings.json`, or `uv.lock`) plus one new
+   `api/tests/regressions/test_repair_<id>.py`; ≤ 150 changed lines; no existing test edited or deleted; no
+   `subprocess`, `os.system`, `eval`, `exec`, `importlib`, `__import__`, new hosts, raw parquet writes. Never
+   `api/data/repair/**`, `api/data/reliability/**` (except the mappings file), `llm_client.py`, `dataset_registry.py`,
+   `api/tests/tooling_guards/**`, `api/execution/**`, `process/**`, owner files, narrative or attention modules.
+2. **Fail-to-pass:** the regression test on the incident fixture, network denied, fails before and passes after.
+3. **Pass-to-pass:** the adapter's tests and all tooling guards pass, network denied.
+4. **Backward-compatible golden parity:** stored golden raw fixtures (old shape) still give byte-identical output.
+   A patch must accept both old and new shapes (e.g. fallback key lookup); dead aliases are pruned only by the owner.
+5. **Independent review:** a different model writes its own fix spec from the bug report, then judges whether the diff
+   meets it without hard-coding the fixture.
+6. **Shadow run:** shadow child fetches live into a private temp dir (no cache writes) for one window; output passes
+   b3 and agrees with the second source within tolerance where one exists.
 
-| State | Meaning | Alerts / SLO |
-|---|---|---|
-| `creator_disabled` | Owner rollout switch or cascade (`turned_off_*`); grey pause icon, never red | Excluded from SLOs, breaker and repair |
-| `dual_verified` | Primary current and confirmed by a second source within tolerance (popover: gap in bps, time) | None |
-| `healthy_single` | Primary current and audited; no second source exists | None |
-| `fallback_active` | Primary broken; second source shown as its own series with a source badge | Repair may run |
-| `repair_in_progress` / `pr_ready` | Repair episode running, or Draft PR waiting (link) | Telegram at `pr_ready` |
-| `quarantined_broken` | Audit failed, no fallback; new points NULL with reason code | Telegram for tier A/B |
-| `repaired_verified` | Fix merged and first runs green; 24 h badge | None |
+Up to 2 proposer retries per episode.
+
+### d7. Memory
+`repair_episodes(fingerprint, subsource_id, stage, pr_number, outcome, rejection_note, created_utc, closed_utc)` with
+`outcome ∈ {merged, rejected_by_owner, abandoned, superseded}`. A fingerprint with `rejected_by_owner` is suppressed
+permanently until the error signature changes or the owner sends "retry with note" (UI button or Telegram reply). A
+merged fix whose fingerprint returns within 7 days is escalated to L3, not retried.
+
+### d8. Incident replay corpus
+Every real incident is saved, redacted, under `api/tests/fixtures/reliability_incidents/<id>/` (payload skeleton,
+raw redacted payload, expected verdict, expected fix class). Seeded with GDELT `timespan`, L2BEAT partial,
+`narrative_proxies` partial, a GBP/GBX 100x case. CI runs every L1 check over the corpus; 0D-1 accuracy is measured on
+it offline (recorded model outputs only, never live calls in tests).
+
+### d9. Rollout
+- **0D-1 Diagnostician** (no GitHub token anywhere, no worktree, no code execution): on an episode, distill, call the
+  models, send a structured diagnosis + proposed diff to Telegram and the `/system` page; store it in
+  `repair_episodes`. The owner marks each diagnosis right or wrong (one tap).
+- **Go/no-go for 0D-2:** at least 10 real or corpus episodes and ≥ 60 % marked right. Otherwise 0D-1 stays and 0D-2 is
+  re-planned.
+- **0D-2 Sandbox + Draft PR:** d5 and d6 as written. Owner merges (Q1 = A). Never auto-merge.
+
+## (e) Status model: two orthogonal fields
+
+**Data state** (exactly one per dataset and per sub-source):
+| State | Meaning | F5 mapping (Step 9) | Alerts / SLO |
+|---|---|---|---|
+| `creator_disabled` | Owner switch or cascade (`turned_off_*`); grey pause icon, never red | `unreachable` | Excluded from SLOs, breaker, repair |
+| `dual_verified` | Primary current, confirmed by a second source within tolerance | `ok` | None |
+| `healthy_single` | Primary current and audited; no second source exists | `ok` | None |
+| `fallback_active` | Primary broken; second source shown as its own series with a badge | `stale` for execution inputs | Telegram once |
+| `stale_last_good` | Primary failing, no fallback, last good values shown with their age | `stale`, then `unreachable` past TTL | Telegram for tier A/B |
+| `quarantined_broken` | Audit failed, no fallback; new points NULL with a reason code | `quarantined` | Telegram for tier A/B |
+
+**Repair overlay** (independent badge): `none | repairing | diagnosis_ready | pr_ready (#N) | repaired_24h`.
+`<FreshnessStrip />`, `<ChartStatus />` and `/system` show both. The freshness coverage guards stay unchanged.
 
 ## (f) SLOs (SQLite, no SaaS)
 
-Tables `slo_hourly_rollup`, `slo_events` (state transitions only), `repair_episodes` in `supervisor.sqlite3`,
-estimated < 35 MB/year. Targets: freshness tier A (Hyperliquid, core crypto) ≥ 99.5 % per 30 days, tier B (macro,
-equities, DeFi, on-chain) ≥ 98 %, tier C (news, social, scrapers) ≥ 90 %; MTTR L0 < 2 min median, failover < 30 s, L2
-Draft PR < 10 min; cross-verified share ≥ 90 % tier A, ≥ 75 % tier B; silent errors escaped to pages: 0 (every one is
-an incident). A daily Telegram digest at 08:00 Brussels lists budgets used and open PRs.
+`slo_hourly_rollup`, `slo_events` (transitions only), `repair_episodes` in `supervisor.sqlite3`, estimated < 35 MB/year.
+Freshness tier A ≥ 99.5 % per 30 days, tier B ≥ 98 %, tier C ≥ 90 % (`creator_disabled` excluded); MTTR L0 < 2 min
+median, failover < 30 s, 0D-1 diagnosis < 10 min; cross-verified share ≥ 90 % tier A, ≥ 75 % tier B; silent errors that
+reach a page: 0, each one an incident added to the corpus. Daily Telegram digest 08:00 Brussels: budgets, open
+diagnoses and PRs, SLO burn.
 
-## (g) Governance: draft D-47
+## (g) Governance and [OPS SYNC]
 
 **D-47 Data reliability layer and 0 USD repair agent (DRAFT, owner to approve).** Software may quarantine, fail over
-to a verified second source on its own series, and open Draft PRs on adapter code inside the d3 allow-list. It may
-never merge, never edit owner files, guards, `llm_client.py`, execution or narrative code, never mix sources in a
-series, never replace execution prices. Provider hosts added to `llm_client.py`: `127.0.0.1:11434` (local Ollama);
-optional Gemini and SambaNova per Q3. Importer guard: allows `api/data/repair/proposer.py` as the second added
-importer. `test_llm_modules_no_subprocess_no_git` extended to `api/data/repair/**`. Must not be weakened: D-2, D-31,
-D-38, D-41, D-42, D-46, "no live provider calls from tests".
+to a verified second source on its own series, run L1.5 probes, send diagnoses, and (0D-2) open Draft PRs inside the
+d6 allow-list. It never merges, never edits owner files, guards, `llm_client.py`, execution or narrative code, never
+mixes sources in a series, never replaces execution prices. `llm_client.py` gains the Gemini host and the local
+`llama-server` Unix socket. Importer guard allows `api/data/repair/proposer.py` as the second added importer.
+`test_llm_modules_no_subprocess_no_git` extended to `api/data/repair/**`. Must not be weakened: D-2, D-31, D-38, D-41,
+D-42, D-46, "no live provider calls from tests".
+
+**[OPS SYNC] ops spec r2.2:**
+- c4: add users `mysite-repair` (runner, shadow child) and `mysite-repair-pr` (publisher, 0D-2), no login shell, own
+  groups; the proposer runs as `mysite-repair` with the LLM env file only.
+- Units: `PrivateTmp=yes` everywhere (no host `/tmp`), worktrees under the unit's private tmp; research batch slice;
+  `ProtectSystem=strict`, the c3 hardening set.
+- f2: no new TCP listener. `llama-server` binds a Unix socket in the runner's `RuntimeDirectory` (S4); if S4 fails,
+  the local model is dropped rather than adding a loopback port.
+- f4: `host_preflight.py` learns the two users and the socket path.
+- e1: the GitHub token gets its own env file readable only by `mysite-repair-pr`, created only at 0D-2.
 
 ## (h) Build order and acceptance
 
-| Phase | Hours (report estimate) | Delivers | Accept when |
+| Phase | Estimate | Delivers | Accept when |
 |---|---|---|---|
-| 0A WAP + invariants | 6 to 8 | `audit_batch`, b2 checks, `audit_results`, `creator_disabled` split | Each b2 check has a fixture test; injected 100x, 1e-3x, 1e6x shifts quarantined; a real −45 % move not quarantined; owner switches never alert |
-| 0B Second sources + verify | 8 to 10 | `SourceSpec`, Bybit/OKX, NY Fed/Treasury/DDP, Kraken/Coinbase adapters; weekly shadow verify | Primary killed in a test: second source shown within 30 s on its own series with badge; no mixed series |
-| 0C Status + SLOs | 4 to 6 | Seven states in UI, SLO tables, daily digest | Every dataset maps to exactly one state; freshness coverage guards still pass |
-| 0D Repair agent | 10 to 14 | proposer, runner, gates, budgets, Draft PR | Drill: renamed JSON field gives a green Draft PR with 6/6 gates, no network in tests, no secret in the bundle |
-| 0E Guards + chaos drills | about 4 | `test_repair_guards.py`, 4 drills: GBP/GBX 100x, field rename, 6 min Hyperliquid outage with Bybit/OKX up, Groq 429 to local model | All drills pass on the laptop |
+| 0A Audit + invariants | 8 to 10 h | `audit_batch`, series classes, b3 checks, `audit_results`, sub-source results, `creator_disabled` split, incident corpus seeded | Every check has fixture tests; injected 100x / 1e-3x / 1e6x on a price series quarantined; a 100x volume spike and a −45 % price move not quarantined; a single-ticker shift escalates to L3; weekend zero-volume alts not stuck; owner switches never alert |
+| 0B Second sources | 8 to 12 h | `SourceSpec`, warm/cold modes, quota shares, Bybit/OKX, Treasury/NY Fed/DDP, Kraken/Coinbase | Primary killed in a test: second source on its own series with ≥ 14 days of bars within 30 s; no mixed series; CoinGecko share respected |
+| 0C Status + SLOs | 4 to 6 h | Two-field status in UI and API, SLO tables, digest | Every dataset and sub-source maps to one data state; F5 mapping test; freshness guards pass |
+| 0D-1 Diagnostician + L1.5 | 6 to 10 h | Distiller, routing, budgets, dependency probe, field maps, diagnoses to Telegram/UI, owner right/wrong tap | Corpus replay produces a diagnosis per incident under the token cap; no token anywhere; ≥ 60 % right over ≥ 10 episodes before 0D-2 |
+| 0D-2 Sandbox + Draft PR | 20 to 30 h | Proposer/runner/shadow/publisher split, gates, rejection memory, [OPS SYNC] | Drill: renamed JSON field gives a Draft PR with 6/6 gates; a patch that calls `httpx` to a new host fails gate 1 and gate 6; publisher never imports adapter code (static guard) |
+| 0E Guards + drills | about 4 h | `test_repair_guards.py`, drills: GBP/GBX 100x, field rename, 6-min Hyperliquid outage with Bybit/OKX up, Groq 429 to Gemini to local | All drills pass on the laptop |
 
-Step 1 EXECUTE starts after 0A (its writer needs `audit_batch`); 0B to 0E can run beside Step 1.
+Step 1 EXECUTE starts after 0A (its writer needs `audit_batch`); 0B, 0C and 0D-1 can run beside Step 1.
 
-## (i) Open questions for the owner
+## (i) Spikes before PLAN
+- **S1** Reachability and limits from a Belgian IP: Bybit V5 and OKX V5 public perp endpoints, Kraken, Coinbase; a free
+  LSE equities source (Tiingo covers US only); CoinGecko demo remaining budget. 10 minutes, script output only.
+- **S2** Re-measure the unit-shift false-positive rate on our own 15m/1h archives and FRED series.
+- **S3** Gemini free tier today: model, limits, EEA data-use terms, from Google's own docs.
+- **S4** `llama-server` (or Ollama) on a Unix socket on the laptop: RAM, tokens/s for `qwen3:30b-a3b`, unload time.
+- **S5** Pandera import cost in `mysite-api` (RSS, import time).
 
-- **Q1 Merge policy for agent fixes.** A: Draft PR, owner merges (report's advice: production data shows plausible
-  AI patches are often wrong; Meta merged 25.5 % of agent fixes `[UNVERIFIED]`). B: auto-merge only when all 6 gates
-  pass AND the diff is ≤ 30 lines in a parser mapping, with automatic revert if the next 3 runs fail audit. Default: A.
-- **Q2 GitHub credential on the laptop.** Opening a PR needs a token there, and "no keys on the site host" stands. A:
-  a fine-grained token scoped to this repo, contents + pull requests, used only by the runner unit. B: the runner
-  writes the patch bundle to a folder and the owner's next session opens the PR. Default: A.
-- **Q3 Extra cloud fallbacks.** Groq + local model only (default), or also Gemini free and SambaNova free as hosts.
-- **Q4 First feeds for second sources.** Default: Hyperliquid perps, FRED liquidity, Screener spot.
+## (j) Owner answers (19-12-26)
+- **Q1** A: Draft PR, owner merges; never auto-merge LLM-written code.
+- **Q2** Hybrid: no GitHub token on the laptop for 0D-1; for 0D-2 only in the isolated `mysite-repair-pr` unit.
+- **Q3** Groq + Gemini free (EEA) + local model; no SambaNova.
+- **Q4** Approved: Hyperliquid perps, FRED liquidity, Screener/PT spot first, after S1.
 
-## (j) Non-goals
-Trading logic; execution changes beyond reading feed state (Step 9 F5 already does that); paid data or paid LLMs;
-fixing narrative or attention code (narrative thread); X scraping replacements (none free exists per the report).
+## (k) Non-goals
+Trading logic; execution changes beyond reading feed state; paid data or paid LLMs; patching narrative or attention
+code (diagnoses only); X scraping replacements.
+
+## Review log
+- r2 (19-12-26) owner audit of r1, PASS WITH MAJOR PATCHES. CRITICAL: per-sub-source trigger (d1, F5); Groq 8K TPM
+  distiller + Gemini tier (d3, d4); privilege split + [OPS SYNC] (d5, g); invariants scoped by series class, crypto
+  stuck by timestamp/cross-venue, single-ticker shifts to L3 (b2, b3). HIGH: backward-compatible golden parity (d6
+  gate 4); warm/cold backups, quota shares, Belgian-IP and LSE spikes (c2, c4, S1); orthogonal status fields (e);
+  Pandera scope and realistic 0D estimate (b4, h). Upgrades: L1.5 (d2), rejection memory (d7), 0D-1/0D-2 rollout (d9),
+  incident corpus (d8). Checked against code: F5 partials are `warning` + `partial_*` with no sub-source detail;
+  ops spec f2 forbids loopback listeners.
