@@ -29,19 +29,24 @@ import {
   PRESETS, centerOn, isoDate, panWindow, presetWindow, toMs, wideRange, zoomWindow, type Preset, type Win,
 } from "@/components/pair-trading/timeline/layout";
 import { assembleLanes, buildEvents, decodeStubs } from "@/components/pair-trading/timeline/stubs";
-import { tierFor } from "@/components/pair-trading/timeline/tiers";
+import { tierFor } from "@/lib/pair-trading/timeline-tiers";
 import { LANE_LABEL } from "@/components/pair-trading/timeline/types";
 import { createUrlWriter, type UrlWriter } from "@/components/pair-trading/timeline/useGesturePipeline";
 import { useTileLoader, type Tile } from "@/components/pair-trading/timeline/useTileLoader";
+import { JournalTray, studyAllowed, useJournal } from "@/components/pair-trading/shared/JournalTray";
+import { permalink, withRange } from "@/lib/pair-trading/permalink";
+import { TimelineExportMenu } from "@/components/pair-trading/timeline/TimelineExportMenu";
+import { TimelineStudyView } from "@/components/pair-trading/timeline/TimelineStudyView";
 import {
-  LEDGER_DEFAULT, MAX_EVENT_IDS, getTimeline, getTimelineContext, getTimelineEvents, getTimelineLedger, type LedgerOptions,
+  LEDGER_DEFAULT, MAX_EVENT_IDS, STUDY_DEFAULT, getTimeline, getTimelineContext, getTimelineEvents, getTimelineLedger,
+  getTimelineStudy, type LedgerOptions, type StudyOptions,
 } from "@/lib/api/pair-trading/timeline";
 import { usePairSelection } from "@/lib/pair-trading/selection";
 import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value-state";
 import { readAsof } from "@/lib/pair-trading/view-params";
 import {
-  LANE_KINDS, type EventKind, type LaneId, type LedgerPage, type LedgerSort, type NewsScope, type TimelineEventV2,
-  type TimelineEventsResponse,
+  LANE_KINDS, type AlignBy, type EventKind, type EventStudyResponse, type LaneId, type LedgerPage, type LedgerSort,
+  type NewsScope, type Orient, type StudyPreset, type StudySubject, type TimelineEventV2, type TimelineEventsResponse,
   type TimelineQuery, type TimelineResponseV2, type TimelineScope, type TimelineTier,
 } from "@/lib/types/pair-trading/timeline";
 import {
@@ -75,8 +80,9 @@ const MARK_KEYS: readonly [string, string][] = [
   ["Escape", "Timeline marks: close the inspector, then leave to the control deck"],
 ];
 
-function TimetableKeys({ onToday }: { onToday: () => void }) {
+function TimetableKeys({ onToday, onStudy }: { onToday: () => void; onStudy: () => void }) {
   useKeyBinding({ keys: "t", label: "Timeline: centre on today", run: onToday });
+  useKeyBinding({ keys: "s", label: "Timeline: event-aligned view on or off", run: onStudy });
   return <>{MARK_KEYS.map(([keys, label]) => <MarkKey key={keys} keys={keys} label={label} />)}</>;
 }
 
@@ -96,6 +102,7 @@ const LAYER_LABEL: Readonly<Record<LayerId, string>> = {
 const DEFAULT_L1B: ContextKey[] = ["corr"];
 
 export interface TimelineFetchers {
+  fetchStudy?: (q: TimelineQuery, opts: StudyOptions, signal?: AbortSignal) => Promise<EventStudyResponse>;
   fetchTimeline?: (q: TimelineQuery, signal?: AbortSignal) => Promise<TimelineResponseV2>;
   fetchEvents?: (ids: readonly string[], signal?: AbortSignal, asof?: string | null) => Promise<TimelineEventsResponse>;
   fetchLedger?: (q: TimelineQuery, page: number, signal?: AbortSignal, opts?: LedgerOptions) => Promise<LedgerPage>;
@@ -147,15 +154,28 @@ function pick<T extends string | number>(raw: string | null, allowed: readonly T
 
 /** The view's URL settings: the context keys (D2-11) and the scope; a value outside its closed list is dropped.
  *  `tl_ctx` absent: null (the default follows the legs, Q2). `tl_asof` through `view-params.ts` only. */
-export type UrlSettings = { ctx: ContextKey | null; scope: TimelineScope; news: NewsScope } & Omit<ContextSettings, "ctx">;
+export type UrlSettings = {
+  ctx: ContextKey | null; scope: TimelineScope; news: NewsScope;
+  /** Slice 6: `tl_mode` (lanes or the event-aligned view), `tl_align`, `tl_orient`, `tl_study_h`, `tl_subject`,
+   *  `tl_span_h` (6 to 168 hours, default 48). */
+  mode: "lanes" | "study"; align: AlignBy; orient: Orient; studyH: StudyPreset; subject: StudySubject; spanH: number;
+} & Omit<ContextSettings, "ctx">;
+const SPAN_H_DEFAULT = 48;
 
 export function readSettings(p: { get(k: string): string | null }): UrlSettings {
   const ctx = p.get("tl_ctx");
   const strip = (p.get("tl_l1b") ?? "").split(",").filter((k): k is ContextKey => L1B_KEYS.includes(k as ContextKey)).slice(0, 3);
   const anchor = p.get("tl_anchor");
+  const spanH = Number(p.get("tl_span_h"));
   return {
     ctx: L1_KEYS.includes(ctx as ContextKey) ? ctx as ContextKey : null,
     scope: pick<TimelineScope>(p.get("tl_scope"), SCOPES, "all"),
+    mode: pick<"lanes" | "study">(p.get("tl_mode"), ["lanes", "study"], "lanes"),
+    align: pick<AlignBy>(p.get("tl_align"), ["effective_at", "known_at", "announced_at"], "effective_at"),
+    orient: pick<Orient>(p.get("tl_orient"), ["long_minus_short", "event_leg_minus_other"], "long_minus_short"),
+    studyH: pick<StudyPreset>(p.get("tl_study_h"), ["24h_72h", "7d_14d", "14d_30d"], "7d_14d"),
+    subject: pick<StudySubject>(p.get("tl_subject"), ["pair", "coin"], "pair"),
+    spanH: Number.isInteger(spanH) && spanH >= 6 && spanH <= 168 ? spanH : SPAN_H_DEFAULT,
     news: pick<NewsScope>(p.get("tl_news"), ["legs", "all"], "legs"),
     l1b: strip.length ? L1B_KEYS.filter((k) => strip.includes(k)) : DEFAULT_L1B,
     anchor: anchor && anchor.length <= 40 ? anchor : null,
@@ -179,6 +199,12 @@ export function filterParams(layers: readonly LayerId[], s: UrlSettings): [strin
     ["tl_c_l", s.cL === 20 ? null : String(s.cL)],
     ["tl_hedge", s.hedge === "unit" ? null : s.hedge],
     ["tl_z_fit", s.zFit === "same" ? null : s.zFit],
+    ["tl_mode", s.mode === "lanes" ? null : s.mode],
+    ["tl_align", s.align === "effective_at" ? null : s.align],
+    ["tl_orient", s.orient === "long_minus_short" ? null : s.orient],
+    ["tl_study_h", s.studyH === "7d_14d" ? null : s.studyH],
+    ["tl_subject", s.subject === "pair" ? null : s.subject],
+    ["tl_span_h", s.spanH === SPAN_H_DEFAULT ? null : String(s.spanH)],
   ];
 }
 
@@ -232,7 +258,7 @@ function worstHealth(tiles: readonly ContextSeriesResponse[]): ChartHealth | nul
 
 export function TimelineSection({
   fetchTimeline = getTimeline, fetchEvents = getTimelineEvents, fetchLedger = getTimelineLedger,
-  fetchContext = getTimelineContext,
+  fetchContext = getTimelineContext, fetchStudy = getTimelineStudy,
 }: TimelineSectionProps) {
   const { selection } = usePairSelection();
   const params = useSearchParams();
@@ -280,10 +306,11 @@ export function TimelineSection({
   // `tl_scope` needs both legs (the server answers 422 without them): without legs the view shows All.
   const scope: TimelineScope = hasLegs ? settingsUrl.scope : "all";
   const news = settingsUrl.news;
+  const spanH = settingsUrl.spanH;
   const query = useMemo<TimelineQuery>(() => ({ long: selection.long, short: selection.short, narr: selection.narr, asof,
-                                                scope, news, ...wide }),
+                                                scope, news, span_h: spanH, ...wide }),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the key string carries the narrative list
-  [selection.long, selection.short, narrKey, asof, scope, news, wide]);
+  [selection.long, selection.short, narrKey, asof, scope, news, spanH, wide]);
 
   // One stubs request per range, legs, narrative filter, "as known on" time or data version; a superseded one aborts.
   useEffect(() => {
@@ -392,12 +419,16 @@ export function TimelineSection({
     const [start, end] = winDays.split("|");
     return { ...query, start, end };
   }, [query, winDays]);
-  useEffect(() => setPage(1), [data, ledgerQuery, ledgerOpts]);
+  // Slice 6: the footprint columns sort with the view's alignment and orientation (TT-48).
+  const ledgerAsked = useMemo<LedgerOptions>(() => ({ ...ledgerOpts, align_by: settingsUrl.align,
+                                                      orient: settingsUrl.orient }),
+                                             [ledgerOpts, settingsUrl.align, settingsUrl.orient]);
+  useEffect(() => setPage(1), [data, ledgerQuery, ledgerAsked]);
   useEffect(() => {
     if (!data) return;
     const ctl = new AbortController();
     const t = setTimeout(() => {
-      fetchLedger(ledgerQuery, page, ctl.signal, ledgerOpts)
+      fetchLedger(ledgerQuery, page, ctl.signal, ledgerAsked)
         .then((p) => {
           if (ctl.signal.aborted) return;
           setLedger(p);
@@ -407,7 +438,33 @@ export function TimelineSection({
     }, winDays && ledgerShown.current ? LEDGER_PAUSE_MS : 0);
     return () => { clearTimeout(t); ctl.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchLedger is a fixed dependency of the mount
-  }, [data, page, ledgerQuery, ledgerOpts]);
+  }, [data, page, ledgerQuery, ledgerAsked]);
+  // The event-aligned view's cohort is the ledger's selection (frozen 5.4): same range, filters and facets.
+  const [studyFlags, setStudyFlags] = useState({ include_day: false, known_after: false });
+  const studyOptions = useMemo<StudyOptions>(() => ({
+    ...STUDY_DEFAULT, subject: settingsUrl.subject, preset: settingsUrl.studyH, align_by: settingsUrl.align,
+    orient: settingsUrl.orient, facets: ledgerOpts.facets, ...studyFlags,
+  }), [settingsUrl.subject, settingsUrl.studyH, settingsUrl.align, settingsUrl.orient, ledgerOpts.facets, studyFlags]);
+  const onStudyOptions = useCallback((next: Partial<StudyOptions>) => {
+    const { subject, preset: studyH, align_by: align, orient, include_day, known_after } = next;
+    if (include_day !== undefined || known_after !== undefined) {
+      setStudyFlags((f) => ({ include_day: include_day ?? f.include_day, known_after: known_after ?? f.known_after }));
+    }
+    setSettingsUrl((cur) => ({ ...cur, ...(subject ? { subject } : {}), ...(studyH ? { studyH } : {}),
+                                ...(align ? { align } : {}), ...(orient ? { orient } : {}) }));
+  }, []);
+  // Research journal (UI 8.4): pre-registration gate and look counting for the event-aligned view.
+  const journal = useJournal();
+  const [copied, setCopied] = useState<string | null>(null);
+  const [skippedPrereg, setSkippedPrereg] = useState(false);
+  const studyShown = settingsUrl.mode === "study" && studyAllowed(journal, skippedPrereg);
+  const lookKey = JSON.stringify({ q: ledgerQuery, o: studyOptions });
+  const journalOpenId = journal.open?.id ?? null;
+  const hasQuestion = Boolean(journal.open?.question.trim());
+  useEffect(() => {
+    if (studyShown && journalOpenId) void journal.logLook(JSON.parse(lookKey), "timeline-study", hasQuestion && !skippedPrereg);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one look per distinct definition while an entry is open
+  }, [studyShown, journalOpenId, lookKey]);
   const onLedgerSort = useCallback((sort: LedgerSort) => setLedgerOpts((o) => (
     { ...o, sort, dir: o.sort === sort && o.dir === "asc" ? "desc" : "asc" })), []);
   const onLedgerFacet = useCallback((f: string) => setLedgerOpts((o) => (
@@ -526,6 +583,8 @@ export function TimelineSection({
   }, []);
   useEffect(() => () => window.clearTimeout(sayTimer.current), []);
   const windowText = win ? `${isoDate(win.from)} to ${isoDate(win.to)}` : null;
+  // The window on screen, pinned into permalinks and journal entries when the URL leaves it to the default (UI-39).
+  const shownRange = win ? { from: isoDate(win.from), to: isoDate(win.to) } : null;
   const layerText = layers.map((l) => LAYER_LABEL[l]).join(", ");
   useEffect(() => {
     if (!windowText) return;
@@ -622,7 +681,8 @@ export function TimelineSection({
               {coinList.unavailable_since ? ` since ${formatWhen(coinList.unavailable_since)}` : ""}: no coin rows.
             </p>
           )}
-          <TimetableKeys onToday={() => move(centerOn(win, today, span))} />
+          <TimetableKeys onToday={() => move(centerOn(win, today, span))}
+                         onStudy={() => change({ mode: settingsUrl.mode === "study" ? "lanes" : "study" })} />
           <div className="pt-tl-toolbar" role="toolbar" aria-label="Timeline window" ref={toolbar}>
             <div role="group" aria-label="Scope" className="pt-tl-seg" data-testid="pt-tl-scope">
               {SCOPES.map((s) => (
@@ -660,12 +720,24 @@ export function TimelineSection({
                 </button>
               ))}
             </div>
+            <button type="button" className="pt-tl-chip" data-testid="pt-tl-mode-study" aria-pressed={settingsUrl.mode === "study"}
+                    aria-keyshortcuts="s" onClick={() => change({ mode: settingsUrl.mode === "study" ? "lanes" : "study" })}>
+              Event-aligned view
+            </button>
+            <label className="pt-tl-chip">
+              Spans within{" "}
+              <select data-testid="pt-tl-span-h" value={spanH} onChange={(e) => change({ spanH: Number(e.target.value) })}>
+                {[6, 12, 24, 48, 72, 168].map((h) => <option key={h} value={h}>±{h} h</option>)}
+              </select>
+            </label>
             {filtersOn && (
               <button type="button" className="pt-tl-filters" data-testid="pt-tl-filters-reset" onClick={resetFilters}>
                 filters on · reset
               </button>
             )}
           </div>
+          <TimelineExportMenu query={query} tf={tier} alignBy={settingsUrl.align} orient={settingsUrl.orient}
+                              hedge={settings.hedge} zFit={settings.zFit} anchor={settings.anchor} preset={settingsUrl.studyH} />
           <TimelineContextControls settings={settings} hasLegs={hasLegs} anchorShown={anchorShown} onChange={change} />
           <ul className="pt-tl-legend" aria-label="How to read the marks">
             <li><span className="pt-tl-key pt-tl-key--diamond" aria-hidden="true" />unlock (size on a fixed scale, {data.draw_scale_limits.lower_pct}% to {data.draw_scale_limits.upper_pct}% of circulating supply)</li>
@@ -684,11 +756,24 @@ export function TimelineSection({
             <li><span className="pt-tl-key pt-tl-key--gap" aria-hidden="true" />not covered (named, never 0)</li>
             <li>each L1 and L1b point is the close of its bar</li>
           </ul>
-          <div className="pt-tl-stage" data-board-surface="comparison" ref={setPlot}>
+          {settingsUrl.mode === "study" && !studyShown && (
+            <div className="pt-meta" data-testid="pt-tl-study-prereg">
+              Pre-registration is on: write the open entry's question first (Research journal, below the ledger).{" "}
+              <button type="button" data-testid="pt-tl-study-skip" onClick={() => setSkippedPrereg(true)}>
+                View without pre-registering
+              </button>
+            </div>
+          )}
+          {studyShown && (
+            <TimelineStudyView query={ledgerQuery} hasLegs={hasLegs} options={studyOptions} onOptions={onStudyOptions}
+                               fetchStudy={fetchStudy} />
+          )}
+          <div className="pt-tl-stage" data-board-surface="comparison" ref={setPlot} hidden={settingsUrl.mode === "study"}>
             <LanesView lanes={laneModels} window={win} range={span} width={plotWidth} today={today} selectedId={selectedId}
                        context={context} onOpen={onOpen} interactive reduced={reduced} tier={tier} onWindow={onWindow}
                        onAnchor={onKeyAnchor} onReset={onKeyReset} onLeave={onLeave} retainedFrom={retainedFrom}
-                       emission={data.emission_segments} planned={data.planned} stateOf={stateOf} />
+                       emission={data.emission_segments} planned={data.planned} stateOf={stateOf}
+                       spans={data.spans} spanH={data.span_h ?? spanH} />
             <div className="pt-tl-minimap-row">
               <span className="pt-tl-minimap-label">Overview</span>
               <TimelineBrushMinimap span={span} window={win} events={built.order} width={plotWidth} onMove={(w) => move(w)}
@@ -710,7 +795,26 @@ export function TimelineSection({
                                  whole: ledgerWhole, onWhole: setLedgerWhole, shown: ledger.total, ofTotal: built.order.length,
                                  sort: ledgerOpts.sort, dir: ledgerOpts.dir, onSort: onLedgerSort,
                                  facetCounts: ledger.facet_counts, facets: ledgerOpts.facets, onFacet: onLedgerFacet,
+                                 footprint: {
+                                   hasLegs, alignBy: settingsUrl.align, orient: settingsUrl.orient,
+                                   onAlign: (a) => change({ align: a }), onOrient: (o) => change({ orient: o }),
+                                   values: ledger.sort_values ?? null,
+                                 },
                                } : undefined} />
+          {/* Below the ledger: the plot keeps its place at the top of the page (the lanes mount rows by viewport). */}
+          <p className="pt-meta" data-testid="pt-tl-permalink">
+            <button type="button" data-testid="pt-tl-permalink-copy" onClick={() => {
+              const link = permalink(window.location.href, new Date(), shownRange);
+              void navigator.clipboard?.writeText(link);
+              setCopied(link);
+            }}>Copy permalink</button>
+            {copied && <> Copied: <span data-testid="pt-tl-permalink-link">{copied}</span></>}
+            {" "}· index as of {data.index_as_of}. Events and unlock revisions replay exactly as known; a bar corrected
+            later shows its current value. For a bit-for-bit record, export the view and keep its hash.
+          </p>
+          <JournalTray journal={journal} viewUrl={typeof window !== "undefined" ? withRange(window.location.href, shownRange) : ""}
+                       asof={asof}
+                       indexAsOf={data.index_as_of} />
         </>
       )}
       <p role="status" aria-live="polite" className="visually-hidden" data-testid="pt-tl-status">{status}</p>

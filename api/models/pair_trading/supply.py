@@ -53,6 +53,9 @@ class _Measured(BaseModel):
 
 
 class UnlockEvent(_Measured):
+    # PT-Supply-PIT (UI-41, frozen 5.3.1): True when the US-dollar measures use the last daily close before the event
+    # (a past day-precision unlock); False: today's close, labelled with its date as not as of the event.
+    valued_at_event: bool = False
     id: str                                    # <coin_id>:<event_id> (= EventRecord.id)
     coin_id: str
     event_id: str

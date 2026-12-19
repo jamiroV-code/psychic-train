@@ -75,6 +75,7 @@ UTILITY_ROUTERS: frozenset[str] = frozenset({
     "watchlist.py",
     "pair_trading/__init__.py",
     "pair_trading/collection.py",
+    "pair_trading/export.py",             # PT-UI-5 (UI spec 8.6): a zip download, not a page
     "pair_trading/universe.py",
 })
 

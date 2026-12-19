@@ -203,6 +203,18 @@ def _atomic_to_parquet(df: pd.DataFrame, path: Path, *, schema=None) -> None:
         raise
 
 
+def parquet_bytes(table) -> bytes:
+    """A pyarrow table as Parquet bytes in memory (Timetable v2 Slice 6, frozen 5.6): fixed compression and options
+    so the same table gives the same bytes under the pinned pyarrow; nothing is written to the store."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    sink = pa.BufferOutputStream()
+    pq.write_table(table, sink, compression="zstd", compression_level=3, use_dictionary=False,
+                   write_statistics=False, version="2.6", data_page_version="1.0", store_schema=False)
+    return sink.getvalue().to_pybytes()
+
+
 def bootstrap_cache_dirs() -> None:
     """Create the cache/ directory tree if it doesn't exist yet."""
     root = cache_root()

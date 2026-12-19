@@ -16,6 +16,8 @@ import { Sparkline } from "@/components/pair-trading/shared/Sparkline";
 import { fetchPairScan } from "@/lib/api/pair-trading/pairs";
 import { linkState, pairHref, type LinkState } from "@/lib/pair-trading/links";
 import { extent } from "@/lib/pair-trading/screen-columns";
+import { MAX_PANELS, StudySmallMultiples } from "@/components/pair-trading/timeline/StudySmallMultiples";
+import { studyAllowed, useJournal } from "@/components/pair-trading/shared/JournalTray";
 import { usePairSelection, type Selection } from "@/lib/pair-trading/selection";
 import { MAX_SET, parseViewParams, writeViewParams } from "@/lib/pair-trading/view-params";
 import {
@@ -197,6 +199,9 @@ export function PairsTab({ fetchData = fetchPairScan }: PairsTabProps) {
   const [failure, setFailure] = useState<{ error: Error; at: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const [multiples, setMultiples] = useState(false);              // UI 8.3: one study call per pair, only when opened
+  const journal = useJournal();                                   // UI 8.4: the pre-register switch gates them too
+  const [skipPrereg, setSkipPrereg] = useState(false);
 
   const writeSet = (next: string[]) => {
     const q = new URLSearchParams(params.toString());
@@ -299,6 +304,19 @@ export function PairsTab({ fetchData = fetchPairScan }: PairsTabProps) {
                   </tbody>
                 </table>
               </div>
+              <details className="pt-tl-multiples-wrap" data-testid="pt-scan-multiples"
+                       onToggle={(e) => setMultiples((e.target as HTMLDetailsElement).open)}>
+                <summary>Event-aligned view for the first {Math.min(MAX_PANELS, data.rows.length)} pairs</summary>
+                {multiples && !studyAllowed(journal, skipPrereg) && (
+                  <p className="pt-meta" data-testid="pt-scan-multiples-prereg">
+                    Pre-registration is on: write the open journal entry's question first.{" "}
+                    <button type="button" onClick={() => setSkipPrereg(true)}>View without pre-registering</button>
+                  </p>
+                )}
+                {multiples && studyAllowed(journal, skipPrereg) && (
+                  <StudySmallMultiples pairs={data.rows.slice(0, MAX_PANELS)} query={{ asof: view.asof }} />
+                )}
+              </details>
               {data.pages > 1 && (
                 <nav aria-label="Scan pages" className="pt-pager" data-testid="pt-scan-pager">
                   <button type="button" disabled={data.page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>

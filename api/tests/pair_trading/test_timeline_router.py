@@ -341,6 +341,51 @@ def test_ledger_id_set_is_independent_of_sort_and_page(many, facets, asof):
         assert runs[s, "desc"][0] == runs[s, "asc"][0][::-1], s
 
 
+@pytest.mark.parametrize("sort", ["pair.change_post_24h", "coin.change_pre_7d", "coin.unlock_days_of_adv"])
+def test_ledger_footprint_sort_is_server_side_with_codes_and_no_rank(many, sort):
+    """TT-48: a footprint column sorts in Python with `align_by` and `orient` echoed; the page carries each id's
+    value or its code (missing last), never a rank number; the id set equals the date sort's."""
+    q = {"start": "2026-11-01", "end": "2026-11-30", "long": "PEPE", "short": "SHIB"}
+    body = client.get(LEDGER, params={**q, "sort": sort, "align_by": "known_at",
+                                      "orient": "event_leg_minus_other"})
+    assert body.status_code == 200, body.text
+    b = body.json()
+    assert (b["sort"], b["align_by"], b["orient"]) == (sort, "known_at", "event_leg_minus_other")
+    assert len(b["sort_values"]) == len(b["ids"])
+    vals = [v["value"] for v in b["sort_values"]]
+    first_none = next((i for i, v in enumerate(vals) if v is None), len(vals))
+    assert all(v is None for v in vals[first_none:])
+    assert all(v["reason"] for v in b["sort_values"] if v["value"] is None)
+    assert not any("rank" in k for k in b)
+    every = []
+    for page in range(1, b["pages"] + 1):
+        every += client.get(LEDGER, params={**q, "sort": sort, "page": page}).json()["ids"]
+    dates = []
+    for page in range(1, b["pages"] + 1):
+        dates += client.get(LEDGER, params={**q, "page": page}).json()["ids"]
+    assert sorted(every) == sorted(dates)
+
+
+def test_ledger_rejects_an_unknown_sort_column(many):
+    assert client.get(LEDGER, params={"sort": "pair.score"}).status_code == 422
+    assert client.get(LEDGER, params={"sort": "pair.change_post_30d"}).status_code == 422
+
+
+def test_events_carry_a_footprint_only_with_both_legs(many):
+    ids = "i000,i001,m0"
+    plain = client.get(f"{URL}/events", params={"ids": ids}).json()
+    assert all(it.get("footprint") is None for it in plain["items"])
+    body = client.get(f"{URL}/events", params={"ids": ids, "long": "PEPE", "short": "SHIB",
+                                               "align_by": "announced_at"}).json()
+    fps = {it["record"]["id"]: it["footprint"] for it in body["items"]}
+    assert set(fps) == {"i000", "i001", "m0"}
+    for iid, fp in fps.items():
+        assert fp["event_id"] == iid and fp["align_by"] == "announced_at" and fp["orient"] == "long_minus_short"
+        for m in fp["pair"].values():
+            assert (m["value"] is None) == (m["state"] == "missing") and (m["value"] is not None or m["reason"])
+    assert fps["m0"]["coin"] is None                                     # market-wide: no coin subject
+
+
 # --- T1a-18: CPU cap -----------------------------------------------------------------------------------------------
 
 def test_loop_side_cpu_stays_within_10_ms_p95_on_the_20000_event_fixture(seeded, tmp_path, monkeypatch):

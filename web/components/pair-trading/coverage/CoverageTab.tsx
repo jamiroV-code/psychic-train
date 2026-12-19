@@ -188,7 +188,7 @@ export function CoverageTab({ fetchData = fetchCoverage }: CoverageTabProps) {
       <h3 className="pt-cov-head">Collection</h3>
       <CollectionStatus />
       <p className="pt-meta">
-        <Link href="/system" data-testid="pt-cov-system-link">Collector and jobs on /system</Link>
+        <Link href="/system" className="pt-target-link" data-testid="pt-cov-system-link">Collector and jobs on /system</Link>
       </p>
     </section>
   );
