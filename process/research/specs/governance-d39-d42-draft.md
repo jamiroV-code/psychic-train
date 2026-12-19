@@ -401,9 +401,9 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
   Groq Developer Plan not adopted (optional). Approval does not start a build: Step 8A PLAN and the builder brief wait
   until the owner asks, and Step 8A lands after Step 8 merges.
 
-## D-47 Own-account portfolio page (DRAFT, owner to approve; specified in `step-12-portfolio-trade-tracking-spec.md` r1)
+## D-47 Own-account portfolio page (APPROVED 19-12-26 by the owner, as drafted; specified in `step-12-portfolio-trade-tracking-spec.md` r1.1)
 
-- **Decision (draft):** a `/portfolio` page shows the owner's own account facts: positions, sizes, leverage, entry and
+- **Decision:** a `/portfolio` page shows the owner's own account facts: positions, sizes, leverage, entry and
   exit prices, fills, PnL, costs and performance, read from the venue's public info API by address (no key), from
   owner CSV imports and, after Steps 9-11, from signed exec annotations. No advice, scores or predictions (D-2
   unchanged); no order placement or change; no venue key on the site host. The only exec control is Step 9's existing
@@ -412,7 +412,7 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Touches:** D-33 (unchanged; nothing on `/perp`); Step 11 a5 (heartbeat stays size-free; sizes reach the PC only via
   12C annotations, for `/portfolio`); D-42 (exec boundary unchanged).
 - **Must not be weakened:** D-2, D-31, D-33, D-40, D-42; the exec air gap; no keys on the site host.
-- **Status:** draft, owner to approve before Step 12 PLAN.
+- **Status:** approved 19-12-26 (owner review of Step 12 r1, "approve D-47 now"); r1.1 applies that review. PLAN only when the owner asks.
 
 ## Narrative sync log (14-12-26)
 
