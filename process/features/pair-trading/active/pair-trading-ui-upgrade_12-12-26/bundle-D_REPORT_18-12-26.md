@@ -145,7 +145,7 @@ Checks on the final code (`6c75b30b` and its parents):
 
 ## Follow-ups
 
-- Perf, outside this bundle's files: cache or batch `sources.status_rows` per request (context tile warm); vectorise the USD tail and conversion in `bar_store`/`usd_conversion` (footprints cold); a short-lived fingerprint cache would cut warm footprints but trades away the never-stale rule, so it needs an owner decision.
+- Perf: done in "Post-review fixes 2" (all three budgets met).
 - `pair-trading-timeline.spec.ts:68` failed once in Part 1 and once in the first full run, passed in every other run: a seed-clock headline (same class as the baseline headlines:68/82).
 - The lanes re-measure their mounted band only on scroll, resize or geometry change; a layout shift above the plot leaves the band stale until the next scroll (Bundle B virtualisation). Not hit after `e3bbe228`.
 - Not folded (D-D-6): both-legs double ring on leg rows.
@@ -158,3 +158,44 @@ loading markers still on after 60 s, lanes not mounted), in specs this bundle ch
 (`/equities` comparison chart). Every one passed when its spec ran alone. Free memory was about 1 GB during the runs.
 The new a11y spec loads 75 pages, so it meets this more often than older specs; its waits were not loosened.
 CI's own run decides; if it shows the same, the next step is a hydration-ready wait in the shared E2E helpers.
+
+## Post-review fixes 2 (19-12-26, envelope `pr317-review-fix_19-12-26`)
+
+| Item | Fix | Commit |
+|---|---|---|
+| 1 Blocker UI-39 | A view on its default range left `tl_from`/`tl_to` out, and the server's default range moves with the clock, so "Check again" a day later hashed another window. `permalink()` (new `withRange`) and the journal's view URL pin the window on screen; an explicit range is kept; the server rule is unchanged. Tests: vitest range pinning, vitest journal record + check two days later with the real `dataHash` (network mocked); pytest `/export?view=timeline&hash_only=true` with explicit `asof`, `start`, `end` gives the same `content_sha256` with `_now()` moved two days. A browser test cannot run the server's default-range rule, so the server half is the API test. | `90504689` |
+| 2 Should-fix | `view=pairs` exported page 1 (100 pairs); it now joins every page of the one cached scan, rows sorted by (long, short). The seeded universe has 8 coins, so the test cuts the page to 5: six pages, all n(n-1)/2 rows exported. | `74797180` |
+| 3 Perf | Below. Owner exception: `sources.py`, `bar_store.py`, `usd_conversion.py`, `identity.py` for speed only. | `016a76d6` |
+
+Perf record, same method and data copy as before (`bd_perf.py`: fresh API on :8150 over `step0-copy/cache`, collectors and refresh worker off, legs BTC/ETH; footprints are the 500 first ids of the default view in requests of 200, 200 and 100, server totals summed):
+
+| Measure | Budget | Before (report record, `9bbfe482`) | After, 4 runs (`016a76d6`) |
+|---|---|---|---|
+| `/timeline/context` per tile, warm p95 | <= 30 ms | 36.8 ms | 13.6, 17.5, 18.9, 14.6 ms |
+| Footprints, 500 events, cold | <= 1 s | 8,855 ms | 846, 824, 830, 809 ms |
+| Footprints, 500 events, warm | <= 30 ms | 98 ms | 19.2, 22.2, 22.2, 23.7 ms |
+| `/timeline` warm p95 (200 windows) | <= 50 ms | 13.7 ms | 9.4, 8.9, 9.4, 9.0 ms |
+| `/timeline` cold | <= 3 s | 2.37 s | 0.70, 0.70, 0.58, 0.62 s |
+| `/timeline/events`, 200 ids, warm p95 | <= 20 ms | 8.1 ms | 5.1, 4.8, 5.8, 3.7 ms |
+| `/timeline` default payload | <= 300 KB | 141 KB | 141 KB |
+| `/timeline/study` (no budget) | | 37 ms | 20, 15, 16, 16 ms |
+| `/timeline/export` csv (no budget) | | 16.1 s | 3.8, 3.2, 3.2, 3.4 s |
+
+What changed (output identical, nothing time-based; every key is live file stats):
+- Status and registry files: `sources._read_status` and `sources.load` parse a file again only when its (mtime_ns, size) changes; `identity.load_registry` keys on the registry and overlay stats instead of reading their bytes.
+- Store read: conversion by index lookup when the conversion timestamps are unique (the merge otherwise) and one vector `usd_state`; conversion-gap runs in one vector pass; each file's rows grouped once per batch; partition lists kept per folder mtime (the per-file `os.stat` stays and catches a rewrite in place); naive timestamps localised directly.
+- Footprints: bars read on the events' grid only (start on a 30-day step, end the newest close; a request reuses a covering grid), kept per coin on the coin's own fingerprint; the whole answer cached per (snapshot generation, rows, key) and served as JSON; pair and coin blocks shared by events with the same t0, code and orientation; log closes and daily volume sums once per load; `np.corrcoef` on the arrays (the value `mean_pair_correlation` returns for two rows); one fingerprint pass per request, one stat per path.
+- Never-stale gap closed on the way: an unlock's days of volume read daily bars, which were not in the key; the daily-bar files of coins with an unlock now are.
+- Events payload: the visible version of every id from one mask.
+
+Guards: golden records written by the code before item 3 (`74797180`) on the existing fixtures and checked byte for byte: converted bars of every case in `test_bar_store_many` (`usd_bars_many.json`), footprints on the stored two-leg and curved-price fixtures for both alignments, both orientations, `asof` and no legs, and the field functions on hand-built series. On the data copy: converted bars (1h, 4h, 1d), footprints (three settings), status rows and the events payload (with and without legs, live and `asof`) equal the pre-change module. A rewritten partition, a new partition file and a `sources.json` edit each change the next footprint answer. The bar_store, usd_conversion, sources, identity and timeline test files pass in full (693).
+
+Final checks on `016a76d6` (code head; the docs commit after it changes no code):
+
+| Check | Result |
+|---|---|
+| full api pytest (`api/`, parallel) | 10,284 passed, 35 skipped, 5 failed; each failed file re-run alone: `test_deploy_config_shape` (PowerShell subprocess timeout), `test_api_process_smoke` (Windows file lock) and `test_budget_isolation` (subprocess timeout) pass alone (49 passed with the narrative file); `test_seed_narrative_fixture` (DuckDB `Invalid data` reading a narrative parquet under load) passes alone on this branch and on `main` (5 / 5); none touches a file of this envelope; out of scope here, noted for the owner |
+| full vitest | 153 files, 1,450 / 1,450 |
+| `tsc --noEmit` | clean |
+| `pnpm build:islands` | built |
+| touched files during the work | export router 30, journal + timeline vitest 206, store/sources/identity/timeline 693, golden 4, never-stale 3 |

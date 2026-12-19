@@ -63,4 +63,11 @@ Full api pytest (both halves), full vitest, `tsc --noEmit`, island build, full E
 | PLAN | written by planner | 18-12-26 |
 | Owner accept D-D-1..6 | accepted all six (card) | 18-12-26 07:42 UTC |
 | EXECUTE | Parts 1-4 built; mutation, perf and step 17 gates run, 5 gate faults fixed; report `bundle-D_REPORT_18-12-26.md` | 19-12-26 |
-| Review | planner | |
+| Review | independent review 19-12-26: 1 blocker (UI-39 default range), 1 should-fix (pairs export page 1), perf budgets folded in; fixed per the Addendum | 19-12-26 |
+
+## Addendum (19-12-26): review fixes (`pr317-review-fix_19-12-26`)
+
+1. Blocker, UI-39: a permalink or journal entry on the default date range left `tl_from`/`tl_to` out, and the server's default range moves with the clock. `permalink()` and the journal's view URL now pin the window on screen; an explicit range is kept. The server's default-range rule is unchanged.
+2. Should-fix: the section export with `view=pairs` exported page 1 only; it now joins every page of the same cached scan, sorted by (long, short).
+3. Perf, T 10.6: the warm context tile and the cold and warm footprint budgets are met with output byte-identical to before and no time-based staleness (every cache key is made of live file stats).
+   Owner exception to the Untouched list (19-12-26, "no going lower in quality"): this item may edit `api/data/pair_trading/sources.py`, `bar_store.py`, `usd_conversion.py` and `identity.py`, for speed only, with no change in output. No new packages.
