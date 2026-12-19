@@ -23,7 +23,7 @@ import {
 } from "@/components/pair-trading/timeline/types";
 import { MARK_SYMBOLS, markSymbolId } from "@/components/pair-trading/timeline/MarkDefs";
 import { ContextPaths, TimelineContextLayer, contextGeometry, l1Frame } from "@/components/pair-trading/timeline/TimelineContextLayer";
-import { L1B_HEIGHT, StripPaths, TimelineCoMovementStrip, stripGeometry } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
+import { StripPaths, TimelineCoMovementStrip, stripGeometry, stripHeight } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
 import { lastAt, valueAt, type MergedChannel } from "@/components/pair-trading/timeline/context-tiles";
 import { BAR_MS } from "@/lib/pair-trading/timeline-tiers";
 import { useGesturePipeline } from "@/components/pair-trading/timeline/useGesturePipeline";
@@ -399,7 +399,17 @@ export function Timetable({
     }), []);
   const l1 = l1Frame(l1Text);
   const ctxL1 = context?.showL1 ? l1.height : 0;
-  const ctxHeight = context ? ctxL1 + (context.showL1b ? L1B_HEIGHT : 0) : 0;
+  // L1b labels: as for L1, a height only shrinks with a width change, so the band cannot oscillate with the scroll bar.
+  const [l1bText, setL1bText] = useState<{ heights: number[]; width: number }>({ heights: [], width: 0 });
+  const onL1bLabels = useCallback((t: { heights: number[]; width: number }) =>
+    setL1bText((p) => {
+      const heights = p.width === t.width && p.heights.length === t.heights.length
+        ? t.heights.map((h, i) => Math.max(h, p.heights[i])) : t.heights;
+      return p.width === t.width && heights.every((h, i) => h === p.heights[i]) && heights.length === p.heights.length
+        ? p : { heights, width: t.width };
+    }), []);
+  const l1bH = stripHeight(l1bText.heights);
+  const ctxHeight = context ? ctxL1 + (context.showL1b ? l1bH : 0) : 0;
   const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, range.to, compact, ctxHeight),
                       [lanes, pxPerMs, range.from, range.to, compact, ctxHeight]);
   const offset = (win.from - range.from) * pxPerMs;
@@ -501,7 +511,8 @@ export function Timetable({
   const l1Geom = useMemo(() => (context?.showL1 && context.l1
     ? contextGeometry(context.l1, win, width, l1.height, { top: l1.top, bottom: l1.bottom }) : null),
                          [context, win, width, l1.height, l1.top, l1.bottom]);
-  const strip = useMemo(() => (context?.showL1b ? stripGeometry(context.l1b, win, width) : null), [context, win, width]);
+  const strip = useMemo(() => (context?.showL1b ? stripGeometry(context.l1b, win, width, l1bText.heights) : null),
+                        [context, win, width, l1bText.heights]);
   const l1bTop = AXIS_H + ctxL1;
   const outline = useRef<SVGRectElement>(null);
   const insideNote = useRef<HTMLSpanElement>(null);
@@ -728,7 +739,7 @@ export function Timetable({
            style={{ gridTemplateColumns: `${labelWidth}px ${width}px` }}>
         <div className="pt-tl-labels" style={{ height: geo.height }}>
           {context?.showL1 && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: AXIS_H, height: l1.height }}>L1 context</div>}
-          {context?.showL1b && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: l1bTop, height: L1B_HEIGHT }}>L1b co-movement</div>}
+          {context?.showL1b && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: l1bTop, height: l1bH }}>L1b co-movement</div>}
           {geo.lanes.map((lg) => (
             <div key={lg.lane.id}>
               <div className="pt-tl-lane-head" style={{ top: lg.top, height: HEAD_H }}>{LANE_LABEL[lg.lane.id]}</div>
@@ -841,7 +852,8 @@ export function Timetable({
             </>
           )}
           {context?.showL1b && strip && (
-            <TimelineCoMovementStrip strip={strip} health={context.stripHealth} asOf={context.asOf} top={l1bTop} />
+            <TimelineCoMovementStrip strip={strip} health={context.stripHealth} asOf={context.asOf} top={l1bTop}
+                                     onLabels={onL1bLabels} />
           )}
           {geo.lanes.map((lg) => (
             <div key={lg.lane.id} className="pt-tl-lane" data-testid={`pt-tl-lane-${lg.lane.id}`} data-lane={lg.lane.id}

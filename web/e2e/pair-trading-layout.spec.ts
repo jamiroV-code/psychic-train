@@ -62,6 +62,16 @@ async function flaws(page: Page): Promise<string[]> {
       const c = clip(path, path.getBoundingClientRect());
       if (c.l < frame.left - 2 || c.r > frame.right + 2) out.add(`line ${path.getAttribute("data-line")} outside its frame`);
     }
+    // Text shortened with "…" or cut by its box (19-12-26: a market-wide row name and the L1b label on a phone).
+    for (const el of root.querySelectorAll<HTMLElement>("*")) {
+      const s = getComputedStyle(el);
+      if (s.textOverflow !== "ellipsis" && !(s.overflowY === "hidden" && el.classList.contains("pt-tl-row-label__name"))) continue;
+      if (!el.textContent?.trim() || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      if (el.closest(".visually-hidden, option, select")) continue;
+      const name = el.classList.contains("pt-tl-row-label__name");       // a row name may use its whole row's height
+      const room = name ? (el.parentElement?.clientHeight ?? 0) : el.clientHeight;
+      if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > room + 1) out.add(`"${el.textContent.trim().slice(0, 40)}" cut`);
+    }
     return [...out].slice(0, 20);
   });
 }
@@ -70,7 +80,7 @@ for (const width of [1440, 1024, 375]) {
   test.describe(`${width} px`, () => {
     test.use({ viewport: { width, height: 900 } });
     for (const [name, href, ready] of VIEWS) {
-      test(`${name}: no text over text, no line outside its chart`, async ({ page }) => {
+      test(`${name}: no text over text, no text cut, no line outside its chart`, async ({ page }) => {
         await page.goto(href);
         await expect(page.getByTestId(ready)).toBeVisible();
         await page.waitForLoadState("networkidle");

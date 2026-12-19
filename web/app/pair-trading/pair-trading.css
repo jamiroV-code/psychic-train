@@ -784,7 +784,7 @@
 /* Narrow label column (phones): the swatch carries the leg and the word stays for screen readers, so the coin's name
    keeps the room. */
 /* A long row name ("market-wide · Bybit announcements") wraps to a second line rather than being cut. */
-.pt-tl-lanes:not(.pt-tl-lanes--compact) .pt-tl-row-label__name {
+.pt-tl-lanes .pt-tl-row-label__name {
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.1;
@@ -1465,10 +1465,8 @@
   position: absolute;
   top: 0;
   right: 4px;
-  max-width: calc(100% - 28px);   /* clear of the status dot */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: calc(100% - 28px);   /* clear of the status dot; a long label wraps and its row grows (19-12-26) */
+  text-align: right;
   font-size: 10px;
   line-height: 14px;
   color: var(--an-ink-2);
