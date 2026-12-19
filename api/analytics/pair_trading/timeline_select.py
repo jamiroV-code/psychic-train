@@ -15,7 +15,7 @@ from api.analytics.pair_trading.timeline_index import (BASIS, F_KNOWN_AFTER, FAM
 from api.models.pair_trading.timeline import LANE_KINDS
 
 PAGE_SIZE = 100
-FACETS = ("kind", "family", "coin", "layer", "basis", "known_after_event")
+FACETS = ("kind", "family", "coin", "layer", "basis", "known_after_event", "in_span")
 _LAYER = {k: lane for lane, ks in LANE_KINDS.items() for k in ks}
 
 
@@ -86,8 +86,9 @@ def select(snap: IndexSnapshot, q: TimelineQuery) -> np.ndarray:
     return pos[m]
 
 
-def _values(snap: IndexSnapshot, name: str, pos: np.ndarray) -> list[tuple[str, np.ndarray]]:
-    """(value, row mask) per facet value present."""
+def _values(snap: IndexSnapshot, name: str, pos: np.ndarray,
+            extra: Mapping[str, np.ndarray] | None = None) -> list[tuple[str, np.ndarray]]:
+    """(value, row mask) per facet value present; `extra` holds per-request masks aligned to `pos` (`in_span`)."""
     if name == "kind":
         col, names = snap.kind[pos], KINDS
     elif name == "family":
@@ -103,18 +104,23 @@ def _values(snap: IndexSnapshot, name: str, pos: np.ndarray) -> list[tuple[str, 
     elif name == "known_after_event":
         on = (snap.iflags[pos] & F_KNOWN_AFTER) != 0
         return [("true", on), ("false", ~on)]
+    elif name == "in_span":
+        on = np.asarray(extra["in_span"], dtype=bool) if extra and "in_span" in extra \
+            else np.zeros(len(pos), dtype=bool)
+        return [("true", on), ("false", ~on)]
     else:
         raise KeyError(name)
     counts = np.bincount(col.astype(np.int64), minlength=len(names)) if len(col) else np.zeros(len(names), int)
     return [(names[i], col == i) for i in np.flatnonzero(counts)]
 
 
-def facet_counts(snap: IndexSnapshot, pos: np.ndarray) -> dict[str, dict[str, int]]:
+def facet_counts(snap: IndexSnapshot, pos: np.ndarray,
+                 extra: Mapping[str, np.ndarray] | None = None) -> dict[str, dict[str, int]]:
     """Per facet, the count of each value over the whole selection, before paging (`np.bincount`)."""
     out: dict[str, dict[str, int]] = {}
     for name in FACETS:
-        if name in ("basis", "known_after_event"):
-            out[name] = {v: int(m.sum()) for v, m in _values(snap, name, pos) if m.any()}
+        if name in ("basis", "known_after_event", "in_span"):
+            out[name] = {v: int(m.sum()) for v, m in _values(snap, name, pos, extra) if m.any()}
             continue
         col = {"kind": snap.kind, "family": snap.family, "coin": snap.coin}.get(name)
         if col is not None:
@@ -126,12 +132,13 @@ def facet_counts(snap: IndexSnapshot, pos: np.ndarray) -> dict[str, dict[str, in
     return out
 
 
-def facet_filter(snap: IndexSnapshot, pos: np.ndarray, facets: Mapping[str, frozenset[str]]) -> np.ndarray:
+def facet_filter(snap: IndexSnapshot, pos: np.ndarray, facets: Mapping[str, frozenset[str]],
+                 extra: Mapping[str, np.ndarray] | None = None) -> np.ndarray:
     """Keep rows matching every named facet (any of its values)."""
     keep = np.ones(len(pos), dtype=bool)
     for name, wanted in facets.items():
         hit = np.zeros(len(pos), dtype=bool)
-        for v, m in _values(snap, name, pos):
+        for v, m in _values(snap, name, pos, extra):
             if v in wanted:
                 hit |= m
         keep &= hit
@@ -151,6 +158,79 @@ def order(snap: IndexSnapshot, pos: np.ndarray, sort: str = "date", direction: s
     else:
         raise KeyError(sort)
     return np.ascontiguousarray(out[::-1]) if direction == "desc" else out
+
+
+# --- multi-family spans (Slice 6, frozen 5.5; TT-59) ----------------------------------------------------------------
+
+SPAN_FAMILIES: tuple[str, ...] = ("exchange", "official", "news", "protocol", "service-status", "governance",
+                                  "supply")
+SPAN_H_DEFAULT, SPAN_H_MIN, SPAN_H_MAX = 48, 6, 168
+H_MS = 3_600_000
+_GOV = KINDS.index("governance-vote")
+
+
+def span_family(snap: IndexSnapshot, pos: np.ndarray) -> np.ndarray:
+    """Per row, its span family code (`SPAN_FAMILIES`): the index family, with governance votes apart."""
+    lut = np.array([SPAN_FAMILIES.index(f) for f in FAMILIES], dtype=np.int64)
+    fam = lut[snap.family[pos].astype(np.int64)]
+    return np.where(snap.kind[pos] == _GOV, SPAN_FAMILIES.index("governance"), fam)
+
+
+def row_spans(times_ms: np.ndarray, fam: np.ndarray, h: int) -> list[tuple[int, int]]:
+    """Index ranges [first, last] of one row's spans, events sorted by time: the sliding window of width 2H that
+    starts at each event marks the events it holds when they are of at least two families; overlapping marked
+    windows merge. The two-pointer scan written with numpy: the window's right end by `searchsorted`, and "two
+    families inside" as "the next event of another family falls inside", from the family runs. O(n log n)."""
+    if not SPAN_H_MIN <= h <= SPAN_H_MAX:
+        raise ValueError(f"H is {SPAN_H_MIN} to {SPAN_H_MAX} hours")
+    n = len(times_ms)
+    if n < 2:
+        return []
+    t = np.asarray(times_ms, dtype=np.int64)
+    f = np.asarray(fam, dtype=np.int64)
+    right = np.searchsorted(t, t + 2 * h * H_MS, "right") - 1
+    starts = np.r_[0, np.flatnonzero(f[1:] != f[:-1]) + 1]           # first index of each family run
+    run_end = np.r_[starts[1:], n] - 1
+    other = run_end[np.searchsorted(starts, np.arange(n), "right") - 1] + 1   # next event of another family
+    q = np.flatnonzero(other <= right)
+    if not len(q):
+        return []
+    ends = np.maximum.accumulate(right[q])
+    new = np.r_[True, q[1:] > ends[:-1]]
+    first = np.flatnonzero(new)
+    last = np.r_[first[1:], len(q)] - 1
+    return [(int(q[a]), int(ends[b])) for a, b in zip(first, last)]
+
+
+def spans(snap: IndexSnapshot, pos: np.ndarray, *, h: int = SPAN_H_DEFAULT, market_lut: np.ndarray,
+          include_market: bool = False) -> tuple[list[dict], np.ndarray]:
+    """Spans per coin row and for the market-wide band (`row_id` "market-wide"), and the in-span mask over `pos`.
+    Market-wide items count toward a coin row only with `include_market`. The family count is the only number."""
+    in_span = np.zeros(len(pos), dtype=bool)
+    if not len(pos):
+        return [], in_span
+    fam = span_family(snap, pos)
+    start = snap.start_ms[pos]
+    is_mkt = market_lut[snap.coin[pos]]
+    groups: dict[str, np.ndarray] = {}
+    mkt_idx = np.flatnonzero(is_mkt)
+    if len(mkt_idx):
+        groups["market-wide"] = mkt_idx
+    coin_codes = np.unique(snap.coin[pos][~is_mkt])
+    for c in coin_codes.tolist():
+        own = np.flatnonzero((snap.coin[pos] == c) & ~is_mkt)
+        groups[snap.coins[c]] = np.union1d(own, mkt_idx) if include_market else own
+    out = []
+    for row_id, idx in groups.items():
+        idx = idx[np.lexsort((snap.id_ord[pos[idx]], start[idx]))]
+        for a, b in row_spans(start[idx], fam[idx], h):
+            members = idx[a:b + 1]
+            in_span[members] = True
+            out.append({"row_id": row_id, "start": int(start[members[0]]), "end": int(start[members[-1]]),
+                        "families": [SPAN_FAMILIES[f] for f in sorted(set(fam[members].tolist()))],
+                        "event_ids": [snap.id[k] for k in pos[members].tolist()]})
+    out.sort(key=lambda s: (s["start"], s["row_id"]))
+    return out, in_span
 
 
 def page(pos: np.ndarray, number: int, size: int = PAGE_SIZE) -> tuple[np.ndarray, int]:

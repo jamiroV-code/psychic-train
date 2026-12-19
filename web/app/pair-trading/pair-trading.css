@@ -889,6 +889,80 @@
   stroke-width: 1;
   stroke-dasharray: 6 3;
 }
+/* Slice 6 (frozen 5.4, 5.5): neutral ink only; no colour by value. */
+.pt-tl-span path {
+  fill: none;
+  stroke: var(--an-ink-2);
+  stroke-width: 1;
+}
+.pt-tl-span__label {
+  font-size: 10px;
+  fill: var(--an-ink-2);
+}
+.pt-tl-study__chart {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  display: block;
+}
+.pt-tl-study__paths path {
+  fill: none;
+  stroke: var(--an-ink-1);
+  stroke-opacity: 0.06;
+  stroke-width: 1;
+}
+.pt-tl-study__band {
+  fill: var(--an-ink-1);
+  fill-opacity: 0.12;
+  stroke: none;
+}
+.pt-tl-study__median {
+  fill: none;
+  stroke: var(--an-ink-1);
+  stroke-width: 1.5;
+}
+.pt-tl-study__t0,
+.pt-tl-study__cursor {
+  stroke: var(--an-ink-2);
+  stroke-width: 1;
+}
+.pt-tl-study__zero {
+  stroke: var(--an-axis);
+  stroke-dasharray: 2 3;
+}
+.pt-tl-study__tick {
+  font-size: 10px;
+  fill: var(--an-ink-2);
+}
+.pt-tl-ledger__footprint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.25rem 0;
+}
+.pt-tl-multiples__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+}
+.pt-tl-multiples__panel {
+  margin: 0;
+}
+.pt-tl-multiples__panel svg {
+  width: 100%;
+  height: auto;
+}
+.pt-tl-study__band-edge {
+  fill: none;
+  stroke: var(--an-ink-2);
+  stroke-dasharray: 2 2;
+}
+.pt-tl-export ul {
+  display: flex;
+  gap: 1rem;
+  list-style: none;
+  padding: 0;
+}
 .pt-tl-scheduled--long {
   stroke: var(--pt-ink-long);
 }
@@ -2524,4 +2598,67 @@
 .pt-splitter:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
+}
+
+/* Bundle D Part 4 (TT-63, TT-64, UI-42, UI-43): targets and links.
+   - Every disclosure and stand-alone link is at least 24 px high (SC 2.5.8).
+   - A link inside running text is underlined, so it never depends on colour alone (SC 1.4.1).
+   - On a touch screen every control of the section is at least 44 px (house rule); inline text links keep the
+     SC 2.5.8 inline exception. */
+.pt-section details > summary {
+  min-height: 24px;
+  padding-block: 2px;
+  box-sizing: border-box;
+}
+.pt-target-link,
+.pt-attribution a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.pt-section p a,
+.pt-section .pt-meta a,
+.pt-scan-swap {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .app-main .pt-section.pt-section :is(button, summary, select, input:not([type="hidden"]), [role="tab"], [role="button"], a),
+  .app-main .pt-section.pt-section .pt-target-link,
+  .app-main .pt-section.pt-section .pt-attribution a {
+    /* !important: the house touch rule beats every compact desktop size (28 and 32 px controls, the shell row). */
+    min-height: 44px !important;
+    min-width: 44px !important;
+    box-sizing: border-box;
+  }
+  .app-main .pt-section.pt-section a {
+    display: inline-flex;
+    align-items: center;
+  }
+  /* Inline text links keep the SC 2.5.8 inline exception and stay in their line. */
+  .app-main .pt-section.pt-section :is(p, li, td, dd) a:not([class]) {
+    display: inline;
+    min-height: 0 !important;
+    min-width: 0 !important;
+  }
+}
+/* 375 px (TT-63, UI-42; closes the Bundle B follow-up): the "As known on" form wraps inside the page. */
+@media (max-width: 767px) {
+  .pt-asof {
+    display: flex;
+    flex-wrap: wrap;
+    white-space: normal;
+    max-width: 100%;
+  }
+  .pt-asof label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-1);
+    min-width: 0;
+  }
+  .pt-asof input {
+    min-width: 0;
+    max-width: 100%;
+  }
 }

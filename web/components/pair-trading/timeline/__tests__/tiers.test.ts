@@ -1,7 +1,7 @@
 // Interval tiers with hysteresis (frozen 3.3, D2-13; TT-27) and calendar tiles (frozen 7.2, D2-3).
 import { describe, expect, it } from "vitest";
 import { contextTiles, isoWeek, lastAt, mergeTiles, tileAt } from "@/components/pair-trading/timeline/context-tiles";
-import { plainTier, tierFor } from "@/components/pair-trading/timeline/tiers";
+import { plainTier, tierFor } from "@/lib/pair-trading/timeline-tiers";
 import { contextAnswer, tileBounds } from "./context-fixtures";
 import type { ContextQuery } from "@/lib/types/pair-trading/timeline-context";
 

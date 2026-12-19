@@ -25,6 +25,7 @@ FULL = {
     "evidence_uncovered_reasons": {"unlocks": "no-unlock-schedule-in-source", "headlines": "no-headlines-in-period"},
     "cluster": ["a", "b", "c"], "overlapping_votes": ["v1", "v2"], "governance_gap": True,
     "agenda": ["x"], "agenda_holds_the_composed_events": True,
+    "study": {"long": "LINK", "short": "SUI", "events": [f"study-{k}" for k in range(8)]},     # Slice 6
 }
 
 

@@ -34,7 +34,8 @@ def test_every_section_response_carries_generated_at_and_sources():
         assert {"generated_at", "sources"} <= set(m.model_fields), m.__name__
         assert m.model_fields["sources"].annotation == list[SourceStatus]
     responses = {op["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
-                 for p, item in app.openapi()["paths"].items() if p.startswith(nv.SECTION_PREFIX)
+                 for p, item in app.openapi()["paths"].items()
+                 if p.startswith(nv.SECTION_PREFIX) and p not in nv.UTILITY_PATHS
                  for op in item.values()}
     assert responses == {m.__name__ for m in nv.SECTION_MODELS}
 
