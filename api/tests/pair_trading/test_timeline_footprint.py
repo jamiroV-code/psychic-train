@@ -818,7 +818,8 @@ GOLDEN_DIR = Path(__file__).parent / "fixtures" / "golden"
 
 
 def _same(a, b, where: str = "") -> None:
-    """Equal structure, keys, texts and integers; floats to 1e-12 relative (the platform's libm in the last bits)."""
+    """Equal structure, keys, texts and integers; floats to 1e-12 relative or absolute (the platform's libm in the
+    last bits; a correlation change near zero is the difference of two values near 1)."""
     assert type(a) is type(b) or {type(a), type(b)} <= {int, float}, where
     if isinstance(a, dict):
         assert a.keys() == b.keys(), where
@@ -829,7 +830,7 @@ def _same(a, b, where: str = "") -> None:
         for i, (x, y) in enumerate(zip(a, b)):
             _same(x, y, f"{where}[{i}]")
     elif isinstance(a, float):
-        assert math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-15), (where, a, b)
+        assert math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-12), (where, a, b)     # differences of O(1) values
     else:
         assert a == b, where
 
