@@ -78,7 +78,11 @@ def internal_success(pu: PairUniverse | None = None) -> dict[str, str | None]:
     if pu is not None:
         return {UNIVERSE_SOURCE: pu.as_of,
                 NARRATIVES_SOURCE: pu.memberships.as_of if pu.memberships is not None else None}
-    return dict(_internal_success(_marks()))
+    marks = _marks()
+    out = dict(_internal_success(marks))
+    if _marks() != marks:                # written while it was read (background threads read too): the new content
+        _internal_success.cache_clear()  # must not stay remembered under the old marks
+    return out
 
 
 def _marks() -> tuple[int, ...]:
