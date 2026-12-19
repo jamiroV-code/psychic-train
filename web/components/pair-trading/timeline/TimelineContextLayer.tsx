@@ -18,6 +18,8 @@ const PAD_Y = 10;
  *  footer), so no tick label, legend or line is drawn over another. */
 export const L1_PLOT_TOP = 26;
 export const L1_PLOT_BOTTOM = 22;
+/** Gap phrases start right of the axis labels (at most "100.00 %"), so the two never meet. */
+const TICK_COL_W = 56;
 
 export interface ContextGeom {
   paths: { key: string; d: string; dashed: boolean }[];
@@ -25,6 +27,8 @@ export interface ContextGeom {
   ref: number | null;              // y of the reference line
   ticks: { y: number; label: string }[];
   y: (v: number) => number;
+  /** The space kept above and below the plot. */
+  pad: { top: number; bottom: number };
 }
 
 /** Display geometry of one channel on a band of `height` px at the window's x scale: a y scale fitted to the values
@@ -63,7 +67,7 @@ export function contextGeometry(ch: MergedChannel, win: Win, width: number, heig
     const v = log ? 10 ** t : t;
     return { y: y(v), label: fmtValue(v, ch.unit) };
   });
-  return { paths, gaps, ref: ch.reference !== null && (!log || ch.reference > 0) ? y(ch.reference) : null, ticks, y };
+  return { paths, gaps, ref: ch.reference !== null && (!log || ch.reference > 0) ? y(ch.reference) : null, ticks, y, pad };
 }
 
 function linePath(l: MergedLine, sx: (t: number) => number, y: (v: number) => number, log: boolean): string {
@@ -132,14 +136,15 @@ export function TimelineContextLayer({ channel, geom, health, asOf, top, newestC
   channel: MergedChannel | null; geom: ContextGeom | null; health: ChartHealth | null; asOf: string | null; top: number;
   newestClose: string | null; title: string; height?: number;
   /** Reports the head row's and the footer's heights whenever they change, so the plot can keep clear of both. */
-  onText?: (text: { head: number; foot: number }) => void;
+  onText?: (text: { head: number; foot: number; width: number }) => void;
 }) {
   const note = channel?.lines.find((l) => l.note)?.note;
   const head = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!onText || typeof ResizeObserver === "undefined") return;
-    const report = () => onText({ head: head.current?.offsetHeight ?? 0, foot: foot.current?.offsetHeight ?? 0 });
+    const report = () => onText({ head: head.current?.offsetHeight ?? 0, foot: foot.current?.offsetHeight ?? 0,
+                                   width: head.current?.offsetWidth ?? 0 });
     const ro = new ResizeObserver(report);
     if (head.current) ro.observe(head.current);
     if (foot.current) ro.observe(foot.current);
@@ -168,7 +173,9 @@ export function TimelineContextLayer({ channel, geom, health, asOf, top, newestC
       ))}
       {geom && gapLabels(geom.gaps).map((g) => (
         <span key={`${g.left}-${g.phrase}`} className={g.drawn ? "pt-tl-gap pt-tl-ctx-gap-label" : "visually-hidden"}
-              data-testid="pt-tl-l1-gap" data-drawn={g.drawn} style={g.drawn ? { left: g.left } : undefined}>{g.phrase}</span>
+              data-testid="pt-tl-l1-gap" data-drawn={g.drawn} style={g.drawn ? { left: Math.max(g.left, TICK_COL_W), top: "auto", bottom: geom.pad.bottom + 2 } : undefined}>
+          {g.phrase}
+        </span>
       ))}
       {newestClose && (
         <span className="pt-tl-ctx-foot" data-testid="pt-tl-l1-foot" ref={foot}>

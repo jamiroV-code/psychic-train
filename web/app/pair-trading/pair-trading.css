@@ -787,7 +787,7 @@
 .pt-tl-lanes:not(.pt-tl-lanes--compact) .pt-tl-row-label__name {
   white-space: normal;
   overflow-wrap: anywhere;
-  line-height: 1.15;
+  line-height: 1.1;
   font-size: var(--fs-xs);
 }
 .pt-tl-lanes--narrow .pt-tl-row-label__leg {

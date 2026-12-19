@@ -387,9 +387,16 @@ export function Timetable({
 }: TimetableProps) {
   timetableProbe.renders++;
   const pxPerMs = width / (win.to - win.from);
-  const [l1Text, setL1Text] = useState({ head: 0, foot: 0 });
-  const onL1Text = useCallback((t: { head: number; foot: number }) =>
-    setL1Text((p) => (p.head === t.head && p.foot === t.foot ? p : t)), []);
+  const [l1Text, setL1Text] = useState({ head: 0, foot: 0, width: 0 });
+  // A text height only shrinks when the band's width changed too: a taller band can add the page scroll bar, and a
+  // band that then shrank back would take it away again, over and over.
+  const onL1Text = useCallback((t: { head: number; foot: number; width: number }) =>
+    setL1Text((p) => {
+      const keep = p.width === t.width;
+      const head = keep ? Math.max(p.head, t.head) : t.head;
+      const foot = keep ? Math.max(p.foot, t.foot) : t.foot;
+      return head === p.head && foot === p.foot && t.width === p.width ? p : { head, foot, width: t.width };
+    }), []);
   const l1 = l1Frame(l1Text);
   const ctxL1 = context?.showL1 ? l1.height : 0;
   const ctxHeight = context ? ctxL1 + (context.showL1b ? L1B_HEIGHT : 0) : 0;
