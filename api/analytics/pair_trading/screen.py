@@ -56,11 +56,13 @@ MODES = ("usd", "btc")
 CACHE_TTL_S = 300.0
 VALUE_TTL_S = 3600.0         # entries whose token names every input of their figures (`cached(..., now=)`)
 STALE_MAX_S = 90.0           # how long a result may stand in for a newer one that is being computed
+REFRESH_GAP_S = 20.0         # least time between two background refreshes of one key (a sweep writes coin after coin)
 CACHE_MAX = 16
 _entries: OrderedDict = OrderedDict()
 _locks: dict = {}
 _guard = threading.Lock()
 _refreshing: set = set()     # keys with a background refresh running
+_refreshed: dict = {}       # key -> when its last background refresh started
 _refresh_turn = threading.Lock()     # background refreshes compute one after the other
 _serve_stale = False         # on while the API runs its warm-up (`serve_stale`)
 _clock: Callable[[], float] = time.monotonic
@@ -75,6 +77,7 @@ def serve_stale(on: bool) -> None:
 def clear_cache() -> None:
     with _guard:
         _entries.clear()
+        _refreshed.clear()
         _locks.clear()
 
 
@@ -174,9 +177,10 @@ def _stale(key: tuple, intervals: tuple[str, ...], now: datetime):
 def _refresh(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], now: datetime) -> None:
     """Computes `key` on a background thread: one per key, and one computing at a time."""
     with _guard:
-        if key in _refreshing:
+        if key in _refreshing or _clock() - _refreshed.get(key, float("-inf")) < REFRESH_GAP_S:
             return
         _refreshing.add(key)
+        _refreshed[key] = _clock()
 
     def run():
         try:
@@ -216,6 +220,7 @@ def _cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object
                 old, _ = _entries.popitem(last=False)
                 if old != key:
                     _locks.pop(old, None)
+                    _refreshed.pop(old, None)
         return value
 
 

@@ -12,6 +12,8 @@ it("asks again after each answer that is being refreshed, and stops at the curre
   expect(again).toHaveBeenCalledTimes(1);
   rerender({ d: { refreshing: true } });
   vi.advanceTimersByTime(ASK_AGAIN_MS);
+  expect(again).toHaveBeenCalledTimes(1);                     // the second wait in a row is twice as long
+  vi.advanceTimersByTime(ASK_AGAIN_MS);
   expect(again).toHaveBeenCalledTimes(2);
   rerender({ d: { refreshing: false } });
   vi.advanceTimersByTime(ASK_AGAIN_MS * 3);

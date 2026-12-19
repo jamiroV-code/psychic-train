@@ -25,6 +25,7 @@ import { MARKET_STATUS_PHRASE, VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair
 import { linkState, rowHref } from "@/lib/pair-trading/links";
 import { extent } from "@/lib/pair-trading/screen-columns";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { useAskAgain } from "@/lib/pair-trading/use-ask-again";
 import { parseViewParams, writeViewParams } from "@/lib/pair-trading/view-params";
 import type { CoMoveGridResponse } from "@/lib/types/pair-trading/co-movement";
 import type { HeadlinesResponse } from "@/lib/types/pair-trading/headlines";
@@ -173,6 +174,8 @@ function useScreenAnswer(): { data: ScreenResponse | null; error: Error | null }
   const [own, setOwn] = useState<{ data: ScreenResponse | null; error: Error | null }>({ data: null, error: null });
   const need = ctx === null;
   const key = JSON.stringify([selection.anchor, selection.tf, selection.mode]);
+  const [attempt, setAttempt] = useState(0);
+  useAskAgain(own.data, useCallback(() => setAttempt((n) => n + 1), []));
   useEffect(() => {
     if (!need) return;
     const ctl = new AbortController();
@@ -181,7 +184,7 @@ function useScreenAnswer(): { data: ScreenResponse | null; error: Error | null }
       .then((d) => setOwn({ data: d, error: null }))
       .catch((err: unknown) => { if (!ctl.signal.aborted) setOwn({ data: null, error: toError(err) }); });
     return () => ctl.abort();
-  }, [need, key]);
+  }, [need, key, attempt]);
   return ctx ? { data: ctx.data, error: ctx.error } : own;
 }
 

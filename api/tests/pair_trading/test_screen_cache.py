@@ -180,12 +180,29 @@ def test_background_refreshes_take_turns(counter, held):
     assert len(counter) == 4
 
 
-def test_a_failed_background_refresh_lets_the_next_request_try_again(counter, held, monkeypatch):
+def test_a_sweep_that_writes_coin_after_coin_is_refreshed_at_most_once_per_gap(counter, held, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(screen, "_clock", lambda: clock[0])
+    _b()
+    _write_close(30.0)
+    _b()
+    held.pop()()
+    _write_close(31.0)
+    clock[0] += screen.REFRESH_GAP_S - 1
+    assert _b().refreshing and not held
+    clock[0] += 1
+    assert _b().refreshing and len(held) == 1
+
+
+def test_a_failed_background_refresh_lets_a_later_request_try_again(counter, held, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(screen, "_clock", lambda: clock[0])
     _b()
     _write_close(30.0)
     _b()
     monkeypatch.setattr(screen, "_compute", lambda *a, **k: 1 / 0)
     held.pop()()
+    clock[0] += screen.REFRESH_GAP_S
     _b()
     assert len(held) == 1
 

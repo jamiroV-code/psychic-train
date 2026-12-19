@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useConditions } from "@/components/pair-trading/conditions/ConditionsProvider";
 import { DotStrip } from "@/components/pair-trading/conditions/DotStrip";
 import { useUniverseOptional } from "@/components/pair-trading/coins/UniverseProvider";
@@ -12,6 +12,7 @@ import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchConditions, fetchConditionsMarket } from "@/lib/api/pair-trading/conditions";
 import { formatWhen, unavailableSince, valueReason } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { useAskAgain } from "@/lib/pair-trading/use-ask-again";
 import type { SourceStatus, Sourced } from "@/lib/types/pair-trading/common";
 import type { ChartHealth } from "@/lib/types/screener";
 import type {
@@ -116,7 +117,8 @@ function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: string, enab
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` carries the request identity
   }, [key, dataVersion, attempt, enabled]);
-  return { data, error, failedAt, retry: () => setAttempt((n) => n + 1) };
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { data, error, failedAt, retry };
 }
 
 /** The numbers of `/conditions` at the page's own `tf`; the strip offers no control of its own. */
@@ -276,6 +278,7 @@ export function ConditionsStrip({ withMarket = false, fetchData = fetchCondition
   const shared = useConditions();                   // the page's one `/conditions` request (UI-47), when there is one
   const tf = shared?.tf ?? selection.tf ?? "1h";
   const own = useLoad((signal) => fetchData(tf, signal), tf, shared === null);
+  useAskAgain(own.data, own.retry);
   const { data, error, failedAt, retry } = shared ?? own;
   return (
     <section aria-label="Market measures" data-testid="pt-conditions" className="pt-conditions"
