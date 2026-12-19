@@ -3,8 +3,11 @@ returns, for every designed state, on one registry load and at most one connecti
 from __future__ import annotations
 
 import copy
+import json
+import os
 from dataclasses import fields
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -147,3 +150,32 @@ def test_a_series_whose_only_partition_is_empty_reads_as_the_single_reader():
     for cid in ("quiet-fixture", "bitcoin"):
         _same(many[cid], bar_store.read_usd_bars(cid, "1h", DAY - timedelta(days=2), NOW, now=NOW), cid)
     assert many["quiet-fixture"].frame.empty
+
+
+# --- golden: the converted bars of every case, byte for byte as before the speed work (PR #317 item 3) -------------
+
+GOLDEN = Path(__file__).parent / "fixtures" / "golden" / "usd_bars_many.json"
+
+
+def _cell(v) -> str:
+    """A value as exact text: repr of floats (every bit), ISO of times with their unit, type of the rest."""
+    if isinstance(v, pd.Timestamp):
+        return f"Timestamp:{v.isoformat()}:{v.unit}"
+    if v is None or v is pd.NA or v is pd.NaT:
+        return repr(v)
+    return f"{type(v).__name__}:{v!r}"
+
+
+def _dump(s: bar_store.UsdBarSeries) -> dict:
+    f = s.frame
+    return {"dtypes": {c: str(t) for c, t in f.dtypes.items()}, "index": [str(i) for i in f.index],
+            "columns": {c: [_cell(v) for v in f[c].tolist()] for c in f.columns},
+            "rest": {fl.name: repr(getattr(s, fl.name)) for fl in fields(s) if fl.name != "frame"}}
+
+
+def test_converted_bars_match_the_golden_record():
+    got = {f"{iv}|{cid}": _dump(s) for iv, start, end in CASES
+           for cid, s in bar_store.read_usd_bars_many(IDS, iv, start, end, now=NOW).items()}
+    if os.environ.get("WRITE_GOLDEN") == "1":
+        GOLDEN.write_text(json.dumps(got, indent=0, sort_keys=True))
+    assert got == json.loads(GOLDEN.read_text())

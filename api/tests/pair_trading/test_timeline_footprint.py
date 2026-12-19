@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import statistics
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -676,8 +678,8 @@ def test_limits_floor_to_the_hour_and_keep_730_days():
 def test_footprints_are_reused_within_the_hour(two_legs, monkeypatch):
     snap = _snap()
     reads = []
-    real = tcx._read
-    monkeypatch.setattr(tcx, "_read", lambda *a, **k: reads.append(1) or real(*a, **k))
+    real = bar_store.read_usd_bars_many
+    monkeypatch.setattr(bar_store, "read_usd_bars_many", lambda *a, **k: reads.append(1) or real(*a, **k))
     kw = dict(legs=("usd-coin-fixture", "usd-two-fixture"), align_by="effective_at", orient="long_minus_short")
     first = tf.compute(snap, np.arange(snap.n), now=LNOW + timedelta(minutes=2), **kw)
     again = tf.compute(snap, np.arange(snap.n), now=LNOW + timedelta(minutes=59, seconds=5), **kw)
@@ -807,3 +809,97 @@ def test_days_of_adv_without_a_close_on_the_price_date_is_unpriced(world):
     _write_days({d0: 2.0 for d0 in days}, {d0: 1_000_000.0 for d0 in days})
     got = tf.days_of_adv("usd-coin-fixture", "1000", _ms(T_ADV), _adv_frame())
     assert (got["reason"], got["bars_used"], got["bars_expected"]) == ("context_leg_unpriced", 30, 31)
+
+
+# --- golden: footprints byte for byte as before the speed work (PR #317 item 3) ---------------------------------------
+
+GOLDEN_DIR = Path(__file__).parent / "fixtures" / "golden"
+
+
+def _golden(name: str, got: bytes) -> None:
+    p = GOLDEN_DIR / name
+    if os.environ.get("WRITE_GOLDEN") == "1":
+        p.write_bytes(got)
+    assert got == p.read_bytes(), name
+
+
+@pytest.mark.parametrize("store", ["two_legs", "quad_legs"])
+def test_footprints_match_the_golden_record(store, request):
+    request.getfixturevalue(store)
+    snap = _snap()
+    pos = np.arange(snap.n)
+    runs = []
+    for legs in (("usd-coin-fixture", "usd-two-fixture"), ("usd-two-fixture", "usd-coin-fixture"), None):
+        for align_by in ("effective_at", "known_at"):
+            for orient in ("long_minus_short", "event_leg_minus_other"):
+                for asof in (None, _ms("2026-11-20T00:00Z")):
+                    tf.clear_cache()
+                    runs.append(tf.compute(snap, pos, legs=legs, align_by=align_by, orient=orient, now=LNOW,
+                                           asof_ms=asof))
+    _golden(f"footprints_{store}.json", json.dumps(runs, sort_keys=True, allow_nan=False).encode())
+
+
+def test_field_functions_match_the_golden_record():
+    a, b = _legs()
+    i = np.arange(N)
+    flat = tf.Hourly(np.full(N, 2.0), np.full(N, 10.0))
+    rough = tf.Hourly(np.exp(0.001 * i + 0.003 * np.sin(i)), np.where(i % 7 == 0, np.nan, 5.0 + i % 11))
+    out = []
+    for frame in (_frame(), _frame(newest_idx=K0 + 30), _frame(retained_idx=K0 - 300)):
+        for x, y in ((a, b), (b, a), (a, rough), (rough, flat)):
+            for orient, rel in (("long_minus_short", "long"), ("event_leg_minus_other", "short"),
+                                ("event_leg_minus_other", "both")):
+                out.append(tf.pair_fields(frame, x, y, _al(), orient=orient, relation=rel))
+        for c in (a, b, rough, flat):
+            out.append(tf.coin_fields(frame, c, _al()))
+    _golden("footprint_fields.json", json.dumps(out, sort_keys=True, allow_nan=False).encode())
+
+
+# --- never stale: every cache key is made of live file stats (PR #317 item 3) ----------------------------------------
+
+def _early(**kw) -> dict:
+    snap = _snap()
+    fps = tf.compute(snap, np.arange(snap.n), legs=("usd-coin-fixture", "usd-two-fixture"), align_by="effective_at",
+                     orient="long_minus_short", now=LNOW + timedelta(minutes=5), **kw)
+    return next(f for f in fps if f["event_id"] == "e-early")
+
+
+def _rewrite(cid: str, mkt: str, hours: range, factor: float, start=BASE) -> None:
+    rows = []
+    for i in hours:
+        c = math.exp(0.001 * i) * factor
+        rows.append({"ts_open": start + pd.Timedelta(hours=i), "open": c, "high": c, "low": c, "close": c,
+                     "volume_base": 1.0, "volume_quote": 1000.0, "trade_count": 1, "taker_buy_base": None,
+                     "source_id": "binance-spot", "market": mkt, "quote": "USD", "fetched_at": pd.Timestamp(LNOW)})
+    bar_store.write_bars(cid, "binance-spot", mkt, "1h", rows, now=LNOW)
+
+
+def test_a_rewritten_partition_changes_the_next_answer(two_legs):
+    before = _early()["coin"]["change_post_24h"]["value"]
+    i = _i("2026-11-01T06:00Z")
+    _rewrite("usd-coin-fixture", "DLXUSD", range(i + 24, i + 25), 2.0)          # the bar closing at t0 + 24 h
+    after = _early()["coin"]["change_post_24h"]["value"]
+    assert after == pytest.approx(before + math.log(2.0) - (0.002 if (i + 24) % 2 else 0.0), abs=1e-9)
+
+
+def test_a_new_partition_file_changes_the_next_answer(two_legs, monkeypatch):
+    reads = []
+    real = bar_store.read_usd_bars_many
+    monkeypatch.setattr(bar_store, "read_usd_bars_many", lambda *a, **k: reads.append(1) or real(*a, **k))
+    _early()
+    _early()
+    assert len(reads) == 1                                                   # unchanged files: one read
+    _rewrite("usd-coin-fixture", "DLXUSD", range(0, 1), 1.0, start=pd.Timestamp("2025-06-01T00:00Z"))
+    _early()
+    assert len(reads) == 2                                                   # a 2025 partition file appeared
+
+
+def test_a_sources_edit_changes_the_next_answer(two_legs):
+    assert _early()["pair"]["change_post_24h"]["state"] == "ok"
+    p = Path(os.environ["PAIR_TRADING_SOURCES_PATH"])
+    doc = json.loads(p.read_text())
+    for r in doc["sources"]:
+        if r["id"] == "binance-spot":
+            r["approval"]["scope"]["display"] = False
+    p.write_text(json.dumps(doc))
+    assert _early()["pair"]["change_post_24h"]["reason"] == "context_leg_unpriced"

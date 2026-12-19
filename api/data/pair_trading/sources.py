@@ -94,19 +94,20 @@ def _check(raw, index: int) -> SourceRow:
                      approval=ap, stale_after_seconds=stale)
 
 
-_LOADED: dict[Path, tuple[bytes, dict[str, SourceRow]]] = {}
+_LOADED: dict[Path, tuple[tuple[int, int], dict[str, SourceRow]]] = {}
 
 
 def load() -> dict[str, SourceRow]:
-    """Every row, file order. Raises `SourcesError` naming the row on any defect. The rows are kept per path and file
-    bytes: a request that checks many rows parses and validates the file once (a changed file is read again)."""
+    """Every row, file order. Raises `SourcesError` naming the row on any defect. The rows are kept per path with the
+    file's (mtime_ns, size): a request reads one stat, and a changed file is read and validated again."""
     p = path()
     try:
-        data = p.read_bytes()
+        st = os.stat(p)
+        key = (st.st_mtime_ns, st.st_size)
         hit = _LOADED.get(p)
-        if hit is not None and hit[0] == data:
+        if hit is not None and hit[0] == key:
             return dict(hit[1])
-        doc = json.loads(data.decode("utf-8"))
+        doc = json.loads(p.read_bytes().decode("utf-8"))
     except (OSError, ValueError) as exc:
         raise SourcesError(f"sources: cannot read {p}: {exc}") from exc
     rows = doc.get("sources") if isinstance(doc, dict) else None
@@ -118,7 +119,7 @@ def load() -> dict[str, SourceRow]:
         if row.id in out:
             raise SourcesError(f"sources: duplicate id {row.id!r}")
         out[row.id] = row
-    _LOADED[p] = (data, out)
+    _LOADED[p] = (key, out)
     return dict(out)
 
 
@@ -147,12 +148,28 @@ def status_path(source_id: str) -> Path:
     return cache.cache_root() / "pair_trading" / "_status" / f"{source_id}.json"
 
 
+# Parsed status files by path, kept with the file's (mtime_ns, size): a request reads each file's stat and parses it
+# again only when a write changed it, so a recorded run is seen on the next call, as before.
+_STATUS: dict[Path, tuple[tuple[int, int], dict | None]] = {}
+
+
 def _read_status(source_id: str) -> dict | None:
+    p = status_path(source_id)
     try:
-        doc = json.loads(status_path(source_id).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        st = os.stat(p)
+    except OSError:
         return None
-    return doc if isinstance(doc, dict) else None
+    key = (st.st_mtime_ns, st.st_size)
+    hit = _STATUS.get(p)
+    if hit is None or hit[0] != key:
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8"))
+        except OSError:
+            return None
+        except ValueError:
+            doc = None
+        hit = _STATUS[p] = (key, doc if isinstance(doc, dict) else None)
+    return dict(hit[1]) if hit[1] is not None else None
 
 
 def record_status(source_id: str, *, ok: bool, at: str, reason: str = "") -> None:

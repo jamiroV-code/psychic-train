@@ -515,7 +515,12 @@ def event_item(snap: IndexSnapshot, iid: str, asof_ms: int | None, now_ms: int) 
     rows = snap.id_rows.get(iid)
     if rows is None:
         return None
-    k = _visible_row(snap, rows, asof_ms)
+    return _item_at(snap, rows, _visible_row(snap, rows, asof_ms), asof_ms, now_ms)
+
+
+def _item_at(snap: IndexSnapshot, rows: tuple[int, ...], k: int | None, asof_ms: int | None,
+             now_ms: int) -> bytes | None:
+    """`event_item` for the version `k` already chosen among the event's `rows`."""
     if k is None or snap.kind[k] >= len(EVENT_KINDS):
         return None
     part = snap.partitions[snap.seg_part[k]]
@@ -547,15 +552,29 @@ def events_payload(snap: IndexSnapshot, status: StatusOverlay | None, ids: list[
     with phase("slice"):
         now_ms = timeline_supply.now_ms(now)
         items, missing, rows = [], [], []
-        for iid in dict.fromkeys(ids):
-            b = event_item(snap, iid, asof_ms, now_ms)
+        # The version of each id known at `asof`, for every id in one mask (the last of its rows that passes).
+        uniq = list(dict.fromkeys(ids))
+        versions = [snap.id_rows.get(iid) for iid in uniq]
+        flat = [r for v in versions if v is not None for r in v]
+        known = timeline_select.known_mask(snap, np.fromiter(flat, dtype=np.int64, count=len(flat)),
+                                           asof_ms).tolist() if flat else []
+        at = 0
+        for iid, v in zip(uniq, versions):
+            k = None
+            if v is not None:
+                for j in range(len(v) - 1, -1, -1):
+                    if known[at + j]:
+                        k = int(v[j])
+                        break
+                at += len(v)
+            b = _item_at(snap, v, k, asof_ms, now_ms) if v is not None else None
             (items.append(b) if b is not None else missing.append(iid))
             if b is not None and legs:
-                rows.append(_visible_row(snap, snap.id_rows[iid], asof_ms))
+                rows.append(k)
         if legs and items:
             fps = timeline_footprint.compute(snap, np.array(rows, dtype=np.int64), legs=legs, align_by=align_by,
-                                             orient=orient, now=now, asof_ms=asof_ms)
-            items = [b[:-1] + b',"footprint":' + orjson.dumps(fp) + b"}" for b, fp in zip(items, fps)]
+                                             orient=orient, now=now, asof_ms=asof_ms, as_json=True)
+            items = [b[:-1] + b',"footprint":' + fp + b"}" for b, fp in zip(items, fps)]
         else:
             items = [b[:-1] + b',"footprint":null}' for b in items]
     with phase("facets"):

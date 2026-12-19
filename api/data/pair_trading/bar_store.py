@@ -32,10 +32,12 @@ import re
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import lru_cache
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import duckdb
+import numpy as np
 import pandas as pd
 
 from api.data import cache
@@ -117,7 +119,13 @@ def _part(name: str) -> str:
 
 
 def series_dir(coin_id: str, source_id: str, market: str, interval: str) -> Path:
-    return _root() / _part(coin_id) / _part(source_id) / _part(market) / _part(interval)
+    return _series_dir(_root(), coin_id, source_id, market, interval)
+
+
+@lru_cache(maxsize=4096)
+def _series_dir(root: Path, coin_id: str, source_id: str, market: str, interval: str) -> Path:
+    """The folder path (pure: the same parts give the same path), built once per root and parts."""
+    return root / _part(coin_id) / _part(source_id) / _part(market) / _part(interval)
 
 
 def _key(t: pd.Timestamp, interval: str) -> str:
@@ -515,17 +523,15 @@ def _usd_tail(s: BarSeries, conv: BarSeries | None, interval: str) -> UsdBarSeri
                 base.update(state="source-unavailable", unavailable_since=conv.unavailable_since)
     frame = usd_conversion.convert(s.frame, quote, fx)
     step = pd.Timedelta(seconds=STEP_S[interval])
+    # Runs of consecutive stored bars that lack a conversion bar: (first bar's open, last bar's open + one step),
+    # found with one vector pass instead of a loop over every bar.
+    bad = (frame["usd_state"] == "conversion-unavailable").to_numpy(dtype=bool)
     cgaps: list[tuple[pd.Timestamp, pd.Timestamp]] = []
-    run: list[pd.Timestamp] = []                        # consecutive stored bars that lack a conversion bar
-    for t, st in zip(frame["ts_open"], frame["usd_state"]):
-        if st == "conversion-unavailable":
-            run.append(t)
-            continue
-        if run:
-            cgaps.append((run[0], run[-1] + step))
-            run = []
-    if run:
-        cgaps.append((run[0], run[-1] + step))
+    if bad.any():
+        starts = np.flatnonzero(bad & ~np.r_[False, bad[:-1]])
+        ends = np.flatnonzero(bad & ~np.r_[bad[1:], False])
+        ts = frame["ts_open"]
+        cgaps = [(ts.iloc[a], ts.iloc[b] + step) for a, b in zip(starts.tolist(), ends.tolist())]
     prov = s.prov.model_copy(update={"fx_source_id": fx_prov.source_id if fx_prov else None,
                                      "fx_observed_at": fx_prov.observed_at if fx_prov else None}) if s.prov else None
     base.update(prov=prov, reason=reason or s.reason)
@@ -533,6 +539,23 @@ def _usd_tail(s: BarSeries, conv: BarSeries | None, interval: str) -> UsdBarSeri
 
 
 # --- batched read (Phase 03 Step P, R-P03-5; the functions above are unchanged) -----------------------------------
+
+# Partition file lists by folder, kept with the folder's mtime_ns: adding, removing or renaming a file changes it, so
+# a new or dropped partition is seen at once; a rewrite in place is caught by the per-file stats the callers take.
+_LISTED: dict[Path, tuple[int, tuple[Path, ...]]] = {}
+
+
+def _parquet_files(folder: Path) -> list[Path]:
+    """`sorted(folder.glob("*.parquet"))`, listed again only when the folder changed."""
+    try:
+        m = os.stat(folder).st_mtime_ns
+    except OSError:
+        return []
+    hit = _LISTED.get(folder)
+    if hit is None or hit[0] != m:
+        hit = _LISTED[folder] = (m, tuple(sorted(folder.glob("*.parquet"))))
+    return list(hit[1])
+
 
 @dataclass
 class _Plan:
@@ -560,7 +583,7 @@ def _plan(coin_id: str, interval: str, reg: identity.Registry, rows: dict) -> _P
         return _Plan(early=_empty("identity-unverified" if unverified else "no-market-data-source", interval,
                                   source_id=None))
     mkt = next(m for m in coin.markets if m.source_id == sid and m.market == market)
-    files = sorted(series_dir(series_owner(coin_id, sid, market, reg), sid, market, _base(interval)).glob("*.parquet"))
+    files = _parquet_files(series_dir(series_owner(coin_id, sid, market, reg), sid, market, _base(interval)))
     if not files:
         return _Plan(early=_empty("not-collected-yet", interval, source_id=sid, market=mkt))
     return _Plan(sid=sid, mkt=mkt, files=files)
@@ -582,18 +605,26 @@ def _batch_frames(files: list[Path], lo, hi) -> tuple[pd.DataFrame, dict[str, pd
 
 
 def _series_from(p: _Plan, f: pd.DataFrame, firsts: dict, interval: str, start, end, now: datetime,
-                 rows: dict, status: dict) -> BarSeries:
-    """The tail of `read_bars` on frames read by `_batch_frames`."""
+                 rows: dict, status: dict, rows_of: dict | None = None) -> BarSeries:
+    """The tail of `read_bars` on frames read by `_batch_frames`. `rows_of`: each file's row positions in `f` (one
+    grouping for the whole batch); the coin's rows are those positions in `f`'s order, as the filename mask gives."""
     names = {str(x) for x in p.files}
     base = _base(interval)
-    frame = f[f["filename"].isin(names)].drop(columns="filename").reset_index(drop=True)
+    if rows_of is not None:
+        parts = [rows_of[n] for n in names if n in rows_of]
+        at = np.sort(np.concatenate(parts)) if parts else np.empty(0, dtype=np.int64)
+        frame = f.iloc[at].drop(columns="filename").reset_index(drop=True)
+    else:
+        frame = f[f["filename"].isin(names)].drop(columns="filename").reset_index(drop=True)
     if frame.empty:                                     # no bar in the window: the single reader's empty frame
         lo = start.floor(f"{STEP_S[interval]}s") if interval != base else start
         frame = _read_files(p.files, "WHERE ts_open::TIMESTAMP >= ? AND ts_open::TIMESTAMP < ?",
                             [_naive(lo), _naive(end)])
     else:
         for c in ("ts_open", "fetched_at"):
-            frame[c] = pd.to_datetime(frame[c], utc=True)
+            col = frame[c]                  # naive UTC from DuckDB: localised directly (same values and unit)
+            naive = isinstance(col.dtype, np.dtype) and col.dtype.kind == "M"
+            frame[c] = col.dt.tz_localize("UTC") if naive else pd.to_datetime(col, utc=True)
         frame["trade_count"] = frame["trade_count"].astype("Int64")
         frame = frame[COLUMNS]
     step = STEP_S[interval]
@@ -641,7 +672,8 @@ def _read_planned(plans: dict[str, _Plan], interval: str, start, end, now, rows,
         except (OSError, RuntimeError, ValueError) as exc:      # duckdb errors derive from RuntimeError/ValueError
             log.warning("batched bar read failed, retrying: %s", exc)
             continue
-        out.update({cid: _series_from(p, f, firsts, interval, start, end, now, rows, status)
+        rows_of = f.groupby("filename", sort=False).indices if not f.empty else {}
+        out.update({cid: _series_from(p, f, firsts, interval, start, end, now, rows, status, rows_of)
                     for cid, p in todo.items()})
         return out
     for cid, p in todo.items():
@@ -694,8 +726,8 @@ def _plan_market(coin_id: str, source_id: str, market: str, interval: str, reg: 
                          for m in coin.markets)
         return _Plan(early=_empty("identity-unverified" if unverified else "no-market-data-source", interval,
                                   source_id=source_id))
-    files = sorted(series_dir(series_owner(coin_id, source_id, market, reg), source_id, market,
-                              _base(interval)).glob("*.parquet"))
+    files = _parquet_files(series_dir(series_owner(coin_id, source_id, market, reg), source_id, market,
+                                      _base(interval)))
     if not files:
         return _Plan(early=_empty("not-collected-yet", interval, source_id=source_id, market=mkt))
     return _Plan(sid=source_id, mkt=mkt, files=files)
