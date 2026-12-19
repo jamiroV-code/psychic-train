@@ -12,6 +12,7 @@ import json
 import math
 import os
 import statistics
+import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -816,11 +817,35 @@ def test_days_of_adv_without_a_close_on_the_price_date_is_unpriced(world):
 GOLDEN_DIR = Path(__file__).parent / "fixtures" / "golden"
 
 
+def _same(a, b, where: str = "") -> None:
+    """Equal structure, keys, texts and integers; floats to 1e-12 relative (the platform's libm in the last bits)."""
+    assert type(a) is type(b) or {type(a), type(b)} <= {int, float}, where
+    if isinstance(a, dict):
+        assert a.keys() == b.keys(), where
+        for k in a:
+            _same(a[k], b[k], f"{where}.{k}")
+    elif isinstance(a, list):
+        assert len(a) == len(b), where
+        for i, (x, y) in enumerate(zip(a, b)):
+            _same(x, y, f"{where}[{i}]")
+    elif isinstance(a, float):
+        assert math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-15), (where, a, b)
+    else:
+        assert a == b, where
+
+
 def _golden(name: str, got: bytes) -> None:
+    """Byte for byte on Windows, where the records were written by the code before the change (the same libm);
+    elsewhere the same structure with floats to 1e-12 relative, since `log`/`exp` differ in the last bits by
+    platform for the old code as much as for the new."""
     p = GOLDEN_DIR / name
     if os.environ.get("WRITE_GOLDEN") == "1":
         p.write_bytes(got)
-    assert got == p.read_bytes(), name
+    want = p.read_bytes()
+    if sys.platform == "win32":
+        assert got == want, name
+    else:
+        _same(json.loads(got), json.loads(want), name)
 
 
 @pytest.mark.parametrize("store", ["two_legs", "quad_legs"])
