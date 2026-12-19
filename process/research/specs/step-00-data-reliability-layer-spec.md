@@ -1,10 +1,10 @@
 ---
 name: research:step-00-data-reliability-layer-spec
 description: "Step 0 SPEC of the quant-platform roadmap: a self-healing data reliability layer before the Step 1 lake. Deterministic healing and class-scoped audit (WAP + invariants), deterministic self-repair (dependency probe, declarative field maps), provenance-safe warm/cold second sources, an orthogonal status model with SQLite SLOs, and a 0 USD LLM repair agent rolled out as read-only diagnostician first, then sandboxed Draft PRs."
-keywords: step 0, data reliability, self-healing, write-audit-publish, invariants, series class, unit shift, stuck feed, soft 403, sub-source, cross-source, failover, warm backup, cold backup, provenance, slo, mttr, repair agent, diagnostician, context distiller, groq, gemini, llama-server, unix socket, draft pr, sandbox, privilege split, incident corpus, rejection memory
+keywords: step 0, data reliability, self-healing, write-audit-publish, invariants, series class, unit shift, stuck feed, soft 403, sub-source, cross-source, failover, warm backup, cold backup, provenance, slo, mttr, repair agent, diagnostician, context distiller, groq, gemini, draft pr, sandbox, privilege split, incident corpus, rejection memory
 date: 19-12-26
-revision: r2 (19-12-26), owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
-status: DRAFT r2. No PLAN, no code. Next: spikes S1 to S5, D-47 approval, then VALIDATE.
+revision: r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
+status: VALIDATED-DRAFT r3. No PLAN, no code. Before 0B PLAN: S1 live probe on the PC. Before 0D-1 EXECUTE: D-47 approval and narrative-thread sign-off on the llm_client.py change.
 ---
 
 # Step 0: Data reliability layer (self-healing feeds)
@@ -48,7 +48,9 @@ here are `[UNVERIFIED]` and are covered by a spike (section i).
 | F8 | One provider-host home `llm_client.py`; one allowed extra importer; LLM modules may not use subprocess or git | governance D-41, guards | Proposer and runner are separate (d5); D-47 |
 | F9 | Groq free plan, verified 19-12-26 (console.groq.com/docs/rate-limits): 10 RPM, 100 RPD, 8K TPM, 200K TPD per model for `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`; cached tokens do not count, but call #1 is cold | Groq docs | Hard per-call token cap and a distiller (d3) |
 | F10 | Narrative code is owned by the narrative thread | owner rule | L2 diagnoses narrative/attention feeds but never patches them in v1 (d6) |
-| F11 | Ops spec r2.2 f2: no listener on loopback or any address except api, web and `tailscaled`; f4 preflight fails on unexpected listeners and unregistered users; c4 lists every service user | ops spec | [OPS SYNC] in (g) |
+| F11 | Ops spec r2.2 f2: no listener on loopback or any address except api, web and `tailscaled`; f4 preflight fails on unexpected listeners and unregistered users; c4 lists every service user | ops spec | [OPS SYNC] in (g); Step 0 adds no listener |
+| F12 | `llm_client.py` lives at `api/data/attention/llm_client.py` (narrative-owned folder); `PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")`; token estimates use `CHARS_PER_TOKEN_BOUND = 3` | `llm_client.py:42-43` | Adding the Gemini host is a narrative-folder edit: done by or with sign-off from the narrative thread (F10). The distiller (d3) reuses the same 3-chars-per-token bound, so no tokenizer dependency |
+| F13 | "LSE" here is the **London Strategic Edge** US-equities feed (private, `redistributable=False`), not the London Stock Exchange; `equities_prices.py` already falls back to Hyperliquid equity perps | `lse_adapter.py:1-20`, `equities_prices.py:72,136` | US-only second sources fit; the r2 ".L ticker" concern does not apply |
 
 ## (b) L1 Audit: Write-Audit-Publish and class-scoped invariants
 
@@ -112,10 +114,10 @@ lookback_days, quota_key, verified_utc)`. The Screener chain (F4) is the first u
 ### c4. Second sources (each limit and reachability re-checked in spike S1)
 | Class | Primary | Second source (0 USD) | Mode | Verify rule |
 |---|---|---|---|---|
-| Hyperliquid perps OHLCV, funding, OI | Hyperliquid `/info` | Bybit V5, OKX V5 `[S1: reachable from a Belgian IP]` | warm | BTC/ETH 1h close vs median ≤ 25 bps (≤ 100 on vol spikes); top-50 alts ≤ 75 bps |
+| Hyperliquid perps OHLCV, funding, OI | Hyperliquid `/info` | Bybit V5, OKX V5 (EEA access risk, S1; if blocked: `healthy_single`) | warm | BTC/ETH 1h close vs median ≤ 25 bps (≤ 100 on vol spikes); top-50 alts ≤ 75 bps |
 | Spot OHLCV (Screener, Pairs, PT) | Hyperliquid, gate, mexc, kucoin | Kraken, Coinbase public | warm for majors, cold for the rest | 3-venue median, drop > 1.5σ or > 50 bps |
 | FRED liquidity | FRED/ALFRED | Treasury Fiscal Data (TGA), NY Fed Markets (RRP), Fed DDP (H.4.1) | warm (daily) | same observation date ≤ 0.05 %, declared units |
-| Equities | LSE adapter | `[S1: Tiingo free covers US tickers, not .L; find a free LSE source or mark single-source]` | cold | adjusted close ≤ 15 bps |
+| Equities (US) | London Strategic Edge adapter (F13), Hyperliquid equity perps already as fallback | Tiingo free (US EOD) | cold | adjusted close ≤ 15 bps |
 | DefiLlama stablecoins | DefiLlama | CoinGecko demo (within the c2 quota share) | cold | top-5 stablecoin cap ≤ 2 % |
 | On-chain L2 | growthepie, L2BEAT | each other, Blockscout | cold | 7-day % change, not dollars |
 | ETF flows | Farside (HTML) | none verified | single | issuer sum = reported total |
@@ -154,8 +156,8 @@ L1 failover (c2) for that sub-source starts at the same threshold.
 The model never sees whole files or raw payloads. The runner sends: the AST-extracted failing function and its
 imports (≤ 1K tokens), a structural skeleton of the failing payload (keys, types, two truncated sample rows, ≤ 400
 tokens), the old skeleton from the golden fixture, the traceback tail, the Pandera contract for the class. Hard cap
-per Groq call: input + max output < 5,500 tokens, measured with the model's tokenizer before sending; over the cap ⇒
-route to Gemini (d4) or abstain.
+per Groq call: input + max output < 5,500 tokens, estimated with `llm_client`'s conservative 3 chars per token (F12)
+before sending; over the cap ⇒ route to Gemini (d4) or abstain.
 
 ### d4. Model routing (all free; Q3 answered)
 | Role | Model | Cap per day |
@@ -163,11 +165,11 @@ route to Gemini (d4) or abstain.
 | Triage / abstain | Groq `openai/gpt-oss-20b` | 40 req, 60K tokens |
 | Diagnosis + patch | Groq `openai/gpt-oss-120b` | 30 req, 80K tokens (Step 8's 20 and narrative's share kept) |
 | Independent review | Groq `qwen/qwen3.8-27b` (preview) | 30 req, 60K tokens |
-| Large context or Groq exhausted | Gemini free tier `[S3: current free model and limits; EEA no-training terms]` | per its free limits, ≤ 50 % of them |
-| Last fallback | local `qwen3:30b-a3b` via `llama-server` on a Unix socket, loaded per job and unloaded after `[S4: RAM, speed, socket support]` | CPU-bound |
+| Large context or Groq exhausted | Gemini API free tier (host `generativelanguage.googleapis.com`; model chosen at 0D-1 from those AI Studio lists as free for the owner's project) | start at 20 req/day; raised only after the owner reads the project's free limits in AI Studio (S3) |
 
 `llm_client.py` reads `x-ratelimit-remaining-*` headers and moves down the table at the Step 0 cap or under 20 %
-remaining. SambaNova: not used.
+remaining. When Groq and Gemini are both exhausted or down, the episode waits for the next quota day and the
+overlay shows `repairing (quota)`; L0, L1 and L1.5 keep running. No local model (owner, 19-12-26). SambaNova: not used.
 
 ### d5. Processes and privilege split (0D-2)
 | Unit | Holds | Runs | Network |
@@ -245,8 +247,8 @@ diagnoses and PRs, SLO burn.
 **D-47 Data reliability layer and 0 USD repair agent (DRAFT, owner to approve).** Software may quarantine, fail over
 to a verified second source on its own series, run L1.5 probes, send diagnoses, and (0D-2) open Draft PRs inside the
 d6 allow-list. It never merges, never edits owner files, guards, `llm_client.py`, execution or narrative code, never
-mixes sources in a series, never replaces execution prices. `llm_client.py` gains the Gemini host and the local
-`llama-server` Unix socket. Importer guard allows `api/data/repair/proposer.py` as the second added importer.
+mixes sources in a series, never replaces execution prices. `llm_client.py` gains the Gemini host only (F12: narrative
+thread signs off). Importer guard allows `api/data/repair/proposer.py` as the second added importer.
 `test_llm_modules_no_subprocess_no_git` extended to `api/data/repair/**`. Must not be weakened: D-2, D-31, D-38, D-41,
 D-42, D-46, "no live provider calls from tests".
 
@@ -255,9 +257,8 @@ D-42, D-46, "no live provider calls from tests".
   groups; the proposer runs as `mysite-repair` with the LLM env file only.
 - Units: `PrivateTmp=yes` everywhere (no host `/tmp`), worktrees under the unit's private tmp; research batch slice;
   `ProtectSystem=strict`, the c3 hardening set.
-- f2: no new TCP listener. `llama-server` binds a Unix socket in the runner's `RuntimeDirectory` (S4); if S4 fails,
-  the local model is dropped rather than adding a loopback port.
-- f4: `host_preflight.py` learns the two users and the socket path.
+- f2: no new listener (no local model).
+- f4: `host_preflight.py` learns the two users.
 - e1: the GitHub token gets its own env file readable only by `mysite-repair-pr`, created only at 0D-2.
 
 ## (h) Build order and acceptance
@@ -269,29 +270,72 @@ D-42, D-46, "no live provider calls from tests".
 | 0C Status + SLOs | 4 to 6 h | Two-field status in UI and API, SLO tables, digest | Every dataset and sub-source maps to one data state; F5 mapping test; freshness guards pass |
 | 0D-1 Diagnostician + L1.5 | 6 to 10 h | Distiller, routing, budgets, dependency probe, field maps, diagnoses to Telegram/UI, owner right/wrong tap | Corpus replay produces a diagnosis per incident under the token cap; no token anywhere; ≥ 60 % right over ≥ 10 episodes before 0D-2 |
 | 0D-2 Sandbox + Draft PR | 20 to 30 h | Proposer/runner/shadow/publisher split, gates, rejection memory, [OPS SYNC] | Drill: renamed JSON field gives a Draft PR with 6/6 gates; a patch that calls `httpx` to a new host fails gate 1 and gate 6; publisher never imports adapter code (static guard) |
-| 0E Guards + drills | about 4 h | `test_repair_guards.py`, drills: GBP/GBX 100x, field rename, 6-min Hyperliquid outage with Bybit/OKX up, Groq 429 to Gemini to local | All drills pass on the laptop |
+| 0E Guards + drills | about 4 h | `test_repair_guards.py`, drills: GBP/GBX 100x, field rename, 6-min Hyperliquid outage with Bybit/OKX up, Groq 429 to Gemini, then both exhausted to `repairing (quota)` | All drills pass on the laptop |
 
 Step 1 EXECUTE starts after 0A (its writer needs `audit_batch`); 0B, 0C and 0D-1 can run beside Step 1.
 
-## (i) Spikes before PLAN
-- **S1** Reachability and limits from a Belgian IP: Bybit V5 and OKX V5 public perp endpoints, Kraken, Coinbase; a free
-  LSE equities source (Tiingo covers US only); CoinGecko demo remaining budget. 10 minutes, script output only.
-- **S2** Re-measure the unit-shift false-positive rate on our own 15m/1h archives and FRED series.
-- **S3** Gemini free tier today: model, limits, EEA data-use terms, from Google's own docs.
-- **S4** `llama-server` (or Ollama) on a Unix socket on the laptop: RAM, tokens/s for `qwen3:30b-a3b`, unload time.
-- **S5** Pandera import cost in `mysite-api` (RSS, import time).
+## (i) Spikes (run 19-12-26 unless marked)
+- **S1 Second sources.** Docs part done; the live part cannot run from the cloud container (its network policy
+  blocks every provider host) and must run from the PC, which is also the Belgian IP that matters.
+  - Bybit: Belgium is not on bybit.com's restricted list (page updated 16-10-2026), but Bybit's 29-06-2026 EEA notice
+    says global-platform access "will be progressively limited" for EEA residents; Bybit EU (MiCA, Austria) is spot
+    only, no perps. Public market-data endpoints are not mentioned. **Risk: high** that Bybit perps are cut later.
+  - OKX: same EEA pattern assumed until the probe shows otherwise.
+  - Rule added: if both Bybit and OKX perps fail the probe (or fail later), Hyperliquid perps become `healthy_single`
+    for prices; outage attribution ("Hyperliquid down" vs "uplink down") uses Kraken spot + a DNS/HTTPS check of two
+    unrelated hosts instead. Nothing else in the spec changes.
+  - Equities: F13 removes the London-listing concern; Tiingo free (US EOD) fits as a cold second source next to the
+    existing Hyperliquid equity fallback. Its free-tier terms for personal use are re-read at 0B PLAN.
+  - **PC probe (owner runs, about 2 minutes, PowerShell):**
+    `foreach ($u in 'https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval=60&limit=3','https://www.okx.com/api/v5/market/candles?instId=BTC-USDT-SWAP&bar=1H&limit=3','https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=60','https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600','https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/operating_cash_balance?page%5Bsize%5D=1&sort=-record_date','https://markets.newyorkfed.org/api/rp/reverserepo/propositions/search.json?startDate=2026-12-01') { try { $r = Invoke-WebRequest $u -UseBasicParsing -TimeoutSec 15; "$($r.StatusCode) $u" } catch { "FAIL $($_.Exception.Message) $u" } }`
+    Every line must start with `200`, and the Bybit/OKX bodies must contain candles (not an error code), before 0B PLAN.
+- **S2 Unit-shift false positives.** Run on the repo's only real-shaped fixtures (no live data reachable here): 44
+  price series (`usd_bars_many.json`), 352 checks, **0 false hits**; injected 100x, 1e-3x, 1e6x all caught; a −45 %
+  move not flagged. On three on-chain count series (5,524 checks) the rule fired **3 times** on real early-chain
+  growth, which confirms b3's scoping (count and flow classes are never unit-shift checked). The fixtures are small;
+  0A re-measures on the PC's 15m/1h caches and FRED series and must show 0 false hits before the check is enforced
+  (until then it logs only).
+- **S3 Gemini.** Gemini API Additional Terms (effective 23-03-2026, page updated 28-04-2026): for users in the EEA,
+  Switzerland or the UK the Paid Services data terms apply to unpaid quota too, so prompts are not used to improve
+  Google products. Human review is not explicitly excluded, so the d3 redaction stays mandatory. Free-tier limits are
+  no longer published in the docs ("can be viewed in Google AI Studio"); hence the 20 req/day start in d4 until the
+  owner reads them.
+- **S4** Dropped: no local model (owner, 19-12-26).
+- **S5 Pandera.** `pandera` imported into the api environment: +0.54 s import, +12.5 MB RSS. Under the b4 limits
+  (2 s, 50 MB): **keep Pandera.**
 
 ## (j) Owner answers (19-12-26)
 - **Q1** A: Draft PR, owner merges; never auto-merge LLM-written code.
 - **Q2** Hybrid: no GitHub token on the laptop for 0D-1; for 0D-2 only in the isolated `mysite-repair-pr` unit.
-- **Q3** Groq + Gemini free (EEA) + local model; no SambaNova.
-- **Q4** Approved: Hyperliquid perps, FRED liquidity, Screener/PT spot first, after S1.
+- **Q3** Groq + Gemini free (EEA); no SambaNova. Local model dropped for now (owner, 19-12-26).
+- **Q4** Approved: Hyperliquid perps, FRED liquidity, Screener/PT spot first, after the S1 PC probe.
 
 ## (k) Non-goals
 Trading logic; execution changes beyond reading feed state; paid data or paid LLMs; patching narrative or attention
 code (diagnoses only); X scraping replacements.
 
+## (l) Validation (inline, 19-12-26)
+
+Checked: every F-row against main 98b039c (file and line cited); Step 1 G1 columns untouched; Step 9 F5 mapping in (e)
+matches Step 9's table (`turned_off_*` ⇒ `unreachable`, `warning` ⇒ `stale`, quarantine ⇒ `quarantined`); ops spec
+f2 (no listener added), c4 (two users), e1 (token env file at 0D-2 only); governance guards named in D-47 exist
+(`test_llm_modules_no_subprocess_no_git`, provider-host and importer guards); 0 USD per component; no gate can merge.
+
+| # | Severity | Finding | Resolution |
+|---|---|---|---|
+| V1 | HIGH | `llm_client.py` is in the narrative-owned folder; r2 assumed a free edit | F12; D-47 needs narrative-thread sign-off before 0D-1 |
+| V2 | HIGH | Bybit/OKX EEA access may end; r2 had no plan if both fail | S1 rule: `healthy_single` + Kraken/DNS attribution |
+| V3 | MEDIUM | r2's ".L ticker" concern was based on a misread of "LSE" | F13, c4 row fixed |
+| V4 | MEDIUM | Gemini free limits are not in public docs | d4 starts at 20 req/day until AI Studio is read |
+| V5 | MEDIUM | Both cloud models exhausted had no defined state after the local model was dropped | d4: `repairing (quota)`, retry next quota day |
+| V6 | LOW | Unit-shift FP evidence is small-sample | S2: log-only in 0A until 0 false hits on PC caches |
+
+**Gate: PASS** (0 CRITICAL, 0 open HIGH). Preconditions carried forward, not blockers for the spec: S1 PC probe before
+0B PLAN; D-47 approval and narrative sign-off before 0D-1 EXECUTE.
+
 ## Review log
+- r3 (19-12-26) spikes S1 (docs), S2, S3, S5; local model removed everywhere (owner); F12, F13; inline validation V1
+  to V6, Gate PASS.
 - r2 (19-12-26) owner audit of r1, PASS WITH MAJOR PATCHES. CRITICAL: per-sub-source trigger (d1, F5); Groq 8K TPM
   distiller + Gemini tier (d3, d4); privilege split + [OPS SYNC] (d5, g); invariants scoped by series class, crypto
   stuck by timestamp/cross-venue, single-ticker shifts to L3 (b2, b3). HIGH: backward-compatible golden parity (d6
