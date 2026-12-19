@@ -7,6 +7,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import { expectContextBarFits } from "./context-bar-fit";
 
 interface PairFacts {
   anchor: string;
@@ -208,6 +209,15 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
 });
 
 test.describe("/pair-trading/pair market measures (Phase 08)", () => {
+  for (const width of [1440, 768, 375]) {
+    test(`the context bar shows every figure whole at ${width} px (owner 19-12-26)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(url(facts().pairs.two_quote));
+      await expect(page.getByTestId("pt-context-bar")).toBeVisible();
+      await expectContextBarFits(page);
+    });
+  }
+
   test("the Pair page carries the one-line context bar, not the strip; its numbers equal the Screen's bar (UI spec 7.7)", async ({ page }) => {
     const ids = ["pt-context-btc", "pt-context-share", "pt-context-dispersion", "pt-context-co-movement", "pt-context-volatility"];
     await page.goto("/pair-trading?tf=1h&long=FIL&short=POL");
@@ -216,7 +226,8 @@ test.describe("/pair-trading/pair market measures (Phase 08)", () => {
     await page.goto(url(facts().pairs.two_quote));
     const bar = page.getByTestId("pt-context-bar");
     await expect(bar).toBeVisible();
-    expect((await bar.boundingBox())?.height ?? 99).toBeLessThanOrEqual(32);
+    expect((await bar.boundingBox())?.height ?? 99).toBeLessThanOrEqual(60);         // at most two lines at 1280 px
+    await expectContextBarFits(page);
     expect(await Promise.all(ids.map((id) => page.getByTestId(id).textContent()))).toEqual(onScreen);
     await expect(page.getByTestId("pt-conditions")).toHaveCount(0);                  // ConditionsStrip is gone here
     await expect(page.getByTestId("pt-cg-market")).toHaveCount(0);

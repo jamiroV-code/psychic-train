@@ -10,6 +10,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { expectContextBarFits } from "./context-bar-fit";
 import { REPO_ROOT, fixtureEnv } from "./fixture-config";
 
 interface SourceFacts {
@@ -234,7 +235,8 @@ test.describe("PT-UI-2a tabs", () => {
       expect(asked.filter((u) => u.includes("/conditions")).length).toBe(1);     // UI-47: bar and tab share it
       expect(asked.filter((u) => u.includes("/headlines"))).toEqual([]);         // P2a-6: no lanes outside their tab
       const bar = await page.getByTestId("pt-context-bar").boundingBox();
-      expect(bar?.height ?? 99).toBeLessThanOrEqual(32);
+      expect(bar?.height ?? 99).toBeLessThanOrEqual(60);       // at most two lines at 1280 px
+      await expectContextBarFits(page);
       await page.getByTestId("pt-tab-headlines").click();
       await expect(page).toHaveURL(/pt_tab=headlines/);
       await expect(page).toHaveURL(/long=SHIB.*short=PEPE|short=PEPE.*long=SHIB/);

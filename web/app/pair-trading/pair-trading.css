@@ -744,6 +744,8 @@
   right: 0;
   display: flex;
   align-items: center;
+  overflow-wrap: anywhere;   /* a narrow label column wraps the head, never cuts it */
+  line-height: 1.15;
   padding-left: var(--sp-2);
   font-size: var(--fs-2xs);
   font-weight: 600;
@@ -773,6 +775,23 @@
   margin-left: auto;
   font-size: var(--fs-2xs);
   color: var(--an-ink-3);
+}
+/* Narrow label column (phones): the swatch carries the leg and the word stays for screen readers, so the coin's name
+   keeps the room. */
+/* A long row name ("market-wide · Bybit announcements") wraps to a second line rather than being cut. */
+.pt-tl-lanes:not(.pt-tl-lanes--compact) .pt-tl-row-label__name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  font-size: var(--fs-xs);
+}
+.pt-tl-lanes--narrow .pt-tl-row-label__leg {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 /* Timetable v2 (Slice 1b): the gesture pipeline's units, registered so a wrong unit is rejected at the declaration
    (frozen 10.5). --x and --tx are lengths written with px, --k a plain number: --x * --k + --tx is a length. */
@@ -1406,6 +1425,8 @@
 .pt-tl-ctx-tick {
   position: absolute;
   left: 2px;
+  padding: 0 2px;
+  background: var(--an-bg);  /* the line passes under the label, never through it */
   font-size: 10px;
   line-height: 14px;
   color: var(--an-ink-3);
@@ -2063,23 +2084,28 @@
   stroke-width: 2;
 }
 
-/* Market context bar (6.14): one read-only line, at most 32 px. */
+/* Market context bar (6.14): read-only, one line where the width allows. When it does not, whole figures wrap to the
+   next line: a figure is never cut, scrolled out of view or covered by the button (owner, 19-12-26). */
 .pt-context-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-4);
-  max-height: 32px;
+  gap: var(--sp-1) var(--sp-4);
   min-height: 24px;
-  overflow-x: auto;
-  white-space: nowrap;
   font-size: var(--fs-sm);
   color: var(--ink-1);
+}
+.pt-context-bar__fig {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .pt-context-bar__fig {
+    white-space: normal;   /* a phone may be narrower than one figure */
+  }
 }
 .app-main .pt-section .pt-context-bar__open {
   margin-left: auto;
   min-height: 24px;
-  position: sticky;        /* PT-UI-2a: stays in view at the end of the line while the figures scroll under it */
-  right: 0;
 }
 .pt-context-row {
   display: flex;

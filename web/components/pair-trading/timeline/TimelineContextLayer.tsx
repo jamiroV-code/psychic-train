@@ -5,14 +5,18 @@
 // their closed-code phrase, a reference line, a left y axis with the unit and nothing after the newest closed bar
 // ("after <bar close>: scheduled events only"). No fill, no band, no colour by value. The paths sit in the timetable's
 // SVG world group, so a gesture preview moves them with no render. The geometry below is display geometry only.
+import { useEffect, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { hatchFill } from "@/components/pair-trading/shared/HatchDefs";
 import { fmtValue, type MergedChannel, type MergedLine } from "@/components/pair-trading/timeline/context-tiles";
 import type { Win } from "@/components/pair-trading/timeline/layout";
 import type { ChartHealth } from "@/lib/types/screener";
 
-export const L1_HEIGHT = 120;
-const PAD_Y = 10;
+export const L1_HEIGHT = 140;
+/** The plot keeps clear of the head row (status chip and legend, about 16 px) and of the bottom row (gap phrases and the
+ *  footer), so no tick label, legend or line is drawn over another. */
+export const L1_PLOT_TOP = 26;
+export const L1_PLOT_BOTTOM = 22;
 
 export interface ContextGeom {
   paths: { key: string; d: string; dashed: boolean }[];
@@ -24,7 +28,8 @@ export interface ContextGeom {
 
 /** Display geometry of one channel on a band of `height` px at the window's x scale: a y scale fitted to the values
  *  inside the window (log for ratio channels), the line paths broken at nulls and the gap bands. */
-export function contextGeometry(ch: MergedChannel, win: Win, width: number, height: number): ContextGeom {
+export function contextGeometry(ch: MergedChannel, win: Win, width: number, height: number,
+                                plotTop = L1_PLOT_TOP, plotBottom = L1_PLOT_BOTTOM): ContextGeom {
   const pxPerMs = width / (win.to - win.from);
   const sx = (t: number) => (t - win.from) * pxPerMs;
   const log = ch.scale === "log";
@@ -46,7 +51,7 @@ export function contextGeometry(ch: MergedChannel, win: Win, width: number, heig
   if (!Number.isFinite(lo)) [lo, hi] = [0, 1];
   if (hi - lo < 1e-12) [lo, hi] = [lo - 0.5, hi + 0.5];
   const span = hi - lo;
-  const y = (v: number) => PAD_Y + (1 - (tf(v) - lo) / span) * (height - 2 * PAD_Y);
+  const y = (v: number) => plotTop + (1 - (tf(v) - lo) / span) * (height - plotTop - plotBottom);
   const paths = ch.lines.map((l, k) => ({ key: l.key, d: linePath(l, sx, y, log), dashed: ch.key === "leg-changes" && k === 1 }));
   const gaps = ch.lines[0]?.gaps.flatMap((g) => {
     const a = Math.max(0, sx(g.from));
@@ -112,15 +117,37 @@ export function gapLabels(gaps: ContextGeom["gaps"]): { left: number; phrase: st
   return out;
 }
 
+/** Where the plot starts and ends for a head row and a footer of the given heights: below the head and above the footer,
+ *  never closer to the edges than `L1_PLOT_TOP` and `L1_PLOT_BOTTOM`. On a narrow screen the legend and the footer wrap
+ *  and the band grows by what they take, so the plot keeps its height and nothing is drawn over a label. */
+export function l1Frame(text: { head: number; foot: number }): { top: number; bottom: number; height: number } {
+  const top = Math.max(L1_PLOT_TOP, Math.ceil(text.head) + 10);
+  const bottom = Math.max(L1_PLOT_BOTTOM, Math.ceil(text.foot) + 10);
+  return { top, bottom, height: L1_HEIGHT + (top - L1_PLOT_TOP) + (bottom - L1_PLOT_BOTTOM) };
+}
+
 /** The L1 band's HTML: status chip, legend with unit and window, axis labels, gap phrases and the footer. */
-export function TimelineContextLayer({ channel, geom, health, asOf, top, newestClose, title }: {
+export function TimelineContextLayer({ channel, geom, health, asOf, top, newestClose, title, height = L1_HEIGHT, onText }: {
   channel: MergedChannel | null; geom: ContextGeom | null; health: ChartHealth | null; asOf: string | null; top: number;
-  newestClose: string | null; title: string;
+  newestClose: string | null; title: string; height?: number;
+  /** Reports the head row's and the footer's heights whenever they change, so the plot can keep clear of both. */
+  onText?: (text: { head: number; foot: number }) => void;
 }) {
   const note = channel?.lines.find((l) => l.note)?.note;
+  const head = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!onText || typeof ResizeObserver === "undefined") return;
+    const report = () => onText({ head: head.current?.offsetHeight ?? 0, foot: foot.current?.offsetHeight ?? 0 });
+    const ro = new ResizeObserver(report);
+    if (head.current) ro.observe(head.current);
+    if (foot.current) ro.observe(foot.current);
+    report();
+    return () => ro.disconnect();
+  }, [onText, newestClose]);
   return (
-    <div className="pt-tl-ctx-band" data-testid="pt-tl-l1" style={{ top, height: L1_HEIGHT }}>
-      <div className="pt-tl-ctx-head">
+    <div className="pt-tl-ctx-band" data-testid="pt-tl-l1" style={{ top, height }}>
+      <div className="pt-tl-ctx-head" ref={head}>
         <ChartStatus health={health} source="Pair Trading timeline context" asOf={asOf} testId="pt-tl-l1-status" />
         <span className="pt-tl-ctx-legend" data-testid="pt-tl-l1-legend">
           {channel ? channel.lines.map((l, i) => (
@@ -142,7 +169,7 @@ export function TimelineContextLayer({ channel, geom, health, asOf, top, newestC
               data-testid="pt-tl-l1-gap" data-drawn={g.drawn} style={g.drawn ? { left: g.left } : undefined}>{g.phrase}</span>
       ))}
       {newestClose && (
-        <span className="pt-tl-ctx-foot" data-testid="pt-tl-l1-foot">
+        <span className="pt-tl-ctx-foot" data-testid="pt-tl-l1-foot" ref={foot}>
           after {newestClose.slice(0, 16).replace("T", " ")} UTC: scheduled events only
         </span>
       )}

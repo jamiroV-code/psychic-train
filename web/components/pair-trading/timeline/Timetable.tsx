@@ -7,7 +7,7 @@
 // at each zoom and on new data, never on a pan; culling picks the mounted slice at each commit (10.4). Colour is the
 // leg only (frozen 8.1): kind by shape, date basis by outline, a both-legs item ringed on both leg rows. No verdict.
 import {
-  useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent,
+  useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent,
 } from "react";
 import { ReadoutStrip, useReadout } from "@/components/pair-trading/shared/ReadoutStrip";
 import { nearest, useCrosshair } from "@/components/pair-trading/shared/useCrosshair";
@@ -22,7 +22,7 @@ import {
   scheduledText, shortName, type TimetableEvent, type TimetableLane, type TimetableRow,
 } from "@/components/pair-trading/timeline/types";
 import { MARK_SYMBOLS, markSymbolId } from "@/components/pair-trading/timeline/MarkDefs";
-import { ContextPaths, L1_HEIGHT, TimelineContextLayer, contextGeometry } from "@/components/pair-trading/timeline/TimelineContextLayer";
+import { ContextPaths, TimelineContextLayer, contextGeometry, l1Frame } from "@/components/pair-trading/timeline/TimelineContextLayer";
 import { L1B_HEIGHT, StripPaths, TimelineCoMovementStrip, stripGeometry } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
 import { lastAt, valueAt, type MergedChannel } from "@/components/pair-trading/timeline/context-tiles";
 import { BAR_MS } from "@/lib/pair-trading/timeline-tiers";
@@ -385,7 +385,11 @@ export function Timetable({
 }: TimetableProps) {
   timetableProbe.renders++;
   const pxPerMs = width / (win.to - win.from);
-  const ctxL1 = context?.showL1 ? L1_HEIGHT : 0;
+  const [l1Text, setL1Text] = useState({ head: 0, foot: 0 });
+  const onL1Text = useCallback((t: { head: number; foot: number }) =>
+    setL1Text((p) => (p.head === t.head && p.foot === t.foot ? p : t)), []);
+  const l1 = l1Frame(l1Text);
+  const ctxL1 = context?.showL1 ? l1.height : 0;
   const ctxHeight = context ? ctxL1 + (context.showL1b ? L1B_HEIGHT : 0) : 0;
   const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, range.to, compact, ctxHeight),
                       [lanes, pxPerMs, range.from, range.to, compact, ctxHeight]);
@@ -468,8 +472,9 @@ export function Timetable({
   }, [geo]);
 
   // Context layers: display geometry at the committed window (a gesture preview moves the world group instead).
-  const l1Geom = useMemo(() => (context?.showL1 && context.l1 ? contextGeometry(context.l1, win, width, L1_HEIGHT) : null),
-                         [context, win, width]);
+  const l1Geom = useMemo(() => (context?.showL1 && context.l1
+    ? contextGeometry(context.l1, win, width, l1.height, l1.top, l1.bottom) : null),
+                         [context, win, width, l1.height, l1.top, l1.bottom]);
   const strip = useMemo(() => (context?.showL1b ? stripGeometry(context.l1b, win, width) : null), [context, win, width]);
   const l1bTop = AXIS_H + ctxL1;
   const outline = useRef<SVGRectElement>(null);
@@ -693,10 +698,10 @@ export function Timetable({
 
   return (
     <>
-      <div ref={root} className={`pt-tl-lanes${compact ? " pt-tl-lanes--compact" : ""}`} data-testid="pt-tl-lanes"
+      <div ref={root} className={`pt-tl-lanes${compact ? " pt-tl-lanes--compact" : ""}${!compact && labelWidth < 168 ? " pt-tl-lanes--narrow" : ""}`} data-testid="pt-tl-lanes"
            style={{ gridTemplateColumns: `${labelWidth}px ${width}px` }}>
         <div className="pt-tl-labels" style={{ height: geo.height }}>
-          {context?.showL1 && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: AXIS_H, height: L1_HEIGHT }}>L1 context</div>}
+          {context?.showL1 && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: AXIS_H, height: l1.height }}>L1 context</div>}
           {context?.showL1b && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: l1bTop, height: L1B_HEIGHT }}>L1b co-movement</div>}
           {geo.lanes.map((lg) => (
             <div key={lg.lane.id}>
@@ -704,7 +709,7 @@ export function Timetable({
               {lg.rows.filter((r) => view.rows.has(r.index)).map((r) => (
                 <div key={r.row.key} className="pt-tl-row-label" style={{ top: r.top, height: r.height }}>
                   {r.row.pinned && <span className={`pt-leg__swatch pt-leg__swatch--${r.row.pinned}`} aria-hidden="true" />}
-                  <span className="pt-tl-row-label__name">{r.row.label}</span>
+                  <span className="pt-tl-row-label__name" title={r.row.label}>{r.row.label}</span>
                   {r.row.pinned && <span className="pt-tl-row-label__leg">{r.row.pinned}</span>}
                   <span className="visually-hidden">, row {r.index + 1} of {totalRows}</span>
                 </div>
@@ -739,11 +744,11 @@ export function Timetable({
                   <text className="pt-tl-tick" x={sx(t.getTime()) + 3} y={AXIS_H - 10}>{fmt(t)}</text>
                 </g>
               ))}
-              {l1Geom && <ContextPaths geom={l1Geom} top={AXIS_H} height={L1_HEIGHT} width={width} testId="pt-tl-l1-paths" />}
+              {l1Geom && <ContextPaths geom={l1Geom} top={AXIS_H} height={l1.height} width={width} testId="pt-tl-l1-paths" />}
               {strip && <StripPaths strip={strip} top={l1bTop} width={width} />}
               {context?.showL1 && (
                 <rect ref={outline} className="pt-tl-inside" data-testid="pt-tl-inside" x={selectedBox?.a ?? 0} y={AXIS_H + 1}
-                      width={Math.max(2, selectedBox?.w ?? 0)} height={L1_HEIGHT - 2} style={{ display: selectedBox ? undefined : "none" }} />
+                      width={Math.max(2, selectedBox?.w ?? 0)} height={l1.height - 2} style={{ display: selectedBox ? undefined : "none" }} />
               )}
               {retained && geo.lanes.filter((lg) => RETENTION_LANES.includes(lg.lane.id)).map((lg) => (
                 <rect key={`retention-${lg.lane.id}`} className="pt-tl-retention" data-testid={`pt-tl-retention-${lg.lane.id}`}
@@ -800,9 +805,10 @@ export function Timetable({
           {context?.showL1 && (
             <>
               <TimelineContextLayer channel={context.l1} geom={l1Geom} health={context.health} asOf={context.asOf} top={AXIS_H}
-                                    newestClose={context.newestClose} title={context.title} />
+                                    newestClose={context.newestClose} title={context.title} height={l1.height}
+                                    onText={onL1Text} />
               <span ref={insideNote} className="pt-tl-inside-note" data-testid="pt-tl-inside-note" hidden={!selectedBox}
-                    style={{ top: AXIS_H + L1_HEIGHT - 18, left: Math.max(0, selectedBox?.a ?? 0) }}>{INSIDE_PHRASE}</span>
+                    style={{ top: AXIS_H + l1.height - 18, left: Math.max(0, selectedBox?.a ?? 0) }}>{INSIDE_PHRASE}</span>
             </>
           )}
           {context?.showL1b && strip && (
