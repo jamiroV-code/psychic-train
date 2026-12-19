@@ -581,7 +581,9 @@ def study_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewPara
                                     asof_ms=p.asof_ms)
         srcs = status_rows(snap, status, now, total=sc.total, wanted=_timeline_sources())
     with phase("ser"):
-        cutoff = int(snap.retention_cutoff_ms)
+        # The headline store keeps KEEP_DAYS before the request's own clock (as every other time on this page),
+        # not before the snapshot's build time: a snapshot built before midnight would name yesterday's date.
+        cutoff = int((now - timedelta(days=headline_store.KEEP_DAYS)).timestamp() * 1000)
         stored_from = _iso(datetime.fromtimestamp(cutoff / 1000, tz=timezone.utc))[:10] \
             if p.lo_ms < cutoff else None
         return encode({"range": {"start": p.start, "end": p.end, "default": p.default, "max_days": v1.MAX_DAYS},

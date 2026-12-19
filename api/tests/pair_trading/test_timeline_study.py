@@ -232,6 +232,9 @@ def test_route_shape_header_and_echo(world):
     assert len(b["stats"]["n"]) == 97 and b["stats"]["quantile_method"] == "linear"
     assert b["paths_omitted"] is False and len(b["paths"]["event_ids"]) == 6
     assert "slice;dur=" in r.headers["server-timing"]
+    assert b["headlines_stored_from"] is None                             # 1 Nov is inside the 90 stored days
+    early = client.get(URL, params={"start": "2026-09-01", "end": "2026-11-30", "long": "PEPE", "short": "SHIB"}).json()
+    assert early["headlines_stored_from"] == "2026-09-11"                 # RNOW - 90 d, not the snapshot's build day
 
 
 def test_route_refuses_a_cohort_above_the_cap(world, monkeypatch):
