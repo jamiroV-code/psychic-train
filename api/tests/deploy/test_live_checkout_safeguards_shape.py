@@ -303,3 +303,14 @@ def test_rule_in_both_entry_docs():
         text = (REPO_ROOT / name).read_text(encoding="utf-8")
         assert needle in text, name
         assert "--group xreader" in text, name
+
+
+def test_sync_main_installs_locked_web_deps_before_building():
+    text = (Path(__file__).resolve().parents[3] / "scripts" / "pc-sync" / "sync-main.ps1").read_text(encoding="utf-8")
+    assert "'^web/(package\\.json|pnpm-lock\\.yaml)$'" in text, "detect web dependency changes"
+    install = text.index("& $config.PnpmPath install --frozen-lockfile")
+    build = text.index("Invoke-LockedWebBuild -Config $config -AfterBuild")
+    assert install < build, "install the locked web deps before the build"
+    block = text[install:build]
+    assert "$webChanged = $false" in block, "a failed install must skip the build"
+    assert "Register-WebFailure" in block and "web_build_failed" in block, "a failed install backs off and alerts"
