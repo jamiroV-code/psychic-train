@@ -6,6 +6,8 @@
 # it applies what changed, each step logged, and never restarts after a failed step:
 #   - web/ changed: build the web (deploy\build-web.ps1, under the shared build lock); only on
 #     success restart mysite-web. A failed build sends one Telegram alert and restarts nothing.
+#     When web/package.json or web/pnpm-lock.yaml changed, pnpm install --frozen-lockfile runs
+#     in web/ first; if it fails, nothing is built.
 #   - api/pyproject.toml or api/uv.lock changed: uv sync --project api --frozen --group xreader
 #     (keeps the owner's xreader group); only on success restart mysite-api.
 #
@@ -146,6 +148,7 @@ try {
         $webBase = Get-StepBase -Path $WebAppliedFile -OldHead $oldHead -NewHead $newHead
         $apiBase = Get-StepBase -Path $ApiAppliedFile -OldHead $oldHead -NewHead $newHead
         $webChanged = Test-StepPending -Base $webBase -NewHead $newHead -Pattern '^web/'
+        $webDepsChanged = Test-StepPending -Base $webBase -NewHead $newHead -Pattern '^web/(package\.json|pnpm-lock\.yaml)$'
         $apiDepsChanged = Test-StepPending -Base $apiBase -NewHead $newHead -Pattern '^api/(pyproject\.toml|uv\.lock)$'
     } catch {
         Write-SyncLog "failed: cannot compute pending steps: $($_.Exception.Message); nothing built or restarted"
@@ -211,6 +214,28 @@ try {
                 Send-DeployAlert -Config $config -Key 'api_sync_failed' -Reason 'api_restart_failed'
                 $failed = $true
             }
+        }
+    }
+
+    if ($webChanged -and $webDepsChanged) {
+        # A new or changed web dependency must be installed before the build, or the build
+        # fails (19-12-26: @axe-core/playwright). Lockfile only: never upgrades anything.
+        Write-SyncLog "step: $($config.PnpmPath) install --frozen-lockfile (in web)"
+        Push-Location (Join-Path $config.RepoRoot 'web')
+        try {
+            & $config.PnpmPath install --frozen-lockfile | Out-Host
+            $pnpmCode = $LASTEXITCODE
+        } finally {
+            Pop-Location
+        }
+        if ($pnpmCode -ne 0) {
+            Write-SyncLog "failed: pnpm install exited $pnpmCode; web NOT rebuilt (old build still serving)"
+            Register-WebFailure -Head $newHead
+            Send-DeployAlert -Config $config -Key 'web_build_failed' -Reason "pnpm_install_exit_$pnpmCode"
+            $failed = $true
+            $webChanged = $false
+        } else {
+            Write-SyncLog 'step: pnpm install ok'
         }
     }
 
