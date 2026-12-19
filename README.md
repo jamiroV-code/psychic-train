@@ -1,8 +1,10 @@
-# my_site
+# Justowling
+
+Private software name: `my_site`
 
 A private, personal-use market-data tracker for one trader. It provides a FastAPI backend and a Next.js interface for viewing crypto, equities, liquidity, pair statistics, narratives and other market context.
 
-**my_site presents data, not verdicts.** Conclusions remain with the user. The full product direction and explicit non-goals are documented in [North Star](process/context/north-star.md).
+**Justowling presents data, not verdicts.** Conclusions remain with the user. The full product direction and explicit non-goals are documented in [North Star](process/context/north-star.md).
 
 ## Features
 
