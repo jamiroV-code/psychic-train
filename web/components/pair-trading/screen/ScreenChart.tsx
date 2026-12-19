@@ -1,5 +1,6 @@
 "use client";
 
+import { statusSummary } from "@/lib/pair-trading/status-summary";
 import { useEffect, useMemo, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
@@ -102,11 +103,12 @@ export function ScreenChart({ data, series, legs, hidden }: {
           ? ("warning" as const)
           : ("current" as const)
         : ("unavailable" as const);
+    const sum = statusSummary(sources);
     return {
-      health: { state, reasons: bad.map((s) => `${s.source_id}:${s.state}`) },
-      source: sources.map((s) => s.label).filter(Boolean).join(", ") || null,
+      health: { state, reasons: sum.health.reasons },
+      source: sum.source,
       asOf: data.times.at(-1) ?? data.anchor_resolved.instant,
-      reason: bad[0] ? `${bad[0].source_id}: ${bad[0].state}` : null,
+      reason: sum.reason,
     };
   }, [data]);
 

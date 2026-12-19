@@ -8,6 +8,7 @@ import { AsofBanner, AsofControl, AsofProvider } from "@/components/pair-trading
 import { HatchDefs } from "@/components/pair-trading/shared/HatchDefs";
 import { MarkDefs } from "@/components/pair-trading/timeline/MarkDefs";
 import { QuantModeToggle } from "@/components/pair-trading/shared/QuantModeToggle";
+import { ScrollHints } from "@/components/pair-trading/shared/ScrollHints";
 import { SectionKeys } from "@/components/pair-trading/shared/SectionKeys";
 import { SectionDataProvider, SectionStatus } from "@/components/pair-trading/status/SectionStatus";
 import { FreshnessStrip } from "@/components/screener/FreshnessStrip";
@@ -30,6 +31,7 @@ export default function PairTradingLayout({ children }: { children: ReactNode })
     <main data-testid="pt-section" className="pt-section" style={inkVars() as CSSProperties}>
       <script dangerouslySetInnerHTML={{ __html: QUANT_MODE_BOOT_SCRIPT }} />
       <HatchDefs />
+      <ScrollHints />
       <MarkDefs />
       <UniverseProvider>
         <SectionDataProvider>

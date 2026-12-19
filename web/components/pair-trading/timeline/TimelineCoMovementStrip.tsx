@@ -57,7 +57,7 @@ export function StripPaths({ strip, top, width }: { strip: StripGeom; top: numbe
   );
 }
 
-const NAME: Readonly<Record<string, string>> = {
+export const STRIP_NAME: Readonly<Record<string, string>> = {
   corr: "correlation", "vol-ratio": "volatility ratio", "volume-relative": "volume vs the 20 days before", "hedge-ratio": "hedge ratio β",
 };
 
@@ -85,13 +85,16 @@ export function TimelineCoMovementStrip({ strip, health, asOf, top, onLabels }: 
       {strip.rows.map((r) => (
         <div key={r.channel.key} className="pt-tl-strip-row" style={{ top: r.top, height: r.height }}
              data-testid={`pt-tl-l1b-row-${r.channel.key}`}>
-          <span className="pt-tl-strip-label" title={`${NAME[r.channel.key] ?? r.channel.key}${r.channel.window ? ` · ${r.channel.window}` : ""}`}
+          <span className="pt-tl-strip-label" title={`${STRIP_NAME[r.channel.key] ?? r.channel.key}${r.channel.window ? ` · ${r.channel.window}` : ""}`}
                 data-testid={`pt-tl-l1b-label-${r.channel.key}`}>
-            {NAME[r.channel.key] ?? r.channel.key}{r.channel.window ? ` · ${r.channel.window}` : ""}
+            {STRIP_NAME[r.channel.key] ?? r.channel.key}{r.channel.window ? ` · ${r.channel.window}` : ""}
           </span>
           {gapLabels(r.geom.gaps).map((g) => (
             <span key={`${g.left}-${g.phrase}`} className={g.drawn ? "pt-tl-gap pt-tl-ctx-gap-label" : "visually-hidden"}
-                  style={g.drawn ? { left: g.left } : undefined}>{g.phrase}</span>
+                  title={g.phrase} style={g.drawn ? { left: g.left } : undefined}>
+              {g.drawn ? g.text : g.phrase}
+              {g.drawn && g.text !== g.phrase && <span className="visually-hidden">: {g.phrase}</span>}
+            </span>
           ))}
         </div>
       ))}

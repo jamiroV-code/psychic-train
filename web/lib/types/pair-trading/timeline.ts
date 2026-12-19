@@ -200,6 +200,8 @@ export interface EventStudyResponse {
   offsets_h: number[];
   cohort: {
     n: number; excluded: Record<string, number>; excluded_total: number; overlapping_windows: number;
+    /** Events in the ledger's selection; above 1,000 the newest 1,000 are studied. */
+    selected?: number | null;
     align_by: AlignBy; orient: Orient; preset: StudyPreset; step_h: number; subject: StudySubject;
     include_day: boolean; known_after: boolean;
   };

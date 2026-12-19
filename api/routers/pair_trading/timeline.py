@@ -244,7 +244,7 @@ async def timeline_study(start: str | None = Query(None, max_length=10), end: st
                          known_after: bool = Query(False)) -> Response:
     """The event-aligned view (Slice 6, frozen 5.4): the ledger's cohort (same filters and facets), each event's
     path rebased to 0 at its t0 on the preset's grid, exclusions by code, and per-offset n, missing, median and
-    quartiles. More than 1,000 events in the cohort is a 422 (`cohort_too_large`)."""
+    quartiles. Above 1,000 events the newest 1,000 are studied and `cohort.selected` counts the whole selection."""
     wanted_facets = _facets(facets)
     snap, status = await _snapshot()
     now = _now()

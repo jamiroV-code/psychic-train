@@ -88,7 +88,7 @@
         {/each}
         {#if anchor}
           <div class="pt-ratio__anchor" style="left: {left_(0)}; top: {PAD.top + plotH * fy(anchor.value)}px"
-            data-testid="{testid}-anchor"><span>{anchor.label}</span></div>
+            data-testid="{testid}-anchor"><span class:below={anchor.below ? fy(anchor.value) < 0.75 : fy(anchor.value) < 0.25}>{anchor.label}</span></div>
         {/if}
         {#if right}
           {#each right as t, k (k)}
@@ -152,10 +152,16 @@
   }
   .pt-ratio__anchor span {
     position: absolute;
-    left: 10px;
-    top: -6px;
+    left: 6px;
+    bottom: 6px;               /* above the point: the line falls after the anchor */
+    padding: 0 2px;
     white-space: nowrap;
     color: var(--an-ink-2);
+    background: var(--an-bg);  /* the line passes under the label, never through it */
+  }
+  .pt-ratio__anchor span.below {
+    bottom: auto;
+    top: 6px;                  /* the line rises after the anchor: the label goes under the point */
   }
   .pt-ratio__right {
     position: absolute;

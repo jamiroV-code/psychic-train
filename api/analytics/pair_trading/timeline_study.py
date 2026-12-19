@@ -214,8 +214,13 @@ def build(snap, pos: np.ndarray, *, legs: tuple[str, str] | None, subject: str, 
     from api.analytics.pair_trading import timeline_context as tc
     if preset not in PRESETS or subject not in SUBJECTS:
         raise ValueError("preset or subject not recognised")
-    if len(pos) > MAX_COHORT:
-        raise CohortTooLarge(tf.PHRASES[tf.COHORT_TOO_LARGE])
+    # Above the cap the view studies the newest MAX_COHORT events of the selection and says so (`selected` in the
+    # header) rather than refusing: the default window of a busy pair holds more than 1,000 events.
+    pos = np.asarray(pos, dtype=np.int64)
+    selected = len(pos)
+    if selected > MAX_COHORT:
+        order = np.argsort(np.asarray(snap.start_ms)[pos], kind="stable")
+        pos = np.sort(pos[order[-MAX_COHORT:]])
     codes = {c: i for i, c in enumerate(snap.coins)}
     leg_codes = (codes.get(legs[0]), codes.get(legs[1])) if legs else (None, None)
     refs = tf.event_refs(snap, np.asarray(pos, dtype=np.int64), leg_codes)
@@ -232,8 +237,10 @@ def build(snap, pos: np.ndarray, *, legs: tuple[str, str] | None, subject: str, 
     lo_open = pd.Timestamp(lo, unit="ms", tz="UTC")
     series = {c: tf._hourly(bars.get(c), lo_open, n) for c in ids}
     frame = tf.Frame(first_close_ms=lo + tf.H_MS, n=n, newest_close_ms=newest, retained_from_ms=retained)
-    return study(members, excluded, frame, series, subject=subject, legs=legs, preset=preset, align_by=align_by,
+    body = study(members, excluded, frame, series, subject=subject, legs=legs, preset=preset, align_by=align_by,
                  orient=orient, include_day=include_day, known_after=known_after)
+    body["cohort"]["selected"] = selected
+    return body
 
 
 __all__ = ["DEFAULT_PRESET", "MAX_COHORT", "MIN_N", "PRESETS", "CohortTooLarge", "Member", "build", "cohort",

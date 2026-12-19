@@ -159,7 +159,8 @@ describe("PairView branches", () => {
     expect(events.querySelectorAll("[data-testid^='pt-events-item-']").length).toBe(timelineV2().stubs.id.length);
     expect(screen.getByTestId("pt-events-timetable-link").getAttribute("href"))
       .toBe("/pair-trading/timeline?long=SOL&short=ETH&pt_ev=events&tl_scope=legs");
-    expect(screen.getByTestId("pt-events-aligned").textContent).toContain("Slice 6");
+    expect(screen.getByTestId("pt-events-study-link").getAttribute("href")).toContain("tl_mode=study");
+    expect(screen.getByTestId("pt-events-count").textContent).toMatch(/: \d+ about the legs, \d+ market-wide/);
     expect(forbiddenIn(container)).toEqual([]);
   });
 

@@ -246,11 +246,11 @@ export function ScreenView() {
       {!data && !error && (loading ? <BlockLoading block="The chart" testId="pt-screen-loading" /> : <p className="pt-meta">No chart.</p>)}
       {data && (
         <>
-          <div className="analytic-plot pt-plot">
+          <div className="analytic-plot pt-plot" data-board-surface="comparison">
             <ScreenChart data={data} series={toSeries(data, legs, hidden)} legs={legs} hidden={hidden} />
             <p data-testid="pt-legend" className="pt-meta">
-              BTC (reference): dashed, dark ink · long leg and short leg: leg colours, named at the line end · Other coins:
-              light grey, one line each ({visibleLines(data, hidden).filter((l) => !l.is_btc_reference &&
+              BTC (reference): dashed, the darkest ink · long leg and short leg: leg colours, named at the line end · Other coins:
+              faint, one line each ({visibleLines(data, hidden).filter((l) => !l.is_btc_reference &&
                 l.symbol !== legs.long && l.symbol !== legs.short).length}) · started after anchor: dotted
             </p>
             <p data-testid="pt-caption" className="pt-meta">{captionFor(data.mode, data.tf)}</p>

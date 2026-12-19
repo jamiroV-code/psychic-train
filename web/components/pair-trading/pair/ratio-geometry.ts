@@ -25,7 +25,8 @@ export interface RatioGeometry {
   hi: number;
   left: Tick[];
   right: Tick[] | null;
-  anchor: { value: number; label: string } | null;
+  /** `below`: the line rises after the anchor, so its label sits under the point, clear of the line. */
+  anchor: { value: number; label: string; below: boolean } | null;
   /** JSON for `data-geometry` (E2E): x of every drawn point and of each band edge, and the per-bar x step. */
   summary: string;
 }
@@ -92,7 +93,7 @@ export function ratioGeometry(times: string[], values: (number | null)[], gaps: 
     step,
   });
   return { points, segments, bands, lo, hi, left, right,
-           anchor: r0 !== null ? { value: r0, label: `anchor ${fmtRatio(r0)}` } : null, summary };
+           anchor: r0 !== null ? { value: r0, label: `anchor ${fmtRatio(r0)}`, below: risesAfter(values, r0) } : null, summary };
 }
 
 /** Axis for the legs chart (each leg's change since the anchor): spans both legs and zero, padded 5%. */
@@ -103,4 +104,10 @@ export function legsAxis(changes: (number | null)[][]): { lo: number; hi: number
   const hi = Math.max(0, ...all);
   const pad = (hi - lo) * 0.05 || 0.01;
   return { lo: lo - pad, hi: hi + pad };
+}
+
+/** Whether the line runs above the anchor over the stretch its label covers (about the first eighth of the chart). */
+function risesAfter(values: (number | null)[], r0: number): boolean {
+  const near = values.slice(1, Math.max(2, Math.ceil(values.length / 8))).filter((v): v is number => v !== null);
+  return near.length > 0 && near.reduce((a, v) => a + v, 0) / near.length > r0;
 }

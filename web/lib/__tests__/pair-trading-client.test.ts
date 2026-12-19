@@ -42,6 +42,14 @@ describe("getJson typed errors (UI-55, D-P1-4, D-P1-5)", () => {
     expect((err as Error).message).toBe("API request failed: /api/pair-trading/pair -> 422: no such pair");
   });
 
+  it("a coded refusal ({code, message}) keeps its code as the detail, so a view can phrase it", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ detail: { code: "cohort_too_large", message: "x" } }),
+                                             { status: 422 }));
+    const err = (await caught(getJson("/api/x"))) as PairTradingFetchError;
+    expect(err).toMatchObject({ kind: "http", status: 422, detail: "cohort_too_large" });
+    expect(err.message).toContain("cohort_too_large");
+  });
+
   it("an HTTP error without a JSON body keeps the status alone", async () => {
     fetchMock.mockResolvedValue(new Response("oops", { status: 503 }));
     const err = (await caught(getJson("/api/x"))) as PairTradingFetchError;

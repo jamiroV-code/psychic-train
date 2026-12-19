@@ -109,15 +109,31 @@ export function ContextPaths({ geom, top, height, width, testId }: {
   );
 }
 
-/** Gap phrases, once per run of the same phrase, left to right; a run too narrow to print it keeps the phrase for
- *  assistive tech (`drawn` false), as the event lanes do. */
-export function gapLabels(gaps: ContextGeom["gaps"]): { left: number; phrase: string; drawn: boolean }[] {
-  const out: { left: number; phrase: string; drawn: boolean }[] = [];
+/** A gap's words in short, for a run too narrow for its whole phrase (a phone). */
+const GAP_SHORT: Readonly<Record<string, string>> = {
+  context_short_history: "short history", context_leg_unpriced: "no US-dollar close",
+  context_conversion_gap: "no conversion", context_not_collected: "not collected",
+};
+/** About the width of one character of the 11 px gap phrase, padding included per label as 10 px. */
+const GAP_CHAR_W = 6;
+
+export type GapLabel = { left: number; right: number; phrase: string; text: string; drawn: boolean };
+
+/** Gap phrases, once per run of the same phrase, left to right, from `minLeft` (clear of the axis labels). A run too
+ *  narrow for the whole phrase prints its short form and keeps the phrase for hover and assistive tech; a run too
+ *  narrow for either prints nothing (`drawn` false), as the event lanes do. Never wrapped or cut. */
+export function gapLabels(gaps: ContextGeom["gaps"], minLeft = 0): GapLabel[] {
+  const out: GapLabel[] = [];
   let last = "";
   for (const g of gaps) {
     if (g.phrase === last) continue;
-    out.push({ left: g.a + 4, phrase: g.phrase, drawn: g.b - g.a >= 60 });
     last = g.phrase;
+    const left = Math.max(g.a + 4, minLeft);
+    const room = g.b - left - 4;
+    const fits = (t: string) => t.length * GAP_CHAR_W + 10 <= room;
+    const short = GAP_SHORT[g.code];
+    const text = fits(g.phrase) ? g.phrase : short && fits(short) ? short : "";
+    out.push({ left, right: g.b, phrase: g.phrase, text, drawn: text !== "" });
   }
   return out;
 }
@@ -171,10 +187,12 @@ export function TimelineContextLayer({ channel, geom, health, asOf, top, newestC
       {geom?.ticks.map((t) => (
         <span key={t.label} className="pt-tl-ctx-tick" style={{ top: t.y - 7 }}>{t.label}</span>
       ))}
-      {geom && gapLabels(geom.gaps).map((g) => (
+      {geom && gapLabels(geom.gaps, TICK_COL_W).map((g) => (
         <span key={`${g.left}-${g.phrase}`} className={g.drawn ? "pt-tl-gap pt-tl-ctx-gap-label" : "visually-hidden"}
-              data-testid="pt-tl-l1-gap" data-drawn={g.drawn} style={g.drawn ? { left: Math.max(g.left, TICK_COL_W), top: "auto", bottom: geom.pad.bottom + 2 } : undefined}>
-          {g.phrase}
+              data-testid="pt-tl-l1-gap" data-drawn={g.drawn} title={g.phrase}
+              style={g.drawn ? { left: g.left, top: "auto", bottom: geom.pad.bottom + 2 } : undefined}>
+          {g.drawn ? g.text : g.phrase}
+          {g.drawn && g.text !== g.phrase && <span className="visually-hidden">: {g.phrase}</span>}
         </span>
       ))}
       {newestClose && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CoinDrawerHost, useCoinDrawer } from "@/components/pair-trading/coin/CoinDrawer";
 import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { useScreen } from "@/components/pair-trading/screen/ScreenProvider";
@@ -150,6 +150,18 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
     rows: shown, columns, legs: { long: selection.long, short: selection.short }, picked, setPicked, hover, setHover,
   }), [shown, columns, selection.long, selection.short, picked, hover]);
 
+  // A picked column group is brought into view next to the pinned coin column: on a phone the group's columns start
+  // past the right edge, and the pick looked like it did nothing (19-12-26).
+  const scrollBox = useRef<HTMLDivElement>(null);
+  const loaded = data !== null && data !== undefined;
+  useEffect(() => {
+    const box = scrollBox.current;
+    if (box && group === "1") { box.scrollLeft = 0; return; }
+    const head = box?.querySelector<HTMLElement>("thead th:not(.pt-pin)");
+    const pin = box?.querySelector<HTMLElement>("thead th.pt-pin--coin");
+    if (!box || !head || box.scrollWidth <= box.clientWidth) return;
+    box.scrollLeft = Math.max(0, head.offsetLeft - (pin?.offsetWidth ?? 0));
+  }, [group, loaded]);
   if (!data) {
     if (error) {
       return <BlockFailed block="The coin list" error={error} at={failedAt ?? Date.now()} onRetry={reload} testId="pt-api-error" />;
@@ -248,7 +260,7 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
           <button type="button" data-testid="pt-brush-clear" onClick={clearBrush}>Clear</button>
         </p>
       )}
-      <div className="pt-table-scroll" data-testid="pt-coin-table-scroll">
+      <div className="pt-table-scroll" data-testid="pt-coin-table-scroll" ref={scrollBox}>
       <table data-testid="pt-coin-table" className="pt-table pt-coin-table" data-group={group}>
         <thead>
           <tr>
