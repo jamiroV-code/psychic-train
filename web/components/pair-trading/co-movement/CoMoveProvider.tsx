@@ -50,6 +50,7 @@ export function CoMoveProvider({ children, fetchData = fetchCoMovement, fetchGri
   const [brush, setBrush] = useState<Brush | null>(null);
   const { dataVersion } = useLiveData();
   const [attempt, setAttempt] = useState(0);
+  const ask = useAskAgain(setAttempt);
 
   const ready = universe.data !== null || universe.error !== null;
   const narr = useMemo(() => {
@@ -73,21 +74,23 @@ export function CoMoveProvider({ children, fetchData = fetchCoMovement, fetchGri
         setData(d);
         setError(null);
         setFailedAt(null);
+        ask.answered(key, d);
       })
       .catch((err: unknown) => {
         if (!live) return;
         setError(toError(err));
         setFailedAt(new Date().toISOString());
+        ask.failed(key, err);
       })
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
       ctl.abort();
+      ask.stop();
     };
-  }, [key, ready, fetchData, dataVersion, attempt]);
+  }, [key, ready, fetchData, dataVersion, attempt, ask]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  useAskAgain(data, reload, error);
   const value = useMemo(() => ({ data, error, failedAt, loading, brush, setBrush, fetchGrid, reload }),
     [data, error, failedAt, loading, brush, fetchGrid, reload]);
   return <CoMoveContext.Provider value={value}>{children}</CoMoveContext.Provider>;

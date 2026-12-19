@@ -44,6 +44,7 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const { dataVersion } = useLiveData();
   const [attempt, setAttempt] = useState(0);
+  const ask = useAskAgain(setAttempt);
 
   const ready = universe.data !== null || universe.error !== null;
   const narr = useMemo(() => {
@@ -66,18 +67,21 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
         setData(d);
         setError(null);
         setFailedAt(null);
+        ask.answered(key, d);
       })
       .catch((err: unknown) => {
         if (!live) return;
         setError(toError(err));
         setFailedAt(new Date().toISOString());
+        ask.failed(key, err);
       })
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
       ctl.abort();
+      ask.stop();
     };
-  }, [key, ready, fetchData, dataVersion, attempt]);
+  }, [key, ready, fetchData, dataVersion, attempt, ask]);
 
   const toggle = useCallback((k: string) => {
     setHidden((prev) => {
@@ -89,7 +93,6 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
   }, []);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  useAskAgain(data, reload, error);
   const value = useMemo(() => ({ data, error, failedAt, loading, hidden, toggle, reload }),
     [data, error, failedAt, loading, hidden, toggle, reload]);
   return <ScreenContext.Provider value={value}>{children}</ScreenContext.Provider>;

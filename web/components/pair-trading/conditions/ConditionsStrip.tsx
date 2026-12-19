@@ -90,12 +90,13 @@ function health(sources: SourceStatus[]): ChartHealth {
 
 /** One request per `key`, data version and retry; aborted when superseded or unmounted (a closed tab), and a late
  *  answer sets no state. `enabled` false makes no request (the page's shared load serves the block). */
-function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: string, enabled = true) {
+function useLoad<T extends object>(load: (signal: AbortSignal) => Promise<T>, key: string, enabled = true) {
   const { dataVersion } = useLiveData();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const ask = useAskAgain(setAttempt);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
@@ -105,18 +106,21 @@ function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: string, enab
         if (!live) return;
         setData(d);
         setError(null);
+        ask.answered(key, d);
       })
       .catch((err: unknown) => {
         if (!live) return;
         setError(toError(err));
         setFailedAt(new Date().toISOString());
+        ask.failed(key, err);
       });
     return () => {
       live = false;
       ctl.abort();
+      ask.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` carries the request identity
-  }, [key, dataVersion, attempt, enabled]);
+  }, [key, dataVersion, attempt, enabled, ask]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { data, error, failedAt, retry };
 }
@@ -278,7 +282,6 @@ export function ConditionsStrip({ withMarket = false, fetchData = fetchCondition
   const shared = useConditions();                   // the page's one `/conditions` request (UI-47), when there is one
   const tf = shared?.tf ?? selection.tf ?? "1h";
   const own = useLoad((signal) => fetchData(tf, signal), tf, shared === null);
-  useAskAgain(own.data, own.retry, own.error);
   const { data, error, failedAt, retry } = shared ?? own;
   return (
     <section aria-label="Market measures" data-testid="pt-conditions" className="pt-conditions"

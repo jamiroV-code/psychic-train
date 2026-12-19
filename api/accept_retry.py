@@ -16,7 +16,8 @@ log = logging.getLogger(__name__)
 # The client's side of the connection is gone: 64 network name no longer available, 1236 aborted by the local system,
 # 10053 aborted, 10054 reset, 10057 no longer connected.
 CLIENT_GONE = frozenset({64, 1236, 10053, 10054, 10057})
-PAUSE_S = 0.05                  # before asking again when the accept call itself fails
+PAUSE_S = 0.05                  # before asking again when the accept call itself fails, or after many failures in a row
+IN_A_ROW = 100                  # failures without one connection: the network itself may be down, so slow down and say so
 
 
 def _client_gone(exc: BaseException | None) -> bool:
@@ -30,6 +31,7 @@ def wrap(accept):
         loop = self._loop
         outer = loop.create_future()
         inner: list = [None]
+        failures = 0
 
         def ask():
             if outer.done():
@@ -45,6 +47,7 @@ def wrap(accept):
             inner[0].add_done_callback(answered)
 
         def answered(f):
+            nonlocal failures
             if outer.done():                                   # cancelled while this answer was on its way
                 if not f.cancelled() and f.exception() is None:
                     f.result()[0].close()
@@ -54,8 +57,13 @@ def wrap(accept):
             elif f.exception() is None:
                 outer.set_result(f.result())
             elif _client_gone(f.exception()) and listener.fileno() != -1:
-                log.debug("a client dropped out while connecting; still listening")
-                ask()
+                failures += 1
+                if failures < IN_A_ROW:
+                    ask()
+                    return
+                if failures == IN_A_ROW:
+                    log.warning("%d connections in a row ended while connecting; still listening", failures)
+                loop.call_later(PAUSE_S, ask)
             else:
                 outer.set_exception(f.exception())
 

@@ -176,19 +176,27 @@ function useScreenAnswer(): { data: ScreenResponse | null; error: Error | null }
   const need = ctx === null;
   const key = JSON.stringify([selection.anchor, selection.tf, selection.mode]);
   const [attempt, setAttempt] = useState(0);
-  useAskAgain(own.data, useCallback(() => setAttempt((n) => n + 1), []), own.error);
+  const ask = useAskAgain(setAttempt);
   useEffect(() => {
     if (!need) return;
     const ctl = new AbortController();
     const [anchor, tf, mode] = JSON.parse(key) as [string | null, string | null, string];
     fetchScreen({ anchor, tf, mode, narr: [] }, ctl.signal)
-      .then((d) => setOwn({ key, data: d, error: null }))
-      .catch((err: unknown) => { 
+      .then((d) => {
+        if (ctl.signal.aborted) return;
+        setOwn({ key, data: d, error: null });
+        ask.answered(key, d);
+      })
+      .catch((err: unknown) => {
         if (ctl.signal.aborted) return;
         setOwn((o) => ({ key, data: o.key === key ? o.data : null, error: toError(err) }));   // same selection: keep its line
+        ask.failed(key, err);
       });
-    return () => ctl.abort();
-  }, [need, key, attempt]);
+    return () => {
+      ctl.abort();
+      ask.stop();
+    };
+  }, [need, key, attempt, ask]);
   return ctx ? { data: ctx.data, error: ctx.error } : own;
 }
 

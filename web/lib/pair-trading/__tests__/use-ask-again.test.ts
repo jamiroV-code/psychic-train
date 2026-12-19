@@ -1,39 +1,48 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ASK_AGAIN_MS, useAskAgain } from "@/lib/pair-trading/use-ask-again";
+import { PairTradingFetchError } from "@/lib/api/pair-trading/client";
+import { ASK_AGAIN_MAX_MS, ASK_AGAIN_MS, useAskAgain } from "@/lib/pair-trading/use-ask-again";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-it("asks again after each answer that is being refreshed, and stops at the current one", () => {
+function setup() {
   const again = vi.fn();
-  const { rerender } = renderHook(({ d }) => useAskAgain(d, again), { initialProps: { d: { refreshing: true } } });
+  return { again, ask: renderHook(() => useAskAgain(again)).result.current };
+}
+
+it("asks once per stand-in answer, waits longer each time in a row, and stops at the current one", () => {
+  const { again, ask } = setup();
+  ask.answered("a", { refreshing: true });
   vi.advanceTimersByTime(ASK_AGAIN_MS * 3);
   expect(again).toHaveBeenCalledTimes(1);
-  rerender({ d: { refreshing: true } });
+  ask.answered("a", { refreshing: true });
   vi.advanceTimersByTime(ASK_AGAIN_MS);
-  expect(again).toHaveBeenCalledTimes(1);                     // the second wait in a row is twice as long
+  expect(again).toHaveBeenCalledTimes(1);
   vi.advanceTimersByTime(ASK_AGAIN_MS);
   expect(again).toHaveBeenCalledTimes(2);
-  rerender({ d: { refreshing: false } });
-  vi.advanceTimersByTime(ASK_AGAIN_MS * 3);
+  ask.answered("a", { refreshing: false });
+  vi.advanceTimersByTime(ASK_AGAIN_MAX_MS * 2);
   expect(again).toHaveBeenCalledTimes(2);
 });
 
-it("tries again after a failed request that left the old answer on screen", () => {
-  const again = vi.fn();
-  const d = { refreshing: true };
-  const { rerender } = renderHook(({ e }) => useAskAgain(d, again, e), { initialProps: { e: null as Error | null } });
+it("tries a failed re-ask again, but never a refused one or another selection's", () => {
+  const { again, ask } = setup();
+  ask.answered("a", { refreshing: true });
   vi.advanceTimersByTime(ASK_AGAIN_MS);
-  rerender({ e: new Error("timeout") });
+  ask.failed("a", new Error("network"));
   vi.advanceTimersByTime(ASK_AGAIN_MS * 2);
   expect(again).toHaveBeenCalledTimes(2);
+  ask.failed("b", new Error("network"));
+  ask.failed("a", new PairTradingFetchError({ kind: "http", path: "/x", status: 422, timeoutMs: 1 }, "refused"));
+  vi.advanceTimersByTime(ASK_AGAIN_MAX_MS * 2);
+  expect(again).toHaveBeenCalledTimes(2);
 });
 
-it("asks nothing after the block is gone", () => {
-  const again = vi.fn();
-  const { unmount } = renderHook(() => useAskAgain({ refreshing: true }, again));
-  unmount();
-  vi.advanceTimersByTime(ASK_AGAIN_MS);
+it("asks nothing once the request effect is cleaned up", () => {
+  const { again, ask } = setup();
+  ask.answered("a", { refreshing: true });
+  ask.stop();
+  vi.advanceTimersByTime(ASK_AGAIN_MAX_MS * 2);
   expect(again).not.toHaveBeenCalled();
 });

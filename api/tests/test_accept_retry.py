@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
+import time
 
 import pytest
 
@@ -63,6 +64,15 @@ def _run(answers, listener=None, then=None):
 def test_a_dropped_client_is_skipped_and_the_next_one_is_accepted(code):
     good = (Conn(), ("127.0.0.1", 1))
     assert _run([("later", _gone(code)), _gone(code), good]) == (good, 3)
+
+
+def test_many_failures_in_a_row_slow_down_and_are_logged_once(monkeypatch, caplog):
+    monkeypatch.setattr(accept_retry, "IN_A_ROW", 3)
+    good = (Conn(), ("127.0.0.1", 1))
+    start = time.perf_counter()
+    assert _run([("later", _gone())] * 5 + [good]) == (good, 6)
+    assert time.perf_counter() - start >= accept_retry.PAUSE_S * 2
+    assert len([r for r in caplog.records if r.name == accept_retry.log.name]) == 1
 
 
 def test_another_error_and_a_closed_listener_still_surface():
