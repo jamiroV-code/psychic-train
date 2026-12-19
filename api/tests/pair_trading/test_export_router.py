@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
+from api.analytics.pair_trading import pair_scan
 from api.main import app
 from api.models.pair_trading.export import ExportManifest
 from api.routers.pair_trading import export as export_router
@@ -73,6 +74,23 @@ def test_the_timeline_view_follows_the_view_settings(api):
     plain = client.get(URL, params={"view": "timeline", "hash_only": "true", "format": "csv", **VIEWS["timeline"],
                                      "long": "SHIB", "short": "PEPE"})
     assert plain.json()["content_sha256"] != a.json()["content_sha256"]
+
+
+def test_the_pairs_view_exports_every_pair_of_the_set(api, monkeypatch):
+    """More pairs than one page: the export carries all n(n-1)/2, sorted by pair. The seeded universe has 8 coins
+    (28 pairs), so the page is cut to 5 rows here: six pages, the same path a 30-coin set takes with pages of 100."""
+    monkeypatch.setattr(pair_scan, "PAGE_SIZE", 5)
+    symbols = sorted({c["symbol"] for c in client.get("/api/pair-trading/universe").json()["coins"]})[:30]
+    n = len(symbols)
+    assert n * (n - 1) // 2 > 2 * pair_scan.PAGE_SIZE, symbols
+    r = client.get(URL, params={"view": "pairs", "format": "json", "set": ",".join(symbols)})
+    assert r.status_code == 200, r.text[:300]
+    _, man, files = _open(r.content)
+    rows = json.loads(files["pairs.json"])
+    rows = rows["rows"] if isinstance(rows, dict) else rows
+    assert len(rows) == n * (n - 1) // 2 and man["row_counts"]["pairs"] == n * (n - 1) // 2
+    keys = [(x["long"], x["short"]) for x in rows]
+    assert keys == sorted(keys) and len(set(keys)) == len(keys)
 
 
 def test_a_pinned_timeline_view_keeps_its_hash_when_the_clock_moves(api, monkeypatch):

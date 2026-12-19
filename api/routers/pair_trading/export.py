@@ -132,8 +132,13 @@ async def section_export(view: Literal["screen", "pairs", "co-movement", "pair",
         if view == "pairs":
             if not set_:
                 raise HTTPException(status_code=422, detail="view=pairs needs set")
-            return screen_router.screen_pairs(set_=set_, tf=tf or "1d", z_l=z_l, hedge=hedge, z_fit=z_fit,
-                                              anchor=anchor, sort="pair", dir_="asc", page=1, asof=asof)
+            # Every pair, not the first page of 100: the pages come from one cached scan, then rows join in order.
+            def page(n: int):
+                return screen_router.screen_pairs(set_=set_, tf=tf or "1d", z_l=z_l, hedge=hedge, z_fit=z_fit,
+                                                  anchor=anchor, sort="pair", dir_="asc", page=n, asof=asof)
+            first = page(1)
+            rows = [*first.rows, *(r for n in range(2, first.pages + 1) for r in page(n).rows)]
+            return first.model_copy(update={"rows": rows})
         if view == "co-movement":
             return screen_router.co_movement_matrix(cm=cm, set_=set_, order=order, diff=diff, asof=asof)
         if not (long and short):
