@@ -175,13 +175,23 @@ def write_snapshot(name: str, doc: dict) -> None:
     _write_json(doc, root() / "instruments" / f"{name}.json")
 
 
-def disable(source_id: str, at: str, reason: str) -> None:
-    _write_json({"at": at, "disabled_at": at, "reason": reason}, root() / "disabled" / f"{source_id}.json")
+def disable(source_id: str, at: str, reason: str, *, retry_s: int = DISABLED_RETRY_S, strikes: int | None = None) -> None:
+    """Writes the marker. `retry_s` is how long it holds (default a day); `strikes` counts refusals in a row for a
+    source that backs off step by step (GDELT, owner 19-12-26)."""
+    doc = {"at": at, "disabled_at": at, "reason": reason, "retry_s": retry_s}
+    if strikes is not None:
+        doc["strikes"] = strikes
+    _write_json(doc, root() / "disabled" / f"{source_id}.json")
+
+
+def clear_disabled(source_id: str) -> None:
+    """Removes the marker: the source answered again."""
+    (root() / "disabled" / f"{source_id}.json").unlink(missing_ok=True)
 
 
 def disabled(source_id: str, now: datetime | None = None) -> dict | None:
-    """The marker, or None. With `now`, a marker older than `DISABLED_RETRY_S` is expired (one retry request a
-    day; a still-bad body writes a fresh marker; CR-P05-14, Q-B6)."""
+    """The marker, or None. With `now`, a marker older than its `retry_s` (default `DISABLED_RETRY_S`) is expired
+    (one retry request; a still-bad answer writes a fresh marker; CR-P05-14, Q-B6)."""
     doc = _read_json(root() / "disabled" / f"{source_id}.json")
     if doc is None or now is None:
         return doc
@@ -189,7 +199,7 @@ def disabled(source_id: str, now: datetime | None = None) -> dict | None:
         age = (now.astimezone(timezone.utc) - _t(doc.get("disabled_at") or doc.get("at"))).total_seconds()
     except (TypeError, ValueError, AttributeError):
         return doc
-    return None if age >= DISABLED_RETRY_S else doc
+    return None if age >= float(doc.get("retry_s") or DISABLED_RETRY_S) else doc
 
 
 def read_validators(source_id: str) -> dict:
