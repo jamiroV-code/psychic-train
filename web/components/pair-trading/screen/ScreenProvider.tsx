@@ -89,7 +89,7 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
   }, []);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  useAskAgain(data, reload);
+  useAskAgain(data, reload, error);
   const value = useMemo(() => ({ data, error, failedAt, loading, hidden, toggle, reload }),
     [data, error, failedAt, loading, hidden, toggle, reload]);
   return <ScreenContext.Provider value={value}>{children}</ScreenContext.Provider>;

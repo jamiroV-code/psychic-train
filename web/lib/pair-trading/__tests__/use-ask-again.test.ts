@@ -20,6 +20,16 @@ it("asks again after each answer that is being refreshed, and stops at the curre
   expect(again).toHaveBeenCalledTimes(2);
 });
 
+it("tries again after a failed request that left the old answer on screen", () => {
+  const again = vi.fn();
+  const d = { refreshing: true };
+  const { rerender } = renderHook(({ e }) => useAskAgain(d, again, e), { initialProps: { e: null as Error | null } });
+  vi.advanceTimersByTime(ASK_AGAIN_MS);
+  rerender({ e: new Error("timeout") });
+  vi.advanceTimersByTime(ASK_AGAIN_MS * 2);
+  expect(again).toHaveBeenCalledTimes(2);
+});
+
 it("asks nothing after the block is gone", () => {
   const again = vi.fn();
   const { unmount } = renderHook(() => useAskAgain({ refreshing: true }, again));

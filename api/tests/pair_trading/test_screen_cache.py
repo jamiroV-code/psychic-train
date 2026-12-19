@@ -180,6 +180,33 @@ def test_background_refreshes_take_turns(counter, held):
     assert len(counter) == 4
 
 
+def test_a_refresh_is_dropped_when_a_registry_changed_while_it_waited(counter, held, monkeypatch):
+    _b()
+    _write_close(30.0)
+    _b()
+    monkeypatch.setattr(screen, "_registry_marks", lambda: [7])
+    held.pop()()
+    assert len(counter) == 1                                           # old filter never stored under the new file
+    assert not _b().refreshing and len(counter) == 2
+
+
+def test_no_thread_to_be_had_still_answers_and_a_caller_can_refuse_a_stand_in(counter, held, monkeypatch):
+    _b()
+    _write_close(30.0)
+
+    class NoThreads:
+        def __init__(self, **_):
+            pass
+
+        def start(self):
+            raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(screen.threading, "Thread", NoThreads)
+    assert _b().refreshing and not screen._refreshing
+    key = next(iter(screen._entries))
+    assert screen.cached(key, ("1h",), lambda: "computed now", now=NOW, stand_in=False) == "computed now"
+
+
 def test_a_sweep_that_writes_coin_after_coin_is_refreshed_at_most_once_per_gap(counter, held, monkeypatch):
     clock = [1000.0]
     monkeypatch.setattr(screen, "_clock", lambda: clock[0])

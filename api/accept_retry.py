@@ -14,8 +14,8 @@ import sys
 log = logging.getLogger(__name__)
 
 # The client's side of the connection is gone: 64 network name no longer available, 1236 aborted by the local system,
-# 10053 aborted, 10054 reset.
-CLIENT_GONE = frozenset({64, 1236, 10053, 10054})
+# 10053 aborted, 10054 reset, 10057 no longer connected.
+CLIENT_GONE = frozenset({64, 1236, 10053, 10054, 10057})
 PAUSE_S = 0.05                  # before asking again when the accept call itself fails
 
 

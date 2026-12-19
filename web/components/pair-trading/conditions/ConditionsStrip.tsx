@@ -278,7 +278,7 @@ export function ConditionsStrip({ withMarket = false, fetchData = fetchCondition
   const shared = useConditions();                   // the page's one `/conditions` request (UI-47), when there is one
   const tf = shared?.tf ?? selection.tf ?? "1h";
   const own = useLoad((signal) => fetchData(tf, signal), tf, shared === null);
-  useAskAgain(own.data, own.retry);
+  useAskAgain(own.data, own.retry, own.error);
   const { data, error, failedAt, retry } = shared ?? own;
   return (
     <section aria-label="Market measures" data-testid="pt-conditions" className="pt-conditions"

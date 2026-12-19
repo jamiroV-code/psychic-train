@@ -149,11 +149,13 @@ def _with_current_sources(value, now: datetime):
     return value.model_copy(update={"sources": rows})
 
 
-def cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], *, now: datetime | None = None):
+def cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], *, now: datetime | None = None,
+           stand_in: bool = True):
     """The stored result of `key` while its token holds. With `now` the result is a response with `sources` rows: a
     status write that changes no source's state then renews those rows only, and the figures are not computed again;
-    in the running API a bar write is answered from the last figures while new ones are computed (`serve_stale`)."""
-    if now is not None and _serve_stale:
+    in the running API a bar write is answered from the last figures while new ones are computed (`serve_stale`), unless the
+    caller cannot ask again (`stand_in=False`)."""
+    if now is not None and stand_in and _serve_stale:
         old = _stale(key, intervals, now)
         if old is not None:
             _refresh(key, intervals, compute, now)
@@ -175,7 +177,9 @@ def _stale(key: tuple, intervals: tuple[str, ...], now: datetime):
 
 
 def _refresh(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], now: datetime) -> None:
-    """Computes `key` on a background thread: one per key, and one computing at a time."""
+    """Computes `key` on a background thread: one per key, and one computing at a time. `compute` holds the registries
+    read by its request, so it is dropped when one of them, or a source state, changed while it waited."""
+    inputs = _value_token(intervals, now)[1:]
     with _guard:
         if key in _refreshing or _clock() - _refreshed.get(key, float("-inf")) < REFRESH_GAP_S:
             return
@@ -185,14 +189,20 @@ def _refresh(key: tuple, intervals: tuple[str, ...], compute: Callable[[], objec
     def run():
         try:
             with _refresh_turn:
-                _cached(key, intervals, compute, now)
+                if _value_token(intervals, now)[1:] == inputs:
+                    _cached(key, intervals, compute, now)
         except Exception:                                   # noqa: BLE001 - the next request computes it and names it
             log.warning("pair trading background refresh failed", exc_info=True)
         finally:
             with _guard:
                 _refreshing.discard(key)
 
-    threading.Thread(target=run, name="pair-trading-refresh", daemon=True).start()
+    try:
+        threading.Thread(target=run, name="pair-trading-refresh", daemon=True).start()
+    except RuntimeError:                                    # no thread to be had: the last figures are still answered
+        log.warning("pair trading background refresh could not start", exc_info=True)
+        with _guard:
+            _refreshing.discard(key)
 
 
 def _cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], now: datetime | None):

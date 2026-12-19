@@ -61,7 +61,7 @@ export function ConditionsProvider({ children, fetchData = fetchConditions }: {
   }, [fetchData, tf, dataVersion, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  useAskAgain(data, retry);
+  useAskAgain(data, retry, error);
   return (
     <ConditionsContext.Provider value={{ tf, data, error, failedAt, retry }}>
       {children}

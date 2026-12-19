@@ -87,7 +87,7 @@ export function CoMoveProvider({ children, fetchData = fetchCoMovement, fetchGri
   }, [key, ready, fetchData, dataVersion, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  useAskAgain(data, reload);
+  useAskAgain(data, reload, error);
   const value = useMemo(() => ({ data, error, failedAt, loading, brush, setBrush, fetchGrid, reload }),
     [data, error, failedAt, loading, brush, fetchGrid, reload]);
   return <CoMoveContext.Provider value={value}>{children}</CoMoveContext.Provider>;
