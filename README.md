@@ -1,51 +1,122 @@
-# my_site
+# Justowling
 
-A personal-use data tracker for one trader: a web app backed by a Python API that shows market data, not verdicts. Direction and non-goals: [north-star.md](process/context/north-star.md).
+Private software name: `my_site`
 
-## Layout
+A private, personal-use market-data tracker for one trader. It provides a FastAPI backend and a Next.js interface for viewing crypto, equities, liquidity, pair statistics, narratives and other market context.
 
-- `api/`: Python API and data pipeline.
-- `web/`: web app.
-- `deploy/`: home-PC launchers and scheduled tasks.
-- `process/`: plans, context docs and development protocols.
-- `.github/workflows/`: CI and snapshot jobs.
+**Justowling presents data, not verdicts.** Conclusions remain with the user. The full product direction and explicit non-goals are documented in [North Star](process/context/north-star.md).
 
-## Setup and commands
+## Features
 
-Build, test and run commands live in [operating-instructions.md](process/context/operating-instructions.md). First-time setup: [BOOTSTRAP.md](api/scripts/BOOTSTRAP.md). Deploy runbook: [deploy/README.md](deploy/README.md).
-
-## Chart markers
-
-Chart markers are a durable, global collection shared by the screener and equities charts. They are user state, not cache data; see the [deploy runbook](deploy/README.md) for storage and backup guidance.
-
-## How work is organised
-
-Work follows the RIPER-5 phases described in [CLAUDE.md](CLAUDE.md). The task board is [MASTER-PLAN.md](process/MASTER-PLAN.md) and the worker protocol is [master-planner.md](process/development-protocols/master-planner.md).
-
-## 1 Agents
-
-| Agent | Purpose |
+| Area | Description |
 |---|---|
-| `vc-code-reviewer` | Code review |
-| `vc-code-simplifier` | Code simplification |
-| `vc-debugger` | Root-cause debugging |
-| `vc-execute-agent` | EXECUTE phase |
-| `vc-fast-mode-agent` | Compressed workflow |
-| `vc-git-manager` | Commits and pushes |
-| `vc-innovate-agent` | INNOVATE phase |
-| `vc-plan-agent` | PLAN phase |
-| `vc-quick-fix-agent` | Quick-fix lane |
-| `vc-research-agent` | RESEARCH phase |
-| `vc-spec-agent` | SPEC phase |
-| `vc-tester` | Testing |
-| `vc-ui-ux-designer` | UI/UX work |
-| `vc-update-process-agent` | UPDATE PROCESS phase |
-| `vc-validate-agent` | VALIDATE phase |
+| Screener | Watchlisted crypto prices, percentage changes and Wilder RSI across 15-minute to weekly timeframes |
+| Pairs | Cointegration screening over a fixed universe with significance and p-value data |
+| Regime | Liquidity components and a composite index, shown as data |
+| On-chain | Chain-growth observations with explicit data-quality states |
+| Equities | London Stock Exchange data with an LSE private-use notice |
+| Narratives | User-defined baskets and mindshare observations |
+| Direction | Owner-configured, confirmation-based input readings and rule settings |
 
-## 2 Skills
+Some pages and data sources are private or environment-specific. Missing, stale or insufficient data is presented as an explicit unavailable state rather than replaced with zeroes or inferred values.
 
-`vc-agent-browser` `vc-agent-strategy-compare` `vc-audit-context` `vc-audit-plans` `vc-audit-vc` `vc-autopilot` `vc-autoresearch` `vc-context-discovery` `vc-debug` `vc-docs-seeker` `vc-feasibility-test` `vc-frontend-design` `vc-generate-closeout` `vc-generate-context` `vc-generate-phase-program` `vc-generate-plan` `vc-generate-spec` `vc-intent-clarify` `vc-plan-discovery` `vc-predict` `vc-problem-solving` `vc-publish` `vc-review-situation` `vc-risk-evidence-pack` `vc-scenario` `vc-scout` `vc-security` `vc-sequential-thinking` `vc-setup` `vc-test-coverage-plan` `vc-update` `vc-validate-findings` `vc-web-testing`
+## Stack
 
-## 3 Notes
+- **API:** Python 3.12+, FastAPI, pandas, DuckDB, Parquet and provider adapters
+- **Web:** Next.js, React, TypeScript, Tailwind, Svelte islands and Vite
+- **Data:** Local cache and archives, with provider refreshes and scheduled collection
+- **Deployment:** Tailscale-only Windows launchers and Linux systemd templates
 
-Commands, test tiers and branch rules: [operating-instructions.md](process/context/operating-instructions.md).
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| [`api/`](api) | FastAPI application, data adapters, models and cache pipelines |
+| [`web/`](web) | Next.js application and chart islands |
+| [`deploy/`](deploy) | Windows Task Scheduler launchers and Linux deployment templates |
+| [`process/`](process) | Plans, product context, test protocols and operating documents |
+| [`.github/workflows/`](.github/workflows) | Continuous integration and scheduled jobs |
+
+## Quick start
+
+### Requirements
+
+- Python 3.12+
+- [`uv`](https://docs.astral.sh/uv/)
+- Node.js
+- `pnpm`
+
+### 1. Install dependencies
+
+From the repository root:
+
+```bash
+uv sync --project api
+cd web && pnpm install --frozen-lockfile
+cd ..
+```
+
+### 2. Configure environment variables
+
+Start from the example file:
+
+```bash
+cp .env.example .env
+```
+
+The example contains variable names only. The keyless local setup does not require provider secrets for the basic cache bootstrap. Deployment-specific and private credentials are documented in [`.env.example`](.env.example) and [deploy/README.md](deploy/README.md).
+
+Never commit real API keys or credentials.
+
+### 3. Populate local data caches
+
+Follow the ordered five-step bootstrap:
+
+```bash
+uv run --project api python -m api.scripts.bootstrap_watchlist
+uv run --project api python -m api.scripts.refresh_cache
+uv run --project api python -m api.scripts.backfill_primaries
+uv run --project api python api/scripts/backfill_pairs_universe.py
+uv run --project api python -m api.scripts.compute_pairs
+```
+
+See [BOOTSTRAP.md](api/scripts/BOOTSTRAP.md) for prerequisites, cache behavior and recovery details.
+
+### 4. Start the API
+
+```bash
+uv run --project api uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+### 5. Start the web app
+
+In a second terminal:
+
+```bash
+pnpm --filter web dev
+```
+
+Open `http://127.0.0.1:3000`.
+
+## Common commands
+
+| Task | Command |
+|---|---|
+| Backend tests | `uv run --project api pytest api/ -q` |
+| Frontend tests | `pnpm --filter web test` |
+| Typecheck | `pnpm --filter web exec tsc --noEmit` |
+| Build chart islands | `pnpm --filter web build:islands` |
+| Full web build | `pnpm --filter web build` |
+| E2E tests | `cd web && pnpm test:e2e` |
+
+The complete command reference, risk-tier test policy and branch rules are in [Operating Instructions](process/context/operating-instructions.md).
+
+## Deployment
+
+The application is intended for a private Tailscale-only home-PC deployment. It must not be exposed through Tailscale Funnel, port forwarding or a public cloud endpoint.
+
+Windows launchers and scheduled-task setup are in [deploy/README.md](deploy/README.md). Linux systemd templates are in [`deploy/systemd/`](deploy/systemd).
+
+## Development
+
+The project uses task branches and pull requests, with conventional commit prefixes. The task board is [MASTER-PLAN.md](process/MASTER-PLAN.md), and repository-specific agent and review rules are in [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md).
