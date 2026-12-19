@@ -30,7 +30,8 @@ def test_stub_columns_are_parallel():
 
 def test_event_detail_extends_the_v1_event_with_instants_and_versions():
     assert set(TimelineEvent.model_fields) < set(TimelineEventV2.model_fields)
-    assert list(TimelineEventV2.model_fields)[-1] == "revisions"          # the request appends the version list last
+    # the request appends the version list, then the footprint (Slice 6), last
+    assert list(TimelineEventV2.model_fields)[-2:] == ["revisions", "footprint"]
     assert {"effective_at", "known_at", "announced_at", "publish_lag_s", "notice_s",
             "known_after_event"} <= set(TimelineEventV2.model_fields)
 

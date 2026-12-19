@@ -1,6 +1,7 @@
 import { getJson } from "@/lib/api/pair-trading/client";
 import type {
-  EvidenceResponse, LedgerDir, LedgerPage, LedgerSort, TimelineEventsResponse, TimelineQuery, TimelineResponseV2,
+  AlignBy, EventStudyResponse, EvidenceResponse, LedgerDir, LedgerPage, LedgerSort, Orient, StudyPreset, StudySubject,
+  TimelineEventsResponse, TimelineQuery, TimelineResponseV2,
 } from "@/lib/types/pair-trading/timeline";
 import type { ContextQuery, ContextSeriesResponse } from "@/lib/types/pair-trading/timeline-context";
 
@@ -20,6 +21,7 @@ function queryParams(q: TimelineQuery): URLSearchParams {
   if (q.narr?.length) params.set("narr", q.narr.join(","));
   if (q.scope && q.scope !== "all" && q.long && q.short) params.set("scope", q.scope);
   if (q.news === "all") params.set("news", "all");
+  if (q.span_h && q.span_h !== 48) params.set("span_h", String(q.span_h));
   if (q.asof) params.set("asof", q.asof);
   return params;
 }
@@ -53,8 +55,63 @@ export interface LedgerOptions {
   sort: LedgerSort;
   dir: LedgerDir;
   facets: readonly string[];
+  /** Slice 6: the footprint columns' alignment and orientation (sent only when not the default). */
+  align_by?: AlignBy;
+  orient?: Orient;
 }
 export const LEDGER_DEFAULT: LedgerOptions = { sort: "date", dir: "asc", facets: [] };
+
+function footprintParams(params: URLSearchParams, align_by?: AlignBy, orient?: Orient) {
+  if (align_by && align_by !== "effective_at") params.set("align_by", align_by);
+  if (orient && orient !== "long_minus_short") params.set("orient", orient);
+}
+
+/** The event-aligned view's settings (frozen 5.4); defaults are left out of the request. */
+export interface StudyOptions {
+  subject: StudySubject;
+  preset: StudyPreset;
+  align_by: AlignBy;
+  orient: Orient;
+  include_day: boolean;
+  known_after: boolean;
+  facets: readonly string[];
+}
+export const STUDY_DEFAULT: StudyOptions = {
+  subject: "pair", preset: "7d_14d", align_by: "effective_at", orient: "long_minus_short", include_day: false,
+  known_after: false, facets: [],
+};
+
+/** GET /api/pair-trading/timeline/study: the cohort of the ledger's selection, each path rebased at its t0, with the
+ *  per-offset n, missing, median and quartiles computed on the server. */
+export function getTimelineStudy(q: TimelineQuery, opts: StudyOptions = STUDY_DEFAULT,
+                                 signal?: AbortSignal): Promise<EventStudyResponse> {
+  const params = queryParams(q);
+  if (opts.subject !== "pair") params.set("subject", opts.subject);
+  if (opts.preset !== "7d_14d") params.set("preset", opts.preset);
+  footprintParams(params, opts.align_by, opts.orient);
+  if (opts.include_day) params.set("include_day", "true");
+  if (opts.known_after) params.set("known_after", "true");
+  if (opts.facets.length) params.set("facets", opts.facets.join(","));
+  return getJson<EventStudyResponse>(withQuery("/api/pair-trading/timeline/study", params), signal);
+}
+
+export type ExportFormat = "csv" | "json" | "parquet";
+
+/** The download link of the research export (frozen 5.6): the same filters as the view, built and hashed on the
+ *  server; the browser only follows the link. */
+export function timelineExportUrl(q: TimelineQuery, format: ExportFormat,
+                                  opts: { tf?: string; align_by?: AlignBy; orient?: Orient; hedge?: string;
+                                          z_fit?: string; anchor?: string | null; preset?: StudyPreset } = {}): string {
+  const params = queryParams(q);
+  params.set("format", format);
+  if (opts.tf) params.set("tf", opts.tf);
+  footprintParams(params, opts.align_by, opts.orient);
+  if (opts.hedge && opts.hedge !== "unit") params.set("hedge", opts.hedge);
+  if (opts.z_fit && opts.z_fit !== "same") params.set("z_fit", opts.z_fit);
+  if (opts.anchor) params.set("anchor", opts.anchor);
+  if (opts.preset && opts.preset !== "7d_14d") params.set("preset", opts.preset);
+  return withQuery("/api/pair-trading/timeline/export", params);
+}
 
 /** GET /api/pair-trading/timeline/ledger: one page (100) of event ids in server order over `q`'s range (the visible
  *  window's days by default, frozen 7.3). */
@@ -65,6 +122,7 @@ export function getTimelineLedger(q: TimelineQuery, page: number, signal?: Abort
   params.set("dir", opts.dir);
   params.set("page", String(page));
   if (opts.facets.length) params.set("facets", opts.facets.join(","));
+  footprintParams(params, opts.align_by, opts.orient);
   return getJson<LedgerPage>(withQuery("/api/pair-trading/timeline/ledger", params), signal);
 }
 

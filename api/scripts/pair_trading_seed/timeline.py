@@ -132,6 +132,27 @@ def _headline_kinds(at: datetime) -> list[dict]:
     return out
 
 
+STUDY_LONG, STUDY_SHORT = "QNT", "XLM"           # screen-seeded USD pair with 1h bars, used by no other timeline spec
+STUDY_IDS = tuple(f"study-{k}" for k in range(8))
+
+
+def _study_items(clock: datetime) -> list[dict]:
+    """Slice 6 (Bundle D gate): eight news items on the screen-seeded QNT/XLM pair, five on the long leg and three
+    on the short, 4 days apart and 20 to 48 days before the bar clock at minute 15, so every `7d_14d` window is
+    closed on the stored 1h bars and each preset has n >= 5. News is drawn for the pinned legs only (TT-41), so the
+    other views' rows and counts do not change. On the bar clock (`bar_clock(facts)`)."""
+    qnt = [{"coin_id": "quant-network", "symbol": "QNT", "rule": "cashtag", "matched_text": "$QNT"}]
+    xlm = [{"coin_id": "stellar", "symbol": "XLM", "rule": "cashtag", "matched_text": "$XLM"}]
+    out = []
+    for k, iid in enumerate(STUDY_IDS):
+        tags = qnt if k < 5 else xlm
+        at = (clock - timedelta(days=20 + 4 * k)).replace(minute=15, second=0)
+        out.append(_item(iid, lane="publisher", publisher="gdelt-crypto", label="GDELT", tags=tags,
+                         title=f"{tags[0]['symbol']} fixture report {k}", at=at,
+                         url=f"https://news.example/{iid}"))
+    return out
+
+
 def seed(today: date, facts: dict) -> dict:
     p = _guard()
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -140,7 +161,8 @@ def seed(today: date, facts: dict) -> dict:
               datetime.now(timezone.utc).replace(second=0, microsecond=0))
     # The Slice 4 items on the chain's bar clock (Bundle B fix); a standalone call (no screen facts) uses `now`.
     clock = screen_seed.bar_clock(facts) if facts.get("screen") else now
-    headline_store.append(_votes(now) + _notices(now) + _headline_kinds(clock - timedelta(days=2)))
+    study = _study_items(clock) if facts.get("screen") else []
+    headline_store.append(_votes(now) + _notices(now) + _headline_kinds(clock - timedelta(days=2)) + study)
     earlier = _iso(now - timedelta(days=60))
     for sid in (ab.SOURCE_ID, governance.SOURCE_ID, "gdelt-crypto", "github-releases", "github-advisories",
                 "sec-press", "status-kraken"):
@@ -153,7 +175,10 @@ def seed(today: date, facts: dict) -> dict:
     start, end = tl.default_range(now)
     resp = tl.compose(start, end, ids[LONG], ids[SHORT], [], None, now=now, universe=pu)
     ev = evidence.leg_evidence(ids[LONG], ids[SHORT], now=now, universe=pu)
-    return _read_back(now, resp, ev, ids, _stub_order(now, start, end, ids[LONG], ids[SHORT]))
+    out = _read_back(now, resp, ev, ids, _stub_order(now, start, end, ids[LONG], ids[SHORT]))
+    out["study"] = {"long": STUDY_LONG, "short": STUDY_SHORT, "events": [it["id"] for it in study],
+                    "from": (clock - timedelta(days=60)).date().isoformat(), "to": clock.date().isoformat()}
+    return out
 
 
 def _stub_order(now: datetime, start: str, end: str, long: str, short: str) -> dict:
@@ -246,5 +271,7 @@ def check(facts: dict) -> list[str]:
         "a stub order holding the composed events": bool(facts.get("agenda_holds_the_composed_events")),
         "overlapping vote periods": len(facts.get("overlapping_votes", [])) >= 2,
         "a governance source unavailable since a date": bool(facts.get("governance_gap")),
+        "seven or more events on one priced pair for the event view": len((facts.get("study") or {}).get("events", []))
+        >= 7,
     })
     return [name for name, ok in want.items() if not ok]

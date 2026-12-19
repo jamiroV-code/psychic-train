@@ -163,7 +163,18 @@ class TimelineResponse(BaseModel):
 TimelineScope = Literal["all", "legs", "long", "short"]
 TimelineTier = Literal["1h", "4h", "1d"]
 DatePrecision = Literal["instant", "day", "month", "quarter"]
-LedgerSort = Literal["date", "coin", "kind"]
+# Footprint columns (Slice 6, frozen 7.2, 7.3): "<subject>.<field>", sorted server-side with `align_by` and `orient`.
+FootprintSort = Literal[
+    "pair.change_pre_7d", "pair.change_pre_24h", "pair.change_post_24h", "pair.change_post_72h",
+    "pair.change_post_7d", "pair.change_post_14d", "pair.vol_ratio_24h_vs_20d", "pair.corr_change_7d_vs_30d",
+    "pair.volume_relative_24h_long", "pair.volume_relative_24h_short",
+    "coin.change_pre_7d", "coin.change_pre_24h", "coin.change_post_24h", "coin.change_post_72h",
+    "coin.change_post_7d", "coin.change_post_14d", "coin.vol_ratio_24h_vs_20d", "coin.volume_relative_24h",
+    "coin.unlock_days_of_adv"]
+FOOTPRINT_SORTS: tuple[str, ...] = get_args(FootprintSort)
+LedgerSort = Literal["date", "coin", "kind", FootprintSort]
+AlignBy = Literal["effective_at", "known_at", "announced_at"]
+Orient = Literal["long_minus_short", "event_leg_minus_other"]
 LedgerDir = Literal["asc", "desc"]
 RevisionChange = Literal["moved", "resized", "added", "removed"]
 # Stub flag bits (frozen 7.1) and the date-basis bitmask; `in_span` stays 0 until spans exist (Slice 6).
@@ -250,6 +261,15 @@ class PlannedLine(BaseModel):
     source_id: str
 
 
+class TimelineSpan(BaseModel):
+    """Events of at least two families within 2H on one row (frozen 5.5); the family count is the only number."""
+    row_id: str                        # a coin id, or "market-wide" for the market band
+    start: str
+    end: str
+    families: list[str]
+    event_ids: list[str]
+
+
 class TimelineResponseV2(BaseModel):
     """`GET /timeline?v=2` (frozen 7.1): columnar stubs over the full query range from one immutable snapshot."""
     range: TimelineRange
@@ -277,6 +297,9 @@ class TimelineResponseV2(BaseModel):
     headlines_retained_from: str
     emission_segments: list[EmissionSegment]   # coins in scope; only when `unlock` is asked for (TT-43)
     planned: list[PlannedLine]                 # the pinned legs' future scheduled items, date order (TT-45)
+    spans: list[TimelineSpan] = []             # Slice 6: multi-family spans (frozen 5.5)
+    span_h: int = 48
+    span_market: bool = False
 
 
 class EventRevision(BaseModel):
@@ -293,8 +316,67 @@ class EventRevision(BaseModel):
     notice_s: int                      # effective_at - known_at (CR-1a-6)
 
 
+class MeasureWindow(BaseModel):
+    start: str
+    end: str
+
+
+class FootprintMeasured(BaseModel):
+    """One measured footprint number (frozen 5.3): `value` None with one closed `reason` code when missing, never
+    0; the window it covers and its bar counts."""
+    value: float | None
+    unit: Literal["log_return", "ratio", "correlation_diff", "days"]
+    state: Literal["ok", "missing"]
+    reason: str | None = None
+    window: MeasureWindow | None
+    bars_used: int
+    bars_expected: int
+    price_date: str | None = None      # unlock_days_of_adv: the daily close it used (5.3.1)
+
+
+class PairFootprint(BaseModel):
+    change_pre_7d: FootprintMeasured
+    change_pre_24h: FootprintMeasured
+    change_post_24h: FootprintMeasured
+    change_post_72h: FootprintMeasured
+    change_post_7d: FootprintMeasured
+    change_post_14d: FootprintMeasured
+    vol_ratio_24h_vs_20d: FootprintMeasured
+    corr_change_7d_vs_30d: FootprintMeasured
+    volume_relative_24h_long: FootprintMeasured
+    volume_relative_24h_short: FootprintMeasured
+
+
+class CoinFootprint(BaseModel):
+    change_pre_7d: FootprintMeasured
+    change_pre_24h: FootprintMeasured
+    change_post_24h: FootprintMeasured
+    change_post_72h: FootprintMeasured
+    change_post_7d: FootprintMeasured
+    change_post_14d: FootprintMeasured
+    vol_ratio_24h_vs_20d: FootprintMeasured
+    volume_relative_24h: FootprintMeasured
+    unlock_days_of_adv: FootprintMeasured | None = None
+
+
+class EventFootprint(BaseModel):
+    """Per-event footprint (frozen 5.3, 4.4): the alignment it used and the two subjects."""
+    event_id: str
+    align_by: AlignBy
+    orient: Orient
+    alignment: Literal["hour", "day-open", "day-end"] | None
+    t0: str | None
+    reason: str | None                 # date_not_precise_enough | instant_not_stated when there is no t0
+    known_after_event: bool
+    known_after_alignment: bool
+    inside_bar: bool
+    pair: PairFootprint
+    coin: CoinFootprint | None
+
+
 class TimelineEventV2(TimelineEvent):
-    """The v1 `TimelineEvent` content plus the event's instants and its versions known at the request's `asof`."""
+    """The v1 `TimelineEvent` content plus the event's instants and its versions known at the request's `asof`;
+    `footprint` when the request names both legs (Slice 6)."""
     effective_at: str
     known_at: str
     announced_at: str | None
@@ -303,6 +385,7 @@ class TimelineEventV2(TimelineEvent):
     notice_s: int
     known_after_event: bool
     revisions: list[EventRevision]
+    footprint: EventFootprint | None = None
 
 
 class TimelineEventsResponse(BaseModel):
@@ -314,6 +397,63 @@ class TimelineEventsResponse(BaseModel):
     missing_ids: list[str]
     generated_at: str
     sources: list[SourceStatus]
+
+
+StudyPreset = Literal["24h_72h", "7d_14d", "14d_30d"]
+StudySubject = Literal["pair", "coin"]
+
+
+class StudyCohort(BaseModel):
+    """The header's counts (frozen 5.4, Q11): exact n, exclusions by code, overlapping windows, and the echo."""
+    n: int
+    excluded: dict[str, int]
+    excluded_total: int
+    overlapping_windows: int
+    align_by: AlignBy
+    orient: Orient
+    preset: StudyPreset
+    step_h: int
+    subject: StudySubject
+    include_day: bool
+    known_after: bool
+
+
+class StudyPaths(BaseModel):
+    event_ids: list[str]
+    values: list[list[float | None]]
+
+
+class StudyStats(BaseModel):
+    """Per offset: paths with a value, missing by code, and quartiles (numpy `linear`), null below `min_n`."""
+    n: list[int]
+    missing: dict[str, list[int]]
+    median: list[float | None]
+    q25: list[float | None]
+    q75: list[float | None]
+    quantile_method: Literal["linear"]
+    min_n: int
+    below_min_reason: Literal["fewer_than_min_paths"]
+
+
+class EventStudyResponse(BaseModel):
+    """`GET /timeline/study` (frozen 5.4, 7.2): measured past paths around each cohort event's t0, rebased to 0."""
+    range: TimelineRange
+    asof: str | None
+    offsets_h: list[int]
+    cohort: StudyCohort
+    paths: StudyPaths | None
+    paths_omitted: bool
+    paths_step_h: int | None
+    paths_offsets_h: list[int] | None
+    stats: StudyStats
+    headlines_stored_from: str | None   # the headline retention cutoff when the range reaches before it
+    generated_at: str
+    sources: list[SourceStatus]
+
+
+class LedgerSortValue(BaseModel):
+    value: float | None
+    reason: str | None
 
 
 class LedgerPage(BaseModel):
@@ -328,6 +468,9 @@ class LedgerPage(BaseModel):
     asof: str | None
     sort: LedgerSort
     dir: LedgerDir
+    align_by: AlignBy = "effective_at"
+    orient: Orient = "long_minus_short"
+    sort_values: list[LedgerSortValue] | None = None   # footprint sorts: the page's values, nulls last with a code
     page: int                          # 1-based
     page_size: int
     pages: int

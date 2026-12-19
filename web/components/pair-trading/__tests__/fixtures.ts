@@ -19,10 +19,11 @@ export const FORBIDDEN_WORDS = [
 /** Countdown as a pattern (TT-46): "in 3 days". */
 export const COUNTDOWN_PATTERN = /\bin \d+ days?\b/i;
 
-/** Rendered text minus `data-source-text` elements, checked against the forbidden list and the countdown pattern. */
+/** Rendered text minus `data-source-text` (headline source text) and `data-user-text` (the journal's own words, UI
+ *  spec 8.4, UI-44) elements, checked against the forbidden list and the countdown pattern. */
 export function forbiddenIn(root: HTMLElement): string[] {
   const copy = root.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll("[data-source-text]").forEach((el) => el.remove());
+  copy.querySelectorAll("[data-source-text], [data-user-text]").forEach((el) => el.remove());
   const text = (copy.textContent ?? "").toLowerCase();
   const countdown = text.match(COUNTDOWN_PATTERN);
   return [...FORBIDDEN_WORDS.filter((w) => text.includes(w)), ...(countdown ? [countdown[0]] : [])];
