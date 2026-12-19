@@ -455,9 +455,14 @@ export function Timetable({
     const on = () => { if (!raf) raf = requestAnimationFrame(measure); };
     window.addEventListener("scroll", on);         // scroll and resize events cannot be cancelled
     window.addEventListener("resize", on);
+    // A layout shift above the plot (a block that loads or opens) moves the rows without a scroll or resize event:
+    // the page's height changes, so a ResizeObserver on the body re-measures the band too.
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(on);
+    ro?.observe(document.body);
     return () => {
       window.removeEventListener("scroll", on);
       window.removeEventListener("resize", on);
+      ro?.disconnect();
       cancelAnimationFrame(raf);
     };
   }, [geo]);

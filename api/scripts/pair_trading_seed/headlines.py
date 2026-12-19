@@ -17,7 +17,9 @@ api.scripts.pair_trading_seed.headlines append` prints the new title.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import shutil
 import sys
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -117,9 +119,12 @@ def seed(today: date, facts: dict) -> dict:
     headlines_jobs.store_items(items, now, RULES)
     headline_store.record_run(ab.DIFF_SOURCE_ID, _iso(now - timedelta(minutes=15)), ok=True, baseline=True)
     down = set(hl.LANE_SOURCES[DOWN_LANE])
+    # The runs and statuses at the seed's wall clock, not at `now` (capped at 12:00 UTC): a source with a 45-minute
+    # stale limit (`gdelt-crypto`) would otherwise read stale for any run seeded after 12:45 UTC.
+    ran = _iso(datetime.now(timezone.utc).replace(second=0, microsecond=0))
     for sid in hl.HEADLINE_SOURCES:
-        headline_store.record_run(sid, at, ok=sid not in down, reason="timeout" if sid in down else "")
-        sources.record_status(sid, ok=sid not in down, at=at, **({"reason": "timeout"} if sid in down else {}))
+        headline_store.record_run(sid, ran, ok=sid not in down, reason="timeout" if sid in down else "")
+        sources.record_status(sid, ok=sid not in down, at=ran, **({"reason": "timeout"} if sid in down else {}))
     return _read_back(now)
 
 
@@ -179,9 +184,56 @@ def _guard_e2e() -> None:
         sys.exit("REFUSING: the active cache root is not the E2E cache root.")
 
 
-def append_new_item() -> str:
-    """One new official item now (the refresh scenario), with a successful run; returns its title."""
+UNDO = ".e2e-undo"
+
+
+def _undo_targets() -> list[Path]:
+    """The files `append_new_item` changes: this month's items file and the `sec-press` runs file."""
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    return [headline_store.root() / f"items-{month}.json", headline_store.root() / "runs" / "sec-press.json"]
+
+
+def _keep_for_undo() -> None:
+    """The files as seeded, kept once before the first append (a missing file is noted as missing)."""
+    aside = headline_store.root() / UNDO
+    if aside.exists():
+        return
+    aside.mkdir(parents=True)
+    kept = {}
+    for p in _undo_targets():
+        rel = p.relative_to(headline_store.root()).as_posix()
+        kept[rel] = p.exists()
+        if p.exists():
+            (aside / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p, aside / rel)
+    (aside / "kept.json").write_text(json.dumps(kept), encoding="utf-8")
+
+
+def restore() -> int:
+    """Undo every `append_new_item` since the seed, so a later spec sees the seeded headlines only (the timeline's
+    ledger lists the manifest's ids exactly). Returns the number of files put back or removed."""
     _guard_e2e()
+    aside = headline_store.root() / UNDO
+    if not aside.exists():
+        return 0
+    kept = json.loads((aside / "kept.json").read_text(encoding="utf-8"))
+    for rel, existed in kept.items():
+        p = headline_store.root() / rel
+        if existed:
+            tmp = p.with_suffix(".undo-tmp")
+            shutil.copyfile(aside / rel, tmp)           # a fresh mtime: every stat-keyed cache sees the change
+            os.replace(tmp, p)
+        elif p.exists():
+            p.unlink()
+    shutil.rmtree(aside)
+    return len(kept)
+
+
+def append_new_item() -> str:
+    """One new official item now (the refresh scenario), with a successful run; returns its title. `restore` undoes
+    it."""
+    _guard_e2e()
+    _keep_for_undo()
     now = datetime.now(timezone.utc).replace(microsecond=0)
     at = _iso(now)
     title = f"Fixture official notice {now.strftime('%H%M%S')}-{len(headline_store.read(lane='official'))}"
@@ -192,6 +244,6 @@ def append_new_item() -> str:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] != ["append"]:
-        sys.exit("usage: python -m api.scripts.pair_trading_seed.headlines append")
-    print(append_new_item())
+    if sys.argv[1:] not in (["append"], ["restore"]):
+        sys.exit("usage: python -m api.scripts.pair_trading_seed.headlines append|restore")
+    print(append_new_item() if sys.argv[1] == "append" else restore())

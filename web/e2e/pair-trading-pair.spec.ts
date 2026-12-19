@@ -14,6 +14,7 @@ interface PairFacts {
   two_quote: Record<string, number | string>;
   gap: { start: string; end: string; bars: number };
   context: { beta_long: number; beta_short: number; spread: { value: number; bars_used: number } };
+  coingecko_seeded: boolean;
 }
 
 interface TimelineFacts {
@@ -138,6 +139,7 @@ test.describe("/pair-trading/pair (Phase 04)", () => {
   });
 
   test("activity table: venue rows apart, via CoinGecko directly under its venue row, named states, no totals", async ({ page }) => {
+    test.skip(!facts().coingecko_seeded, "CoinGecko copies are seeded only where DPAPI exists (Windows)");
     await page.goto(`${url(facts().pairs.two_quote)}&pt_ev=activity`);
     await page.getByTestId("pt-activity-show-table").click();          // UI-65: the full table lives in the drawer
     const long = page.getByTestId("pt-activity-table").getByTestId("pt-activity-long");

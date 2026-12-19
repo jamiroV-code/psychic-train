@@ -507,6 +507,9 @@ test.describe("Pair Trading section (Phase 09)", () => {
   });
 
   test("a failed area reads 'source unavailable since' with its last value", async ({ page }) => {
+    const seeded = JSON.parse(fs.readFileSync(path.join(__dirname, ".pair-trading-manifest.json"), "utf-8")).conditions
+      ?.coingecko_seeded;
+    test.skip(seeded === false, "the CoinGecko market figures (the last value) are seeded only where DPAPI exists (Windows)");
     inject("--fail", "coingecko-global");
     await openView(page, "/pair-trading?pt_tab=conditions");          // PT-UI-2a: the strip is on the Conditions tab
     await expect(page.getByTestId("pt-conditions")).toContainText(/source unavailable since \d{4}-\d{2}-\d{2}/);
