@@ -219,10 +219,8 @@ def restore() -> int:
     kept = json.loads((aside / "kept.json").read_text(encoding="utf-8"))
     for rel, existed in kept.items():
         p = headline_store.root() / rel
-        if existed:
-            tmp = p.with_suffix(".undo-tmp")
-            shutil.copyfile(aside / rel, tmp)           # a fresh mtime: every stat-keyed cache sees the change
-            os.replace(tmp, p)
+        if existed:                                     # the store's own atomic writer; a fresh mtime for every cache
+            cache._atomic_write_json(json.loads((aside / rel).read_text(encoding="utf-8")), p)
         elif p.exists():
             p.unlink()
     shutil.rmtree(aside)
