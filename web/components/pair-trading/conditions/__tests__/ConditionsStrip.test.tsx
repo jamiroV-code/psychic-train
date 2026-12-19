@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ASK_AGAIN_MS } from "@/lib/pair-trading/use-ask-again";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Suspense } from "react";
 import { AggregatePriceCell } from "@/components/pair-trading/conditions/AggregatePriceCell";
 import { ConditionsMarketBlock, ConditionsStrip, Num, usd } from "@/components/pair-trading/conditions/ConditionsStrip";
@@ -191,16 +191,18 @@ describe("ConditionsStrip", () => {
   });
 
   it("asks again by itself after a stand-in answer and then shows the current one", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers();
     try {
       const fetchData = vi.fn()
         .mockResolvedValueOnce({ ...conditions("1h"), refreshing: true })
         .mockResolvedValue(conditions("1h"));
       renderStrip(fetchData);
-      await waitFor(() => expect(fetchData).toHaveBeenCalledTimes(1));
-      await vi.advanceTimersByTimeAsync(ASK_AGAIN_MS + 100);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      await act(() => vi.advanceTimersByTimeAsync(ASK_AGAIN_MS - 100));
+      expect(fetchData).toHaveBeenCalledTimes(1);
+      await act(() => vi.advanceTimersByTimeAsync(200));
       expect(fetchData).toHaveBeenCalledTimes(2);
-      await vi.advanceTimersByTimeAsync(ASK_AGAIN_MS * 20);
+      await act(() => vi.advanceTimersByTimeAsync(ASK_AGAIN_MS * 20));
       expect(fetchData).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
