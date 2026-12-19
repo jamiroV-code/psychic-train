@@ -11,8 +11,10 @@ import { fmtValue, type MergedChannel, type MergedLine } from "@/components/pair
 import type { Win } from "@/components/pair-trading/timeline/layout";
 import type { ChartHealth } from "@/lib/types/screener";
 
-export const L1_HEIGHT = 120;
+export const L1_HEIGHT = 144;
 const PAD_Y = 10;
+/** The L1 band keeps its legend above the plot and its footer below it, so neither meets an axis label or the line. */
+export const L1_PAD = { top: 28, bottom: 24 };
 
 export interface ContextGeom {
   paths: { key: string; d: string; dashed: boolean }[];
@@ -24,7 +26,8 @@ export interface ContextGeom {
 
 /** Display geometry of one channel on a band of `height` px at the window's x scale: a y scale fitted to the values
  *  inside the window (log for ratio channels), the line paths broken at nulls and the gap bands. */
-export function contextGeometry(ch: MergedChannel, win: Win, width: number, height: number): ContextGeom {
+export function contextGeometry(ch: MergedChannel, win: Win, width: number, height: number,
+                                pad: { top: number; bottom: number } = { top: PAD_Y, bottom: PAD_Y }): ContextGeom {
   const pxPerMs = width / (win.to - win.from);
   const sx = (t: number) => (t - win.from) * pxPerMs;
   const log = ch.scale === "log";
@@ -46,7 +49,7 @@ export function contextGeometry(ch: MergedChannel, win: Win, width: number, heig
   if (!Number.isFinite(lo)) [lo, hi] = [0, 1];
   if (hi - lo < 1e-12) [lo, hi] = [lo - 0.5, hi + 0.5];
   const span = hi - lo;
-  const y = (v: number) => PAD_Y + (1 - (tf(v) - lo) / span) * (height - 2 * PAD_Y);
+  const y = (v: number) => pad.top + (1 - (tf(v) - lo) / span) * (height - pad.top - pad.bottom);
   const paths = ch.lines.map((l, k) => ({ key: l.key, d: linePath(l, sx, y, log), dashed: ch.key === "leg-changes" && k === 1 }));
   const gaps = ch.lines[0]?.gaps.flatMap((g) => {
     const a = Math.max(0, sx(g.from));
@@ -122,7 +125,8 @@ export function TimelineContextLayer({ channel, geom, health, asOf, top, newestC
     <div className="pt-tl-ctx-band" data-testid="pt-tl-l1" style={{ top, height: L1_HEIGHT }}>
       <div className="pt-tl-ctx-head">
         <ChartStatus health={health} source="Pair Trading timeline context" asOf={asOf} testId="pt-tl-l1-status" />
-        <span className="pt-tl-ctx-legend" data-testid="pt-tl-l1-legend">
+        <span className="pt-tl-ctx-legend" data-testid="pt-tl-l1-legend"
+              title={channel ? [...channel.lines.map((l) => l.label), channel.unit, channel.window, note].filter(Boolean).join(" · ") : title}>
           {channel ? channel.lines.map((l, i) => (
             <span key={l.key} className="pt-tl-ctx-legend__item">
               <span className={`pt-tl-ctx-swatch${channel.key === "leg-changes" && i === 1 ? " pt-tl-ctx-swatch--short" : ""}`}

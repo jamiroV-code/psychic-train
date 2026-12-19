@@ -22,7 +22,7 @@ import {
   scheduledText, shortName, type TimetableEvent, type TimetableLane, type TimetableRow,
 } from "@/components/pair-trading/timeline/types";
 import { MARK_SYMBOLS, markSymbolId } from "@/components/pair-trading/timeline/MarkDefs";
-import { ContextPaths, L1_HEIGHT, TimelineContextLayer, contextGeometry } from "@/components/pair-trading/timeline/TimelineContextLayer";
+import { ContextPaths, L1_HEIGHT, L1_PAD, TimelineContextLayer, contextGeometry } from "@/components/pair-trading/timeline/TimelineContextLayer";
 import { L1B_HEIGHT, StripPaths, TimelineCoMovementStrip, stripGeometry } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
 import { lastAt, valueAt, type MergedChannel } from "@/components/pair-trading/timeline/context-tiles";
 import { BAR_MS } from "@/lib/pair-trading/timeline-tiers";
@@ -33,6 +33,8 @@ import {
 import type { ChartHealth } from "@/lib/types/screener";
 
 const AXIS_H = 28;
+const TICK_CHAR_W = 7;             // a date that would run past the right edge is left out; its grid line stays
+const SPAN_WORDS_W = 112;          // "2 families within 48 h" at 10 px, with room for wider digits
 const HEAD_H = 26;
 const TRACK_H = 30;
 const PAD = 6;
@@ -416,6 +418,23 @@ export function Timetable({
       return top === undefined || b < win.from || a > win.to ? [] : [{ s, top, a, b }];
     });
   }, [spans, geo, win.from, win.to]);
+  /** Where each bracket prints its words: beside an earlier bracket's words on the same row there is no room, and the
+   *  bracket then keeps them as its title only; near the right edge they end at the bracket instead of starting there. */
+  const bracketWords = useMemo(() => {
+    const used = new Map<number, number>();
+    const out = new Map<string, { x: number; end: boolean } | null>();
+    const px = width / (win.to - win.from);
+    for (const { s, top, a, b } of [...brackets].sort((p, q) => p.top - q.top || p.a - q.a)) {
+      const x1 = Math.max(0, (a - win.from) * px - 4);
+      const x2 = Math.max((b - win.from) * px + 4, x1 + 8);
+      const end = x1 + SPAN_WORDS_W > width;
+      const left = end ? x2 - SPAN_WORDS_W : x1;
+      const fits = left >= (used.get(top) ?? -Infinity) && (!end || left >= 0);
+      if (fits) used.set(top, left + SPAN_WORDS_W + 4);
+      out.set(`${s.row_id}-${s.start}`, fits ? { x: end ? x2 : x1, end } : null);
+    }
+    return out;
+  }, [brackets, width, win.from, win.to]);
   const hatchId = `pt-tl-hatch-${useId().replace(/:/g, "")}`;
   const retained = retainedFrom !== null && retainedFrom > range.from ? Math.min(retainedFrom, range.to) : null;
 
@@ -468,7 +487,7 @@ export function Timetable({
   }, [geo]);
 
   // Context layers: display geometry at the committed window (a gesture preview moves the world group instead).
-  const l1Geom = useMemo(() => (context?.showL1 && context.l1 ? contextGeometry(context.l1, win, width, L1_HEIGHT) : null),
+  const l1Geom = useMemo(() => (context?.showL1 && context.l1 ? contextGeometry(context.l1, win, width, L1_HEIGHT, L1_PAD) : null),
                          [context, win, width]);
   const strip = useMemo(() => (context?.showL1b ? stripGeometry(context.l1b, win, width) : null), [context, win, width]);
   const l1bTop = AXIS_H + ctxL1;
@@ -704,7 +723,7 @@ export function Timetable({
               {lg.rows.filter((r) => view.rows.has(r.index)).map((r) => (
                 <div key={r.row.key} className="pt-tl-row-label" style={{ top: r.top, height: r.height }}>
                   {r.row.pinned && <span className={`pt-leg__swatch pt-leg__swatch--${r.row.pinned}`} aria-hidden="true" />}
-                  <span className="pt-tl-row-label__name">{r.row.label}</span>
+                  <span className="pt-tl-row-label__name" title={r.row.label}>{r.row.label}</span>
                   {r.row.pinned && <span className="pt-tl-row-label__leg">{r.row.pinned}</span>}
                   <span className="visually-hidden">, row {r.index + 1} of {totalRows}</span>
                 </div>
@@ -736,7 +755,9 @@ export function Timetable({
               {ticks.map((t) => (
                 <g key={t.getTime()}>
                   <line className="pt-tl-grid" x1={sx(t.getTime())} x2={sx(t.getTime())} y1={AXIS_H - 4} y2={geo.height} />
-                  <text className="pt-tl-tick" x={sx(t.getTime()) + 3} y={AXIS_H - 10}>{fmt(t)}</text>
+                  {sx(t.getTime()) + 3 + fmt(t).length * TICK_CHAR_W <= width && (
+                    <text className="pt-tl-tick" x={sx(t.getTime()) + 3} y={AXIS_H - 10}>{fmt(t)}</text>
+                  )}
                 </g>
               ))}
               {l1Geom && <ContextPaths geom={l1Geom} top={AXIS_H} height={L1_HEIGHT} width={width} testId="pt-tl-l1-paths" />}
@@ -773,12 +794,13 @@ export function Timetable({
               {brackets.map(({ s, top, a, b }) => {
                 const x1 = sx(a) - 4;
                 const x2 = Math.max(sx(b) + 4, x1 + 8);
+                const words = `${s.families.length} families within ${spanH} h`;
+                const at = bracketWords.get(`${s.row_id}-${s.start}`);
                 return (
                   <g key={`${s.row_id}-${s.start}`} className="pt-tl-span" data-testid={`pt-tl-span-${s.row_id}`}>
                     <path d={`M${x1},${top + 7}V${top + 2}H${x2}V${top + 7}`} />
-                    <text x={x1} y={top + 1} className="pt-tl-span__label">
-                      {s.families.length} families within {spanH} h
-                    </text>
+                    <title>{words}</title>
+                    {at && <text x={at.x} y={top + 1} textAnchor={at.end ? "end" : "start"} className="pt-tl-span__label">{words}</text>}
                   </g>
                 );
               })}

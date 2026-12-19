@@ -8,6 +8,10 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
 
+/** A cold answer is computed from the bar store and can take longer than the default limit; the block counts the
+ *  seconds meanwhile. */
+export const COMPUTED_TIMEOUT_MS = 30_000;
+
 export type FetchErrorKind = "timeout" | "http" | "network";
 
 export class PairTradingFetchError extends Error {

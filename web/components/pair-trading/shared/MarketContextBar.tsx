@@ -1,6 +1,7 @@
 "use client";
 
-// Market context bar (UI spec 6.14; P1-9): one read-only line, at most 32 px high, from the `/conditions` response the
+// Market context bar (UI spec 6.14; P1-9): one read-only line, at most 32 px high (a figure that does not fit whole
+// is left to the Conditions tab, never cut or covered), from the `/conditions` response the
 // page already loads. BTC against its average, the share of coins above their own average, the return spread across
 // coins, co-movement and volatility, each with its window, and the closed-code phrase where a value is missing. One
 // neutral style for every value: nothing is coloured, marked or ordered by its value. Built here, mounted in PT-UI-2
@@ -28,12 +29,13 @@ export function MarketContextBar({ data, onOpenConditions }: {
   const s = data.share_above_average;
   return (
     <p className="pt-context-bar" data-testid="pt-context-bar" aria-label="Market context">
+      <span className="pt-context-bar__figs">
       {btc && (
         <Fig id="btc" name={`BTC vs ${btc.length}-bar average`} window={win(btc.window)}>
           <Num v={btc.distance_pct} fmt={pct} />
         </Fig>
       )}
-      <Fig id="share" name="coins above own average" window={`${s.length}-bar average, ${win(s.window)}`}>
+      <Fig id="share" name={`coins above own ${s.length}-bar average`} window={win(s.window)}>
         <Num v={s.share} fmt={share} />
       </Fig>
       <Fig id="dispersion" name="return spread" window={win(data.return_dispersion.window)}>
@@ -45,7 +47,9 @@ export function MarketContextBar({ data, onOpenConditions }: {
       <Fig id="volatility" name="volatility per bar, median" window={win(data.volatility.window)}>
         <Num v={data.volatility.universe_median} fmt={(x) => `${x.toFixed(3)}%`} />
       </Fig>
-      <button type="button" className="pt-context-bar__open" data-testid="pt-context-open" onClick={onOpenConditions}>
+      </span>
+      <button type="button" className="pt-context-bar__open" data-testid="pt-context-open" onClick={onOpenConditions}
+              title="Every market figure, on the Conditions tab">
         Conditions
       </button>
     </p>

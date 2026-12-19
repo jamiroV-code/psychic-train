@@ -625,7 +625,8 @@ export function TimelineSection({
       </section>
     );
   }
-  const plotWidth = Math.max(320, measured - 168);
+  const labelWidth = measured < 520 ? 96 : 168;        // a phone: the plot ends inside its frame, today included
+  const plotWidth = Math.max(200, measured - labelWidth);
   const c = data?.counts;
   const coinList = data?.sources.find((s) => s.source_id === "attention-universe");
   const ledgerRows = (ledger?.ids ?? []).flatMap((id) => {
@@ -769,12 +770,12 @@ export function TimelineSection({
                                fetchStudy={fetchStudy} />
           )}
           <div className="pt-tl-stage" data-board-surface="comparison" ref={setPlot} hidden={settingsUrl.mode === "study"}>
-            <LanesView lanes={laneModels} window={win} range={span} width={plotWidth} today={today} selectedId={selectedId}
+            <LanesView lanes={laneModels} window={win} range={span} width={plotWidth} labelWidth={labelWidth} today={today} selectedId={selectedId}
                        context={context} onOpen={onOpen} interactive reduced={reduced} tier={tier} onWindow={onWindow}
                        onAnchor={onKeyAnchor} onReset={onKeyReset} onLeave={onLeave} retainedFrom={retainedFrom}
                        emission={data.emission_segments} planned={data.planned} stateOf={stateOf}
                        spans={data.spans} spanH={data.span_h ?? spanH} />
-            <div className="pt-tl-minimap-row">
+            <div className="pt-tl-minimap-row" style={{ gridTemplateColumns: `${labelWidth}px auto` }}>
               <span className="pt-tl-minimap-label">Overview</span>
               <TimelineBrushMinimap span={span} window={win} events={built.order} width={plotWidth} onMove={(w) => move(w)}
                                     context={l1} />
