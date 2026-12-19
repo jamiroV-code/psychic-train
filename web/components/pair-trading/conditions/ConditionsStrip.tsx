@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useConditions } from "@/components/pair-trading/conditions/ConditionsProvider";
 import { DotStrip } from "@/components/pair-trading/conditions/DotStrip";
 import { useUniverseOptional } from "@/components/pair-trading/coins/UniverseProvider";
@@ -12,6 +12,7 @@ import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchConditions, fetchConditionsMarket } from "@/lib/api/pair-trading/conditions";
 import { formatWhen, unavailableSince, valueReason } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { useAskAgain } from "@/lib/pair-trading/use-ask-again";
 import type { SourceStatus, Sourced } from "@/lib/types/pair-trading/common";
 import type { ChartHealth } from "@/lib/types/screener";
 import type {
@@ -89,12 +90,13 @@ function health(sources: SourceStatus[]): ChartHealth {
 
 /** One request per `key`, data version and retry; aborted when superseded or unmounted (a closed tab), and a late
  *  answer sets no state. `enabled` false makes no request (the page's shared load serves the block). */
-function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: string, enabled = true) {
+function useLoad<T extends object>(load: (signal: AbortSignal) => Promise<T>, key: string, enabled = true) {
   const { dataVersion } = useLiveData();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const ask = useAskAgain(setAttempt);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
@@ -104,19 +106,23 @@ function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: string, enab
         if (!live) return;
         setData(d);
         setError(null);
+        ask.answered(key, d);
       })
       .catch((err: unknown) => {
         if (!live) return;
         setError(toError(err));
         setFailedAt(new Date().toISOString());
+        ask.failed(key, err);
       });
     return () => {
       live = false;
       ctl.abort();
+      ask.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` carries the request identity
-  }, [key, dataVersion, attempt, enabled]);
-  return { data, error, failedAt, retry: () => setAttempt((n) => n + 1) };
+  }, [key, dataVersion, attempt, enabled, ask]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { data, error, failedAt, retry };
 }
 
 /** The numbers of `/conditions` at the page's own `tf`; the strip offers no control of its own. */

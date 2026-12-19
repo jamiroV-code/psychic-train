@@ -25,6 +25,7 @@ import { MARKET_STATUS_PHRASE, VALUE_STATE_PHRASE, formatWhen } from "@/lib/pair
 import { linkState, rowHref } from "@/lib/pair-trading/links";
 import { extent } from "@/lib/pair-trading/screen-columns";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { useAskAgain } from "@/lib/pair-trading/use-ask-again";
 import { parseViewParams, writeViewParams } from "@/lib/pair-trading/view-params";
 import type { CoMoveGridResponse } from "@/lib/types/pair-trading/co-movement";
 import type { HeadlinesResponse } from "@/lib/types/pair-trading/headlines";
@@ -170,18 +171,32 @@ function Part({ title, testId, lazy = false, children }: {
 function useScreenAnswer(): { data: ScreenResponse | null; error: Error | null } {
   const ctx = useScreen();
   const { selection } = usePairSelection();
-  const [own, setOwn] = useState<{ data: ScreenResponse | null; error: Error | null }>({ data: null, error: null });
+  const [own, setOwn] = useState<{ key: string; data: ScreenResponse | null; error: Error | null }>(
+    { key: "", data: null, error: null });
   const need = ctx === null;
   const key = JSON.stringify([selection.anchor, selection.tf, selection.mode]);
+  const [attempt, setAttempt] = useState(0);
+  const ask = useAskAgain(setAttempt);
   useEffect(() => {
     if (!need) return;
     const ctl = new AbortController();
     const [anchor, tf, mode] = JSON.parse(key) as [string | null, string | null, string];
     fetchScreen({ anchor, tf, mode, narr: [] }, ctl.signal)
-      .then((d) => setOwn({ data: d, error: null }))
-      .catch((err: unknown) => { if (!ctl.signal.aborted) setOwn({ data: null, error: toError(err) }); });
-    return () => ctl.abort();
-  }, [need, key]);
+      .then((d) => {
+        if (ctl.signal.aborted) return;
+        setOwn({ key, data: d, error: null });
+        ask.answered(key, d);
+      })
+      .catch((err: unknown) => {
+        if (ctl.signal.aborted) return;
+        setOwn((o) => ({ key, data: o.key === key ? o.data : null, error: toError(err) }));   // same selection: keep its line
+        ask.failed(key, err);
+      });
+    return () => {
+      ctl.abort();
+      ask.stop();
+    };
+  }, [need, key, attempt, ask]);
   return ctx ? { data: ctx.data, error: ctx.error } : own;
 }
 

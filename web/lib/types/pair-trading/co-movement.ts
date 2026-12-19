@@ -39,6 +39,8 @@ export interface CoMoveRow {
 }
 
 export interface CoMoveResponse {
+  /** The last figures, sent while newer ones are being computed; the page asks again shortly. */
+  refreshing?: boolean;
   generated_at: string;
   sources: SourceStatus[];
   tf: string;

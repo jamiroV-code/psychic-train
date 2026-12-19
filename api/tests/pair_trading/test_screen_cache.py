@@ -107,6 +107,143 @@ def test_a_status_write_that_changes_no_state_renews_the_source_rows_only(counte
     assert second.sources == fresh
 
 
+def _write_close(value):
+    row = [r for r in bar_store._read_files(sorted(bar_store.series_dir(
+        "aaa-fixture", "binance-spot", "AAAUSD", "1h").glob("*.parquet"))).to_dict("records")][-1]
+    row["close"] = value
+    bar_store.write_bars("aaa-fixture", "binance-spot", "AAAUSD", "1h", [row], now=NOW)
+
+
+@pytest.fixture
+def held(monkeypatch):
+    """`serve_stale` on, with background refreshes collected instead of started."""
+    started = []
+
+    class Held:
+        def __init__(self, target, **_):
+            self.run = target
+
+        def start(self):
+            started.append(self.run)
+
+    class Threading:
+        Lock, Thread = threading.Lock, Held
+
+    monkeypatch.setattr(screen, "threading", Threading)
+    monkeypatch.setattr(screen, "_serve_stale", True)
+    yield started
+    screen._refreshing.clear()
+
+
+def test_a_bar_write_is_answered_at_once_and_computed_in_the_background(counter, held):
+    first = _b()
+    _write_close(30.0)
+    stand_in = _b()
+    assert stand_in.refreshing and stand_in.lines == first.lines and _b().lines == first.lines and not first.refreshing
+    assert len(counter) == 1 and len(held) == 1                        # nobody waited; one refresh, not two
+    held.pop()()
+    current = _b()
+    assert not current.refreshing
+    line = next(x for x in current.lines if x.coin_id == "aaa-fixture")
+    assert line.values[-1] == pytest.approx(30 / 20 - 1) and len(counter) == 2 and not held
+
+
+def test_old_figures_never_stand_in_for_long_or_over_a_source_change(counter, held, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(screen, "_clock", lambda: clock[0])
+    _b()
+    _write_close(30.0)
+    clock[0] += screen.STALE_MAX_S
+    line = next(x for x in _b().lines if x.coin_id == "aaa-fixture")
+    assert line.values[-1] == pytest.approx(30 / 20 - 1) and len(counter) == 2 and not held
+    _write_close(31.0)
+    sources.record_status("binance-spot", ok=False, at="2026-11-18T12:10:00Z", reason="HTTP 500")
+    line = next(x for x in _b().lines if x.coin_id == "aaa-fixture")
+    assert line.state == "source-unavailable" and len(counter) == 3 and not held
+
+
+def test_background_refreshes_take_turns(counter, held):
+    _b()
+    screen.build_screen("day", "1h", "btc", [], NOW, universe=universe())
+    _write_close(30.0)
+    _b()
+    screen.build_screen("day", "1h", "btc", [], NOW, universe=universe())
+    assert len(held) == 2
+    with screen._refresh_turn:
+        ts = [threading.Thread(target=run) for run in held]
+        for t in ts:
+            t.start()
+        ts[0].join(0.2)
+        assert len(counter) == 2                                       # both wait for the turn
+    for t in ts:
+        t.join()
+    assert len(counter) == 4
+
+
+def test_a_refresh_is_dropped_when_a_registry_changed_while_it_waited(counter, held, monkeypatch):
+    _b()
+    _write_close(30.0)
+    _b()
+    monkeypatch.setattr(screen, "_registry_marks", lambda: [7])
+    held.pop()()
+    assert len(counter) == 1                                           # old filter never stored under the new file
+    assert not _b().refreshing and len(counter) == 2
+
+
+def test_no_thread_to_be_had_still_answers_and_a_caller_can_refuse_a_stand_in(counter, held, monkeypatch):
+    _b()
+    _write_close(30.0)
+
+    class NoThreads:
+        def __init__(self, **_):
+            pass
+
+        def start(self):
+            raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(screen.threading, "Thread", NoThreads)
+    assert _b().refreshing and not screen._refreshing
+    key = next(iter(screen._entries))
+    assert screen.cached(key, ("1h",), lambda: "computed now", now=NOW, stand_in=False) == "computed now"
+
+
+def test_a_sweep_that_writes_coin_after_coin_is_refreshed_at_most_once_per_gap(counter, held, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(screen, "_clock", lambda: clock[0])
+    _b()
+    _write_close(30.0)
+    _b()
+    held.pop()()
+    _write_close(31.0)
+    clock[0] += screen.REFRESH_GAP_S - 1
+    assert _b().refreshing and not held
+    clock[0] += 1
+    assert _b().refreshing and len(held) == 1
+
+
+def test_a_failed_background_refresh_lets_a_later_request_try_again(counter, held, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(screen, "_clock", lambda: clock[0])
+    _b()
+    _write_close(30.0)
+    _b()
+    monkeypatch.setattr(screen, "_compute", lambda *a, **k: 1 / 0)
+    held.pop()()
+    clock[0] += screen.REFRESH_GAP_S
+    _b()
+    assert len(held) == 1
+
+
+def test_the_warm_up_turns_stale_answers_on_and_off(monkeypatch):
+    from api.analytics.pair_trading import warm
+    monkeypatch.setattr(warm, "warm_once", lambda: 0)
+    w = warm.Warmer(every_s=0.01)
+    w.start()
+    assert screen._serve_stale
+    w.stop()
+    assert not screen._serve_stale
+
+
 def test_a_result_without_now_still_follows_every_status_write():
     calls = []
     screen.cached(("k",), ("1h",), lambda: calls.append(1))

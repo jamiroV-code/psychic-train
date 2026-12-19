@@ -20,6 +20,7 @@ concurrent first requests compute once.
 from __future__ import annotations
 
 import dataclasses
+import logging
 import os
 import threading
 import time
@@ -44,6 +45,8 @@ from api.models.pair_trading.common import CARRIES_VALUE, Coverage, Provenance, 
 from api.models.pair_trading.screen import (AnchorOut, OwnStart, OwnStartRow, ScreenLine, ScreenListRow,
                                             ScreenResponse)
 
+log = logging.getLogger(__name__)
+
 BTC_SERIES = "btc-reference"
 UNASSIGNED = "unassigned"
 MODES = ("usd", "btc")
@@ -52,16 +55,29 @@ MODES = ("usd", "btc")
 
 CACHE_TTL_S = 300.0
 VALUE_TTL_S = 3600.0         # entries whose token names every input of their figures (`cached(..., now=)`)
+STALE_MAX_S = 90.0           # how long a result may stand in for a newer one that is being computed
+REFRESH_GAP_S = 20.0         # least time between two background refreshes of one key (a sweep writes coin after coin)
 CACHE_MAX = 16
 _entries: OrderedDict = OrderedDict()
 _locks: dict = {}
 _guard = threading.Lock()
+_refreshing: set = set()     # keys with a background refresh running
+_refreshed: dict = {}       # key -> when its last background refresh started
+_refresh_turn = threading.Lock()     # background refreshes compute one after the other
+_serve_stale = False         # on while the API runs its warm-up (`serve_stale`)
 _clock: Callable[[], float] = time.monotonic
+
+
+def serve_stale(on: bool) -> None:
+    """While on, a bar write answers with the last figures at once and computes the new ones in the background."""
+    global _serve_stale
+    _serve_stale = on
 
 
 def clear_cache() -> None:
     with _guard:
         _entries.clear()
+        _refreshed.clear()
         _locks.clear()
 
 
@@ -123,7 +139,7 @@ def _value_token(intervals: tuple[str, ...], now: datetime) -> tuple:
         st = sources._read_status(sid) or {}
         since = st.get("unavailable_since")
         states.append((sid, sources._state(row, st.get("last_success_at"), since, now), since, st.get("reason")))
-    return _fold(_bar_marks(intervals) + _registry_marks()), tuple(states)
+    return _fold(_bar_marks(intervals)), _fold(_registry_marks()), tuple(states)
 
 
 def _with_current_sources(value, now: datetime):
@@ -133,31 +149,90 @@ def _with_current_sources(value, now: datetime):
     return value.model_copy(update={"sources": rows})
 
 
-def cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], *, now: datetime | None = None):
+def cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], *, now: datetime | None = None,
+           stand_in: bool = True):
     """The stored result of `key` while its token holds. With `now` the result is a response with `sources` rows: a
-    status write that changes no source's state then renews those rows only, and the figures are not computed again."""
+    status write that changes no source's state then renews those rows only, and the figures are not computed again;
+    in the running API a bar write is answered from the last figures while new ones are computed (`serve_stale`), unless the
+    caller cannot ask again (`stand_in=False`)."""
+    if now is not None and stand_in and _serve_stale:
+        old = _stale(key, intervals, now)
+        if old is not None:
+            value, inputs = old
+            _refresh(key, intervals, compute, now, inputs)
+            return value
+    return _cached(key, intervals, compute, now)
+
+
+def _stale(key: tuple, intervals: tuple[str, ...], now: datetime):
+    """(the stored result, its registry and source-state marks) when only bars were written since and it was current less than `STALE_MAX_S` ago, else None.
+    A changed source state or registry never waits: those change what a figure means."""
+    with _guard:
+        hit = _entries.get(key)
+    if hit is None or _clock() - hit[4] >= STALE_MAX_S:
+        return None
+    token = _value_token(intervals, now)
+    if token == hit[0] or token[1:] != hit[0][1:]:
+        return None
+    return _with_current_sources(hit[2], now).model_copy(update={"refreshing": True}), token[1:]
+
+
+def _refresh(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], now: datetime, inputs: tuple) -> None:
+    """Computes `key` on a background thread: one per key, and one computing at a time. `compute` holds the registries
+    read by its request, so it is dropped when one of them, or a source state, changed while it waited."""
+    with _guard:
+        if key in _refreshing or _clock() - _refreshed.get(key, float("-inf")) < REFRESH_GAP_S:
+            return
+        _refreshing.add(key)
+        _refreshed[key] = _clock()
+
+    def run():
+        try:
+            with _refresh_turn:
+                _cached(key, intervals, compute, now, inputs)
+        except Exception:                                   # noqa: BLE001 - the next request computes it and names it
+            log.warning("pair trading background refresh failed", exc_info=True)
+        finally:
+            with _guard:
+                _refreshing.discard(key)
+
+    try:
+        threading.Thread(target=run, name="pair-trading-refresh", daemon=True).start()
+    except RuntimeError:                                    # no thread to be had: the last figures are still answered
+        log.warning("pair trading background refresh could not start", exc_info=True)
+        with _guard:
+            _refreshing.discard(key)
+
+
+def _cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], now: datetime | None,
+            inputs: tuple | None = None):
     with _guard:
         lock = _locks.setdefault(key, threading.Lock())
     with lock:
+        seen = _clock()                                     # the marks below are read now: the result is current then
         status = _fold(_status_marks()) if now is not None else None
         token = store_token(intervals) if now is None else _value_token(intervals, now)
+        if inputs is not None and token[1:] != inputs:
+            return None                                     # a background refresh whose inputs are out of date
         ttl = CACHE_TTL_S if now is None else VALUE_TTL_S
         with _guard:
             hit = _entries.get(key)
             if hit is not None and hit[0] == token and _clock() - hit[1] < ttl:
                 _entries.move_to_end(key)
+                _entries[key] = (*hit[:4], seen)
                 if hit[3] == status:
                     return hit[2]
             else:
                 hit = None
         value, at = (compute(), _clock()) if hit is None else (_with_current_sources(hit[2], now), hit[1])
         with _guard:
-            _entries[key] = (token, at, value, status)
+            _entries[key] = (token, at, value, status, seen)
             _entries.move_to_end(key)
             while len(_entries) > CACHE_MAX:
                 old, _ = _entries.popitem(last=False)
                 if old != key:
                     _locks.pop(old, None)
+                    _refreshed.pop(old, None)
         return value
 
 
