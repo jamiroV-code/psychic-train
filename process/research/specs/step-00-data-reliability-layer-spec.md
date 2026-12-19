@@ -4,7 +4,7 @@ description: "Step 0 SPEC of the quant-platform roadmap: a self-healing data rel
 keywords: step 0, data reliability, self-healing, write-audit-publish, invariants, series class, unit shift, stuck feed, soft 403, sub-source, cross-source, failover, warm backup, cold backup, provenance, slo, mttr, repair agent, diagnostician, context distiller, groq, gemini, draft pr, sandbox, privilege split, incident corpus, rejection memory
 date: 19-12-26
 revision: r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
-status: VALIDATED-DRAFT r3. No PLAN, no code. Before 0B PLAN: S1 live probe on the PC. Before 0D-1 EXECUTE: D-47 approval and narrative-thread sign-off on the llm_client.py change.
+status: VALIDATED-DRAFT r3. No PLAN, no code. Before 0B PLAN: S1 live probe on the PC. Before 0D-1 EXECUTE: D-48 approval and narrative-thread sign-off on the llm_client.py change.
 ---
 
 # Step 0: Data reliability layer (self-healing feeds)
@@ -45,7 +45,7 @@ here are `[UNVERIFIED]` and are covered by a spike (section i).
 | F5 | Live on 19-12-26: L2BEAT partial since 13 Dec, `narrative_proxies` partial since 11 Dec, `attention_discovery` never fully green, GDELT parameter refusal fixed by hand (#320) | live summary | Three of four are partial: `status="warning"` with a `partial_*` reason and no per-source detail (`supervisor_adapters.py:113,197,263,292,495`). Triggers must be per sub-source (d1) |
 | F6 | Step 1 `quality_flag` is a closed set and G1 freezes the six lake columns | Step 1 spec | No new lake flags; verification and failover live in supervisor tables |
 | F7 | Step 9 F5 interlock maps supervisor states to `ok / stale / unreachable / quarantined`; Tier 2 after 300 s | Step 9 spec | Step 0 adds no execution logic; secondary prices are never execution inputs |
-| F8 | One provider-host home `llm_client.py`; one allowed extra importer; LLM modules may not use subprocess or git | governance D-41, guards | Proposer and runner are separate (d5); D-47 |
+| F8 | One provider-host home `llm_client.py`; one allowed extra importer; LLM modules may not use subprocess or git | governance D-41, guards | Proposer and runner are separate (d5); D-48 |
 | F9 | Groq free plan, verified 19-12-26 (console.groq.com/docs/rate-limits): 10 RPM, 100 RPD, 8K TPM, 200K TPD per model for `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`; cached tokens do not count, but call #1 is cold | Groq docs | Hard per-call token cap and a distiller (d3) |
 | F10 | Narrative code is owned by the narrative thread | owner rule | L2 diagnoses narrative/attention feeds but never patches them in v1 (d6) |
 | F11 | Ops spec r2.2 f2: no listener on loopback or any address except api, web and `tailscaled`; f4 preflight fails on unexpected listeners and unregistered users; c4 lists every service user | ops spec | [OPS SYNC] in (g); Step 0 adds no listener |
@@ -244,7 +244,7 @@ diagnoses and PRs, SLO burn.
 
 ## (g) Governance and [OPS SYNC]
 
-**D-47 Data reliability layer and 0 USD repair agent (DRAFT, owner to approve).** Software may quarantine, fail over
+**D-48 Data reliability layer and 0 USD repair agent (DRAFT, owner to approve).** Software may quarantine, fail over
 to a verified second source on its own series, run L1.5 probes, send diagnoses, and (0D-2) open Draft PRs inside the
 d6 allow-list. It never merges, never edits owner files, guards, `llm_client.py`, execution or narrative code, never
 mixes sources in a series, never replaces execution prices. `llm_client.py` gains the Gemini host only (F12: narrative
@@ -318,12 +318,12 @@ code (diagnoses only); X scraping replacements.
 
 Checked: every F-row against main 98b039c (file and line cited); Step 1 G1 columns untouched; Step 9 F5 mapping in (e)
 matches Step 9's table (`turned_off_*` ⇒ `unreachable`, `warning` ⇒ `stale`, quarantine ⇒ `quarantined`); ops spec
-f2 (no listener added), c4 (two users), e1 (token env file at 0D-2 only); governance guards named in D-47 exist
+f2 (no listener added), c4 (two users), e1 (token env file at 0D-2 only); governance guards named in D-48 exist
 (`test_llm_modules_no_subprocess_no_git`, provider-host and importer guards); 0 USD per component; no gate can merge.
 
 | # | Severity | Finding | Resolution |
 |---|---|---|---|
-| V1 | HIGH | `llm_client.py` is in the narrative-owned folder; r2 assumed a free edit | F12; D-47 needs narrative-thread sign-off before 0D-1 |
+| V1 | HIGH | `llm_client.py` is in the narrative-owned folder; r2 assumed a free edit | F12; D-48 needs narrative-thread sign-off before 0D-1 |
 | V2 | HIGH | Bybit/OKX EEA access may end; r2 had no plan if both fail | S1 rule: `healthy_single` + Kraken/DNS attribution |
 | V3 | MEDIUM | r2's ".L ticker" concern was based on a misread of "LSE" | F13, c4 row fixed |
 | V4 | MEDIUM | Gemini free limits are not in public docs | d4 starts at 20 req/day until AI Studio is read |
@@ -331,9 +331,12 @@ f2 (no listener added), c4 (two users), e1 (token env file at 0D-2 only); govern
 | V6 | LOW | Unit-shift FP evidence is small-sample | S2: log-only in 0A until 0 false hits on PC caches |
 
 **Gate: PASS** (0 CRITICAL, 0 open HIGH). Preconditions carried forward, not blockers for the spec: S1 PC probe before
-0B PLAN; D-47 approval and narrative sign-off before 0D-1 EXECUTE.
+0B PLAN; D-48 approval and narrative sign-off before 0D-1 EXECUTE.
 
 ## Review log
+- r3.1 (19-12-26) decision renumbered D-47 → D-48: D-47 is already the approved Step 12 portfolio decision
+  (governance draft on `claude/quant-step1-specs`). Note: the handover's step table also uses "Step 0" for governance
+  D-39..D-46; this spec is "Step 0 (data reliability)" until the owner picks a label.
 - r3 (19-12-26) spikes S1 (docs), S2, S3, S5; local model removed everywhere (owner); F12, F13; inline validation V1
   to V6, Gate PASS.
 - r2 (19-12-26) owner audit of r1, PASS WITH MAJOR PATCHES. CRITICAL: per-sub-source trigger (d1, F5); Groq 8K TPM
