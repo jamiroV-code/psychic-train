@@ -45,7 +45,7 @@ governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PL
 | 9 | Execution core + allocator, `api/execution/` (+ MF guard) | `step-09-execution-core-allocator-spec.md` (r2) | Steps 1, 5, (6), D-42 |
 | 10 | NautilusTrader + Hyperliquid paper/testnet soak | `step-10-nautilus-hyperliquid-paper-spec.md` (r2) | Step 9, D-42 |
 | 11 | Micro-live rollout, TCA, decay monitors | `step-11-live-rollout-tca-decay-spec.md` (r2.1) | Steps 9, 10, D-42 |
-| 12 | `/portfolio` trade tracker: account archive by address, round trips, % PnL, NAV, journal, CSV import, EUR export (12A/12B); exec join (12C) | `step-12-portfolio-trade-tracking-spec.md` (r1, draft) | 12A/12B none; 12C Steps 9-11; D-47 |
+| 12 | `/portfolio` trade tracker: account archive by address, round trips, % PnL, NAV, journal, CSV import, EUR export (12A/12B); exec join (12C) | `step-12-portfolio-trade-tracking-spec.md` (r1.1, draft) | 12A/12B none; 12C Steps 9-11; D-47 approved |
 | ops | Single Linux laptop production host (D-43, D-45 heartbeat) | `ops-linux-laptop-server-spec.md` (r2.2) | spikes; amends D-42 and Step 11 |
 | MF | Momentum factor, slices MF-0..MF-7 woven into Steps 1, 2, 5-9 | `momentum-factor_SPEC_14-12-26.md` (r1.2), sequencing in its section 14 | D-39, D-40, D-44 |
 
@@ -153,4 +153,8 @@ track all my trades, %pnl, etc in a clean/smooth UI"). Result: `step-12-portfoli
 **D-47**. Main change from the upload: the source is the owner's own Hyperliquid account read by public address (no
 key), so every trade is tracked now, not only future exec trades; the exec ledger only annotates exec trades later
 (12C). 12A/12B depend on no other step and should start early, because Hyperliquid serves only the latest 10,000
-fills and 5,000 candles per interval. j chose Hyperliquid + CSV import (card 18-12-26). Open owner item: D-47.
+fills and 5,000 candles per interval. j chose Hyperliquid + CSV import (card 18-12-26). 19-12-26: j reviewed r1 (PASS WITH PATCHES) and approved D-47;
+r1.1 applies the review (whole-account equity with backward anchoring, perps-only checks + spot lots, ledger key fix,
+bucket/paging fixes, rollup, UI replay contract, 12C payload/idempotency). Not taken, with reasons in the spec's review
+log: RFC 8785 (house canonical JSON kept), ops Bind paths (mysite-api already has ReadWritePaths=/var/lib/my_site).
+No open owner item; PLAN only when j asks.
