@@ -1,6 +1,6 @@
-# my_site: full project handover (18-12-26, 14:45 Brussels)
+# my_site: full project handover (written 18-12-26, refreshed 19-12-26 08:00 Brussels)
 
-Read this first in the new place. It states where every workstream stands, what is left to do, and where every file lives. Facts were checked against GitHub at the time of writing (main = `2133073f`, PR #314 merged).
+Read this first in the new place. It states where every workstream stands, what is left to do, and where every file lives. Facts were checked against GitHub on 19-12-26 ~08:00 Brussels (main = `2133073f`, PR #314 merged; open PRs: #316, #317).
 
 ## 0. Start here
 
@@ -25,18 +25,15 @@ Read this first in the new place. It states where every workstream stands, what 
 
 **Done and merged**: PT-UI-1 #295, fixes #296, Timetable Slice 2 #298, PT-UI-2a #299, 2b1 #302, 2b2 #305, 2c1 #307, Bundle B #309, Bundle C #313, data tracks #315 (merge `60bdd4b`, 18-12).
 
-**Now: Bundle D = draft [PR #317](https://github.com/jamiroV-code/psychic-train/pull/317)**, branch `claude/bundle-d`, head `258f4120`. It is the final bundle: after it every acceptance row of both specs is built. Owner accepted D-D-1..6 on 18-12.
-- Built: Part 1 (Timetable Slice 6, steps 1-6), Part 2 (PT-UI-5 discovery layer, steps 7-11), Part 3 (PT-Supply-PIT, step 12). The builder's report says **"resume at step 13"**.
-- Not started: Part 4, steps 13-17 (axe dev dependency, 375 px, axe on every view, Appendix B E2E, screenshots, perf record, mutation run, every gate green) and the no-flake gate (full vitest 3x in a row).
-- **CI is red on 258f4120 (all 3 checks)**. Failures to fix:
-  - `api/tests/pair_trading/test_timeline_stubs.py::test_event_detail_extends_the_v1_event_with_instants_and_versions` (`'footprint' == 'revisions'`: key order/pin needs the new field).
-  - `api/tests/pair_trading/test_section_payload_no_verdict.py`: `test_every_section_path_has_a_seeded_request` (`/timeline/export` and the new export routes have no seeded request) and 5 tests with `KeyError: 'content'` (export routes return bytes, not JSON models; the gate must treat them as utility routes, as the PLAN's Gates section says).
-  - `web/lib/pair-trading/__tests__/pair-trading-css.test.ts:16`: `pair-trading.css` uses `--border`, `--text-primary` and one more var not defined/registered.
-- **Next steps**: (1) j tells the PT builder: "continue from the resume note in the Bundle D report (step 13), and fix the 3 red CI checks on 258f4120" (the 2 earlier planner commits are already merged into its branch, merge `498845e`). (2) Planner reviews the PR: read the REPORT, diff vs PLAN "Untouched" list, run full api + web suites in a cloud worktree, E2E if needed, wait for all 3 CI checks green on the head. (3) j merges. (4) After sync, restart `mysite-api` (j allows a Remote Control session for this when asked).
+**Now: Bundle D = [PR #317](https://github.com/jamiroV-code/psychic-train/pull/317)**, branch `claude/bundle-d`, head `45188f35`, **no longer a draft, all 3 CI checks green on that head**. It is the final bundle: after it every acceptance row of both specs is built. Owner accepted D-D-1..6 on 18-12.
+- The builder finished all 4 parts overnight (18-19 Dec), including Part 4 (axe, 375 px, a11y spec, mutation run, perf record, step 17 gates), fixed the earlier red CI, ran its own reviewer agent ("no findings" on `567aff79`) and fixed what it found. Report: `bundle-D_REPORT_18-12-26.md` on the branch.
+- **Not done yet: the planner's independent review.** The Pair Trading planner thread has not reviewed it. Owner rule: before "ready to merge", run the full api + web suites in a cloud worktree, diff against the PLAN "Untouched" list (note commit `db090e96` restored data-tracks files the PLAN commit had reverted; check nothing else from main was reverted), read the runners/routes, and confirm all 3 CI checks green on the final head.
+- Known from the report: 3 perf budgets missed, with causes outside this bundle's allowed files (follow-ups below); full E2E on the PC had page-load wait failures that pass alone (low memory, ~1 GB free); `pair-trading-timeline.spec.ts:68` is a seed-clock flake (same class as baseline headlines:68/82).
+- **Next steps**: (1) independent review of #317 (first job of the new PT planner thread). (2) j merges. (3) After sync, restart `mysite-api` (j allows a Remote Control session for this when asked).
 - Spec and plan files: `process/features/pair-trading/active/pair-trading-ui-upgrade_12-12-26/` (SPEC rev 2.3, `bundle-D_PLAN/REF/REPORT_18-12-26.md` on the PR branch) and `.../pair-trading-timetable-v2_10-12-26/` (SPEC rev 2.1 frozen).
 
 **Left after Bundle D (small, do not forget)**:
-- Follow-ups named in Bundle D D-D-6: both-legs double ring on leg rows (Timetable spec 3.5) unless step 6 already fixed it; `rolling_spread` vectorising only if the perf record shows a budget miss.
+- Bundle D follow-ups (report): both-legs double ring on leg rows (Timetable spec 3.5, not folded in); perf: cache or batch `sources.status_rows` per request (context tile warm), vectorise USD tail/conversion in `bar_store`/`usd_conversion` (footprints cold), a short-lived fingerprint cache needs an owner decision (it trades away the never-stale rule); lanes re-measure their band only on scroll/resize; if CI E2E shows hydration waits, add a hydration-ready wait to the shared E2E helpers.
 - Owner checks still open: D-9 (site-wide `ChartStatus` shows Brussels time with zone label, UI-60: j confirms on screen); Timetable Slice 2 Step 13 render check of L1/L1b on the data copy (owner preview; see `slice-2-context_REPORT_14-12-26.md` line ~126); `share-above-average` cold read (same report).
 - Data tracks (#315): 14 approved B03 rows are placeholders not yet researched; CRO vote follow-up.
 - Close-out: UPDATE PROCESS for the PT programs (reports, archive the active folders with j's go, MASTER-PLAN row P15 says "next program: Pair Trading UI upgrade").
@@ -47,10 +44,10 @@ Read this first in the new place. It states where every workstream stands, what 
 
 **Done and merged**: P0 #297, P1a #300, P1b #303 (+ fixes #306), P1c #310, P1c terms #311, P2 keyed sources #312, P3+P4 #314 (merge `2133073f`, 18-12). Full-year perp OI backfill **finished** 18-12 (~10:30 Brussels): 66 coins, 4,091 days written, 467 404s cached, exit 0. Nothing left there.
 
-**Now: P5 = [PR #316](https://github.com/jamiroV-code/psychic-train/pull/316)**, branch `claude/narrative-p5`, head `40f22d19`. **Not mergeable yet.** It is the last narrative brief: after it the program is complete in code.
+**Now: P5 = [PR #316](https://github.com/jamiroV-code/psychic-train/pull/316)**, branch `claude/narrative-p5`, head `40f22d19`. **Not mergeable yet; as of 19-12 08:00 Brussels the builder has not pushed the fixes.** It is the last narrative brief: after it the program is complete in code.
 - Review file (the builder's fix brief): `process/handover_18-12-26/project-files/narrative-p5_18-12-26/pr316-review_18-12-26.md`. B-1 blocker: the 24 calibration grid cells all score the same (k only scales; Spearman invariant), so each Sunday run would log 24 copies of one trial and permanently inflate M; fix = re-score each cell through the discovery engine with the cell's settings. S-1: half-written last line of the trial register stays broken. S-2: Telegram note held in quiet hours is never sent later.
 - Planner already pushed `ce2344a0` (RUNNERS pin fix for CI api 2/2) and `40f22d19` (YouTube/Farcaster card bug: approving a YT/FC card wrote into the Telegram list; plus seeds: YouTube 64 channels, Farcaster 16 channels, all verified 18-12). The builder must start from `40f22d19` and not touch those files.
-- **Deadline**: merge before Sunday 20-12 (first Sunday calibration run, runner only runs on Sundays UTC or with `--force`).
+- **Deadline**: merge before Sunday 20-12 (tomorrow) (first Sunday calibration run, runner only runs on Sundays UTC or with `--force`).
 - **Next steps**: (1) j pastes `pr316-review_18-12-26.md` to the narrative builder. (2) Planner rechecks: full api + web suites in the cloud + all 3 CI checks green on the head. (3) j merges.
 
 **Owner steps after #316 merges and the PC syncs** (from the P3P4 and P5 reports, updated for 40f22d19):
@@ -71,14 +68,16 @@ Files: `process/features/narrative-mindshare/active/narrative-zero-cost-pipeline
 
 Rule: this thread writes specs only (no code, no spikes). It writes builder briefs later, only when j asks.
 - Specs live on **11 branches**: `claude/quant-step1-specs`, `quant-step2-catalog-spec`, `quant-step5-backtest-spec`, `quant-step6-validation-spec`, `quant-step7-ai-firewall-spec`, `quant-step8-ai-discovery-spec`, `quant-step9-exec-core-spec`, `quant-step10-nautilus-hl-spec`, `quant-step11-live-tca-decay-spec`, `ops-linux-laptop-server-spec`, `momentum-factor-spec` (all `claude/`). Folder `process/research/specs/`, start with `quant-upgrade-handover_14-12-26.md` and `README.md`.
-- **Sync rule**: any spec change goes to all 11 branches together; check after: `git rev-parse origin/<b>:process/research/specs` must be equal. Verified 18-12 14:25 Brussels: all 11 = `6a2ebba5`.
-- Latest: Step 8A research agent spec **r1.3** (`step-08a-research-agent-spec.md`, pushed 18-12 ~14:20 Brussels). It applies j's audit of r1.2; 3 audit claims were checked and not taken (Groq limits unchanged at 10 RPM / 100 RPD / 8K TPM; gpt-oss-120b has no `reasoning_format`, so `reasoning_effort: low`, `include_reasoning: false`, 2,500 completion tokens; `agent_spend.json` stays readable by the API). The review log in the spec lists every item. Budget: cap stays 5 USD/month, worst case about 4.85 USD/month; the cap only delays work, never overspends. Groq's paid Developer Plan is optional, not needed. **Open: j approves D-46.**
+- **Sync rule**: any spec change goes to all 11 branches together; check after: `git rev-parse origin/<b>:process/research/specs` must be equal. Verified 19-12 08:00 Brussels: all 11 = `9116bcdb`.
+- **D-46 APPROVED 18-12-26** (Step 8A). **D-47 APPROVED 19-12-26** (Step 12). D-44 approved 14-12. Still open (in `governance-d39-d42-draft.md`): **D-39 to D-42** (validated draft, each needs j's explicit approval; D-39 before the Step 1 PLAN) and **D-45** (external dead-man's-switch heartbeat, ops spec section (j)). None of the approved ones is recorded in `decisions.md` yet (done with the first build PR of each).
+- **New: Step 12 `/portfolio` own-account trade tracker**, `step-12-portfolio-trade-tracking-spec.md` **r1.1** (19-12-26, applies j's review). Source = j's own Hyperliquid account(s) read by public address (no keys) + CSV import. Parts: 12A archive (independent of Steps 1-11; start early because Hyperliquid only serves the last 10,000 fills), 12B `/portfolio` page (journal, CSV import, EUR export), 12C exec-annotation join (after Steps 9-11). Review items not taken and why are in the spec's review log (house canonical JSON instead of RFC 8785; no ops unit change; links to /workbench, /research, /backtest only once those routes exist; "maker/taker" instead of "passive"). PLAN only when j asks.
+- Step 8A research agent spec **r1.3** (`step-08a-research-agent-spec.md`, pushed 18-12 ~14:20 Brussels). It applies j's audit of r1.2; 3 audit claims were checked and not taken (Groq limits unchanged at 10 RPM / 100 RPD / 8K TPM; gpt-oss-120b has no `reasoning_format`, so `reasoning_effort: low`, `include_reasoning: false`, 2,500 completion tokens; `agent_spend.json` stays readable by the API). The review log in the spec lists every item. Budget: cap stays 5 USD/month, worst case about 4.85 USD/month; the cap only delays work, never overspends. Groq's paid Developer Plan is optional, not needed.
 - Waiting / to do:
-  1. D-46 approval (j).
+  1. Governance approvals by j: D-39..D-42, D-45 (see above).
   2. Narrative-sync recheck of the rows in Steps 1, 2, 5, 7, 8, 9 + governance (offered after narrative P0, never started; now due because narrative P0-P5 is complete once #316 merges).
   3. Recheck class-2 tags when Pair Trading finalization (Bundle D) lands.
   4. Steps 3-4 spec: waits until Narrative and Pair Trading are done (both close soon). No full step-plan file exists yet.
-  5. Builder first actions (later, when j asks): MF-0 spikes (report only, cloud), MF-1a early Hyperliquid capture (Q6=A approved), then D-39 approval, then Step 1 PLAN. Binance `fapi.binance.com` is geo-blocked (451) from the cloud; Hyperliquid is reachable.
+  5. Builder first actions (later, when j asks): Step 12A archive is a good early candidate (fill history cliff); MF-0 spikes (report only, cloud), MF-1a early Hyperliquid capture (Q6=A approved), then D-39 approval, then Step 1 PLAN. Binance `fapi.binance.com` is geo-blocked (451) from the cloud; Hyperliquid is reachable.
   6. Narrative P0's `test_p0_guards.py` pins `SQLITE_CONNECT_ALLOWLIST=6`, `DUCKDB=2`; Steps 1/6/9/10 add openers and must bump them (in handover s8).
 - Older ops spec branch `claude/ops-heartbeat-integration` (14-12, ops r2.2 section (j) external heartbeat, D-45 draft, Healthchecks.io approved): not on the 11-branch list; check whether it is superseded before using it.
 - The slice B recheck patch (`quant-specs-sliceB-recheck_14-12-26.patch`) is already applied. Never re-apply.
