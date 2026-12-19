@@ -311,6 +311,103 @@ def test_daily_job_runs_once_after_00_05_utc():
     assert not job.due(t + 200, t - 3600) and job.due(t + 301, t - 3600) and not job.due(t + 4000, t + 301)
 
 
+def test_a_sweep_is_due_at_the_bar_close_whatever_minute_the_collector_started():
+    """Counted from the last run, the hourly sweep kept the start minute and drifted: bars came 45 minutes late."""
+    job = next(j for j in collector.bar_sweep_jobs() if j.name == "bars-1h")
+    t = DAY0.timestamp()
+    started = t + 29 * 60                                       # a first run at 00:29
+    assert job.due(started, None) and not job.due(t + 3600 + 10, started)
+    assert job.due(t + 3600 + collector.CLOSE_DELAY_S, started)
+    late = t + 3600 + 180                                       # a busy tick ran it at 01:03; the next is still 02:00
+    assert not job.due(t + 7200 + 10, late) and job.due(t + 7200 + collector.CLOSE_DELAY_S, late)
+
+
+def test_the_conversion_of_an_interval_runs_right_before_its_coin_bars():
+    """The page reads `conversion unavailable` while a coin bar is stored without the rate of the same slot."""
+    jobs = [j for f in (collector.bar_sweep_jobs, collector.conversion_jobs, collector.backfill_jobs,
+                        collector.prune_jobs) for j in f()]
+    order = []
+    for j in jobs:
+        j.run = (lambda name: lambda ctx: order.append(name) or collector.JobResult(ok=True))(j.name)
+    collector.run_once(DAY0.timestamp() + 3600 + 30, jobs, {}, _ctx(Clock(DAY0), Ledger(), {}))
+    assert order == ["conversion-1h", "bars-1h", "conversion-15m", "bars-15m", "conversion-1m", "bars-1m",
+                     "conversion-1d", "bars-1d", "prune", "backfill"]
+
+
+def _hour_job(kind):
+    factory = collector.conversion_jobs if kind == "conversion" else collector.bar_sweep_jobs
+    return next(j for j in factory() if j.name == f"{kind}-1h")
+
+
+def test_a_sweep_that_missed_the_newest_bar_asks_again_soon_and_only_for_what_is_behind(tmp_path, monkeypatch,
+                                                                                         isolated_cache):
+    install(tmp_path, monkeypatch)
+    clock, calls, down = Clock(DAY0 + timedelta(hours=1, seconds=30)), [], {"on": True}
+
+    def fetch(market, interval, start, end, *, now, ctx):
+        calls.append(market.market)
+        if down["on"] and len(calls) == 1:
+            return FetchResult([], "source-unavailable", "HTTP 500", 1)
+        return FetchResult([_row(pd.Timestamp(DAY0), market)], "ok", "", 1)
+
+    ctx, last, jobs = _ctx(clock, Ledger(), {"binance-spot": fetch, "bybit-spot": fetch}), {}, [_hour_job("bars")]
+    out = collector.run_once(clock(), jobs, last, ctx)
+    assert len(calls) > 1 and out[0][1].behind
+    failed, down["on"] = calls[0], False
+    calls.clear()
+    clock.sleep(60)
+    assert collector.run_once(clock(), jobs, last, ctx) == []
+    clock.sleep(collector.BEHIND_RETRY_S)
+    out = collector.run_once(clock(), jobs, last, ctx)
+    assert calls == [failed] and not out[0][1].behind
+    clock.sleep(collector.BEHIND_RETRY_S * 2)
+    assert collector.run_once(clock(), jobs, last, ctx) == []
+
+
+def test_one_coin_that_keeps_failing_is_retried_twice_and_never_marks_its_source_down(tmp_path, monkeypatch,
+                                                                                        isolated_cache):
+    install(tmp_path, monkeypatch)
+    clock, calls, status = Clock(DAY0 + timedelta(hours=1, seconds=30)), [], []
+
+    def fetch(market, interval, start, end, *, now, ctx):
+        calls.append(market.market)
+        if market.market == calls[0]:
+            return FetchResult([], "source-unavailable", "HTTP 400", 1)
+        return FetchResult([_row(pd.Timestamp(DAY0), market)], "ok", "", 1)
+
+    ctx, last, jobs = _ctx(clock, Ledger(), {"binance-spot": fetch, "bybit-spot": fetch}), {}, [_hour_job("bars")]
+    ctx.record_status = lambda sid, *, ok, **kw: status.append((sid, ok))
+    same = collector.series("bars")
+    assert len([m for _, sid, m in same if sid == same[0][1]]) > 1      # the failing coin's source has another coin
+    runs = 0
+    while clock() < (DAY0 + timedelta(hours=1, minutes=59)).timestamp():
+        runs += len(collector.run_once(clock(), jobs, last, ctx))
+        clock.sleep(collector.TICK_S)
+    assert runs == 1 + collector.BEHIND_RETRIES
+    assert status and all(ok for _, ok in status)
+
+
+def test_coin_bars_end_where_the_conversion_before_them_ended(tmp_path, monkeypatch, isolated_cache):
+    """An hour that closes between the two sweeps is left for the next slot: no coin bar without its rate."""
+    install(tmp_path, monkeypatch)
+    clock, got = Clock(DAY0 + timedelta(hours=1, minutes=59, seconds=59)), []
+
+    def fetch(market, interval, start, end, *, now, ctx):       # the venues' own filter: opened before end, closed by now
+        opens = [pd.Timestamp(DAY0) + timedelta(hours=h) for h in range(4)]
+        rows = [_row(t, market) for t in opens if t < end and t + timedelta(hours=1) <= now]
+        got.extend(r["ts_open"].hour for r in rows)
+        return FetchResult(rows, "ok", "", 1)
+
+    ctx = _ctx(clock, Ledger(), {sid: fetch for sid in ("binance-spot", "bybit-spot", "kraken-spot")})
+    _hour_job("conversion").run(ctx)
+    clock.sleep(5)                                              # 02:00:04: the 01:00 bar has closed in between
+    got.clear()
+    _hour_job("bars").run(ctx)
+    assert set(got) == {0}
+    _hour_job("bars").run(ctx)                                  # a later run without a conversion sweep before it
+    assert set(got) == {0, 1}
+
+
 def test_flag_off_and_lock_held_start_nothing(isolated_cache):
     assert collector.main({}) == collector.EXIT_FLAG_OFF
     assert collector.main({"PAIR_TRADING_COLLECTOR": "true"}) == collector.EXIT_FLAG_OFF
@@ -355,7 +452,7 @@ def test_a_stop_signal_ends_the_tick_at_the_next_series_or_job(tmp_path, monkeyp
     ctx.stop = stop
     jobs = collector.bar_sweep_jobs()
     out = collector.run_once(ctx.clock(), jobs, {}, ctx)
-    assert len(calls) == 1 and [n for n, _ in out] == ["bars-1m"]
+    assert len(calls) == 1 and [n for n, _ in out] == ["bars-1h"]
 
 
 # --- review fixes 2026-11-21 ------------------------------------------------------------------------------------------
