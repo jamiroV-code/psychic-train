@@ -8,7 +8,9 @@ All four parts are built, one commit per step, pushed to `claude/bundle-d` (draf
 PT-UI-6) added the axe dependency and helper, the a11y/375 px/touch/motion spec, the Appendix B interaction spec,
 screenshots, the perf record, the mutation run and the final gates. The gate runs found five faults from earlier
 parts; each is fixed (see "Faults found at the gates"). Remaining: CI on the head SHA, the independent review, and the
-three perf budgets this bundle cannot meet inside its file limits (see "Perf record").
+three perf budgets this bundle cannot meet inside its file limits (see "Perf record"). The independent review found
+one blocker (the PLAN commit had reverted main's data-tracks files), two should-fix and two nits; all are fixed and
+the reviewer confirmed "no findings" on `567aff79`.
 
 ## Part 1: Timetable Slice 6 (TT-48, TT-52 to TT-62, TT-74 to TT-77)
 
@@ -110,7 +112,26 @@ Step 17 gates on the final code (`e3bbe228` and its parents):
 - Study and span strokes used undefined `--text-*`/`--border` tokens (drawn in `currentColor`); now the section ink and axis tokens.
 - The permalink line and the journal tray sat above the timetable plot and pushed it down: Ctrl+wheel landed at the fold (TT-34) and the lanes, mounted by viewport, left the incident row unmounted (TT-40/44). Both now below the ledger; the pre-registration notice says where the journal is.
 
-## Deviations
+## Independent review (reviewer agent, opus) and the fixes after it
+
+- Blocker: `4a5e20ce` (the PLAN and REF commit) was written from a stale tree and reverted 66 paths that `main` has: the approved B03 unlock batch (55 schedules), `sources.json`, `governance_spaces.json`, `headline_tag_rules.json`, `headlines_json.py`, their tests and the data-tracks docs. `db090e96` restores every one from `origin/main`; `git diff origin/main...HEAD -- api/data` now lists only `cache.py` and `supervisor_adapters.py`.
+- Should-fix: the journal recorded the hash at the press minute and checked it at the entry's creation minute (false "data changed"); both now pin the creation minute (`933ffcbf`, vitest with a 47-minute and a two-day gap).
+- Should-fix: the section export's `view=timeline` ignored the view's settings; it now forwards scope, news, align_by, orient, preset, hedge, z_fit, anchor and narr like the export menu, and refuses an unknown tf, hedge or z_fit (`52c01e2f`, pytest against `/timeline/export`).
+- Nits: `exportParamsFrom` leaves out values the view would replace with its default; `tiers.ts` moved to `lib/pair-trading/timeline-tiers.ts` (`567aff79`). Reviewer: no findings.
+- CI on `567aff79` crossed midnight UTC: the study's `headlines_stored_from` came from the snapshot's build time and moved a day between two requests. It now uses the request clock, as `coverage.py` does (`6c75b30b`, route test).
+
+Checks on the final code (`6c75b30b` and its parents):
+
+| Check | Result |
+|---|---|
+| vitest, three full runs (`567aff79`) | 1,448 / 1,448 each |
+| `tsc --noEmit` | clean |
+| api pytest `pair_trading` + `tooling_guards` (`567aff79`, data restored) | 2,763 passed, 0 failed |
+| study, source-failure, payload gate, router (`6c75b30b`) | 288 passed, 1 failed: the loop-CPU timing test while an E2E server started; alone 1 passed |
+| export router | 28 passed |
+| Pair Trading E2E specs (11 files) | 175 passed, 6 failed, 14 not run (serial blocks after a failure): `section:390` and `timeline:68` fail on `main` too at the same hour (with `screen:114`); `screen:241` and `headlines:64` pass alone; 2 a11y cases loading after 60 s (75 / 75 alone) |
+| open PRs touching the same files | none (#316 shares no file) |
+
 
 - D-1 Steps done 10 before 8 and 9 (the section export's `hash_only` serves step 9).
 - D-2 `/export?hash_only=true` answers the hash as JSON: the API's CORS (`api/main.py`, Untouched) exposes no custom header, so `X-Content-SHA256` is sent but not readable cross-origin.
