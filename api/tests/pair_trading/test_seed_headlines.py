@@ -76,3 +76,38 @@ def test_append_new_item_adds_one_official_item_and_a_run(isolated_cache, monkey
     assert item["title"] == title and item["scope"] == "market-wide"
     assert headline_store.last_collected_at() == item["first_seen_at"]
     assert seed_headlines.append_new_item() != title and len(headline_store.read(lane="official")) == 2
+
+
+def test_restore_undoes_every_append_since_the_seed(facts, isolated_cache, monkeypatch):
+    monkeypatch.setenv("COMPARISON_E2E", "1")
+    monkeypatch.setenv("E2E_CACHE_ROOT", str(isolated_cache))
+    seeded = headline_store.read()
+    seeded_runs = headline_store.runs("sec-press")
+    seed_headlines.append_new_item()
+    seed_headlines.append_new_item()
+    assert len(headline_store.read()) == len(seeded) + 2
+    assert seed_headlines.restore() == 2
+    assert headline_store.read() == seeded and headline_store.runs("sec-press") == seeded_runs
+    assert seed_headlines.restore() == 0                                   # nothing kept: nothing to undo
+
+
+def test_restore_removes_files_the_append_created(isolated_cache, monkeypatch):
+    monkeypatch.setenv("COMPARISON_E2E", "1")
+    monkeypatch.setenv("E2E_CACHE_ROOT", str(isolated_cache))
+    seed_headlines.append_new_item()                                       # an empty store: both files are new
+    seed_headlines.restore()
+    assert headline_store.read() == [] and headline_store.runs("sec-press") == []
+
+
+def test_restore_refuses_outside_the_e2e_root(isolated_cache, monkeypatch):
+    monkeypatch.delenv("COMPARISON_E2E", raising=False)
+    with pytest.raises(SystemExit):
+        seed_headlines.restore()
+
+
+def test_runs_and_statuses_are_recorded_at_the_wall_clock(facts):
+    from datetime import datetime, timedelta, timezone
+
+    from api.data.pair_trading import sources
+    at = datetime.fromisoformat(sources._read_status("gdelt-crypto")["last_success_at"].replace("Z", "+00:00"))
+    assert abs(datetime.now(timezone.utc) - at) < timedelta(minutes=5)   # not the seed's 12:00 cap

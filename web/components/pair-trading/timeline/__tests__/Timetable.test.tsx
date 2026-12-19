@@ -180,6 +180,29 @@ describe("DOM budget (TT-13)", () => {
     expect(document.querySelectorAll(".pt-tl-spacer").length).toBeGreaterThan(0);
   });
 
+  it("a layout shift above the plot (no scroll or resize event) re-measures the mounted rows", () => {
+    const observed: ResizeObserverCallback[] = [];
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(cb: ResizeObserverCallback) { observed.push(cb); }
+      observe() {}
+      disconnect() {}
+    });
+    const data = bigTimeline(20_000, 300);
+    const from = toMs("2026-01-01");
+    const { plot } = mount(data, { from, to: from + 30 * DAY_MS });
+    const firstRow = () => document.querySelector("[data-testid^='pt-tl-row-']")?.getAttribute("data-testid");
+    const before = firstRow();
+    // A block above the plot grows by 20,000 px: the plot's top moves up the page without any scroll.
+    plot.getBoundingClientRect = () => ({ left: 0, top: -20_000, width: W, height: 500, right: W, bottom: -19_500, x: 0,
+                                          y: -20_000, toJSON: () => ({}) });
+    expect(observed.length).toBeGreaterThan(0);
+    act(() => {
+      observed.forEach((cb) => cb([], {} as ResizeObserver));
+      frames.splice(0).forEach((f) => f(0));
+    });
+    expect(firstRow()).not.toBe(before);
+  });
+
   it("moving focus to a target in an unmounted row mounts it and focuses it", () => {
     const data = bigTimeline(20_000, 300);
     const from = toMs("2026-01-01");

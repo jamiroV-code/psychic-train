@@ -13,6 +13,12 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-19 — Pair Trading section complete (branch claude/project-thread-w6vgmm)
+
+- Bundle D (PR #317) merged: Timetable Slices 6-7, discovery layer (journal, permalinks, section export), Supply point-in-time; all T 10.6 perf budgets met with never-stale, stat-keyed caches in `sources.py`, `bar_store.py`, `usd_conversion.py`, `identity.py` (owner exception to the Untouched list).
+- Close-out: headline seed records runs at the wall clock (`headlines:82`); the headlines refresh E2E undoes its appended item (`timeline:68`); named off-Windows skips for the DPAPI-seeded E2E tests (pair activity table, section "source unavailable since", two supply measures); timetable lanes re-measure on a layout shift (ResizeObserver).
+- Feature guide `process/features/pair-trading/_GUIDE.md` marks the section complete; task folders stay under `active/` because curated data cites their paths.
+
 ## 2026-12-17 — Zero-cost narrative pipeline P3+P4 (branch claude/narrative-p3-p4)
 
 - Added v4 weights config (`api/data/discovery_v4.json`, B6 under Q6 A, sum 94) and four shadow profile configs (`api/data/discovery_shadow/{v4_live,v4_challenger_bayes,v4_equal_weight,v4_early_only}.json`), `shadow_signals` runner + last non-fatal step in `deploy/run-attention-refresh.ps1`, pure `discovery.switch_version` (FR-9/AC-9, not called), v4 readiness report (`readiness.py` + `GET /api/attention/discovery/readiness`), AC-16 sources panel states + FR-20 `end_date` in `sources.py`, read-only context facts & context metrics (`context_metrics.py`, score-invariant), Mindshare v2 (`mindshare_v2.py` + `GET /api/attention/discovery/mindshare`), and web UI (4th `"Mindshare"` tab in `NarrativeTabs.tsx`, Svelte 5 `mindshare-v2.svelte` island with `layerchart/svg` + `scaleUtc` + `.update(nextProps)`, `ReadinessBlock.tsx`, collapsible `ContextColumns.tsx`, `narrative.spec.ts` E2E specs). `api/data/discovery.json`, committed frozen records, v3 scoring, and `/api/narrative/mindshare` are untouched.
