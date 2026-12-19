@@ -20,11 +20,13 @@ concurrent first requests compute once.
 from __future__ import annotations
 
 import dataclasses
+import os
 import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 
@@ -49,6 +51,7 @@ MODES = ("usd", "btc")
 # --- result cache ---------------------------------------------------------------------------------------------------
 
 CACHE_TTL_S = 300.0
+VALUE_TTL_S = 3600.0         # entries whose token names every input of their figures (`cached(..., now=)`)
 CACHE_MAX = 16
 _entries: OrderedDict = OrderedDict()
 _locks: dict = {}
@@ -69,36 +72,87 @@ def _mtime(p) -> int:
         return 0
 
 
-def store_token(intervals: tuple[str, ...]) -> tuple:
-    """Changes whenever a bar file of these intervals, a source status, a registry, the universe snapshot or the
-    narratives file (the date on the two coin-list status rows) is written (newest partition file per series folder:
-    the collector writes there)."""
-    root = cache.cache_root() / "pair_trading"
+def _bar_marks(intervals: tuple[str, ...]) -> list[int]:
+    """The write time of the newest partition file per series folder (the collector writes there)."""
+    top = cache.cache_root() / "pair_trading" / "bars"
     marks: list[int] = []
+    folders = [str(top)]
+    for _ in range(3):                                       # coin / source / market
+        folders = [e.path for f in folders for e in _scan(f) if e.is_dir()]
     for base in {bar_store._base(i) for i in intervals}:
-        for d in (root / "bars").glob(f"*/*/*/{base}"):
-            files = sorted(d.glob("*.parquet"))
-            if files:
-                marks.append(_mtime(files[-1]))
-    marks += [_mtime(p) for p in (root / "_status").glob("*.json")]
-    marks += [_mtime(identity.path()), _mtime(ov.approved_path(ov.PAIR_IDENTITY)), _mtime(sources.path()),
-              _mtime(universe_store._path()), _mtime(narratives.NARRATIVES_PATH)]
+        for f in folders:
+            d = os.path.join(f, base)
+            names = [e.name for e in _scan(d) if e.name.endswith(".parquet")]
+            if names:
+                marks.append(_mtime(Path(d, max(names))))
+    return marks
+
+
+def _scan(folder: str) -> list[os.DirEntry]:
+    try:
+        with os.scandir(folder) as it:
+            return list(it)
+    except OSError:
+        return []
+
+
+def _registry_marks() -> list[int]:
+    return [_mtime(identity.path()), _mtime(ov.approved_path(ov.PAIR_IDENTITY)), _mtime(sources.path()),
+            _mtime(universe_store._path()), _mtime(narratives.NARRATIVES_PATH)]
+
+
+def _status_marks() -> list[int]:
+    return [_mtime(p) for p in (cache.cache_root() / "pair_trading" / "_status").glob("*.json")]
+
+
+def _fold(marks: list[int]) -> tuple:
     return len(marks), sum(marks), max(marks, default=0)
 
 
-def cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object]):
+def store_token(intervals: tuple[str, ...]) -> tuple:
+    """Changes whenever a bar file of these intervals, a source status, a registry, the universe snapshot or the
+    narratives file (the date on the two coin-list status rows) is written."""
+    return _fold(_bar_marks(intervals) + _status_marks() + _registry_marks())
+
+
+def _value_token(intervals: tuple[str, ...], now: datetime) -> tuple:
+    """Changes whenever a figure can change: a bar file or a registry is written, or the state a source reads at `now`
+    changes. A status write that only moves `last_success_at` (every feed, several times a minute) leaves it alone."""
+    states = []
+    for sid, row in sources.load().items():
+        st = sources._read_status(sid) or {}
+        since = st.get("unavailable_since")
+        states.append((sid, sources._state(row, st.get("last_success_at"), since, now), since, st.get("reason")))
+    return _fold(_bar_marks(intervals) + _registry_marks()), tuple(states)
+
+
+def _with_current_sources(value, now: datetime):
+    """`value` with its source status rows read again; every figure is kept."""
+    old = value.sources
+    rows = sources.status_rows(total=old[0].total if old else 0, covered={r.source_id: r.covered for r in old}, now=now)
+    return value.model_copy(update={"sources": rows})
+
+
+def cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], *, now: datetime | None = None):
+    """The stored result of `key` while its token holds. With `now` the result is a response with `sources` rows: a
+    status write that changes no source's state then renews those rows only, and the figures are not computed again."""
     with _guard:
         lock = _locks.setdefault(key, threading.Lock())
     with lock:
-        token = store_token(intervals)
+        status = _fold(_status_marks()) if now is not None else None
+        token = store_token(intervals) if now is None else _value_token(intervals, now)
+        ttl = CACHE_TTL_S if now is None else VALUE_TTL_S
         with _guard:
             hit = _entries.get(key)
-            if hit is not None and hit[0] == token and _clock() - hit[1] < CACHE_TTL_S:
+            if hit is not None and hit[0] == token and _clock() - hit[1] < ttl:
                 _entries.move_to_end(key)
-                return hit[2]
-        value = compute()
+                if hit[3] == status:
+                    return hit[2]
+            else:
+                hit = None
+        value, at = (compute(), _clock()) if hit is None else (_with_current_sources(hit[2], now), hit[1])
         with _guard:
-            _entries[key] = (token, _clock(), value)
+            _entries[key] = (token, at, value, status)
             _entries.move_to_end(key)
             while len(_entries) > CACHE_MAX:
                 old, _ = _entries.popitem(last=False)
@@ -164,7 +218,7 @@ def build_screen(anchor: str | None, tf: str | None, mode: str | None, narr: lis
     key = ("screen", resolved.requested, resolved.instant, resolved.tf, mode, tuple(sorted(narr)),
            anchors.newest_close(resolved.tf, now), tuple((c.symbol, c.coin_id) for c in pu.coins),
            str(cache.cache_root()), identity.registry_stamp(), str(sources.path()))
-    return cached(key, (resolved.tf,), lambda: _compute(resolved, n, mode, pu, shown, now))
+    return cached(key, (resolved.tf,), lambda: _compute(resolved, n, mode, pu, shown, now), now=now)
 
 
 def _compute(resolved: anchors.AnchorResolved, n: int, mode: str, pu: universe_data.PairUniverse,
