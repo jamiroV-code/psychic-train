@@ -20,6 +20,7 @@ concurrent first requests compute once.
 from __future__ import annotations
 
 import dataclasses
+import logging
 import os
 import threading
 import time
@@ -44,6 +45,8 @@ from api.models.pair_trading.common import CARRIES_VALUE, Coverage, Provenance, 
 from api.models.pair_trading.screen import (AnchorOut, OwnStart, OwnStartRow, ScreenLine, ScreenListRow,
                                             ScreenResponse)
 
+log = logging.getLogger(__name__)
+
 BTC_SERIES = "btc-reference"
 UNASSIGNED = "unassigned"
 MODES = ("usd", "btc")
@@ -52,11 +55,20 @@ MODES = ("usd", "btc")
 
 CACHE_TTL_S = 300.0
 VALUE_TTL_S = 3600.0         # entries whose token names every input of their figures (`cached(..., now=)`)
+STALE_MAX_S = 90.0           # how long a result may stand in for a newer one that is being computed
 CACHE_MAX = 16
 _entries: OrderedDict = OrderedDict()
 _locks: dict = {}
 _guard = threading.Lock()
+_refreshing: set = set()     # keys with a background refresh running
+_serve_stale = False         # on while the API runs its warm-up (`serve_stale`)
 _clock: Callable[[], float] = time.monotonic
+
+
+def serve_stale(on: bool) -> None:
+    """While on, a bar write answers with the last figures at once and computes the new ones in the background."""
+    global _serve_stale
+    _serve_stale = on
 
 
 def clear_cache() -> None:
@@ -123,7 +135,7 @@ def _value_token(intervals: tuple[str, ...], now: datetime) -> tuple:
         st = sources._read_status(sid) or {}
         since = st.get("unavailable_since")
         states.append((sid, sources._state(row, st.get("last_success_at"), since, now), since, st.get("reason")))
-    return _fold(_bar_marks(intervals) + _registry_marks()), tuple(states)
+    return _fold(_bar_marks(intervals)), _fold(_registry_marks()), tuple(states)
 
 
 def _with_current_sources(value, now: datetime):
@@ -135,10 +147,53 @@ def _with_current_sources(value, now: datetime):
 
 def cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], *, now: datetime | None = None):
     """The stored result of `key` while its token holds. With `now` the result is a response with `sources` rows: a
-    status write that changes no source's state then renews those rows only, and the figures are not computed again."""
+    status write that changes no source's state then renews those rows only, and the figures are not computed again;
+    in the running API a bar write is answered from the last figures while new ones are computed (`serve_stale`)."""
+    if now is not None and _serve_stale:
+        old = _stale(key, intervals, now)
+        if old is not None:
+            _refresh(key, intervals, compute, now)
+            return old
+    return _cached(key, intervals, compute, now)
+
+
+def _stale(key: tuple, intervals: tuple[str, ...], now: datetime):
+    """The stored result when only bars were written since and it was current less than `STALE_MAX_S` ago, else None.
+    A changed source state or registry never waits: those change what a figure means."""
+    with _guard:
+        hit = _entries.get(key)
+    if hit is None or _clock() - hit[4] >= STALE_MAX_S:
+        return None
+    token = _value_token(intervals, now)
+    if token == hit[0] or token[1:] != hit[0][1:]:
+        return None
+    return _with_current_sources(hit[2], now)
+
+
+def _refresh(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], now: datetime) -> None:
+    """Computes `key` on a background thread, one at a time per key."""
+    with _guard:
+        if key in _refreshing:
+            return
+        _refreshing.add(key)
+
+    def run():
+        try:
+            _cached(key, intervals, compute, now)
+        except Exception:                                   # noqa: BLE001 - the next request computes it and names it
+            log.warning("pair trading background refresh failed", exc_info=True)
+        finally:
+            with _guard:
+                _refreshing.discard(key)
+
+    threading.Thread(target=run, name="pair-trading-refresh", daemon=True).start()
+
+
+def _cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], now: datetime | None):
     with _guard:
         lock = _locks.setdefault(key, threading.Lock())
     with lock:
+        seen = _clock()                                     # the marks below are read now: the result is current then
         status = _fold(_status_marks()) if now is not None else None
         token = store_token(intervals) if now is None else _value_token(intervals, now)
         ttl = CACHE_TTL_S if now is None else VALUE_TTL_S
@@ -146,13 +201,14 @@ def cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object]
             hit = _entries.get(key)
             if hit is not None and hit[0] == token and _clock() - hit[1] < ttl:
                 _entries.move_to_end(key)
+                _entries[key] = (*hit[:4], seen)
                 if hit[3] == status:
                     return hit[2]
             else:
                 hit = None
         value, at = (compute(), _clock()) if hit is None else (_with_current_sources(hit[2], now), hit[1])
         with _guard:
-            _entries[key] = (token, at, value, status)
+            _entries[key] = (token, at, value, status, seen)
             _entries.move_to_end(key)
             while len(_entries) > CACHE_MAX:
                 old, _ = _entries.popitem(last=False)

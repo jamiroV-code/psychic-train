@@ -107,6 +107,78 @@ def test_a_status_write_that_changes_no_state_renews_the_source_rows_only(counte
     assert second.sources == fresh
 
 
+def _write_close(value):
+    row = [r for r in bar_store._read_files(sorted(bar_store.series_dir(
+        "aaa-fixture", "binance-spot", "AAAUSD", "1h").glob("*.parquet"))).to_dict("records")][-1]
+    row["close"] = value
+    bar_store.write_bars("aaa-fixture", "binance-spot", "AAAUSD", "1h", [row], now=NOW)
+
+
+@pytest.fixture
+def held(monkeypatch):
+    """`serve_stale` on, with background refreshes collected instead of started."""
+    started = []
+
+    class Held:
+        def __init__(self, target, **_):
+            self.run = target
+
+        def start(self):
+            started.append(self.run)
+
+    class Threading:
+        Lock, Thread = threading.Lock, Held
+
+    monkeypatch.setattr(screen, "threading", Threading)
+    monkeypatch.setattr(screen, "_serve_stale", True)
+    yield started
+    screen._refreshing.clear()
+
+
+def test_a_bar_write_is_answered_at_once_and_computed_in_the_background(counter, held):
+    first = _b()
+    _write_close(30.0)
+    assert _b().lines == first.lines and _b().lines == first.lines
+    assert len(counter) == 1 and len(held) == 1                        # nobody waited; one refresh, not two
+    held.pop()()
+    line = next(x for x in _b().lines if x.coin_id == "aaa-fixture")
+    assert line.values[-1] == pytest.approx(30 / 20 - 1) and len(counter) == 2 and not held
+
+
+def test_old_figures_never_stand_in_for_long_or_over_a_source_change(counter, held, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(screen, "_clock", lambda: clock[0])
+    _b()
+    _write_close(30.0)
+    clock[0] += screen.STALE_MAX_S
+    line = next(x for x in _b().lines if x.coin_id == "aaa-fixture")
+    assert line.values[-1] == pytest.approx(30 / 20 - 1) and len(counter) == 2 and not held
+    _write_close(31.0)
+    sources.record_status("binance-spot", ok=False, at="2026-11-18T12:10:00Z", reason="HTTP 500")
+    line = next(x for x in _b().lines if x.coin_id == "aaa-fixture")
+    assert line.state == "source-unavailable" and len(counter) == 3 and not held
+
+
+def test_a_failed_background_refresh_lets_the_next_request_try_again(counter, held, monkeypatch):
+    _b()
+    _write_close(30.0)
+    _b()
+    monkeypatch.setattr(screen, "_compute", lambda *a, **k: 1 / 0)
+    held.pop()()
+    _b()
+    assert len(held) == 1
+
+
+def test_the_warm_up_turns_stale_answers_on_and_off(monkeypatch):
+    from api.analytics.pair_trading import warm
+    monkeypatch.setattr(warm, "warm_once", lambda: 0)
+    w = warm.Warmer(every_s=0.01)
+    w.start()
+    assert screen._serve_stale
+    w.stop()
+    assert not screen._serve_stale
+
+
 def test_a_result_without_now_still_follows_every_status_write():
     calls = []
     screen.cached(("k",), ("1h",), lambda: calls.append(1))

@@ -1,5 +1,6 @@
 """Keeps the three answers every Screen page asks for first (`/conditions`, `/screen/co-movement`, `/screen` at their
-defaults) computed, so a visitor never waits for them after an hour closes or after the API starts.
+defaults) computed, so a visitor rarely waits for them after an hour closes or after the API starts. While it runs, a bar write no longer
+makes a visitor wait either (`screen.serve_stale`).
 
 One daemon thread. A pass with nothing changed costs a few file-time reads; after a new hour or a bar write it computes
 each answer once, one after the other. Store reads only: no provider call. Started by the API lifespan unless
@@ -40,11 +41,13 @@ class Warmer:
 
     def start(self) -> None:
         if self._thread is None:
+            screen.serve_stale(True)
             self._thread = threading.Thread(target=self._run, name="pair-trading-warm", daemon=True)
             self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
+        screen.serve_stale(False)
 
     def _run(self) -> None:
         while not self._stop.is_set():

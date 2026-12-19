@@ -51,6 +51,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 # NOTE (RFC-002/RFC-003 scope): routers/regime.py (item 42) and
 # routers/narrative.py (item 56) are now both wired in.
+from api import accept_retry
 from api.data import attention_pc_refresh, equities_refresh, freshness_supervisor, logging_config, refresh_worker, spot_volume_refresh
 from api.analytics.perp import registry as perp_registry
 from api.routers import attention as attention_router
@@ -62,6 +63,9 @@ from api.routers import bitcoin_context, direction
 from api.analytics.pair_trading import timeline_index
 from api.analytics.pair_trading import warm as pair_trading_warm
 from api.middleware.server_timing import ServerTimingMiddleware
+
+
+accept_retry.install()          # before uvicorn starts listening: a dropped client never closes the port (Windows)
 
 
 @asynccontextmanager
