@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { JournalTray, studyAllowed, useJournal, type Journal } from "@/components/pair-trading/shared/JournalTray";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
+import { exportParamsFrom, permalink, withRange } from "@/lib/pair-trading/permalink";
 import {
   CAP_BYTES, JOURNAL_KEY, PREREG_KEY, addLook, canonical, definitionHash, exportJournal, importJournal, load, migrate,
   save, type JournalDoc, type KeyValueStore,
@@ -126,7 +127,6 @@ describe("pre-registration (UI-35)", () => {
 
 describe("permalinks and Check again (UI-39)", () => {
   it("pins tl_asof on a live link and keeps an existing one", async () => {
-    const { permalink, exportParamsFrom } = await import("@/lib/pair-trading/permalink");
     const now = new Date("2026-12-18T09:41:37Z");
     expect(permalink("https://x.test/pair-trading/timeline?long=PEPE&short=SHIB", now))
       .toBe("https://x.test/pair-trading/timeline?long=PEPE&short=SHIB&tl_asof=2026-12-18T09%3A41%3A00Z");
@@ -163,6 +163,52 @@ describe("permalinks and Check again (UI-39)", () => {
     const day = result.current.open!.created_at.slice(0, 10);
     await waitFor(() => expect(screen.getByTestId("pt-journal-check-result").textContent).toBe(`data changed since ${day}`));
     expect(String(hashOf.mock.calls[0][0])).toContain("tl_asof=");
+  });
+
+  it("pins the shown window when the URL leaves the range to the default, and keeps an explicit one", async () => {
+    const now = new Date("2026-12-18T09:41:37Z");
+    const shown = { from: "2026-11-20", to: "2026-12-18" };
+    const live = new URL(permalink("https://x.test/pair-trading/timeline?long=PEPE&short=SHIB", now, shown));
+    expect([live.searchParams.get("tl_from"), live.searchParams.get("tl_to"), live.searchParams.get("tl_asof")])
+      .toEqual(["2026-11-20", "2026-12-18", "2026-12-18T09:41:00Z"]);
+    const explicit = "https://x.test/t?tl_from=2026-10-01&tl_to=2026-10-31";
+    expect(withRange(explicit, shown)).toBe(explicit);
+    expect(new URL(permalink(explicit, now, shown)).searchParams.get("tl_from")).toBe("2026-10-01");
+    expect(withRange("https://x.test/t?long=A", null)).toBe("https://x.test/t?long=A");
+  });
+
+  it("asks the export for the same window and time when recording and when checking two days later", async () => {
+    // The real `dataHash` runs; only the network answers. The server side (a pinned window and asof hash the same
+    // data whatever the clock) is covered by test_export_router::test_a_pinned_timeline_view_keeps_its_hash...
+    const asked: URLSearchParams[] = [];
+    const fetchMock = vi.fn(async (url: string) => {
+      const q = new URL(url, "https://api.test").searchParams;
+      asked.push(q);
+      return new Response(JSON.stringify({ view: "timeline", content_sha256: `h:${q.get("start")}:${q.get("end")}:${q.get("asof")}` }),
+                          { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-18T09:00:10Z"));
+      const s = fakeStore();
+      const { result } = renderHook(() => useJournal(s));
+      const viewUrl = withRange("https://x.test/pair-trading/timeline?long=A&short=B", { from: "2026-11-18", to: "2026-12-18" });
+      act(() => result.current.newEntry(viewUrl, null, null));
+      const first = render(<JournalTray journal={result.current} viewUrl={viewUrl} asof={null} indexAsOf={null} />);
+      fireEvent.click(screen.getByTestId("pt-journal-record"));
+      await waitFor(() => expect(result.current.open?.content_sha256).toBeTruthy());
+      first.unmount();
+      vi.setSystemTime(new Date("2026-12-20T16:05:00Z"));
+      render(<JournalTray journal={result.current} viewUrl="https://x.test/t" asof={null} indexAsOf={null} />);
+      fireEvent.click(screen.getByTestId("pt-journal-check"));
+      await waitFor(() => expect(screen.getByTestId("pt-journal-check-result").textContent).toBe("same data"));
+      expect(asked.map((q) => [q.get("start"), q.get("end"), q.get("asof")])).toEqual([
+        ["2026-11-18", "2026-12-18", "2026-12-18T09:00:00Z"], ["2026-11-18", "2026-12-18", "2026-12-18T09:00:00Z"]]);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("records and checks the same pinned minute when they happen later than the entry", async () => {

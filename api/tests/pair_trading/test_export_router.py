@@ -6,7 +6,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -73,6 +73,19 @@ def test_the_timeline_view_follows_the_view_settings(api):
     plain = client.get(URL, params={"view": "timeline", "hash_only": "true", "format": "csv", **VIEWS["timeline"],
                                      "long": "SHIB", "short": "PEPE"})
     assert plain.json()["content_sha256"] != a.json()["content_sha256"]
+
+
+def test_a_pinned_timeline_view_keeps_its_hash_when_the_clock_moves(api, monkeypatch):
+    """UI-39: a journal entry's link names its window and `asof`, so "Check again" two days later hashes the same
+    data (the server's default range moves with the clock; a pinned one does not)."""
+    params = {"view": "timeline", "hash_only": "true", "format": "csv", "long": "SHIB", "short": "PEPE",
+              "start": "2026-11-01", "end": "2026-11-15", "asof": "2026-11-16T00:00:00Z"}
+    first = client.get(URL, params=params)
+    for mod in (export_router, timeline_router):
+        monkeypatch.setattr(mod, "_now", lambda: NOW + timedelta(days=2))
+    later = client.get(URL, params=params)
+    assert first.status_code == later.status_code == 200, (first.text[:200], later.text[:200])
+    assert later.json()["content_sha256"] == first.json()["content_sha256"]
 
 
 @pytest.mark.parametrize("bad", [{"tf": "2h"}, {"hedge": "x"}, {"z_fit": "later"}, {"align_by": "x"}])

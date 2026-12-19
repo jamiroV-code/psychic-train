@@ -5,10 +5,21 @@
 import { plainTier } from "@/lib/pair-trading/timeline-tiers";
 import { getJson } from "@/lib/api/pair-trading/client";
 
-/** The view's URL with `tl_asof` pinned (UTC minute) when the view is live. */
-export function permalink(href: string, now: Date): string {
-  const u = new URL(href);
+/** The view's URL with `tl_asof` pinned (UTC minute) when the view is live, and its shown window (`range`, dates)
+ *  written as `tl_from`/`tl_to` when the URL leaves them to the server's default, which moves with the clock. A link
+ *  that already names its window or its `tl_asof` keeps them. */
+export function permalink(href: string, now: Date, range: { from: string; to: string } | null = null): string {
+  const u = new URL(withRange(href, range));
   if (!u.searchParams.get("tl_asof")) u.searchParams.set("tl_asof", `${now.toISOString().slice(0, 16)}:00Z`);
+  return u.toString();
+}
+
+/** `href` with the shown window when it names none (`tl_from` and `tl_to` go together). */
+export function withRange(href: string, range: { from: string; to: string } | null): string {
+  const u = new URL(href);
+  if (!range || u.searchParams.get("tl_from") || u.searchParams.get("tl_to")) return href;
+  u.searchParams.set("tl_from", range.from);
+  u.searchParams.set("tl_to", range.to);
   return u.toString();
 }
 

@@ -34,7 +34,7 @@ import { LANE_LABEL } from "@/components/pair-trading/timeline/types";
 import { createUrlWriter, type UrlWriter } from "@/components/pair-trading/timeline/useGesturePipeline";
 import { useTileLoader, type Tile } from "@/components/pair-trading/timeline/useTileLoader";
 import { JournalTray, studyAllowed, useJournal } from "@/components/pair-trading/shared/JournalTray";
-import { permalink } from "@/lib/pair-trading/permalink";
+import { permalink, withRange } from "@/lib/pair-trading/permalink";
 import { TimelineExportMenu } from "@/components/pair-trading/timeline/TimelineExportMenu";
 import { TimelineStudyView } from "@/components/pair-trading/timeline/TimelineStudyView";
 import {
@@ -583,6 +583,8 @@ export function TimelineSection({
   }, []);
   useEffect(() => () => window.clearTimeout(sayTimer.current), []);
   const windowText = win ? `${isoDate(win.from)} to ${isoDate(win.to)}` : null;
+  // The window on screen, pinned into permalinks and journal entries when the URL leaves it to the default (UI-39).
+  const shownRange = win ? { from: isoDate(win.from), to: isoDate(win.to) } : null;
   const layerText = layers.map((l) => LAYER_LABEL[l]).join(", ");
   useEffect(() => {
     if (!windowText) return;
@@ -802,7 +804,7 @@ export function TimelineSection({
           {/* Below the ledger: the plot keeps its place at the top of the page (the lanes mount rows by viewport). */}
           <p className="pt-meta" data-testid="pt-tl-permalink">
             <button type="button" data-testid="pt-tl-permalink-copy" onClick={() => {
-              const link = permalink(window.location.href, new Date());
+              const link = permalink(window.location.href, new Date(), shownRange);
               void navigator.clipboard?.writeText(link);
               setCopied(link);
             }}>Copy permalink</button>
@@ -810,7 +812,8 @@ export function TimelineSection({
             {" "}· index as of {data.index_as_of}. Events and unlock revisions replay exactly as known; a bar corrected
             later shows its current value. For a bit-for-bit record, export the view and keep its hash.
           </p>
-          <JournalTray journal={journal} viewUrl={typeof window !== "undefined" ? window.location.href : ""} asof={asof}
+          <JournalTray journal={journal} viewUrl={typeof window !== "undefined" ? withRange(window.location.href, shownRange) : ""}
+                       asof={asof}
                        indexAsOf={data.index_as_of} />
         </>
       )}
