@@ -1,15 +1,15 @@
 ---
 name: research:step-12-portfolio-trade-tracking-spec
-description: "Step 12 SPEC: /portfolio, the owner's own trade tracker. Every fill, funding payment and transfer of the owner's Hyperliquid account(s) is archived append-only from the public info API (address only, no key, nothing to sign), rebuilt in Python into round-trip trades with exact micro-USDC accounting, flow-neutral % NAV (TWR) next to money-weighted return, drawdown and Ulcer, per-trade % PnL three ways, MAE/MFE from archived 1-minute candles, execution and funding costs, a CSV import for other venues, a data-only yearly EUR export with ECB rates, and later (12C) a join with the Steps 9-11 exec ledger for decision-level TCA. Clean four-tab UI on the existing design system. Draft decision D-47."
+description: "Step 12 SPEC: /portfolio, the owner's own trade tracker. Every fill, funding payment and transfer of the owner's Hyperliquid account(s) is archived append-only from the public info API (address only, no key, nothing to sign), rebuilt in Python into round-trip trades with exact micro-USDC accounting, flow-neutral % NAV (TWR) next to money-weighted return, drawdown and Ulcer, per-trade % PnL three ways, MAE/MFE from archived 1-minute candles, execution and funding costs, a CSV import for other venues, a data-only yearly EUR export with ECB rates, and later (12C) a join with the Steps 9-11 exec ledger for decision-level TCA. Clean four-tab UI on the existing design system. Decision D-47 (approved 19-12-26)."
 keywords: step 12, portfolio, trade tracking, trade journal, pnl, % pnl, return on notional, nav units, twr, mwr, xirr, drawdown, ulcer index, round trip, startPosition, closedPnl, funding, userFillsByTime, userFunding, userNonFundingLedgerUpdates, clearinghouseState, candleSnapshot, mae, mfe, edge ratio, maker share, fees, csv import, ecb exr, eur export, belgium, d-47, d-2, d-33, step 9, step 11, exec ledger, kill request
 date: 18-12-26
-revision: r1 (18-12-26) — first draft from the owner's upload "Justowling Trade Tracking Cockpit" (18-12-26) and the owner's ask "spec this and add this in the quant upgrade, go deep, don't lower in quality, I need the best way to track all my trades, %pnl, etc in a clean/smooth UI".
-status: DRAFT r1 (owner review pending). No PLAN, no code. 12A and 12B depend on nothing in Steps 1-11; 12C depends on Steps 9-11. Needs draft D-47.
+revision: r1.1 (19-12-26) — owner review of r1 (2 CRITICAL, 3 HIGH, 4 MEDIUM) applied, see Review log; D-47 approved 19-12-26. r1 (18-12-26) — first draft from the owner's upload "Justowling Trade Tracking Cockpit" (18-12-26) and the owner's ask "spec this and add this in the quant upgrade, go deep, don't lower in quality, I need the best way to track all my trades, %pnl, etc in a clean/smooth UI".
+status: DRAFT r1.1 (owner review 19-12-26 applied; D-47 approved). No PLAN, no code. 12A and 12B depend on nothing in Steps 1-11; 12C depends on Steps 9-11. D-47 approved 19-12-26.
 ---
 
 # Step 12: `/portfolio`, the owner's trade tracker
 
-**STATUS: DRAFT r1 (owner review pending).** No PLAN, no code. Tags: `[STEP-n SYNC]` = must match that step's merged
+**STATUS: DRAFT r1.1 (owner review 19-12-26 applied; D-47 approved 19-12-26).** No PLAN, no code. Tags: `[STEP-n SYNC]` = must match that step's merged
 code; `[PLAN VERIFY]` = a fact PLAN confirms before relying on it; `[OWNER]` = an owner decision; `[OPS SYNC]` = an
 addition to `ops-linux-laptop-server-spec.md`; `[P0 GUARD]` = the narrative P0 frozen-allowlist test.
 
@@ -34,7 +34,7 @@ accounting and UI ideas but changes the source:
   line, and a safety bar with the existing Step 9 kill request. The PC still never opens the exec ledger.
 
 The page is facts about the owner's own account, never advice (D-2). Showing own positions, sizes, leverage and
-entry/exit prices on one page is new, so draft **D-47** scopes it.
+entry/exit prices on one page is new, so **D-47** (approved 19-12-26) scopes it.
 
 ## Source hierarchy and conflicts resolved
 
@@ -77,7 +77,12 @@ Order: (1) `main` @ `2133073` (fetched 18-12-26); (2) `process/context/*`, `api/
 - **Accounts.** An owner file `<DataRoot>/portfolio/accounts.json` (never written by software, never committed; bad file
   ⇒ collector `off`): `[{label, venue: "hyperliquid", network: "mainnet" | "testnet", address, include_dexes: "auto"
   | [names], active_from_utc}]`. Addresses stay out of the repo, logs and Telegram (shown on the page as the label and
-  the first 6 + last 4 characters). `[OWNER]` which addresses.
+  the first 6 + last 4 characters). The file is `root:mysite 0640` on the laptop (the API reads it, cannot change it)
+  `[OPS SYNC]`. `[OWNER]` which addresses.
+- **All mainnet rollup.** Besides each account, a virtual account `all-mainnet` sums every mainnet account (and every
+  CSV venue that has transfers imported, section (e)). Transfers between the owner's own accounts (master ↔
+  sub-account, by address match) are internal in the rollup and external in each single account. Testnet, paper and
+  shadow modes are never in the rollup.
 - **What the collector may do.** `POST https://api.hyperliquid.xyz/info` (and the testnet host for a testnet account)
   with request types from a closed list: `userRole`, `perpDexs`, `clearinghouseState`, `spotClearinghouseState`,
   `userFillsByTime`, `userFunding`, `userNonFundingLedgerUpdates`, `candleSnapshot`, `portfolio`. Nothing else: no
@@ -97,8 +102,8 @@ no-op (`INSERT … ON CONFLICT DO NOTHING`):
 |---|---|---|
 | `fills` | `(account, tid, oid, coin)` | `time_ms, coin, dex, side, px_dec, sz_dec, start_position_dec, dir, closed_pnl_micro, fee_micro, fee_token, builder_fee_micro, crossed, hash, twap (hash all zeros), raw_json, collected_at_utc, backfilled` |
 | `funding` | `(account, time_ms, coin, hash)` | `usdc_micro (signed), szi_dec, funding_rate_dec, n_samples, raw_json, collected_at_utc` |
-| `ledger_updates` | `(account, hash, delta_type, usdc_micro)` | `time_ms, delta_type, class ∈ {deposit, withdrawal, transfer_in, transfer_out, internal, fee, unknown}, raw_json, collected_at_utc` |
-| `snapshots` | `(account, dex, time_ms)` | hourly `clearinghouseState` (and spot state): account value, margin, per-position `szi, entry_px, unrealized_micro, liq_px, leverage, cum_funding` as JSON |
+| `ledger_updates` | `(account, time_ms, hash, delta_type, token, amount_dec, raw_sha256)` | `usdc_micro` (signed; 0 when the delta is not USDC), `token` (`USDC` when absent), `amount_dec` (exact string, `"0"` when absent), `class ∈ {deposit, withdrawal, transfer_in, transfer_out, internal, spot_token_in, spot_token_out, fee, unknown}`, `raw_json`, `collected_at_utc`. Every key column is `NOT NULL` (SQLite treats NULLs as distinct in `UNIQUE`, so a nullable key would duplicate on every poll); `raw_sha256` separates two genuinely different deltas that share the rest (all-zero hashes exist). |
+| `snapshots` | `(account, dex, time_ms)` | hourly `clearinghouseState` per dex and `spotClearinghouseState` (dex `spot`): account value, margin, per-position `szi, entry_px, unrealized_micro, liq_px, leverage, cum_funding`, spot balances `{token, total, hold}`, account mode, as JSON |
 | `candles` | `(coin, interval, open_ms)` | `o, h, l, c, v` (Decimal strings), `collected_at_utc` |
 | `imports` | `(import_id)` / rows `(import_id, row_no)` | CSV imports (section (e)), never mixed into Hyperliquid tables |
 | `journal` | `(entry_id)` append-only versions | section (g) |
@@ -121,25 +126,37 @@ heavy job.
 | Task | Cadence | Calls (weight) |
 |---|---|---|
 | First run per account | once | `userRole` (must be `user` or `subAccount`; `agent`/`vault`/`missing` ⇒ refused with the reason), `perpDexs`, then pages of `userFillsByTime` from `active_from_utc` until the 10,000-fill horizon, `userFunding` and `userNonFundingLedgerUpdates` in 500-element pages, `portfolio` (stored once as a cross-check series) |
-| Incremental | every 5 min | `userFillsByTime`, `userFunding`, `userNonFundingLedgerUpdates` from the last stored time minus 10 min (overlap dedups by key) |
+| Incremental | every 5 min | `userFillsByTime` (always `aggregateByTime: false`, so every partial fill is its own row), `userFunding`, `userNonFundingLedgerUpdates` from the last stored time minus 10 min (overlap dedups by key) |
 | Snapshot | every 60 min and on demand from the page (≥ 60 s apart) | `clearinghouseState` per dex the account holds or traded in the last 30 days, `spotClearinghouseState` |
-| 1-minute candles | every 6 h | for each coin with a fill or an open position in the last 72 h: `candleSnapshot` 1m for the uncovered span (≤ 5,000 per call); also 1h and 1d once per day for every traded coin |
+| 1-minute candles | every 6 h | for **BTC always** (benchmark, ATR, BTC-adjusted markouts) and each coin with a fill or an open position in the last 72 h: `candleSnapshot` 1m for the uncovered span (≤ 5,000 per call); also 1h and 1d once per day for BTC and every traded coin; spot tokens held get 1h for marking |
 
-- **Budget.** A token bucket of 60 weight a minute for the whole collector (5 % of the IP limit), shared with nothing
-  else (a first run of 10,000 fills costs about 600 weight, so it spreads over about 10 minutes); a 429 ⇒ exponential back-off from 30 s, `warning` state, never a tight loop.
+- **Budget.** One bucket for the whole collector: capacity 150 weight, refill 60 weight a minute (5 % of the IP
+  limit). A call is sent when the bucket holds the call's **base** weight; the extra weight the venue charges per item
+  (per 20 fills or funding rows, per 60 candles) is debited from the answer's actual item count, so the bucket may go
+  negative and the next call waits for it to refill. A full 2,000-fill page (≈ 120 weight) or 5,000-candle page
+  (≈ 104) therefore always fits; a first run of 10,000 fills spreads over about 10 minutes. A 429 ⇒ exponential
+  back-off from 30 s, `warning` state, never a tight loop.
+- **Paging.** Time-ranged calls page with `startTime = last time in the previous page` (inclusive), and the primary
+  key drops the overlap. If a whole page shares one millisecond (a sweep, or funding rows at the same hour), the next
+  page starts at `last_time + 1` and a `page-ms-overflow` warning is recorded with that millisecond, so any dropped
+  rows are visible; a page that adds no new row and does not advance time ends paging (no infinite loop).
 - **Gaps.** If the newest stored fill is older than the venue's oldest returned fill on an incremental call (the
   10,000 horizon moved past it, e.g. the collector was off), the collector records a `fill-gap` row with the span and
   the page shows it on every affected chart; nothing is interpolated.
 - **Health.** Each task writes `DatasetRunResult` like other datasets; `/system` and the page's `FreshnessStrip`
   show `portfolio_hl` age; a 2 h snapshot gap or 30 min incremental gap is `stale`.
+- **Account mode** (standard, unified, portfolio margin) is read and stored with each snapshot
+  `[PLAN VERIFY: which info request reports it]`; a mode change starts a new NAV segment (section (d)).
 - **Testnet** accounts use `api.hyperliquid-testnet.xyz` and are never summed with mainnet.
 
 ## (d) Accounting (`api/analytics/portfolio/`, pure, no I/O)
 
-**Round trips** (`roundtrip.py`). Per `(account, dex, coin)`, fills in `(time_ms, tid)` order. The venue's
-`startPosition` is the position before each fill, so the rule never trusts `dir` text:
+**Round trips, perps** (`roundtrip.py`). Per `(account, dex, coin)` for **perp** fills only, in `(time_ms, tid)`
+order. The venue's `startPosition` is the position before each fill, so the rule never trusts `dir` text:
 - `startPosition = 0` ⇒ a new trade opens (`trade_id = sha256(account, coin, first tid)`).
-- Same sign as the position ⇒ size added; volume-weighted average entry updated.
+- Same sign as the position ⇒ size added; average entry re-weighted over the **currently open** size only
+  (`avg = (open_sz × avg + add_sz × px) / (open_sz + add_sz)`), so a scale-in after a partial close does not reuse
+  sizes already closed.
 - Opposite sign with `|sz| ≤ |startPosition|` ⇒ partial or full close; realized price PnL =
   `closed_sz × (exit_px − avg_entry) × sign`; the trade closes when the position reaches 0.
 - Opposite sign with `|sz| > |startPosition|` (a flip) ⇒ the fill is split: fraction `c = |startPosition| / |sz|`
@@ -148,32 +165,67 @@ heavy job.
 - A sequence check: each fill's `startPosition` must equal the running position of the previous fill; a mismatch (a
   gap, a liquidation transfer, a fill from before `active_from_utc`) marks the trade `incomplete` with the reason and
   keeps it out of statistics.
-- Cross-check: Σ realized price PnL per fill equals the venue's `closedPnl` within 1 micro-USDC
+- Cross-check (perps only): Σ realized price PnL per fill equals the venue's `closedPnl` within 1 micro-USDC
   `[PLAN VERIFY: closedPnl sign and fee treatment]`; any mismatch is listed on the page, never hidden.
 - **Funding** belongs to the trade open on that coin at the funding time (a funding row at a time with no open trade
   is `orphan-funding`, shown, not dropped). **Fees** are per fill (`fee` includes builder fee; negative = maker
-  rebate). Spot fills use average cost per token; a fee paid in the base token is valued at the fill price.
-- Per trade: entry/exit time and average price, max size, notional at entry, holding time, gross price PnL, fees,
+  rebate).
+
+**Spot** (`spot_lots.py`), separate from perps: per token, average-cost lots changed by spot fills **and** by spot
+token transfers (`spot_token_in/out`, valued at the 1h close at that time). A sale realises `qty × (px − avg_cost)`.
+No `startPosition` chain and no `closedPnl` check (the venue reports `closedPnl = 0` for spot and balances also move
+outside fills). A fee paid in the base token is converted to USDC at the fill price. A spot "trade" in the trade table
+runs from a zero balance to the next zero balance.
+- Per trade: entry/exit time and average price, max size, **opened notional** (Σ `px × sz` of every opening and
+  adding leg), **peak notional** (largest open size × its average entry), holding time, gross price PnL, fees,
   funding, **net PnL**, maker share (`crossed = false` notional / total), number of fills, TWAP flag, liquidation flag.
 
 **Three "% PnL" per trade**, always labelled:
-1. **Return on notional** = net PnL / entry notional (the trade's own price move after costs).
+1. **Return on notional** = net PnL / **opened notional** (Σ `px × sz` of every opening and adding leg), so a trade
+   that scaled in is not overstated. The inspector also shows net PnL / peak notional, labelled.
 2. **Contribution to NAV** = net PnL / account NAV at entry (what the trade did to the account). This is the default
    `%` on the page, because it is the one that adds up across trades.
 3. **Return on margin** = net PnL / initial margin, shown only in the inspector and labelled leveraged.
 Plus **R** = net PnL / planned risk, only when the journal holds a planned stop (section (g)).
 
-**NAV units and returns** (`nav_units.py`). Daily (00:00 UTC) and hourly equity from snapshots; between snapshots, and
-for history before the collector started, equity is rebuilt from flows, fills, funding and archived marks (1h candle
-closes; `reconstructed` flag). Units: `U` starts at `equity / 1.0`; each classified flow `CF` changes units by
+**Equity, the NAV numerator** (`equity.py`). Decided r1.1: **whole-account equity** in USD, labelled on the page
+"Equity: whole account (perps on every dex + spot)". The perp-only alternative is not taken: it would turn every
+spot ↔ perp transfer into a flow and hide spot holdings.
+- **Standard mode:** `equity = Σ_dex accountValue(clearinghouseState(dex)) + Σ_token spot total × mark`, spot USDC at
+  1.0, other tokens at the spot mid of the snapshot (between snapshots the 1h close). Perp collateral and spot USDC are
+  separate balances in this mode, so each is counted once.
+- **Unified account / portfolio margin:** collateral sits in the spot balances, so `equity = Σ_token spot total ×
+  mark + Σ_dex Σ_positions unrealized PnL`; adding `accountValue` too would count the shared collateral twice.
+  `[PLAN VERIFY with a recorded fixture of each mode before code: which fields carry the collateral]`.
+- **`usdClassTransfer`** (spot ↔ perp) and own sub-account moves inside the rollup are class `internal`: never a
+  flow, NAV per unit unchanged.
+- **Golden check:** equity at each snapshot equals the last `accountValueHistory` point of the venue's `portfolio`
+  answer within 0.1 %; a miss is an `equity-mismatch` state with both numbers on the page, never hidden.
+- **Mode change** (standard ↔ unified ↔ portfolio margin) ends one NAV segment and starts the next at the same NAV per
+  unit; the chart marks the seam.
+
+**History before the collector started** is anchored **backward** from the first live snapshot `s0`:
+`E(t) = E(s0) − PnL(t, s0] − Flows(t, s0]`, where PnL = realized + change in unrealized (marked at archived 1h closes)
++ funding − fees. Every reconstructed point carries `reconstructed` and is cross-checked against the `portfolio`
+`allTime` series (a gap over 0.5 % is shown as `reconstruction-mismatch`). Before the oldest archived fill or candle
+(fill horizon F1, 5,000-candle limit) the curve stops with `history-truncated`; the venue's own `allTime` series may
+be drawn there dashed, labelled "venue series, not rebuilt".
+
+**NAV units and returns** (`nav_units.py`). Daily (00:00 UTC) and hourly equity from snapshots; between snapshots
+equity is marked at archived 1h closes (`reconstructed` flag). Units: `U` starts at `equity / 1.0`; each classified flow `CF` changes units by
 `ΔU = CF / NAV_{t−}` at the flow time, so deposits and withdrawals never move NAV per unit (Step 11 F10 math).
 - **TWR** over a period = `NAV_end / NAV_start − 1`. **MWR** = XIRR of the flows and end value. Periods under a year
   are never annualised (an XIRR for a shorter period is converted back with `(1 + XIRR)^{D/365} − 1`).
 - An `unknown` ledger class blocks NAV from its time on (the curve stops with a `flow-unclassified` state) until the
-  class table in code knows it.
+  class table in code knows it. Only NAV-based numbers stop: positions, trades, trade statistics and costs do not use
+  NAV and stay usable (the `% NAV` unit greys out with the reason); the offending deltas are listed in full on
+  `/api/portfolio/accounts` and in the account panel.
 - **Risk:** drawdown `1 − NAV / max NAV`, max drawdown with dates and duration, time under water, Ulcer index
   `sqrt(mean((100·DD)²))` (expanding high-water mark, labelled), daily return volatility, Sharpe and Sortino on daily
-  returns (365 days, labelled per day and annualised only with ≥ 365 days), probabilistic Sharpe vs 0 with `n`.
+  returns (365 days, labelled per day and annualised only with ≥ 365 days), probabilistic Sharpe vs 0 with `n`;
+  **UPI** (Ulcer performance index) = period return / Ulcer, no risk-free deduction (labelled "net, rf = 0"),
+  annualised only with ≥ 365 days; a **worst 5 drawdowns** table: depth, peak, trough, recovery date (or `open`),
+  days down, days to recover.
 - **Benchmark:** BTC buy-and-hold over the same window, and the same flows invested in BTC (so a deposit's timing
   effect is visible).
 
@@ -184,22 +236,30 @@ hour of entry (Brussels time), leverage bucket, maker share bucket, tag (journal
 
 **Excursions** (`excursion.py`). From the archived candles over `[entry, exit]` at the finest interval available for
 that span (1m, else 15m, else 1h; the interval is stored and shown): MFE and MAE in % of entry price and in R when a
-planned stop exists; capture = exit gain / MFE; giveback = MFE − exit gain; edge ratio = mean(MFE/ATR) / mean(MAE/ATR)
+planned stop exists; capture = exit gain / MFE; **ETD** (end-trade drawdown, giveback) = MFE − exit gain, a column in the trade table
+and a mark in the replay; edge ratio = mean(MFE/ATR) / mean(MAE/ATR)
 over a set (ATR(14) of 1h candles at entry). A post-exit excursion over 4 h is stored separately and shown as context
 only. With fewer than 30 trades in a set, the scatter shows points but no summary line.
 
 **Execution and costs** (`costs.py`), manual and bot trades: fees and rebates by coin and month; maker share; funding
 paid vs received; **slippage proxy** = fill price vs the containing 1-minute candle's `(high + low) / 2`, signed by
 side, in bps, labelled "proxy (no decision price)"; markout of maker fills at +5 min and +1 h from 1-minute closes,
-signed so positive means the price moved in the fill's favour. Decision-level shortfall needs 12C.
+signed so positive means the price moved in the fill's favour, shown **raw and BTC-adjusted** side by side (adjusted =
+coin return − β × BTC return over the same horizon, β from the prior 30 days of 1h returns, clipped to [0, 3],
+labelled; BTC's own fills show raw only). Decision-level shortfall needs 12C.
 
 ## (e) Other venues: CSV import
 
 - A **CSV import** for any venue (owner uploads a file on the page; `POST /api/portfolio/import`, 5 MB max). PLAN
   ships parsers for a closed list of export formats the owner names `[OWNER]`, plus one documented **generic** format
-  (`time_utc, venue, account_label, instrument, side, qty, price, fee, fee_ccy, realized_pnl?, funding?`).
+  (`time_utc, venue, account_label, instrument, instrument_type, side, qty, price, fee, fee_ccy, realized_pnl?,
+  funding?`) with `instrument_type ∈ {perp, spot, equity}`: `perp` rows use the round-trip rules, `spot` and `equity`
+  rows the lot rules of `spot_lots.py`; an unknown type refuses the file.
 - Imported rows live in `imports` tables with their file `sha256`; re-importing the same file is a no-op; a different
   file overlapping the same span is refused with the overlap listed (no silent merge).
+- **Reversal, not delete:** a wrong import is undone by an append-only `import_reversals` row (`import_id`,
+  `reversed_utc`, reason); its rows drop out of every computation from then on and stay in the file for audit. A
+  corrected file can then be imported over the same span.
 - Imported venues get round trips and statistics with the same rules (position from the running sum, since there is
   no `startPosition`), are tagged by venue, and join NAV only when the owner also imports that venue's transfers;
   otherwise they appear in trade statistics only, flagged `no-equity-curve`.
@@ -208,18 +268,19 @@ signed so positive means the price moved in the fill's favour. Decision-level sh
 
 ## (f) Read routes (`api/routers/portfolio.py`)
 
-All `GET`, account in the path, each answer with `chart_health` (new `PAGE_ROUTER_CONTRACTS` row
+All `GET`, account in the path (`{acct}` is an account label or `all-mainnet`, the rollup of section (a);
+`refresh` refuses the rollup), each answer with `chart_health` (new `PAGE_ROUTER_CONTRACTS` row
 `"portfolio.py": {"domains": ("portfolio",), …}`) and `Server-Timing`; Python computes everything, the browser only
 formats.
 
 | Route | Query | Returns |
 |---|---|---|
-| `/api/portfolio/accounts` | — | labels, masked addresses, network, collector state, last fill time, gaps |
+| `/api/portfolio/accounts` | — | labels, masked addresses, network, account mode, collector state, last fill time, gaps, and every `unknown` ledger delta in full (time, type, token, amount, hash, raw fields without the address) so the owner sees what blocks NAV |
 | `/api/portfolio/{acct}/summary` | `period=24h,7d,30d,ytd,all`, `basis=twr,mwr` | KPI strip, NAV and flows, drawdown now / max, Ulcer, fees, funding, trade counts |
 | `/api/portfolio/{acct}/nav` | `from_ms, to_ms, res=1h,1d` | NAV per unit, equity, drawdown, BTC benchmarks, flow and gap markers |
 | `/api/portfolio/{acct}/positions` | — | open positions per dex: size, notional, entry, mark, unrealized $ and %, leverage, margin, liquidation price and distance %, funding since open, open trade link |
 | `/api/portfolio/{acct}/trades` | `page, page_size ≤ 100, coin, side, status, tag, from_ms, to_ms, sort` | server-paged round trips |
-| `/api/portfolio/{acct}/trades/{trade_id}` | — | fills, costs, three % PnL, R, excursions, candles for replay (`[entry − 1h, exit + 1h]`, ≤ 2,000 points), journal, cross-links |
+| `/api/portfolio/{acct}/trades/{trade_id}` | — | fills, costs, three % PnL, R, excursions (MAE, MFE, ETD), replay series (section (h)), journal, cross-links |
 | `/api/portfolio/{acct}/analytics` | `set=…, split=…` | statistics, distributions, scatters with `n` |
 | `/api/portfolio/{acct}/costs` | `period` | fees, rebates, funding, slippage proxy, markouts |
 | `/api/portfolio/export` | `year, format=csv,json, ccy=eur` | section (i) |
@@ -231,8 +292,11 @@ Writes (owner data only): `POST /api/portfolio/journal`, `POST /api/portfolio/im
 
 - Per trade, append-only versions: `tags` (owner-defined list, each ≤ 24 chars, ≤ 8 per trade), `setup` (one tag),
   `planned_stop_px`, `planned_target_px`, `note ≤ 1,000 chars`. The journal never edits a fill or a computed number.
+- Open trades are journaled from the **Positions** tab too (same editor), so a stop can be recorded while the trade
+  runs.
 - **R honesty:** each journal version stores `entered_utc`. A planned stop entered after the trade's entry is shown
-  with a "stop recorded after entry" mark, and statistics in R can be filtered to stops recorded before entry.
+  as "stop recorded +Xm after entry" (minutes, or hours/days past 120 min), and statistics in R can be filtered to
+  stops recorded before entry.
 - Notes are owner text; they are shown as plain text (escaped), never fed to a model.
 
 ## (h) UI (`/portfolio`, Next.js page, LayerChart islands)
@@ -242,24 +306,42 @@ Built on the existing system: Paper / Dusk tokens from `globals.css`, `ChartStat
 `[STEP-3/4 SYNC: when Steps 3-4 lift Quant Mode site-wide, /portfolio adopts it; until then the page uses the section
 pattern of PT-UI-1]`. Times shown in Brussels time with UTC on hover.
 
-**Header (sticky, one line):** account switcher (label + masked address, network badge; testnet in a dashed frame),
-period pills `24h 7D 30D YTD All`, basis `TWR | MWR`, unit switch `$ | % NAV | R`, privacy mask (`h`: every amount
-becomes `•••`, percentages stay; for screen sharing), freshness.
+**Header (sticky; one line at ≥ 1024 px, two rows below):** row 1 account switcher (label + masked address, network
+badge; testnet in a dashed frame; `All mainnet` first) and freshness; row 2 period pills `24h 7D 30D YTD All`, basis
+`TWR | MWR`, unit switch `$ | % NAV | R`, privacy mask.
+
+**Privacy mask** (`h`, for screen sharing): every USD amount and every size becomes `•••`: sizes, notional, margin,
+equity, PnL $, fee and funding $, liquidation and entry/exit **prices stay** (they are market prices, not account
+facts), the `$` Y-axis ticks and the crosshair readout; percentages and R stay. "CSV of the current view" is disabled
+while masked. The state persists in `sessionStorage` (`portfolio.mask`), so a reload during a screen share stays
+masked; a new browser session starts unmasked.
 
 | Tab | Content |
 |---|---|
 | **Overview** | KPI strip (tabular figures): NAV per unit change, equity, net PnL, max drawdown, Ulcer, trades, win rate, fees + funding. Main chart: % NAV line with BTC benchmark and flow markers; second pane underwater drawdown. Calendar heatmap of daily % NAV (Brussels days). PnL waterfall for the period: gross price PnL → fees → funding → net. Gaps and `reconstructed` spans drawn hatched. |
 | **Positions** | Read-only table (cards below 768 px): coin, side bar, size, notional, entry, mark, unrealized $ and %, leverage, liquidation distance %, funding since open, age. Click opens the open trade in the inspector. No close or cancel controls. |
-| **Trades** | Server-paged round-trip table: entry time, coin, side, size, entry/exit, holding time, net $, % (unit switch), fees, funding, maker share, tags, status (`open`, `closed`, `incomplete`); expandable to fills; filters; CSV of the current view. **Inspector drawer** (420 px; bottom sheet ≤ 85 dvh on mobile): price replay with entry/exit/fill markers and the planned stop, MAE/MFE marks, cost breakdown, three % PnL, R, excursions with interval used, journal editor, links (Pair Trading timeline `[entry − 48 h, exit + 48 h]` for that coin when it is in the Pair Trading universe, `/perp` context for BTC). |
+| **Trades** | Server-paged round-trip table: entry time, coin, side, size, entry/exit, holding time, net $, % (unit switch), fees, funding, maker share, tags, status (`open`, `closed`, `incomplete`); expandable to fills; filters; CSV of the current view. **Inspector drawer** (420 px; bottom sheet ≤ 85 dvh on mobile): the **replay** (below), cost breakdown, three % PnL, R, excursions with interval used, journal editor, links (Pair Trading timeline `[entry − 48 h, exit + 48 h]` for that coin when it is in the Pair Trading universe, `/perp` context for BTC; `/workbench` `[entry − 24 h, exit + 24 h]` only once that route exists, D-40 / Steps 3-4). |
 | **Analytics** | Distribution of trade % (histogram + median/mean), expectancy and win rate by split (coin, side, hour, weekday, holding time, leverage, tag), MAE vs final PnL and MFE vs capture scatters, streaks, costs over time (fees, funding, slippage proxy, markouts), every block with its `n` badge. |
+
+**Replay contract** (LayerChart islands, no second chart library): two panes with one synced X axis through the Pair
+Trading epoch bus (`epoch-sync.ts`); pane 1 price as candles over `[entry − 1 h, exit + 1 h]` (finest archived
+interval, ≤ 2,000 bars, interval shown) with fill markers sized by fill size (hidden size under the mask), entry and
+exit lines, the planned stop and target, and MAE / MFE / ETD marks; pane 2 open position size (or % of peak under the
+mask) as a step line, with funding ticks. Candles are drawn with LayerChart rule + rect marks
+`[PLAN VERIFY: whether LayerChart 2.5 ships an OHLC mark; if not, rule (wick) + rect (body)]`. Scrubbing with keys
+`← →` steps one bar.
 
 - **Smoothness:** each tab loads one consolidated route; tables page on the server; charts read pre-binned series
   (≤ 2,000 points per series); crosshair readout is a fixed one-line bar, not a floating tooltip; numbers use
-  `tabular-nums`; colour is never the only carrier (long/short and gains/losses also by sign, arrow and label);
+  `tabular-nums`; colour is never the only carrier: long is `▲ Long`, short is amber `▼ Short` (text + glyph), a
+loss is red with a minus sign, and the liquidation-distance badge is red with the text "liq. within X %" and an
+outline, so short (amber) and danger (red) never rely on hue alone;
   contrast passes the existing `contrast.spec.ts` in both themes.
 - **Mobile 375 px:** no horizontal page overflow; tables become cards; drawer becomes a bottom sheet with a ≥ 44 px
-  close target.
+  close target; charts set `touch-action: pan-y`, so a vertical swipe scrolls the page and a horizontal drag scrubs
+  the crosshair.
 - **States:** empty (no account file), first-run back-fill progress, `stale`, `fill-gap`, `flow-unclassified`,
+  `history-truncated`, `reconstruction-mismatch`, `equity-mismatch`, `page-ms-overflow`,
   `incomplete` trades and reconciliation mismatches are each visible text, never silent zeros.
 
 ## (i) Yearly export (data only)
@@ -272,22 +354,42 @@ account and venue:
 - EUR = USDC ÷ (USD per EUR) using the ECB reference rate (F6) of the event's UTC date, or the last published rate
   before it (`rate_date` column shows which). Rates are archived on first use (`ecb_rates` table) so a later export
   repeats exactly. USDC is treated as USD 1:1, stated in the file header.
+- a **year-end block** at 31 Dec 23:59:59 UTC: balances per token and open positions (size, entry, mark, unrealized)
+  in USDC and EUR (the last ECB rate on or before 31 Dec), from the snapshot nearest before that second (its time is
+  shown);
+- fees paid in a non-USDC token (spot) are converted to USDC at that fill's price, column `fee_conv_px`.
 - A header line says: data export, no tax classification. The product holds no tax rates, codes or regime logic.
 
 ## (j) 12C: exec join (after Steps 9-11; `[STEP-9/10/11 SYNC]`)
 
 - **Annotations, not a ledger mirror.** On each order it sends, the exec host posts to the PC
   `POST /api/system/exec/annotation`, signed with the Step 11 exec host key (same verification path as the
-  heartbeat, `exec_link.py`): `{seq, ts_utc, mode, account_sha256, oid, decision_id, rule_set_id, sleeve,
-  decision_ts_utc, decision_mid, arrival_mid, intended_sz, order_type}`. `seq` strictly increasing; replay or bad
-  signature dropped and counted; unknown fields refused. The PC stores them in `exec_annotations` (append-only) and
+  heartbeat, `exec_link.py`): `{kind, seq, ts_utc, mode, account_sha256, oid, side, decision_id, dossier_id,
+  campaign_id, rule_set_id, sleeve, direction_snapshot_hash, decision_ts_utc, horizon_minutes, decision_mid,
+  arrival_mid, intended_sz, order_type}` for `kind = order`; all numbers as decimal strings or integers (no floats).
+- **Signing bytes** are the house canonical JSON of Steps 9 and 11 (sorted keys, `(",", ":")`, `allow_nan=False`, the
+  `confirmation_log` / `direction_store` form on main), not RFC 8785: the exec host already signs commands and
+  ledger digests in that form, one serializer avoids a second code path to get wrong, and with string/int values and
+  ASCII keys the two forms give the same bytes anyway.
+- **Acceptance:** `ts_utc` within ± 300 s of the PC clock; `seq` strictly increasing; a re-send of an already stored
+  `(seq, payload_sha256)` returns 200 `duplicate` and changes nothing (safe retry); the same `seq` with a different
+  sha, a lower `seq`, a bad signature or an unknown field is refused and counted. The PC stores them in `exec_annotations` (append-only) and
   joins fills by `oid`. The exec host never pulls anything new; the PC never opens `exec_ledger.sqlite3`.
 - **Paper and shadow fills** (Step 10 `sim_fills`) arrive the same way with `mode = shadow_paper | testnet` and are
   shown under their mode only.
 - **Decision-level TCA** for exec trades: Perold implementation shortfall split into delay (`arrival − decision`),
   impact (`fill − arrival`), fees, and opportunity cost of the unfilled part (`(intended − filled) × (P_n − P_d)`, with
-  `P_n` the mid at the decision's horizon; partially filled IOC orders count their unfilled size, F1); markouts at
-  5 min and 1 h; averaged over rolling windows of ≥ 30 orders, never shown per single order as a result.
+  `P_n` the close of the PC's archived 1-minute candle containing `decision_ts_utc + horizon_minutes`; the collector
+  archives 1m candles for every coin with an annotation; before the horizon the cost is `pending`, without the candle
+  `pn-missing` and not shown; partially filled IOC orders count their unfilled size, F1); markouts at 5 min and 1 h,
+  raw and BTC-adjusted; averaged over rolling windows of ≥ 30 orders, never shown per single order as a result.
+- **Blocked and skipped intents:** `kind = intent_blocked` annotations (rule, decision id, reason code from Step 9's
+  firewall / kill state) form an intents log next to the fills, so the page shows what the system did **not** trade.
+- **Decay tracks:** `kind = decay_state`, one per rule set per day, carries Step 11's CUSUM and SPRT statistics and
+  thresholds `[STEP-11 SYNC: field names]`; drawn as two small tracks under the exec NAV, with the threshold line,
+  no colour-only state.
+- **Links** from an exec trade to `/system` (exists) and to `/`, `/research`, `/backtest` for its dossier and
+  campaign only once those routes exist at 12C build time (none of the three serves that today).
 - **Sleeve view:** sleeve mix and per-sleeve PnL from the exec's own allocation record in the annotation (U7); the PC
   does not recompute netting.
 - **Parity:** the exec trades' NAV next to Step 11's shadow replay of the same rule (`[STEP-11 SYNC: shadow series
@@ -299,7 +401,7 @@ account and venue:
 ## (k) Files, guards, non-goals and the Hard Exit Gate
 
 **New (12A/12B):** `api/data/portfolio/{__init__,store,hl_account,ecb_rates,csv_import}.py`;
-`api/analytics/portfolio/{roundtrip,nav_units,stats,excursion,costs,export}.py`; `api/routers/portfolio.py`;
+`api/analytics/portfolio/{roundtrip,spot_lots,equity,nav_units,stats,excursion,costs,export}.py`; `api/routers/portfolio.py`;
 `api/models/portfolio.py`; `web/app/portfolio/page.tsx`; `web/components/portfolio/*` (+ LayerChart islands);
 `api/tests/portfolio/*`; `web/components/portfolio/__tests__/*`; `web/e2e/portfolio.spec.ts`.
 **Modified:** `dataset_registry` + supervisor handler (`portfolio_hl`); `PAGE_ROUTER_CONTRACTS`; the web
@@ -314,7 +416,14 @@ freshness-coverage guard; navigation (one entry); `test_p0_guards.py` SQLite pin
    address in a log line fails.
 3. Single opener: only `store.py` opens `portfolio.sqlite3`; raw tables refuse `UPDATE`/`DELETE`.
 4. No float in money: stored money columns are integers; a planted float write fails.
-5. D-2 on `/portfolio`: the verdict-word regex covers the page, its components and route strings.
+5. D-2 on `/portfolio`: the page, its components and route strings pass `BANNED_COPY_RE`
+   (`tooling_guards/test_freshness_coverage_guards.py`: aggressive, delta-neutral, passive, bullish, bearish; so the
+   page says **maker / taker**, never "passive") plus a `/portfolio` verdict list (word-bounded: recommend, suggest,
+   signal, score, rating, grade, verdict, confidence, outperform, "good trade", "bad trade"). The Pair Trading E2E
+   list (which also bans profit, loss, buying, selling) is **not** reused: it applies to Pair Trading pages only, and
+   account facts need those words. The guard pins a whitelist of neutral account terms that must stay allowed:
+   profit, loss, net PnL, win rate, profit factor, payoff ratio, expectancy, edge ratio, maker, taker, long, short,
+   liquidation, drawdown.
 6. No order controls: no route under `/api/portfolio` changes venue state; the page has no close/cancel control (DOM
    test).
 7. 12C: `api/routers/portfolio.py` and `web/` never import `api.execution` or open `exec_ledger.sqlite3`; annotations
@@ -327,15 +436,15 @@ slice); social sharing; a second chart library; anything on `/perp` (D-33 stays 
 
 | Gate | Pass condition |
 |---|---|
-| PF-G1 Archive | Recorded Hyperliquid answers (fixtures from a test account, addresses replaced): first run pages 10,000 fills in 5 calls; a repeated incremental adds 0 rows; a moved 10,000 horizon writes one `fill-gap`; an `agent` address is refused; 429 backs off; the weight bucket never exceeds 60 a minute (fake clock). |
-| PF-G2 Round trips | Golden fixtures: add, partial close, full close, flip (fee split sums exactly), TWAP slices, a liquidation, a gap; property test over 5,000 random fill sequences: positions match `startPosition` chain, Σ realized = Σ `closedPnl` ± 1 micro per fill, every fee micro-USDC accounted once. |
-| PF-G3 NAV | Golden: a deposit, a withdrawal and a transfer each leave NAV per unit unchanged at the flow time (0 micro); TWR over a period with flows equals the product of sub-period returns; XIRR matches a reference to 1e-9; no annualised figure under 365 days; an `unknown` flow stops the curve with `flow-unclassified`. |
-| PF-G4 Statistics | Golden sets with known answers for win rate, expectancy, profit factor, Ulcer, PSR, MAE/MFE (1m, then 15m fallback), edge ratio; `n` badges correct at 29/30/99/100. |
-| PF-G5 Export | Deterministic bytes; EUR uses the right `rate_date` across a weekend and a TARGET holiday; separate fee/funding/flow columns sum to net. |
-| PF-G6 UI | Vitest for formatters and unit switch (no maths in the browser: a planted calculation fails a lint rule); Playwright on fixture data: four tabs, drawer, privacy mask hides every `$` amount, 375 px with 0 px horizontal overflow, `contrast.spec.ts` both themes, keyboard-only path through table → drawer → journal. |
+| PF-G1 Archive | Recorded Hyperliquid answers (fixtures from a test account, addresses replaced): first run pages 10,000 fills in 5 calls; every fills request carries `aggregateByTime: false`; a repeated incremental adds 0 rows; a page that is all one millisecond records `page-ms-overflow` and ends; a moved 10,000 horizon writes one `fill-gap`; an `agent` address is refused; 429 backs off; the bucket never holds more than 150 and refills at most 60 weight a minute, a full 2,000-fill page is sent and debited after the answer (fake clock); BTC 1m candles are archived with no BTC position. |
+| PF-G2 Round trips | Golden fixtures: add, partial close, full close, flip (fee split sums exactly), TWAP slices, a liquidation, a gap; property test over 5,000 random fill sequences: positions match `startPosition` chain, Σ realized = Σ `closedPnl` ± 1 micro per perp fill, every fee micro-USDC accounted once; scale-in after a partial close re-weights over the open size only; spot lots golden (buy, token transfer in, partial sale, fee in base token) never run the perp checks; return on notional uses opened notional. |
+| PF-G3 NAV | Golden: a deposit, a withdrawal and a transfer each leave NAV per unit unchanged at the flow time (0 micro); TWR over a period with flows equals the product of sub-period returns; XIRR matches a reference to 1e-9; no annualised figure under 365 days; an `unknown` flow stops the curve with `flow-unclassified` while trades and statistics still answer; recorded standard and unified fixtures give equity within 0.1 % of `accountValueHistory`; a `usdClassTransfer` leaves NAV per unit unchanged; a mode change starts a segment at the same NAV per unit; backward anchoring matches a reference rebuild, and points before the fill horizon carry `history-truncated`; the rollup treats own-account transfers as internal. |
+| PF-G4 Statistics | Golden sets with known answers for win rate, expectancy, profit factor, Ulcer, UPI, worst 5 drawdowns (incl. an open one), PSR, MAE/MFE/ETD (1m, then 15m fallback), edge ratio, BTC-adjusted markout; `n` badges correct at 29/30/99/100. |
+| PF-G5 Export | Deterministic bytes; EUR uses the right `rate_date` across a weekend and a TARGET holiday; separate fee/funding/flow columns sum to net; year-end block at 31 Dec 23:59:59 UTC in USDC and EUR; a base-token fee converted at its fill price; a reversed import drops out and the corrected file imports; an unknown `instrument_type` refuses the file. |
+| PF-G6 UI | Vitest for formatters and unit switch (no maths in the browser: a planted calculation fails a lint rule); Playwright on fixture data: four tabs, drawer, privacy mask hides every `$` amount, size, notional, margin and `$` axis tick and survives a reload (sessionStorage), header is two rows at 1023 px and one at 1024 px, a vertical swipe on a chart scrolls the page at 375 px, short and liquidation badges carry text + glyph, 375 px with 0 px horizontal overflow, `contrast.spec.ts` both themes, keyboard-only path through table → drawer → journal. |
 | PF-G7 Guards | Guards 1-6 green with planted violations red (12C: 7). |
 | PF-G8 No regression | Existing api and web suites green; `PAGE_ROUTER_CONTRACTS` and freshness guards include `portfolio`. |
-| PF-G9 12C | Signed annotation fixture joins by `oid`; replayed or unsigned annotation dropped; IS golden case: intended 0.050 BTC, filled 0.035 at decision mid 100,000 → horizon mid 100,150 gives opportunity cost 2.25 USDC; kill dialog posts only to Step 9's route. |
+| PF-G9 12C | Signed annotation fixture joins by `oid`; an identical re-send returns `duplicate`, a changed payload with the same `seq`, a stale `ts_utc` (> 300 s) or an unsigned annotation is refused; `P_n` read from the archived 1m candle, `pending` before the horizon; `intent_blocked` and `decay_state` fixtures render; IS golden case: intended 0.050 BTC, filled 0.035 at decision mid 100,000 → horizon mid 100,150 gives opportunity cost 2.25 USDC; kill dialog posts only to Step 9's route. |
 
 Test runs follow the owner rule (15-12-26): during each build step only the touched tests; the full suites once before
 the PR; CI runs both pytest halves. Pytest output with `--tb=short --no-header -rfE 2>&1 | tail -n 60`.
@@ -347,9 +456,9 @@ the PR; CI runs both pytest halves. Pytest output with `--tb=short --no-header -
 2. **12B** (page, journal, CSV import, export) right after 12A, same builder brief if the owner wants one brief.
 3. **12C** after Steps 9-11 merge, inside or right after Step 11's build.
 
-## Governance: draft D-47 (owner to approve)
+## Governance: D-47 (APPROVED 19-12-26 by the owner, as drafted)
 
-- **Decision (draft):** a `/portfolio` page shows the owner's own account facts: positions, sizes, leverage, entry and
+- **Decision:** a `/portfolio` page shows the owner's own account facts: positions, sizes, leverage, entry and
   exit prices, fills, PnL, costs and performance. They are read from the venue's public info API by address (no key),
   from owner CSV imports, and, after Steps 9-11, from signed exec annotations. The page gives no advice, scores or
   predictions (D-2 unchanged), places or changes no orders, and holds no venue key. Its only exec control is Step 9's
@@ -365,10 +474,32 @@ the PR; CI runs both pytest halves. Pytest output with `--tb=short --no-header -
 1. Decided 18-12-26 (owner card): **Hyperliquid + CSV import**. Hyperliquid account(s) synced by public address,
    CSV import for every other venue; CEX API-key sync stays out. Still `[OWNER]` at build time: the addresses (owner
    file only) and which venues' export formats get named parsers (the generic format works for all).
-2. `[OWNER]` Approve D-47.
+2. Decided 19-12-26: D-47 approved as drafted (owner review of r1).
+3. Decided in r1.1 (owner review offered either): equity is whole-account (perps on every dex + spot), not perp-only.
 
 ## Review log
 
 r1 (18-12-26): first draft. Checked against `main` (web deps, routers, guards, tokens, cache writer) and the synced
 specs (tree `85fe3b2`); Hyperliquid info, rate-limit and perpetuals docs read 18-12-26; `perpDexs` and
 `candleSnapshot` limits probed from the cloud; ECB SDMX endpoint answered without a key.
+
+r1 → r1.1 (19-12-26), owner review of r1 ("PASS WITH PATCHES"; D-47 approved). Every point checked against `main`
+(`origin/main` 2133073 and later), the synced specs (tree `38f9316`) and the Hyperliquid docs before it was taken.
+
+| Review point | Result |
+|---|---|
+| C1 equity formula per account mode, whole-account vs perp-only, backward anchoring, `history-truncated` | Taken: whole-account chosen (section (d) Equity); formulas for standard and unified/PM with a fixture `[PLAN VERIFY]`; golden check vs `accountValueHistory` 0.1 %; backward anchor from the first snapshot with a 0.5 % cross-check vs `allTime`; mode change = new segment. |
+| C2 ledger key with token/amount; perps-only `startPosition` / `closedPnl`; % on opened or peak notional; avg entry over open size | Taken: key `(account, time_ms, hash, delta_type, token, amount_dec, raw_sha256)` all NOT NULL; separate `spot_lots.py`; opened notional default, peak in the inspector; re-weighting over the open size. |
+| H1 bucket ≥ 150 with debit after the answer, `aggregateByTime: false`, same-ms paging, BTC candles always | Taken (section (c), PF-G1). |
+| H2 All-mainnet rollup; BTC-adjusted markouts; UPI; worst 5 drawdowns; ETD; 2-row header < 1024 px; 2-pane synced replay; touch scroll; non-colour short vs danger | Taken. LayerChart candle mark is a `[PLAN VERIFY]` with a rule + rect fallback (no second chart library). |
+| H2 `/workbench` link `[entry − 24 h, exit + 24 h]` | Taken with a condition: `/workbench` does not exist on `main` (D-40 / Steps 3-4 open), so the link appears only once the route exists. |
+| H3 12C links to `/`, `/research`, `/backtest`, `/system`; intents log; CUSUM/SPRT tracks | Taken: `intent_blocked` and `decay_state` annotation kinds; `/system` link now; `/research` and `/backtest` do not exist on `main`, so those links wait for their routes. |
+| H3 `P_n` source; payload fields side, horizon_minutes, dossier_id, campaign_id, direction_snapshot_hash; ± 300 s; idempotent re-send | Taken. |
+| H3 RFC 8785 JCS signing | Not taken: Steps 9 and 11 and `main` (`confirmation_log.py`, `direction_store.py`) use one house canonical JSON (sorted keys, compact separators, `allow_nan=False`); a second serializer adds risk, and with string/int values and ASCII keys both give the same bytes. |
+| H3 [OPS SYNC] `BindReadOnlyPaths` / `BindPaths` for `mysite-api` | Not needed: the ops spec's `mysite-api` unit already has `ReadWritePaths=/var/lib/my_site` (the whole data root), so `portfolio/accounts.json` and `state/portfolio/` are reachable without a unit change. Kept: `accounts.json` `root:mysite 0640`. No unit file changes, so no new units-guard row. |
+| M1 privacy mask covers sizes, notional, margin, fee/funding $, `$` ticks; sessionStorage | Taken (prices stay visible: market data, not account facts). |
+| M2 unknown deltas exposed, other tabs usable | Taken: listed in `/api/portfolio/accounts`; only NAV-based numbers stop. |
+| M3 CSV `instrument_type`; append-only `import_reversals` | Taken. |
+| M4 year-end balances and positions in USDC + EUR; non-USDC spot fee at fill price | Taken (section (i), PF-G5). |
+| M5 journal open trades from Positions; "+Xm after entry" | Taken. |
+| M6 whitelist neutral terms in Guard 5 | Taken with a correction: `BANNED_COPY_RE` on `main` bans "passive", so the page says maker / taker; the Pair Trading E2E word list (bans profit, loss, selling) is not reused; the guard pins a neutral-term whitelist. |
