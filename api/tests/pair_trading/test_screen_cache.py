@@ -138,10 +138,13 @@ def held(monkeypatch):
 def test_a_bar_write_is_answered_at_once_and_computed_in_the_background(counter, held):
     first = _b()
     _write_close(30.0)
-    assert _b().lines == first.lines and _b().lines == first.lines
+    stand_in = _b()
+    assert stand_in.refreshing and stand_in.lines == first.lines and _b().lines == first.lines and not first.refreshing
     assert len(counter) == 1 and len(held) == 1                        # nobody waited; one refresh, not two
     held.pop()()
-    line = next(x for x in _b().lines if x.coin_id == "aaa-fixture")
+    current = _b()
+    assert not current.refreshing
+    line = next(x for x in current.lines if x.coin_id == "aaa-fixture")
     assert line.values[-1] == pytest.approx(30 / 20 - 1) and len(counter) == 2 and not held
 
 
@@ -157,6 +160,24 @@ def test_old_figures_never_stand_in_for_long_or_over_a_source_change(counter, he
     sources.record_status("binance-spot", ok=False, at="2026-11-18T12:10:00Z", reason="HTTP 500")
     line = next(x for x in _b().lines if x.coin_id == "aaa-fixture")
     assert line.state == "source-unavailable" and len(counter) == 3 and not held
+
+
+def test_background_refreshes_take_turns(counter, held):
+    _b()
+    screen.build_screen("day", "1h", "btc", [], NOW, universe=universe())
+    _write_close(30.0)
+    _b()
+    screen.build_screen("day", "1h", "btc", [], NOW, universe=universe())
+    assert len(held) == 2
+    with screen._refresh_turn:
+        ts = [threading.Thread(target=run) for run in held]
+        for t in ts:
+            t.start()
+        ts[0].join(0.2)
+        assert len(counter) == 2                                       # both wait for the turn
+    for t in ts:
+        t.join()
+    assert len(counter) == 4
 
 
 def test_a_failed_background_refresh_lets_the_next_request_try_again(counter, held, monkeypatch):

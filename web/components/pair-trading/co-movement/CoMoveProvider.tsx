@@ -11,6 +11,7 @@ import {
 } from "@/lib/api/pair-trading/co-movement";
 import type { Brush } from "@/lib/pair-trading/co-movement";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { useAskAgain } from "@/lib/pair-trading/use-ask-again";
 import type { CoMoveGridResponse, CoMoveResponse } from "@/lib/types/pair-trading/co-movement";
 
 export interface CoMoveState {
@@ -86,6 +87,7 @@ export function CoMoveProvider({ children, fetchData = fetchCoMovement, fetchGri
   }, [key, ready, fetchData, dataVersion, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  useAskAgain(data, reload);
   const value = useMemo(() => ({ data, error, failedAt, loading, brush, setBrush, fetchGrid, reload }),
     [data, error, failedAt, loading, brush, fetchGrid, reload]);
   return <CoMoveContext.Provider value={value}>{children}</CoMoveContext.Provider>;

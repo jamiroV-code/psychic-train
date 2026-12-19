@@ -6,6 +6,7 @@ import { useUniverse } from "@/components/pair-trading/coins/UniverseProvider";
 import { toError } from "@/components/pair-trading/shared/BlockState";
 import { fetchScreen, type ScreenQuery } from "@/lib/api/pair-trading/screen";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { useAskAgain } from "@/lib/pair-trading/use-ask-again";
 import type { ScreenResponse } from "@/lib/types/pair-trading/screen";
 
 export interface ScreenState {
@@ -88,6 +89,7 @@ export function ScreenProvider({ children, fetchData = fetchScreen }: ScreenProv
   }, []);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  useAskAgain(data, reload);
   const value = useMemo(() => ({ data, error, failedAt, loading, hidden, toggle, reload }),
     [data, error, failedAt, loading, hidden, toggle, reload]);
   return <ScreenContext.Provider value={value}>{children}</ScreenContext.Provider>;

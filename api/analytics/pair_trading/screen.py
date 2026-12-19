@@ -61,6 +61,7 @@ _entries: OrderedDict = OrderedDict()
 _locks: dict = {}
 _guard = threading.Lock()
 _refreshing: set = set()     # keys with a background refresh running
+_refresh_turn = threading.Lock()     # background refreshes compute one after the other
 _serve_stale = False         # on while the API runs its warm-up (`serve_stale`)
 _clock: Callable[[], float] = time.monotonic
 
@@ -167,11 +168,11 @@ def _stale(key: tuple, intervals: tuple[str, ...], now: datetime):
     token = _value_token(intervals, now)
     if token == hit[0] or token[1:] != hit[0][1:]:
         return None
-    return _with_current_sources(hit[2], now)
+    return _with_current_sources(hit[2], now).model_copy(update={"refreshing": True})
 
 
 def _refresh(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], now: datetime) -> None:
-    """Computes `key` on a background thread, one at a time per key."""
+    """Computes `key` on a background thread: one per key, and one computing at a time."""
     with _guard:
         if key in _refreshing:
             return
@@ -179,7 +180,8 @@ def _refresh(key: tuple, intervals: tuple[str, ...], compute: Callable[[], objec
 
     def run():
         try:
-            _cached(key, intervals, compute, now)
+            with _refresh_turn:
+                _cached(key, intervals, compute, now)
         except Exception:                                   # noqa: BLE001 - the next request computes it and names it
             log.warning("pair trading background refresh failed", exc_info=True)
         finally:

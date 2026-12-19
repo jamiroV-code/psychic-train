@@ -9,6 +9,7 @@ import { toError } from "@/components/pair-trading/shared/BlockState";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchConditions } from "@/lib/api/pair-trading/conditions";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { useAskAgain } from "@/lib/pair-trading/use-ask-again";
 import type { ConditionsResponse } from "@/lib/types/pair-trading/conditions";
 
 export interface ConditionsLoad {
@@ -60,6 +61,7 @@ export function ConditionsProvider({ children, fetchData = fetchConditions }: {
   }, [fetchData, tf, dataVersion, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  useAskAgain(data, retry);
   return (
     <ConditionsContext.Provider value={{ tf, data, error, failedAt, retry }}>
       {children}
