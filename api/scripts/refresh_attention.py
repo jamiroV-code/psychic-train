@@ -1081,10 +1081,19 @@ def _run_shadow_signals(symbols, client, today, sleep) -> dict[str, list[dict]]:
     return signal_snapshots.take_shadow_snapshots(today)
 
 
+def _run_calibration(symbols, client, today, sleep, *, force: bool = False) -> dict:
+    """P5: weekly offline calibration (Sundays UTC or --force); reads frozen records only, never writes configs."""
+    from api.analytics.attention.calibration import report
+    res = report.run_calibration(today, force=force, send_note=True)
+    report.resend_held_note()  # S-2: a note held for quiet hours goes out on the next run outside them
+    return res
+
+
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,
            "exchange_volume": _run_exchange_volume, "hyperliquid_volume": _run_hyperliquid_volume,
            "trends": _run_trends, "reddit": _run_reddit, "xsearch": _run_xsearch,
            "categories": _run_categories, "signals": _run_signals, "shadow_signals": _run_shadow_signals,
+           "calibration": _run_calibration,
            "ledger": _run_ledger, "classify": _run_classify,
            "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends,
            "venue_lists": _run_venue_lists, "enrichment": _run_enrichment, "pit": _run_pit,
@@ -1136,10 +1145,24 @@ def _snapshot_shadow_signals(run, symbols, client, today, sleep) -> None:
     print(f"shadow_signals: {'; '.join(parts)}")
 
 
+def _run_calibration_step(run, symbols, client, today, sleep, *, force: bool = False) -> None:
+    """Weekly offline calibration step (D5-7); non-fatal, never alters live records or exit code."""
+    try:
+        res = run(symbols, client, today, sleep, force=force)
+    except Exception as exc:
+        print(f"calibration: error {describe_exc(exc)}", file=sys.stderr)
+        return
+    st = res.get("status", "unknown")
+    reason = res.get("reason")
+    extra = f" ({reason})" if reason else ""
+    print(f"calibration: {st}{extra}")
+
+
 def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
          today: date | None = None, sleep=time.sleep) -> int:
     parser = argparse.ArgumentParser(description="Refresh the attention store.")
     parser.add_argument("--dry-run", action="store_true", help="print the planned fetches; no network call, write nothing")
+    parser.add_argument("--force", action="store_true", help="bypass Sunday-only check for calibration")
     parser.add_argument("--sources", help="comma list; default wikipedia,coingecko,universe,signals")
     parser.add_argument("--symbols", help="comma list; default wiki_articles.json")
     args = parser.parse_args(argv)
@@ -1161,6 +1184,9 @@ def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
                 continue
             if name == "shadow_signals":
                 print("shadow_signals: dry run, would snapshot shadow profiles v4_live,v4_challenger_bayes,v4_equal_weight,v4_early_only (no network call, nothing written)")
+                continue
+            if name == "calibration":
+                print("calibration: dry run, would run weekly offline calibration on Sundays UTC or --force (no network call, nothing written)")
                 continue
             print(f"{name}: dry run, would fetch {len(symbols)} symbols (no network call, nothing written)")
         return 0
@@ -1189,6 +1215,9 @@ def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
                 continue
             if name == "shadow_signals":
                 _snapshot_shadow_signals(RUNNERS[name], symbols, client, today, sleep)
+                continue
+            if name == "calibration":
+                _run_calibration_step(RUNNERS[name], symbols, client, today, sleep, force=args.force)
                 continue
             try:
                 series = RUNNERS[name](symbols, client, today, sleep)

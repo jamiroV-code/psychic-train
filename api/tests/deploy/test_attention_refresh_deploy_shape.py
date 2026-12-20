@@ -17,10 +17,10 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[3]
 DEPLOY = REPO / "deploy"
-# Pin move (P3 step 3): P3 adds `shadow_signals` last.
+# Pin move (P5 step 9): P5 adds `calibration` last after `shadow_signals`.
 SOURCE_SETS = {"default", "categories", "xsearch", "exchange_volume", "hyperliquid_volume", "trends",
                "classify,resolve_wiki,resolve_trends", "venue_lists", "enrichment", "pit", "close_archive",
-               "perp_oi", "dex_activity", "reddit", "shadow_signals"}
+               "perp_oi", "dex_activity", "reddit", "shadow_signals", "calibration"}
 
 
 def _code(name: str) -> str:
@@ -388,16 +388,19 @@ def test_the_v3_freeze_stays_in_the_default_step_first():
     assert "signals" in refresh_attention.DEFAULT_SOURCES
 
 
-def test_shadow_freeze_step_is_registered_last_and_non_fatal():
+def test_shadow_freeze_and_calibration_steps_are_registered_last_and_non_fatal():
     from api.scripts import refresh_attention
 
     assert "shadow_signals" in refresh_attention.RUNNERS
+    assert "calibration" in refresh_attention.RUNNERS
     code = _code("run-attention-refresh.ps1")
     names = re.findall(r"Name\s*=\s*'([^']+)'", code)
-    assert names[-1] == "shadow_signals"
-    assert names.index("reddit") < names.index("shadow_signals")
-    line = next(ln for ln in code.splitlines() if "Name = 'shadow_signals'" in ln)
-    assert "Fatal = $false" in line
-    assert "Gate = ''" in line
-    assert "shadow_signals" in _launcher_source_sets()
+    assert names[-2] == "shadow_signals"
+    assert names[-1] == "calibration"
+    assert names.index("reddit") < names.index("shadow_signals") < names.index("calibration")
+    for step_name in ("shadow_signals", "calibration"):
+        line = next(ln for ln in code.splitlines() if f"Name = '{step_name}'" in ln)
+        assert "Fatal = $false" in line
+        assert "Gate = ''" in line
+        assert step_name in _launcher_source_sets()
 
