@@ -51,10 +51,17 @@ def _fetch_live(keyword: str) -> tuple[float | None, str | None]:
     """Attempt a live pytrends fetch. Returns (value, as_of) or (None, None)
     on any failure — including `pytrends` not being importable at all.
     """
+    value, as_of, _ = fetch_live_detail(keyword)
+    return value, as_of
+
+
+def fetch_live_detail(keyword: str) -> tuple[float | None, str | None, bool]:
+    """`_fetch_live` plus whether Google answered with an empty table (True): no data for the keyword in the
+    window, which Google gives for low-volume terms (\"RWA crypto\", 20-12-26). A failure is (None, None, False)."""
     try:
         from pytrends.request import TrendReq  # unofficial, archived since 2025-04
     except Exception:
-        return None, None
+        return None, None, False
 
     for attempt in range(MAX_RETRIES):
         try:
@@ -62,20 +69,20 @@ def _fetch_live(keyword: str) -> tuple[float | None, str | None]:
             pytrends.build_payload([keyword], timeframe="now 7-d")
             df = pytrends.interest_over_time()
             if df is None or df.empty or keyword not in df.columns:
-                return None, None
+                return None, None, df is not None and df.empty
             if "isPartial" in df.columns:
                 df = df[~df["isPartial"].astype(bool)]
                 if df.empty:
-                    return None, None
+                    return None, None, False
             last = df.iloc[-1]
             value = float(last[keyword])
             as_of = df.index[-1].strftime("%Y-%m-%d")
-            return value, as_of
+            return value, as_of, False
         except Exception:
             if attempt == MAX_RETRIES - 1:
-                return None, None
+                return None, None, False
             time.sleep(BACKOFF_BASE_SECONDS * (2**attempt))
-    return None, None
+    return None, None, False
 
 
 def _days_since(date_str: str) -> float | None:

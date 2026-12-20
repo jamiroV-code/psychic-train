@@ -60,7 +60,7 @@ def providers(monkeypatch):
         return float(df[keyword].iloc[-1]) + 1000.0, df.index[-1].strftime("%Y-%m-%d")
 
     monkeypatch.setattr(pytrends_adapter, "_fetch_batch_live", fake_live)
-    monkeypatch.setattr(pytrends_adapter, "_fetch_live", fake_single)
+    monkeypatch.setattr(pytrends_adapter, "fetch_live_detail", lambda keyword: (*fake_single(keyword), False))
     monkeypatch.setattr(reddit_adapter, "fetch_mentions", fake_mentions)
     monkeypatch.setattr(coingecko_adapter, "fetch_trending", fake_trending)
     monkeypatch.setattr(hl, "fetch_daily_market_snapshot", fake_hl)
@@ -223,7 +223,7 @@ def test_snapshot_zero_anchor_batch_writes_nothing_for_that_batch(isolated_cache
 def test_primary_keyword_uses_unbatched_value_blend_uses_batched(isolated_cache, providers, monkeypatch):
     """Regresses RFC-3 scale drift: pytrends/{keywords[0]} (read by /categories)
     must come from the unbatched single-keyword fetch, not the batch."""
-    monkeypatch.setattr(pytrends_adapter, "_fetch_live", lambda keyword: (77.0, TODAY))
+    monkeypatch.setattr(pytrends_adapter, "fetch_live_detail", lambda keyword: (77.0, TODAY, False))
     sn.run_snapshot()
     for kw in KWS:
         assert cache.read_narrative_series("pytrends", kw)["raw_value"].tolist() == [77.0], kw
@@ -232,9 +232,22 @@ def test_primary_keyword_uses_unbatched_value_blend_uses_batched(isolated_cache,
 
 
 def test_primary_topup_failure_skips_row_no_batched_fallback(isolated_cache, providers, monkeypatch):
-    monkeypatch.setattr(pytrends_adapter, "_fetch_live", lambda keyword: (None, None))
+    monkeypatch.setattr(pytrends_adapter, "fetch_live_detail", lambda keyword: (None, None, False))
     by = _by_source(sn.run_snapshot())
     for kw in KWS:
         assert cache.read_narrative_series("pytrends", kw).empty
     assert by["pytrends"].failed == 4 and by["pytrends"].written == 0
     assert by["pytrends-blended"].written == 4
+
+
+def test_empty_google_answer_is_no_data_not_a_failure(isolated_cache, providers, monkeypatch):
+    """Google answers an empty table for low-volume terms ("RWA crypto", "layer 2 crypto", live 20-12-26): no row, no
+    made-up zero, and the nightly snapshot is not partial for it."""
+    empty = {"RWA crypto", "layer 2 crypto"}
+    monkeypatch.setattr(pytrends_adapter, "fetch_live_detail",
+                        lambda keyword: (None, None, True) if keyword in empty else (77.0, TODAY, False))
+    by = _by_source(sn.run_snapshot())
+    assert by["pytrends"].failed == 0
+    assert by["pytrends"].no_data == len(empty & set(KWS))
+    for kw in empty & set(KWS):
+        assert cache.read_narrative_series("pytrends", kw).empty
