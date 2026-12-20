@@ -109,7 +109,7 @@ async function flaws(page: Page): Promise<string[]> {
       }
       return false;
     };
-    const strokes = [...root.querySelectorAll<SVGGeometryElement>("svg path, svg polyline")].filter((p) => {
+    const strokes = [...root.querySelectorAll<SVGGeometryElement>("svg path, svg polyline, svg line.pt-tl-today, svg line.pt-tl-scheduled")].filter((p) => {
       const s = getComputedStyle(p);
       return s.stroke !== "none" && s.visibility !== "hidden" && s.display !== "none" && parseFloat(s.strokeOpacity || "1") > 0
         && !p.closest("[class*='grid'], defs, symbol, marker, pattern");

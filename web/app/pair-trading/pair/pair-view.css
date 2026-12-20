@@ -158,7 +158,11 @@
 }
 .pt-ev__panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);   /* the column never grows to a wide table: its box scrolls (20-12-26, 1024 px) */
   gap: var(--sp-3);
+  min-width: 0;
+}
+.pt-ev__panel > * {
   min-width: 0;
 }
 .pt-ev-events__list {

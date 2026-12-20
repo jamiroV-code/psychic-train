@@ -157,7 +157,8 @@
     padding: 0 2px;
     white-space: nowrap;
     color: var(--an-ink-2);
-    background: var(--an-bg);  /* the line passes under the label, never through it */
+    /* A halo, not a box: the line stays visible around the letters (20-12-26: the box hid the line's start). */
+    text-shadow: 0 0 2px var(--an-bg), 0 0 2px var(--an-bg), 0 0 3px var(--an-bg);
   }
   .pt-ratio__anchor span.below {
     bottom: auto;

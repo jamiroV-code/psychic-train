@@ -25,9 +25,10 @@ const LABEL_LINE_H = 14;
 const PAD_Y = 10;
 const extraOf = (labelH: number | undefined) => Math.max(0, Math.ceil(labelH ?? 0) - LABEL_LINE_H);
 
-/** The band's height for labels of these heights: 48 px plus what wrapped labels add. */
-export function stripHeight(labelHeights: readonly number[]): number {
-  return L1B_HEIGHT + labelHeights.reduce((a, h) => a + extraOf(h), 0);
+/** The band's height for `rows` rows with labels of these heights: 48 px, one label line per row (the label sits
+ *  above its line, never over its newest values: 20-12-26) and what wrapped labels add. */
+export function stripHeight(labelHeights: readonly number[], rows: number = labelHeights.length): number {
+  return L1B_HEIGHT + Math.min(rows, MAX_STACK) * LABEL_LINE_H + labelHeights.reduce((a, h) => a + extraOf(h), 0);
 }
 
 /** One 48 px band, or up to three 16 px rows stacked in it; a row grows by its label's extra lines. */
@@ -37,13 +38,13 @@ export function stripGeometry(channels: readonly MergedChannel[], win: Win, widt
   const h = shown.length > 1 ? L1B_HEIGHT / MAX_STACK : L1B_HEIGHT;
   let top = 0;
   const rows = shown.map((channel, i) => {
-    const extra = extraOf(labelHeights[i]);
+    const extra = extraOf(labelHeights[i]) + LABEL_LINE_H;     // the label's own line above the drawn line
     const pad = shown.length > 1 ? { top: PAD_Y / 2 + extra, bottom: PAD_Y / 2 } : { top: PAD_Y + extra, bottom: PAD_Y };
     const row = { channel, geom: contextGeometry(channel, win, width, h + extra, pad), top, height: h + extra };
     top += h + extra;
     return row;
   });
-  return { rows, height: Math.max(L1B_HEIGHT, top) };
+  return { rows, height: top };
 }
 
 export function StripPaths({ strip, top, width }: { strip: StripGeom; top: number; width: number }) {

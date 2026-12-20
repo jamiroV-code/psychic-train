@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { CoinStatePhrase } from "@/components/pair-trading/headlines/CoinStatePhrase";
 import { utc } from "@/components/pair-trading/headlines/RefreshControl";
+import { statusSummary } from "@/lib/pair-trading/status-summary";
 import type { SourceStatus } from "@/lib/types/pair-trading/common";
 import type { EventType, HeadlineCoinState, HeadlineItem, HeadlineLane } from "@/lib/types/pair-trading/headlines";
 import type { ChartHealth } from "@/lib/types/screener";
@@ -60,6 +61,7 @@ export const LANE_STEP = 20;
  *  19-12-26; no new request, PT-UI-2a D-P2-10). Focus stays on the button; when the last click shows the rest and the
  *  button goes, focus moves to the first item that click added. */
 export function HeadlineList({ lane, label, items, rows, health, collectedAt, states }: HeadlineListProps) {
+  const summary = statusSummary(rows, ["not-approved"]);
   const down = rows.length > 0 && rows.every((r) => r.state !== "ok");
   const phrases = Object.entries(states ?? {});
   const [limit, setLimit] = useState(LANE_STEP);
@@ -78,8 +80,10 @@ export function HeadlineList({ lane, label, items, rows, health, collectedAt, st
     <section className="pt-headlines-list" data-testid={`pt-headlines-list-${lane}`} aria-label={label}>
       <header className="pt-headlines-head">
         <h3>{label}</h3>
-        <ChartStatus health={health} source={rows.map((r) => r.label).join(", ")} fetchedAt={collectedAt}
-                     reason={down ? "source_unavailable" : null} testId={`pt-headlines-status-${lane}`} />
+        {/* No health from the server (20-12-26, live: every lane read "Data unavailable" with its rows there): the
+            lane's own sources decide, in words. */}
+        <ChartStatus health={health ?? summary.health} source={summary.source} fetchedAt={collectedAt}
+                     reason={down ? summary.reason : null} testId={`pt-headlines-status-${lane}`} />
       </header>
       {phrases.map(([sym, st]) => <CoinStatePhrase key={sym} symbol={sym} state={st} />)}
       {items.length === 0 && phrases.length === 0 && <p className="pt-meta">No items in this period.</p>}

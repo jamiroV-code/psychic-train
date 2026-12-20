@@ -25,6 +25,7 @@
   export function setCursor(_ms) {}
 
   const PAD = { left: 68, right: 16, top: 12, bottom: 38 };
+  const LABEL_CHAR_W = 6.5;   // the label's font: an upper bound per character
   const INK = { long: "var(--pt-ink-long)", short: "var(--pt-ink-short)", other: "var(--pt-ink-other)" };
   let width = $state(800);
   let hover = $state(null);
@@ -97,7 +98,11 @@
     <!-- Labels after every dot, on a halo of the plot ground: a dot drawn later never covers a label (19-12-26). -->
     {#each placed as d (d.key)}
       {#if d.kind !== "other" || hover === d.key}
-        <text x={d.px + 7} y={d.py - 6} class="label" style:fill={INK[d.kind]}>{d.symbol} {format(d.x)}</text>
+        <!-- A label that would pass the right edge ends left of its dot (20-12-26, 375 px: "SOL 0.86" cut). -->
+        {@const text = `${d.symbol} ${format(d.x)}`}
+        {@const flip = d.px + 7 + text.length * LABEL_CHAR_W > width - 2}
+        <text x={flip ? d.px - 7 : d.px + 7} y={d.py - 6} text-anchor={flip ? "end" : "start"} class="label"
+          style:fill={INK[d.kind]}>{text}</text>
       {/if}
     {/each}
     {#if rect}

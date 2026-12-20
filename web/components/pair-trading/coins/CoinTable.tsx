@@ -158,9 +158,12 @@ export function CoinTable({ chart }: { chart?: ReactNode } = {}) {
     const box = scrollBox.current;
     if (box && group === "1") { box.scrollLeft = 0; return; }
     const head = box?.querySelector<HTMLElement>("thead th:not(.pt-pin)");
-    const pin = box?.querySelector<HTMLElement>("thead th.pt-pin--coin");
+    // Every pinned column that stays (coin and, wider than a phone, the sparkline), so the group's first column is
+    // not under them (20-12-26, 1024 px: "ot approved").
+    const pins = [...(box?.querySelectorAll<HTMLElement>("thead th.pt-pin") ?? [])]
+      .filter((th) => getComputedStyle(th).position === "sticky");
     if (!box || !head || box.scrollWidth <= box.clientWidth) return;
-    box.scrollLeft = Math.max(0, head.offsetLeft - (pin?.offsetWidth ?? 0));
+    box.scrollLeft = Math.max(0, head.offsetLeft - pins.reduce((w, th) => w + th.offsetWidth, 0));
   }, [group, loaded]);
   if (!data) {
     if (error) {

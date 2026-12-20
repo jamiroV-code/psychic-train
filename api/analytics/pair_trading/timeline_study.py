@@ -214,19 +214,20 @@ def build(snap, pos: np.ndarray, *, legs: tuple[str, str] | None, subject: str, 
     from api.analytics.pair_trading import timeline_context as tc
     if preset not in PRESETS or subject not in SUBJECTS:
         raise ValueError("preset or subject not recognised")
-    # Above the cap the view studies the newest MAX_COHORT events of the selection and says so (`selected` in the
-    # header) rather than refusing: the default window of a busy pair holds more than 1,000 events.
     pos = np.asarray(pos, dtype=np.int64)
     selected = len(pos)
-    if selected > MAX_COHORT:
-        order = np.argsort(np.asarray(snap.start_ms)[pos], kind="stable")
-        pos = np.sort(pos[order[-MAX_COHORT:]])
     codes = {c: i for i, c in enumerate(snap.coins)}
     leg_codes = (codes.get(legs[0]), codes.get(legs[1])) if legs else (None, None)
-    refs = tf.event_refs(snap, np.asarray(pos, dtype=np.int64), leg_codes)
+    refs = tf.event_refs(snap, pos, leg_codes)
     members, excluded = cohort(refs, subject=subject, preset=preset, align_by=align_by, orient=orient,
                                include_day=include_day, known_after=known_after, legs=legs is not None)
     newest, retained = tf.limits(now, asof_ms)
+    # Above the cap the view studies MAX_COHORT members and says so (`selected` in the header) rather than refusing:
+    # the default window of a busy pair holds more than 1,000 events. Those whose t0 has a closed bar come first,
+    # newest first (20-12-26, live: the newest 1,000 by start were scheduled events, every one without a path).
+    if len(members) > MAX_COHORT:
+        keep = sorted(range(len(members)), key=lambda i: (members[i].t0_ms <= newest, members[i].t0_ms))[-MAX_COHORT:]
+        members = [members[i] for i in sorted(keep)]
     lo_h, hi_h, _ = PRESETS[preset]
     t0s = [m.t0_ms for m in members]
     lo = (min(t0s) if t0s else newest) + lo_h * tf.H_MS - tf.H_MS

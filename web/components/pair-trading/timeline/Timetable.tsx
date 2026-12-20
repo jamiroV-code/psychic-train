@@ -34,6 +34,7 @@ import type { ChartHealth } from "@/lib/types/screener";
 
 const AXIS_H = 28;
 const TICK_CHAR_W = 7;             // a date that would run past the right edge is left out; its grid line stays
+const BRACKET_HEAD = 12;           // the line above a bracketed row that holds the bracket's words
 const SPAN_WORDS_W = 112;          // "2 families within 48 h" at 10 px, with room for wider digits
 const HEAD_H = 26;
 const TRACK_H = 30;
@@ -205,7 +206,8 @@ export function keyTarget(order: readonly OrderEntry[], laneOf: (row: number) =>
 }
 
 function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: number, rangeTo: number, compact: boolean,
-                     ctxHeight: number, nameH: Readonly<Record<string, number>> = {}) {
+                     ctxHeight: number, nameH: Readonly<Record<string, number>> = {},
+                     bracketed: ReadonlySet<string> = new Set()) {
   timetableProbe.layouts++;
   const lx = (ms: number) => (ms - origin) * pxPerMs;
   let y = AXIS_H + ctxHeight;
@@ -213,11 +215,20 @@ function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: n
   const rows: RowGeom[] = [];
   const order: OrderEntry[] = [];
   const byId = new Map<string, TimetableEvent>();
+  const headed = new Set<string>();
   for (const lane of lanes) {
     const top = y;
     y += HEAD_H;
     const mine: RowGeom[] = [];
     for (const row of lane.rows) {
+      // The first row of a coin with a multi-family bracket gets a line above it for the bracket's words, so they
+      // never touch the row above (20-12-26: "3 families within 48 h" on the circles above).
+      const rowId = row.key.slice(row.key.indexOf(":") + 1);
+      const bid = rowId.startsWith("market-wide:") ? "market-wide" : rowId;
+      if (bracketed.has(bid) && !headed.has(bid)) {
+        headed.add(bid);
+        y += BRACKET_HEAD;
+      }
       const points = row.events.filter((e) => !isSpan(e));
       const spanEvents = row.events.filter(isSpan);
       const xs = Float64Array.from(points, (e) => lx(e.startMs)).sort();
@@ -410,14 +421,16 @@ export function Timetable({
       return p.width === t.width && heights.every((h, i) => h === p.heights[i]) && heights.length === p.heights.length
         ? p : { heights, width: t.width };
     }), []);
-  const l1bH = stripHeight(l1bText.heights);
+  const l1bH = stripHeight(l1bText.heights, context?.l1b.length ?? 0);
   const ctxHeight = context ? ctxL1 + (context.showL1b ? l1bH : 0) : 0;
   // Each drawn row name's own height, measured after it wraps in the label column; kept per label width (a height only
   // grows at one width, so the rows cannot oscillate).
   const [nameH, setNameH] = useState<{ width: number; h: Record<string, number> }>({ width: labelWidth, h: {} });
   const names = nameH.width === labelWidth ? nameH.h : {};
-  const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, range.to, compact, ctxHeight, names),
-                      [lanes, pxPerMs, range.from, range.to, compact, ctxHeight, names]);
+  const bracketKey = spans.map((s) => s.row_id).join("|");      // a default `[]` is a new array on every render
+  const bracketed = useMemo(() => new Set(bracketKey ? bracketKey.split("|") : []), [bracketKey]);
+  const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, range.to, compact, ctxHeight, names, bracketed),
+                      [lanes, pxPerMs, range.from, range.to, compact, ctxHeight, names, bracketed]);
   const offset = (win.from - range.from) * pxPerMs;
   const scale = useMemo(() => makeScale(win, width), [win, width]);
   const sx = (ms: number) => (ms - win.from) * pxPerMs;

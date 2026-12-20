@@ -156,11 +156,14 @@ describe("PairView branches", () => {
     const events = await screen.findByTestId("pt-events");
     expect(f.timeline).toHaveBeenCalledWith({ long: "SOL", short: "ETH", scope: "legs" });
     expect(events.textContent).not.toMatch(/Placeholder|nothing is collected/);
-    expect(events.querySelectorAll("[data-testid^='pt-events-item-']").length).toBe(timelineV2().stubs.id.length);
+    // The lists hold the legs' own events; market-wide ones are counted and live on the timetable (20-12-26).
+    const legsN = Number(/(\d+) about the legs/.exec(screen.getByTestId("pt-events-count").textContent ?? "")![1]);
+    expect(legsN).toBeGreaterThan(0);
+    expect(events.querySelectorAll("[data-testid^='pt-events-item-']").length).toBe(Math.min(legsN, 2 * 20));
     expect(screen.getByTestId("pt-events-timetable-link").getAttribute("href"))
       .toBe("/pair-trading/timeline?long=SOL&short=ETH&pt_ev=events&tl_scope=legs");
     expect(screen.getByTestId("pt-events-study-link").getAttribute("href")).toContain("tl_mode=study");
-    expect(screen.getByTestId("pt-events-count").textContent).toMatch(/: \d+ about the legs, \d+ market-wide/);
+    expect(screen.getByTestId("pt-events-count").textContent).toMatch(/: \d+ about the legs \(listed here\), \d+ market-wide/);
     expect(forbiddenIn(container)).toEqual([]);
   });
 

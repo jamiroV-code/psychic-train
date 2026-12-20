@@ -165,6 +165,8 @@ export type TimelineEventLedgerProps = {
   selectedId: string | null;
   onSelect: (id: string) => void;
   caption?: string;
+  /** The page or its details are still on their way: the empty list reads "Loading", not "no event". */
+  loading?: boolean;
   testId?: string;
   pager?: LedgerPager;
   controls?: LedgerControls;
@@ -193,14 +195,19 @@ function DetailCell({ ev, detail, missing }: DetailedEvent) {
 }
 
 export function TimelineEventLedger(props: TimelineEventLedgerProps) {
-  const { selectedId, onSelect, caption = "Dated events in date order", testId = "pt-tl-ledger", pager, controls } = props;
+  const { selectedId, onSelect, caption = "Dated events in date order", testId = "pt-tl-ledger", pager, controls,
+          loading = false } = props;
   const rows = props.rows ?? detailedFromV1(props.events, props.who);
   const els = useRef(new Map<string, HTMLTableRowElement>());
   useEffect(() => {
     if (selectedId) els.current.get(selectedId)?.scrollIntoView?.({ block: "nearest" });
   }, [selectedId]);
 
-  if (!rows.length && !pager) return <p className="pt-meta" data-testid={`${testId}-empty`}>No dated event in this view.</p>;
+  // While the page or its details are on their way the list says so, never "no event" (20-12-26, live: 2,523 events).
+  const empty = loading
+    ? <p className="pt-meta" role="status" data-testid={`${testId}-loading`}>Loading the events…</p>
+    : <p className="pt-meta" data-testid={`${testId}-empty`}>No dated event in this view.</p>;
+  if (!rows.length && !pager) return empty;
   const fpSort = controls && isFootprint(controls.sort) ? controls.sort : null;
   const fpValues = controls?.footprint?.values ?? null;
   return (
@@ -213,7 +220,7 @@ export function TimelineEventLedger(props: TimelineEventLedgerProps) {
           <button type="button" disabled={pager.page >= pager.pages} onClick={() => pager.onPage(pager.page + 1)}>Next page</button>
         </div>
       )}
-      {!rows.length ? <p className="pt-meta" data-testid={`${testId}-empty`}>No dated event in this view.</p> : (
+      {!rows.length ? empty : (
         <div className="pt-tl-ledger__scroll" data-testid={`${testId}-scroll`}>
         <table>
           <caption>{controls ? captionFor(controls) : caption}</caption>
