@@ -178,7 +178,8 @@ describe("export menu and URL keys", () => {
     expect(screen.getByTestId("pt-tl-export-parquet").getAttribute("href")).toContain("format=parquet");
     expect(forbiddenIn(container)).toEqual([]);
     expect(studyWords(container)).toEqual([]);
-    expect(timelineExportUrl({}, "json")).toBe("/api/pair-trading/timeline/export?format=json");
+    // A full API URL: the browser opens it itself, so a bare path went to the website (20-12-26).
+    expect(timelineExportUrl({}, "json")).toMatch(/^https?:\/\/[^/]+\/api\/pair-trading\/timeline\/export\?format=json$/);
   });
 
   it("reads and writes the Slice 6 keys, dropping values outside their lists", () => {

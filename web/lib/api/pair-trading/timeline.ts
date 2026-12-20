@@ -1,4 +1,4 @@
-import { COMPUTED_TIMEOUT_MS, getJson } from "@/lib/api/pair-trading/client";
+import { COMPUTED_TIMEOUT_MS, apiUrl, getJson } from "@/lib/api/pair-trading/client";
 import type {
   AlignBy, EventStudyResponse, EvidenceResponse, LedgerDir, LedgerPage, LedgerSort, Orient, StudyPreset, StudySubject,
   TimelineEventsResponse, TimelineQuery, TimelineResponseV2,
@@ -110,7 +110,7 @@ export function timelineExportUrl(q: TimelineQuery, format: ExportFormat,
   if (opts.z_fit && opts.z_fit !== "same") params.set("z_fit", opts.z_fit);
   if (opts.anchor) params.set("anchor", opts.anchor);
   if (opts.preset && opts.preset !== "7d_14d") params.set("preset", opts.preset);
-  return withQuery("/api/pair-trading/timeline/export", params);
+  return apiUrl(withQuery("/api/pair-trading/timeline/export", params));
 }
 
 /** GET /api/pair-trading/timeline/ledger: one page (100) of event ids in server order over `q`'s range (the visible
