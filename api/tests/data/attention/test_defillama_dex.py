@@ -162,6 +162,30 @@ def test_http_4xx_skips_only_that_coin(isolated_cache, tmp_path, monkeypatch):
     assert len(store.read_points("dex_volume_ctx", "SOL")) == 1
 
 
+def test_http_5xx_without_stored_points_is_no_dex_data_but_with_points_is_an_error(isolated_cache, tmp_path, monkeypatch):
+    """DefiLlama answers 500 for a chain with no DEX volume (CosmosHub, Litecoin, live 20-12-26)."""
+    from api.data.attention import defillama_dex
+
+    approve_rows(tmp_path, monkeypatch, ["defillama-dex-volume"])
+    _seed_map(isolated_cache, {"ATOM": {"kind": "chain", "name": "CosmosHub"},
+                               "SOL": {"kind": "chain", "name": "Solana"}})
+    web_evidence.commit_points("dex_volume_ctx", "SOL", [(date(2026, 12, 10), 5.0, True, "defillama", {})],
+                               now=datetime(2026, 12, 11, 1, tzinfo=timezone.utc), method="defillama-dex-volume",
+                               positive=True)
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, text="Internal server error")
+
+    clock = FakeClock(datetime(2026, 12, 16, 1, 0, tzinfo=timezone.utc).timestamp())
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        res = defillama_dex.collect_for_symbols(
+            ["ATOM", "SOL"], client=client, today=date(2026, 12, 16), now=clock.utc(),
+            toggles_path=_toggles(tmp_path, True), clock=clock, sleep=clock.sleep,
+        )
+    assert (res.errors, res.skipped) == (1, 1)
+    assert res.samples == (("SOL", "fetch-failed: HTTP 500"),)
+
+
 @pytest.mark.parametrize("code", [418, 429], ids=["http-418", "http-429"])
 def test_418_or_429_halts_run(isolated_cache, tmp_path, monkeypatch, code):
     from api.data.attention import defillama_dex

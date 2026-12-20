@@ -33,6 +33,7 @@ attach_redacting_filter(logger)
 WORKER_NAME = "freshness-supervisor"
 DEFAULT_MAX_WORKERS = 4
 DEFAULT_HEARTBEAT_INTERVAL_SECONDS = 15.0
+ATTENTION_OBSERVED_SYNC_SECONDS = 300.0  # PC attention sources write once a day; a 5-minute look is plenty
 DEFAULT_RETENTION_INTERVAL_SECONDS = 3600.0
 DEFAULT_PRIORITY_STAGGER_SECONDS = 2.0
 DEFAULT_BASE_BACKOFF_SECONDS = 60.0
@@ -160,6 +161,7 @@ class FreshnessSupervisor:
         max_retry_backoff_seconds: float = DEFAULT_MAX_BACKOFF_SECONDS,
         route_feeder_sync: Callable[[SupervisorStore, float], None] | None = None,
         narrative_bot_sync: Callable[[SupervisorStore, float], None] | None = None,
+        attention_observed_sync: Callable[[SupervisorStore, datetime], Any] | None = None,
         pair_trading_sync: Callable[..., Any] | None = None,
         digest_time_brussels: dtime = DEFAULT_DIGEST_TIME,
         bootstrap_timeout_seconds: float = 120.0,
@@ -181,6 +183,8 @@ class FreshnessSupervisor:
         self.max_retry_backoff_seconds = float(max_retry_backoff_seconds)
         self._route_feeder_sync = route_feeder_sync
         self._narrative_bot_sync = narrative_bot_sync
+        self._attention_observed_sync = attention_observed_sync
+        self._last_attention_sync_mono: float | None = None
         self._pair_trading_sync = pair_trading_sync
         self.digest_time_brussels = digest_time_brussels
         self.bootstrap_timeout_seconds = max(0.0, float(bootstrap_timeout_seconds))
@@ -724,6 +728,20 @@ class FreshnessSupervisor:
                 self._narrative_bot_sync(self.store, now_mono)
             except Exception:
                 logger.exception("narrative_bot heartbeat sync failed")
+
+        if (
+            run_heartbeat
+            and self._attention_observed_sync is not None
+            and (
+                self._last_attention_sync_mono is None
+                or now_mono - self._last_attention_sync_mono >= ATTENTION_OBSERVED_SYNC_SECONDS
+            )
+        ):
+            self._last_attention_sync_mono = now_mono
+            try:
+                self._attention_observed_sync(self.store, now)
+            except Exception:
+                logger.exception("attention observed sync failed")
 
         if run_heartbeat and self._pair_trading_sync is not None:
             try:
@@ -1416,6 +1434,7 @@ def start_from_env(
         initial_delay_seconds=initial_delay_seconds,
         route_feeder_sync=supervisor_adapters.sync_route_feeder_heartbeat,
         narrative_bot_sync=supervisor_adapters.sync_narrative_bot_heartbeat,
+        attention_observed_sync=supervisor_adapters.sync_attention_observed,
         pair_trading_sync=supervisor_adapters.sync_pair_trading_telemetry,
     )
     set_supervisor(sup, disabled_reason=None)

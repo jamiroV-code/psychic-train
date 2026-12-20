@@ -142,13 +142,23 @@ def fetch_series(sym: str, client: httpx.Client, today: date) -> SourceSeries:
             if gecko in chains:
                 candidates.append(("chain", chains[gecko]))
             best: tuple[float, tuple[str, str], list] | None = None
+            server_error = False
             for kind, name in candidates:
-                pts = _fees(client, kind, name)
+                try:
+                    pts = _fees(client, kind, name)
+                except httpx.HTTPStatusError as exc:
+                    # DefiLlama answers 500 "Internal server error" for a chain it has no fees for (Bittensor EVM,
+                    # checked 20-12-26): no data for this candidate, not a failed coin.
+                    if exc.response is None or exc.response.status_code < 500:
+                        raise
+                    server_error = True
+                    continue
                 total = _recent(pts, today)
                 if total > 0 and (best is None or total > best[0]):
                     best = (total, (kind, name), pts)
             if best is None:
-                _save_choice(sym, None)
+                if not server_error:  # a 5xx may be passing: ask again tomorrow instead of saving "none" for good
+                    _save_choice(sym, None)
                 return SourceSeries(SOURCE, sym, [], "unavailable", "no protocol")
             choice = {"kind": best[1][0], "name": best[1][1]}
             _save_choice(sym, choice)

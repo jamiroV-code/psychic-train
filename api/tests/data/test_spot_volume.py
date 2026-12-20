@@ -277,3 +277,33 @@ def test_proxy_environment_variables_are_ignored_with_custom_transport(monkeypat
         assert c._transport is mock_transport
         assert c._mounts == {}
 
+
+
+def test_kraken_invalid_asset_pair_is_not_listed():
+    """Kraken answers "EQuery:Invalid asset pair" for a known base without a USD pair (HTX, live 20-12-26)."""
+    def h(request):
+        return httpx.Response(200, json={"error": ["EQuery:Invalid asset pair"]})
+
+    with httpx.Client(transport=httpx.MockTransport(h)) as c:
+        s = spot_volume.fetch_kraken("HTX", c, TODAY)
+    assert (s.state, s.reason, s.points) == ("unavailable", "not listed", [])
+
+
+def test_defillama_candidate_server_error_is_no_protocol_and_asked_again(isolated_cache, monkeypatch):
+    """DefiLlama answers 500 for a chain it has no fees for (Bittensor EVM, live 20-12-26): a fact, not a failed coin,
+    and not remembered, so a passing 5xx can't hide the coin for good."""
+    monkeypatch.setattr(defillama, "_ids_cache", {"TAO": "bittensor"})
+
+    def h(request):
+        if request.url.path == "/protocols":
+            return httpx.Response(200, json=[{"slug": "bittensor", "gecko_id": "bittensor", "tvl": 1}])
+        if request.url.path == "/v2/chains":
+            return httpx.Response(200, json=[{"name": "Bittensor EVM", "gecko_id": "bittensor"}])
+        if request.url.path == "/summary/fees/bittensor":
+            return httpx.Response(400, json={"error": "no adapter"})
+        return httpx.Response(500, text="Internal server error")
+
+    with httpx.Client(transport=httpx.MockTransport(h)) as c:
+        s = defillama.fetch_series("TAO", c, TODAY)
+    assert (s.state, s.reason) == ("unavailable", "no protocol")
+    assert "TAO" not in defillama._read_map()
