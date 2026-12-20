@@ -34,7 +34,7 @@ def test_row_set_is_every_configured_source(live):
     assert ids == ["wikipedia", "trends", "reddit", "xsearch", "exchange_activity", "github_dev", "defillama",
                    "binance", "coinbase", "kraken", "hyperliquid", "coingecko", "universe", "narratives",
                    "perp_oi", "dex_activity", "telegram_channels", "news_gov", "dex_volume_ctx",
-                   "github_dev_ev", "youtube_channels", "farcaster", "tiktok_rotated"]
+                   "github_dev_ev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid"]
 
 
 def test_ok_source_reports_coins_days_and_newest(live):

@@ -45,7 +45,7 @@ def test_derived_source_impls_equal_todays_dict():
 
     assert sc.source_impls_default() == {
         "xsearch": ("xsearch", "xsearch_web"),
-        "reddit": ("reddit", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql"),
+        "reddit": ("reddit", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql", "reddit_monid"),
     }
 
 

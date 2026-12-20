@@ -8,7 +8,8 @@ import pytest
 
 from api.tests.network_guard import deny_network
 
-TODAY_PC_STORES = frozenset({"xsearch_web", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql"})
+TODAY_PC_STORES = frozenset({"xsearch_web", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql",
+                             "reddit_monid"})   # Q6 B (owner 20-12-26): Reddit through Monid, PC side
 TODAY_WORKER_STORES = frozenset({"exchange_volume", "coinbase_volume", "kraken_volume", "defillama"})
 TODAY_PROBE_EXEMPT = TODAY_PC_STORES | TODAY_WORKER_STORES
 P0_NEW_STORES = frozenset({"close_1d"})
@@ -63,7 +64,8 @@ def test_evidence_required_is_disjoint_from_the_v3_stores():
     from api.data.attention import registry
 
     assert hasattr(registry, "EVIDENCE_REQUIRED")
-    assert not (registry.EVIDENCE_REQUIRED & (V3_STORES | TODAY_PROBE_EXEMPT))
+    # reddit_monid (Q6 B) is a PC store that writes evidence rows like the other P2 voice stores.
+    assert not (registry.EVIDENCE_REQUIRED & (V3_STORES | TODAY_PROBE_EXEMPT)) - {"reddit_monid"}
 
 
 def test_every_store_in_source_impls_and_exchange_series_has_a_spec():

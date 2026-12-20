@@ -20,7 +20,10 @@ from api.tests.tooling_guards.test_pc_collector_guards import (
 ATTENTION = API_DIR / "data" / "attention"
 GLOBS = ("reddit_*.py", "browser_*.py")
 # Modules that may send HTTP through httpx (the connector and its later siblings); the ledger and metrics stay pure.
-HTTP_ALLOWED = {"reddit_web.py", "reddit_stream.py", "reddit_engagement.py"}
+HTTP_ALLOWED = {"reddit_web.py", "reddit_stream.py", "reddit_engagement.py",
+                # PL-13 (Q6 B, owner 20-12-26): Reddit through Monid. It takes an httpx client but only calls
+                # `monid_client` (api.monid.ai), never a Reddit host; the test below pins that.
+                "reddit_monid.py"}
 # Pure modules of the Reddit live core (finish plan S-RCore-A): no network import at all.
 LIVE_CORE_PURE = {"reddit_core.py", "reddit_surface.py", "reddit_live.py"}
 # Narrow exemption: `reddit_core.py` resolves the `LiveMethod` factory table by lazy `importlib.import_module`
@@ -175,3 +178,13 @@ def test_no_username_field_in_stored_rows():
     bad = [p.name for p in present() if USERNAME_FIELD.search(p.read_text(encoding="utf-8"))]
     assert not bad
     assert USERNAME_FIELD.search('row = {"author": name}')
+
+
+def test_pl13_reddit_monid_reaches_only_monid():
+    """P-01: the Monid client and the Reddit-through-Monid module hold no Reddit endpoint and no Reddit host."""
+    for name in ("monid_client.py", "reddit_monid.py"):
+        text = (ATTENTION / name).read_text(encoding="utf-8")
+        assert not REDDIT_JSON.search(text) and not ARCHIVE_SEARCH.search(text), name
+        assert "reddit.com" not in text, name
+    assert not offenders((ATTENTION / "reddit_monid.py").read_text(encoding="utf-8"))
+    assert 'BASE_URL = "https://api.monid.ai"' in (ATTENTION / "monid_client.py").read_text(encoding="utf-8")

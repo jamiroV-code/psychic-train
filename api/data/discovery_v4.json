@@ -13,7 +13,7 @@
     "farcaster": 4,
     "youtube_channels": 3,
     "tiktok_rotated": 2,
-    "reddit": 0,
+    "reddit": 6,
     "xsearch": 0
   },
   "source_groups": {
@@ -192,7 +192,7 @@
   },
   "source_impl": {
     "xsearch": "xsearch_web",
-    "reddit": ["reddit_live_browser", "reddit_live_gql", "reddit_web", "reddit_stream"],
+    "reddit": ["reddit_monid", "reddit_live_browser", "reddit_live_gql", "reddit_web", "reddit_stream"],
     "perp_oi": ["perp_oi_binance", "perp_oi_hyperliquid"],
     "telegram_channels": "telegram_channels",
     "news_gov": "news_gov",

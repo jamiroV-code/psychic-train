@@ -71,14 +71,19 @@ def test_step10_tiktok_rotated_hashes_creators_sets_window_end_utc_and_skips_non
     ts_in = int((NOW - timedelta(hours=3)).timestamp())
 
     def handler(req: httpx.Request) -> httpx.Response:
+        # The real Monid API: POST /v1/run with a Bearer key and the endpoint in the body.
+        assert req.method == "POST" and str(req.url) == "https://api.monid.ai/v1/run"
+        assert req.headers["authorization"] == "Bearer fake-monid-key-01"
+        body = json.loads(req.content)
+        assert body["endpoint"] == "/free/tiktok/search" and body["input"]["query"] in (on_slot, off_slot)
         return httpx.Response(
             200,
-            json={
+            json={"status": "SUCCEEDED", "output": {
                 "items": [
                     {"creator_id": "raw_creator_alpha", "create_time": ts_in},
                     {"creator_id": "raw_creator_beta", "create_time": ts_in},
                 ]
-            },
+            }},
         )
 
     clock = FakeClock(NOW.timestamp())
@@ -159,7 +164,7 @@ def test_s3_second_run_same_day_makes_zero_requests_for_already_written_coins(
 
     def handler(req: httpx.Request) -> httpx.Response:
         seen.append(str(req.url))
-        return httpx.Response(200, json={"items": [{"creator_id": "cr_s3", "create_time": ts_in}]})
+        return httpx.Response(200, json={"status": "SUCCEEDED", "output": {"items": [{"creator_id": "cr_s3", "create_time": ts_in}]}})
 
     clock = FakeClock(NOW.timestamp())
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:

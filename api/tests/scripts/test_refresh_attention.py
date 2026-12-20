@@ -148,7 +148,7 @@ def test_default_sources_and_runners_are_pinned():
         "trends", "reddit", "xsearch", "categories", "signals", "shadow_signals", "calibration", "ledger", "classify",
         "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit", "close_archive",
         "perp_oi", "dex_activity", "telegram_channels", "news_gov",
-        "github_dev", "youtube_channels", "farcaster", "tiktok_rotated"}
+        "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid"}
     for key, fn in refresh_attention.RUNNERS.items():
         assert fn.__name__ == "_run_" + key
 

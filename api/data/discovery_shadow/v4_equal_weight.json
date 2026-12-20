@@ -1,19 +1,19 @@
 {
   "weights_version": 4,
   "source_weights": {
-    "telegram_channels": 7.8333,
-    "dex_activity": 7.8333,
-    "perp_oi": 7.8333,
-    "exchange_activity": 7.8333,
-    "defillama": 7.8333,
-    "github_dev": 7.8333,
-    "news_gov": 7.8333,
-    "trends": 7.8333,
-    "wikipedia": 7.8333,
-    "farcaster": 7.8333,
-    "youtube_channels": 7.8333,
-    "tiktok_rotated": 7.8333,
-    "reddit": 0,
+    "telegram_channels": 7.6923,
+    "dex_activity": 7.6923,
+    "perp_oi": 7.6923,
+    "exchange_activity": 7.6923,
+    "defillama": 7.6923,
+    "github_dev": 7.6923,
+    "news_gov": 7.6923,
+    "trends": 7.6923,
+    "wikipedia": 7.6923,
+    "farcaster": 7.6923,
+    "youtube_channels": 7.6923,
+    "tiktok_rotated": 7.6923,
+    "reddit": 7.6923,
     "xsearch": 0
   },
   "source_groups": {
@@ -213,6 +213,7 @@
   "source_impl": {
     "xsearch": "xsearch_web",
     "reddit": [
+      "reddit_monid",
       "reddit_live_browser",
       "reddit_live_gql",
       "reddit_web",

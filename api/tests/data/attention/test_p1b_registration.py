@@ -75,7 +75,7 @@ def test_the_two_voice_stores_have_a_spec_evidence_required_probe_exempt_kind_vo
 
 def test_pc_and_worker_store_sets_are_unchanged():
     assert registry.PC_STORES == frozenset({
-        "xsearch_web", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql",
+        "xsearch_web", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql", "reddit_monid",
     })
     assert registry.WORKER_FETCHED_STORES == frozenset({
         "exchange_volume", "coinbase_volume", "kraken_volume", "defillama",

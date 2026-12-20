@@ -68,6 +68,7 @@ LABELS = {
     "youtube_channels": "YouTube curated channels",
     "farcaster": "Farcaster curated channels",
     "tiktok_rotated": "TikTok rotated creators (Monid)",
+    "reddit_monid": "Reddit subreddit voices (Monid)",
 }
 COVERAGE_ONLY_LABEL = "CoinGecko volume (coverage only)"   # T204: the fallback no longer votes
 
@@ -687,25 +688,28 @@ _V4_ROW_TO_CATALOG: dict[str, str] = {
     "youtube_channels": "youtube_channels",
     "farcaster": "farcaster",
     "tiktok_rotated": "tiktok_rotated",
+    "reddit_monid": "reddit",
 }
 
 _SOURCE_KEY_ENV: dict[str, str] = {
-    "github_dev_ev": "GITHUB_TOKEN",
-    "youtube_channels": "YOUTUBE_API_KEY",
-    "farcaster": "NEYNAR_API_KEY",
-    "tiktok_rotated": "MONID_API_KEY",
+    "github_dev_ev": "NARRATIVE_GITHUB_TOKEN",   # the names the night voices runner sets (deploy/_common.ps1)
+    "youtube_channels": "NARRATIVE_YOUTUBE_KEY",
+    "farcaster": "NARRATIVE_NEYNAR_KEY",
+    "tiktok_rotated": "NARRATIVE_MONID_KEY",
+    "reddit_monid": "NARRATIVE_MONID_KEY",
 }
 
 _SOURCE_TERMS_ID: dict[str, tuple[str, ...]] = {
     "perp_oi": ("binance-usdm-activity", "hyperliquid-activity"),
-    "dex_activity": ("dexscreener-pools",),
+    "dex_activity": ("dexscreener-pairs",),
     "telegram_channels": ("telegram-preview",),
     "news_gov": ("news-feeds", "discourse-forums", "hn-algolia"),
     "dex_volume_ctx": ("defillama-dex-volume",),
     "github_dev_ev": ("github-graphql",),
     "youtube_channels": ("youtube-data-api",),
-    "farcaster": ("neynar-farcaster",),
-    "tiktok_rotated": ("monid-tiktok",),
+    "farcaster": ("neynar",),
+    "tiktok_rotated": ("monid",),
+    "reddit_monid": ("monid",),
 }
 
 _SOURCE_BUDGET_KEY: dict[str, str] = {
@@ -717,6 +721,7 @@ _SOURCE_BUDGET_KEY: dict[str, str] = {
     "youtube_channels": "youtube_data_api",
     "farcaster": "neynar_farcaster",
     "tiktok_rotated": "monid",
+    "reddit_monid": "monid",
 }
 
 
@@ -735,25 +740,12 @@ def _terms_status_for(sid: str) -> str | None:
     row_ids = _SOURCE_TERMS_ID.get(sid)
     if not row_ids:
         return None
-    from api.analytics.attention import discovery as disc_mod
-    p = disc_mod.V4_CONFIG_PATH.with_name("sources.json")
+    from api.data.pair_trading import sources as pt_sources
     try:
-        doc = json.loads(p.read_text(encoding="utf-8"))
-        rows = {r.get("id"): r for r in (doc.get("sources") or []) if isinstance(r, dict)}
-    except (OSError, ValueError):
+        rows = pt_sources.load()   # the terms register the collectors' gate reads (pair_trading/sources.json)
+    except pt_sources.SourcesError:
         return None
-    statuses = []
-    for rid in row_ids:
-        r = rows.get(rid)
-        if not r:
-            continue
-        ap = r.get("approval")
-        if isinstance(ap, dict):
-            statuses.append(str(ap.get("status") or "pending"))
-        elif isinstance(ap, str):
-            statuses.append(ap)
-        else:
-            statuses.append(str(r.get("status") or "pending"))
+    statuses = [str(rows[rid].approval.get("status") or "pending") for rid in row_ids if rid in rows]
     if not statuses:
         return "not_listed"
     if all(s == "approved" for s in statuses):
@@ -834,7 +826,9 @@ def _p1a_helper_row(
 
     terms = _terms_status_for(sid)
     key_env = _SOURCE_KEY_ENV.get(sid)
-    key_present = bool(os.environ.get(key_env)) if key_env else None
+    # The API process never holds the stream keys (only the night runner loads them, step by step), so an
+    # absent variable here means "unknown", never "missing": the panel then shows no key line.
+    key_present = True if key_env and os.environ.get(key_env) else None
     req_used, req_limit = _budget_usage_for(sid, now_utc)
     comp_ok, comp_elig, comp_status = _completeness_for(store_names[0], end)
 
@@ -1094,6 +1088,7 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
     out.append(_p1a_helper_row("youtube_channels", "attention_youtube_channels", ("youtube_channels",), eligible, today, v4_cfg=v4_cfg, now=now))
     out.append(_p1a_helper_row("farcaster", "attention_farcaster", ("farcaster",), eligible, today, v4_cfg=v4_cfg, now=now))
     out.append(_p1a_helper_row("tiktok_rotated", "attention_tiktok_rotated", ("tiktok_rotated",), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("reddit_monid", "attention_tiktok_rotated", ("reddit_monid",), eligible, today, v4_cfg=v4_cfg, now=now))
 
     if live_settings:
         for i, r in enumerate(out):

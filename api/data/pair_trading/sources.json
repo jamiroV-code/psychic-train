@@ -569,12 +569,12 @@
     },
     {
       "id": "monid",
-      "label": "Monid TikTok rotated creator activity",
+      "label": "Monid free social API (TikTok and Reddit)",
       "family": "voices",
       "hosts": [
-        "api.monid.io"
+        "api.monid.ai"
       ],
-      "docs_url": null,
+      "docs_url": "https://monid.ai/docs/api/overview",
       "key_required": true,
       "phase": "narrative-p2",
       "approval": {
