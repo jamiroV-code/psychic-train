@@ -186,13 +186,23 @@ def test_payload_stays_under_one_megabyte(preset):
         assert len(json.dumps(out).encode()) <= 1_000_000, (preset, count)
 
 
-def test_cohort_above_1000_is_refused():
-    class Snap:
-        coins = ()
-    with pytest.raises(ts.CohortTooLarge, match="narrow the filters"):
-        ts.build(Snap(), np.arange(1001), legs=None, subject="pair", preset="7d_14d", align_by="effective_at",
-                 orient="long_minus_short", include_day=False, known_after=False, now=pd.Timestamp("2026-12-01",
-                                                                                                    tz="UTC"))
+def test_cohort_above_1000_takes_the_newest_1000(monkeypatch):
+    seen = {}
+
+    class Reached(Exception):
+        pass
+
+    def stop(_snap, pos, _legs):
+        seen["pos"] = pos
+        raise Reached
+
+    monkeypatch.setattr(tf, "event_refs", stop)
+    snap = type("S", (), {"coins": [], "start_ms": np.arange(1500)[::-1].copy()})()   # row 0 is the newest
+    with pytest.raises(Reached):
+        ts.build(snap, np.arange(1500), legs=None, subject="pair", preset="7d_14d", align_by="effective_at",
+                 orient="long_minus_short", include_day=False, known_after=False,
+                 now=pd.Timestamp("2026-12-01", tz="UTC"))
+    assert seen["pos"].tolist() == list(range(1000))
 
 
 # --- the route (frozen 7.2) ---------------------------------------------------------------------------------------------
@@ -237,10 +247,12 @@ def test_route_shape_header_and_echo(world):
     assert early["headlines_stored_from"] == "2026-09-11"                 # RNOW - 90 d, not the snapshot's build day
 
 
-def test_route_refuses_a_cohort_above_the_cap(world, monkeypatch):
+def test_route_studies_the_newest_events_above_the_cap(world, monkeypatch):
     monkeypatch.setattr(ts, "MAX_COHORT", 3)
     r = client.get(URL, params={"start": "2026-11-01", "end": "2026-11-30"})
-    assert r.status_code == 422 and r.json()["detail"]["code"] == "cohort_too_large"
+    assert r.status_code == 200
+    c = r.json()["cohort"]
+    assert c["selected"] > 3 and c["n"] + c["excluded_total"] == 3
 
 
 @pytest.mark.parametrize("params", [{"preset": "30d"}, {"subject": "basket"}, {"align_by": "now"},
@@ -328,20 +340,24 @@ def test_build_refuses_an_unknown_preset_or_subject_alone():
         ts.build(None, np.arange(0), subject="nope", preset="7d_14d", **kw)
 
 
-@pytest.mark.parametrize("count,refused", [(1000, False), (1001, True)])
-def test_the_cohort_cap_is_inclusive(monkeypatch, count, refused):
+@pytest.mark.parametrize("count,kept", [(1000, 1000), (1001, 1000)])
+def test_the_cohort_cap_is_inclusive(monkeypatch, count, kept):
+    seen = {}
+
     class Reached(Exception):
         pass
 
-    def stop(*_a, **_k):
+    def stop(_snap, pos, _legs):
+        seen["n"] = len(pos)
         raise Reached
 
     monkeypatch.setattr(tf, "event_refs", stop)
-    snap = type("S", (), {"coins": []})()
-    with pytest.raises(ts.CohortTooLarge if refused else Reached):
+    snap = type("S", (), {"coins": [], "start_ms": np.arange(count)})()
+    with pytest.raises(Reached):
         ts.build(snap, np.arange(count), legs=None, subject="coin", preset="7d_14d", align_by="effective_at",
                  orient="long_minus_short", include_day=False, known_after=False,
                  now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+    assert seen["n"] == kept
 
 
 from api.tests.pair_trading.test_timeline_footprint import LNOW, _i, _snap, quad_log, store_legs  # noqa: E402

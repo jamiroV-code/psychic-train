@@ -72,7 +72,7 @@
   const WIDTH = { btc: 2.5, long: 2.75, short: 2.75, other: 0.8 };
   const OPACITY = { btc: 1, long: 1, short: 1, other: 0.35 };
   const ORDER = { other: 0, btc: 1, short: 2, long: 3 };
-  const PAD = $derived({ left: 72, right: narrow ? 28 : 190, top: 14, bottom: 34 });
+  const PAD = $derived({ left: 72, right: narrow ? 28 : 190, top: 22, bottom: 34 });
   const xTicks = $derived(Math.max(2, Math.min(8, Math.floor((plotW - PAD.left - PAD.right) / 110))));
 
   const t = $derived(times.map((s) => Date.parse(s)));
@@ -222,9 +222,10 @@
     position: absolute;
     border-left: 1px dashed var(--an-axis);
   }
+  /* Above the plot, in its top margin: inside it the coin lines ran through the words (19-12-26). */
   .pt-screen__anchor span {
     position: absolute;
-    top: 2px;
+    top: -19px;
     left: 4px;
     white-space: nowrap;
     font-size: 12px;

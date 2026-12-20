@@ -68,6 +68,10 @@ export async function getJson<T>(path: string, options?: AbortSignal | GetJsonOp
       try {
         const body = (await res.json()) as { detail?: unknown };
         if (typeof body.detail === "string") detail = body.detail;
+        // A coded refusal ({code, message}) keeps its code, so a view can phrase it (e.g. cohort_too_large).
+        else if (body.detail && typeof body.detail === "object" && typeof (body.detail as { code?: unknown }).code === "string") {
+          detail = (body.detail as { code: string }).code;
+        }
       } catch {
         // Body was not JSON: keep the status code alone.
       }

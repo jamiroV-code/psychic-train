@@ -109,7 +109,7 @@ describe("Screen scatter", () => {
     expect(x("SHIB")).toBeLessThan(x("MNT"));
     const plot = screen.getByTestId("pt-scatter-plot");
     expect(plot.querySelectorAll("path, polyline")).toHaveLength(0);  // no fitted line
-    expect(plot.querySelectorAll("line")).toHaveLength(2);             // the two axes only
+    expect(plot.querySelectorAll("line:not(.pt-scatter__grid)")).toHaveLength(2);  // the two axes; the rest is the grid
     expect(screen.getByTestId("pt-scatter-host")).toHaveAttribute("data-board-surface", "comparison");
   });
 

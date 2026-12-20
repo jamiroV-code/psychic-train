@@ -140,7 +140,7 @@ describe("ConditionsStrip", () => {
   it("shows the left-out and without-trade-count counts", async () => {
     renderStrip(() => Promise.resolve(conditions()));
     expect(await screen.findByTestId("pt-cond-dispersion-counts"))
-      .toHaveTextContent("7 of 10 coins used, 3 left out (1 identity-unverified, 2 unavailable-input)");
+      .toHaveTextContent("7 of 10 coins used, 3 left out (1 identity unverified, 2 input unavailable)");
     expect(screen.getByTestId("pt-cond-share-counts")).toHaveTextContent("2 above of 3 computable, 1 left out");
     expect(screen.getByTestId("pt-cond-co-movement-counts")).toHaveTextContent("21 pairs");
     expect(screen.getByTestId("pt-cond-trades-counts")).toHaveTextContent("without trade count at the source: 9");

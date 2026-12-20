@@ -601,7 +601,11 @@ export function TimelineSection({
   const close = () => {
     setOpen(null);
     say("inspector", "Inspector closed");
-    trigger.current?.focus();
+    // The mark that opened it, or the same mark drawn again: a row that left the drawn rows while the inspector was
+    // open mounts a new button on its return (19-12-26), and focus on the old one would fall to the page.
+    const el = trigger.current;
+    const id = el?.dataset.testid;
+    (el?.isConnected ? el : id ? document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(id)}"]`) : null)?.focus();
   };
   const toggleLayer = (l: LayerId) => {
     setLayers((cur) => {

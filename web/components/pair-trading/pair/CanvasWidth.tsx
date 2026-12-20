@@ -62,12 +62,15 @@ export function CanvasWidthPresets({ value, onPick }: { value: Split; onPick: (v
   useKeyBinding({ keys: "]", label: "Canvas width: next preset", run: () => onPick(stepPreset(value, 1)) });
   useKeyBinding({ keys: "[", label: "Canvas width: previous preset", run: () => onPick(stepPreset(value, -1)) });
   return (
-    <span role="group" aria-label="Canvas width" className="pt-seg" data-testid="pt-canvas-width">
-      <span className="pt-muted">Canvas width</span>
-      {PRESETS.map((p) => (
-        <button key={p.label} type="button" aria-pressed={value === p.value} aria-label={`Canvas width: ${p.name}`}
-                data-testid={`pt-canvas-width-${p.value}`} onClick={() => onPick(p.value)}>{p.label}</button>
-      ))}
+    <span className="pt-canvas-width">
+      {/* The words sit beside the buttons, centred on them, not inside the button group's frame. */}
+      <span className="pt-muted" aria-hidden="true">Canvas width</span>
+      <span role="group" aria-label="Canvas width" className="pt-seg" data-testid="pt-canvas-width">
+        {PRESETS.map((p) => (
+          <button key={p.label} type="button" aria-pressed={value === p.value} aria-label={`Canvas width: ${p.name}`}
+                  data-testid={`pt-canvas-width-${p.value}`} onClick={() => onPick(p.value)}>{p.label}</button>
+        ))}
+      </span>
     </span>
   );
 }

@@ -8,10 +8,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { STUDY_DEFAULT, getTimelineStudy, type StudyOptions } from "@/lib/api/pair-trading/timeline";
+import { PairTradingFetchError } from "@/lib/api/pair-trading/client";
 import type {
   AlignBy, EventStudyResponse, Orient, StudyPreset, StudySubject, TimelineQuery,
 } from "@/lib/types/pair-trading/timeline";
-import { ALIGN_LABEL, ORIENT_LABEL, PRESET_LABEL, SUBJECT_LABEL, pct, phraseOf } from "./footprint-copy";
+import { ALIGN_LABEL, CODE_PHRASE, ORIENT_LABEL, PRESET_LABEL, SUBJECT_LABEL, pct, phraseOf } from "./footprint-copy";
 
 const W = 720;
 const H = 260;
@@ -30,6 +31,9 @@ export function studyHeader(r: EventStudyResponse): string {
   const c = r.cohort;
   const ex = Object.entries(c.excluded).map(([code, k]) => `${phraseOf(code)} ${k}`).join(", ");
   const parts = [`n = ${c.n} event${c.n === 1 ? "" : "s"}`,
+    ...(c.selected && c.selected > c.n + c.excluded_total
+      ? [`the newest ${(c.n + c.excluded_total).toLocaleString("en-US")} of ${c.selected.toLocaleString("en-US")} selected events`]
+      : []),
     `excluded ${c.excluded_total}${ex ? ` (${ex})` : ""}`,
     `${c.overlapping_windows} overlapping window${c.overlapping_windows === 1 ? "" : "s"}`,
     `aligned by ${ALIGN_LABEL[c.align_by]}`];
@@ -66,6 +70,18 @@ function segments(xs: readonly number[], ys: readonly (number | null)[], x: (v: 
   return d;
 }
 
+/** The refusal in words: a coded one by its frozen phrase, otherwise what failed, never the request URL. */
+export function studyErrorPhrase(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (msg.includes("cohort_too_large")) return `${phraseOf("cohort_too_large")} (dates, kinds or scope above)`;
+  if (err instanceof PairTradingFetchError) {
+    if (err.kind === "timeout") return `the server took longer than ${Math.round(err.timeoutMs / 1000)} s`;
+    if (err.kind === "network") return "the server could not be reached";
+    return err.detail && CODE_PHRASE[err.detail] ? CODE_PHRASE[err.detail] : `the server refused (${err.status})`;
+  }
+  return msg;
+}
+
 export function TimelineStudyView({ query, hasLegs, options, onOptions, fetchStudy = getTimelineStudy }: TimelineStudyViewProps) {
   const [resp, setResp] = useState<EventStudyResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,8 +95,7 @@ export function TimelineStudyView({ query, hasLegs, options, onOptions, fetchStu
       .then((r) => { if (!ctl.signal.aborted) { setResp(r); setError(null); } })
       .catch((err: unknown) => {
         if (ctl.signal.aborted) return;
-        const msg = err instanceof Error ? err.message : String(err);
-        setError(msg.includes("cohort_too_large") ? phraseOf("cohort_too_large") : msg);
+        setError(studyErrorPhrase(err));
       });
     return () => ctl.abort();
   }, [query, opts, fetchStudy]);

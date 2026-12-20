@@ -9,6 +9,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
+import { statusSummary } from "@/lib/pair-trading/status-summary";
 import { CoMoveBlock } from "@/components/pair-trading/co-movement/CoMoveBlock";
 import { useCoMove } from "@/components/pair-trading/co-movement/CoMoveProvider";
 import { useUniverseOptional } from "@/components/pair-trading/coins/UniverseProvider";
@@ -207,8 +208,12 @@ function PriceLine({ symbol }: { symbol: string }) {
   const line = data.lines.find((l) => l.symbol === symbol);
   const domain = line ? extent(line.values) : null;
   const status = (
-    <ChartStatus asOf={data.times.at(-1) ?? null} fetchedAt={data.generated_at} serverTime={data.generated_at}
-                 reason={line && line.state !== "ok" && line.state !== "stale" ? line.state : null}
+    // The coin's own line decides the dot (no health given read as "unavailable": a red dot over "Reason: none").
+    <ChartStatus health={{ state: !line ? "unavailable" : line.state === "ok" ? "current" : line.state === "stale" ? "warning" : "unavailable",
+                           reasons: line && line.state !== "ok" ? [VALUE_STATE_PHRASE[line.state] ?? line.state] : [] }}
+                 source={statusSummary(data.sources ?? []).source} asOf={data.times.at(-1) ?? null}
+                 fetchedAt={data.generated_at} serverTime={data.generated_at}
+                 reason={line && line.state !== "ok" ? VALUE_STATE_PHRASE[line.state] ?? line.state : null}
                  testId="pt-coin-drawer-chart-status" />
   );
   if (!line || !domain) {

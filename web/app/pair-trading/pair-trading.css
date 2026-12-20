@@ -131,6 +131,13 @@
   font-weight: 600;
   box-shadow: inset 0 -2px 0 var(--accent);
 }
+/* The Pair page's evidence tabs: the open one reads as selected like every other toggle (19-12-26: it did not). */
+.app-main .pt-section .pt-ev__tabs > [role="tab"][aria-selected="true"] {
+  background: var(--sh-3);
+  color: var(--ink-1);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
 .app-main .pt-section .pt-chips[role="group"] > button[aria-pressed="true"] {
   border-color: var(--accent);
   box-shadow: none;
@@ -1642,10 +1649,13 @@
   font-weight: 600;
 }
 
-/* Ledger: the accessible twin, linked to the marks. */
+/* Ledger: the accessible twin, linked to the marks. Its controls and pager sit above the scroll box (19-12-26: inside
+   it they left room for one row), up to 80 % of the window high. */
 .pt-tl-ledger {
   margin-top: var(--sp-3);
-  max-height: 380px;
+}
+.pt-tl-ledger__scroll {
+  max-height: 80vh;
   overflow: auto;
   border: 1px solid var(--sh-rule);
   border-radius: var(--radius-md);
@@ -2013,36 +2023,37 @@
   background-clip: padding-box;
 }
 
-/* Range track (6.4): positions only, no band colour. */
+/* Range track (6.4): positions only, no band colour. The small marks in tables sit on the page ground, not on a
+   chart's, so they take the page inks, which turn light in Dusk (19-12-26: invisible in Dusk). */
 .pt-range-track {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
 }
 .pt-range-track__line {
-  stroke: var(--an-ink-3);
+  stroke: var(--ink-3);
   stroke-width: 1;
 }
 .pt-range-track__box {
   fill: none;
-  stroke: var(--an-ink-2);
+  stroke: var(--ink-2);
   stroke-width: 1;
 }
 .pt-range-track__median {
-  stroke: var(--an-ink-2);
+  stroke: var(--ink-2);
   stroke-width: 1;
 }
 .pt-range-track__dot {
-  fill: var(--an-ink-1);
+  fill: var(--ink-1);
 }
 
 /* Sparkline (6.5). */
 .pt-sparkline__line {
-  stroke: var(--an-ink-1);
+  stroke: var(--ink-1);
   stroke-width: 1.5;
 }
 .pt-sparkline__dot {
-  fill: var(--an-ink-1);
+  fill: var(--ink-1);
 }
 
 /* Pairs tab (UI spec 7.2; PT-UI-3): the set editor, the scan's pair cell and the pager. No colour of its own. */
@@ -2555,6 +2566,11 @@
 .pt-scatter__tick {
   fill: var(--an-ink-2);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.pt-scatter__grid {
+  stroke: var(--an-grid);
+  stroke-width: 1;
 }
 .pt-scatter__point {
   fill: var(--an-ink-3);
@@ -2599,7 +2615,7 @@
   outline-offset: 2px;
 }
 .pt-dot-strip__dot {
-  fill: var(--an-ink-3);
+  fill: var(--ink-3);
   fill-opacity: 0.8;
 }
 .pt-dot-strip__values > summary {
@@ -2713,4 +2729,93 @@
     min-width: 0;
     max-width: 100%;
   }
+}
+/* A narrow label column keeps each head word whole ("GOVERNANCE" on a phone): tighter letters, no mid-word break. */
+.pt-tl-lanes--narrow .pt-tl-lane-head {
+  letter-spacing: 0.02em;
+  padding-left: var(--sp-1);
+}
+
+/* Wide tables (ScrollHints sets data-more): the side that holds more fades out, and a note above the table says so
+   and stays in view while the table scrolls. */
+.pt-section [data-more]::before {
+  content: "More columns: scroll sideways";
+  display: block;
+  position: sticky;
+  left: 0;
+  width: max-content;
+  margin-bottom: 2px;
+  font-size: var(--fs-2xs);
+  color: var(--ink-2);
+}
+.pt-section [data-more="right"]::before { content: "More columns to the right: scroll sideways →"; }
+.pt-section [data-more="left"]::before { content: "← More columns to the left"; }
+.pt-section [data-more="both"]::before { content: "← More columns on both sides →"; }
+.pt-section [data-more="right"] { mask-image: linear-gradient(to right, var(--ink-1) calc(100% - 28px), transparent); }
+.pt-section [data-more="left"] { mask-image: linear-gradient(to left, var(--ink-1) calc(100% - 28px), transparent); }
+.pt-section [data-more="both"] {
+  mask-image: linear-gradient(to right, transparent, var(--ink-1) 28px, var(--ink-1) calc(100% - 28px), transparent);
+}
+/* On a phone the pinned coin and spark columns took about 250 px, leaving a digit of the chosen column group in view
+   (19-12-26). There only the coin's name stays pinned, narrower; the spark line scrolls with the figures. */
+@media (max-width: 640px) {
+  .pt-coin-table .pt-pin--coin {
+    min-width: 96px;
+    max-width: 120px;
+  }
+  .pt-coin-table .pt-pin--spark {
+    position: static;
+    border-right: 0;
+  }
+}
+/* Controls and notes never pass the page's right edge on a phone (19-12-26: "Bar size and window", the Scatter's X and
+   Y, the Collection notes). */
+.pt-section select {
+  max-width: 100%;
+}
+.pt-section label:has(> select) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+/* The opened Sources and Collection blocks stay inside the page width; their tables scroll sideways inside it
+   (19-12-26: the Sources table ran past a phone's right edge, cut after "State"). */
+.pt-shell-meta > .pt-status-line,
+.pt-status-line details,
+.pt-status-line .pt-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+}
+.pt-status-line details > *:not(summary) {
+  max-width: 100%;
+}
+.pt-status-line details p,
+.pt-status-line details li {
+  overflow-wrap: break-word;
+}
+.pt-status-line .pt-table-scroll table {
+  overflow-wrap: normal;
+}
+/* The identity inks re-declared on each chart surface: a custom property holding var() is computed where it is
+   declared, so the section-level values kept the Paper inks inside Dusk charts (19-12-26: the BTC line and the other
+   coins' lines were dark on the dark plot). */
+.pt-section,
+.pt-section [data-board-surface] {
+  --pt-ink-btc: var(--an-ink-1);
+  --pt-ink-long: var(--series-1);
+  --pt-ink-short: var(--series-7);
+  --pt-ink-other: var(--an-ink-3);
+}
+/* The date picker's own icon follows the palette (19-12-26: dark on dark in Dusk). */
+:root[data-palette="dusk"] .pt-section input {
+  color-scheme: dark;
+}
+/* A pressed Timeline chip outside a button group (the Event-aligned view switch) reads as pressed like the others. */
+.app-main .pt-section button.pt-tl-chip[aria-pressed="true"] {
+  background: var(--sh-3);
+  color: var(--ink-1);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }

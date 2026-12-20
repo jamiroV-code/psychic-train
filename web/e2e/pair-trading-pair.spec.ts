@@ -264,8 +264,9 @@ test.describe("/pair-trading/pair market measures (Phase 08)", () => {
     const compact = page.getByTestId("pt-pair-timetable");                     // the Q4 slot's compact timetable
     await compact.getByTestId("pt-tl-lanes").scrollIntoViewIfNeeded();
     await expect(compact.getByTestId(/^pt-tl-row-/).first()).toBeVisible();
-    await expect(page.getByTestId("pt-leg-evidence-timeline-link")).toHaveAttribute(           // the page's keys kept
-      "href", new RegExp(`^/pair-trading/timeline\\?long=${t.long}&short=${t.short}(&|$)`));
+    await expect(page.getByText("Open on the Timeline")).toHaveCount(1);                       // one link, not two
+    await expect(compact.getByTestId("pt-pair-timetable-link")).toHaveAttribute(                 // the page's keys kept
+      "href", new RegExp(`^/pair-trading/timeline\\?.*long=${t.long}&short=${t.short}(&|$)`));
     const text = await visibleText(page);
     expect(FORBIDDEN_WORDS.filter((w) => text.includes(w))).toEqual([]);
     await snap(page, "pair-evidence");

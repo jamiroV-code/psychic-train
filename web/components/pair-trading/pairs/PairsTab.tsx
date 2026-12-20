@@ -280,7 +280,7 @@ export function PairsTab({ fetchData = fetchPairScan }: PairsTabProps) {
           {data && (
             <>
               <p className="pt-meta" data-testid="pt-scan-meta">
-                {data.total} pairs of {data.symbols.length} coins · {data.tf} bars to {data.newest_close.slice(0, 16).replace("T", " ")} UTC
+                {data.total} pair{data.total === 1 ? "" : "s"} of {data.symbols.length} coin{data.symbols.length === 1 ? "" : "s"} · {data.tf} bars to {data.newest_close.slice(0, 16).replace("T", " ")} UTC
                 {" "}· daily z to {data.newest_daily_close.slice(0, 10)} · anchor {data.anchor_resolved.instant.slice(0, 16).replace("T", " ")} UTC
                 {data.unknown.length > 0 && ` · not in the coin list: ${data.unknown.join(", ")}`}
               </p>

@@ -55,7 +55,10 @@ function Band({ ch, win, width }: { ch: MergedChannel; win: { from: number; to: 
       <figcaption className="pt-market-series__legend">
         <span>{CONTEXT_NAME[ch.key]}</span>
         <span className="pt-muted"> · {ch.unit}{ch.window ? ` · ${ch.window}` : ""}</span>
-        {line?.note && <span className="pt-muted" data-testid={`pt-market-series-${ch.key}-note`}> · {line.note}</span>}
+        {/* The served window can already name the note ("… · today's coin list"): printed once, not twice. */}
+        {line?.note && !ch.window?.includes(line.note) && (
+          <span className="pt-muted" data-testid={`pt-market-series-${ch.key}-note`}> · {line.note}</span>
+        )}
       </figcaption>
       <div className="pt-market-series__plot">
       <svg width={width} height={BAND_H} role="img" aria-label={`${CONTEXT_NAME[ch.key]}, ${ch.unit}`}>

@@ -10,8 +10,9 @@ import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/sh
 import { ValueCell } from "@/components/pair-trading/ValueCell";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchConditions, fetchConditionsMarket } from "@/lib/api/pair-trading/conditions";
-import { formatWhen, unavailableSince, valueReason } from "@/lib/pair-trading/format-value-state";
+import { VALUE_STATE_PHRASE, formatWhen, unavailableSince, valueReason } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { statusSummary } from "@/lib/pair-trading/status-summary";
 import { useAskAgain } from "@/lib/pair-trading/use-ask-again";
 import type { SourceStatus, Sourced } from "@/lib/types/pair-trading/common";
 import type { ChartHealth } from "@/lib/types/screener";
@@ -48,7 +49,7 @@ export function Num({ v, fmt, testId }: { v: Sourced<number>; fmt: (x: number) =
 }
 
 function counts(c: CoinCounts): string {
-  const why = Object.entries(c.left_out_states).map(([s, n]) => `${n} ${s}`).join(", ");
+  const why = Object.entries(c.left_out_states).map(([s, n]) => `${n} ${VALUE_STATE_PHRASE[s as keyof typeof VALUE_STATE_PHRASE] ?? s.replace(/-/g, " ")}`).join(", ");
   return `${c.used} of ${c.total} coins used, ${c.left_out} left out${why ? ` (${why})` : ""}`;
 }
 
@@ -85,7 +86,7 @@ function Item({ id, name, date, line, details, children }: {
 
 function health(sources: SourceStatus[]): ChartHealth {
   const bad = sources.filter((s) => s.state !== "ok" && s.state !== "not-approved");
-  return { state: bad.length ? "warning" : "current", reasons: bad.map((s) => `${s.source_id}:${s.state}`) };
+  return { state: bad.length ? "warning" : "current", reasons: statusSummary(bad).health.reasons };
 }
 
 /** One request per `key`, data version and retry; aborted when superseded or unmounted (a closed tab), and a late
@@ -153,7 +154,7 @@ function Numbers({ data }: { data: ConditionsResponse }) {
         <Num v={d.value} fmt={(x) => `${x.toFixed(2)} pp`} testId="pt-cond-dispersion-value" />
       </Item>
       <Item id="co-movement" name="Co-movement (mean pair correlation)" date={c.window.end}
-        line={`${counts(c.coins)}; ${c.pair_count ?? 0} pairs`}
+        line={`${counts(c.coins)}; ${c.pair_count ?? 0} pair${c.pair_count === 1 ? "" : "s"}`}
         details={[windowText(c.window), "mean Pearson correlation of bar returns", `source: ${sourceText(c.value)}`]}>
         <Num v={c.value} fmt={(x) => x.toFixed(2)} testId="pt-cond-co-movement-value" />
       </Item>
@@ -291,7 +292,7 @@ export function ConditionsStrip({ withMarket = false, fetchData = fetchCondition
         <AsofNotApplied />
         {data && (
           <ChartStatus health={data.chart_health ?? health(data.sources.filter((s) => s.covered > 0))}
-            source={data.sources.filter((s) => s.covered > 0).map((s) => s.label).join(", ") || null}
+            source={statusSummary(data.sources.filter((s) => s.covered > 0), ["not-approved"]).source}
             asOf={data.return_dispersion.window.end} fetchedAt={data.generated_at} serverTime={data.generated_at}
             testId="pt-conditions-chart-status" />
         )}

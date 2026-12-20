@@ -93,6 +93,9 @@
     {#each placed as d (d.key)}
       <circle cx={d.px} cy={d.py} r={d.kind === "other" ? 3.5 : 5} style:fill={INK[d.kind]} data-key={d.key}
         fill-opacity={d.kind === "other" ? 0.6 : 1} />
+    {/each}
+    <!-- Labels after every dot, on a halo of the plot ground: a dot drawn later never covers a label (19-12-26). -->
+    {#each placed as d (d.key)}
       {#if d.kind !== "other" || hover === d.key}
         <text x={d.px + 7} y={d.py - 6} class="label" style:fill={INK[d.kind]}>{d.symbol} {format(d.x)}</text>
       {/if}
@@ -117,6 +120,10 @@
   }
   .label {
     font-weight: 600;
+    paint-order: stroke;
+    stroke: var(--an-bg);
+    stroke-width: 4px;
+    stroke-linejoin: round;
   }
   .brush {
     fill: color-mix(in srgb, var(--an-ink-3) 12%, transparent);

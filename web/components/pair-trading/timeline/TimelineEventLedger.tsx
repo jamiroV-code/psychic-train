@@ -214,6 +214,7 @@ export function TimelineEventLedger(props: TimelineEventLedgerProps) {
         </div>
       )}
       {!rows.length ? <p className="pt-meta" data-testid={`${testId}-empty`}>No dated event in this view.</p> : (
+        <div className="pt-tl-ledger__scroll" data-testid={`${testId}-scroll`}>
         <table>
           <caption>{controls ? captionFor(controls) : caption}</caption>
           <thead>
@@ -262,6 +263,7 @@ export function TimelineEventLedger(props: TimelineEventLedgerProps) {
             })}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );
