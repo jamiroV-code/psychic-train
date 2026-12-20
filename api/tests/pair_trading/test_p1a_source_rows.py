@@ -32,4 +32,4 @@ def test_new_source_rows_are_approved_for_collect_only():
     assert ds.family == "activity"
     assert ds.key_required is False
     assert ds.phase == "narrative-p1a"
-    assert ds.approval["record_ref"] is None
+    assert ds.approval["record_ref"] == "owner-v4-terms-approval-20-12-26"
