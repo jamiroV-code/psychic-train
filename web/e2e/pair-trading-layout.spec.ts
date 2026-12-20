@@ -8,12 +8,20 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { expectContextBarFits } from "./context-bar-fit";
 
-const LEGS = "long=FIL&short=POL";
+// Live mode (playwright.live.config.ts, 20-12-26): the same checks on the owner's running site with its real data,
+// on the pair `PT_LIVE_LEGS` ("long=SOL&short=ETH") and in `PT_PALETTE` (paper or dusk).
+const LIVE_LEGS = process.env.PT_LIVE_LEGS;
+const LEGS = LIVE_LEGS ?? "long=FIL&short=POL";
 /** A pair whose two legs have bars, so the ratio charts draw their lines (the seed's `two_quote` pair). */
-const PRICED = (() => {
+const PRICED = LIVE_LEGS ?? (() => {
   const p = JSON.parse(fs.readFileSync(path.join(__dirname, ".pair-trading-manifest.json"), "utf-8")).pair.pairs.two_quote;
   return `long=${p.long}&short=${p.short}`;
 })();
+if (process.env.PT_PALETTE === "dusk") {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("justowling.palette", "dusk"));
+  });
+}
 const VIEWS: [string, string, string][] = [
   ["Screen", `/pair-trading?${LEGS}`, "pt-coin-table"],
   ["Pairs", `/pair-trading?pt_tab=pairs&${LEGS}`, "pt-tabpanel-pairs"],

@@ -153,7 +153,7 @@ test.describe("Pair Trading shell (PT-UI-1)", () => {
       await expect(page.getByTestId("pt-screen-loading")).toBeVisible();
       await expect(page.getByTestId("pt-screen-loading-slow")).toHaveText(/^Still loading, \d+ s$/, { timeout: 8_000 });
       const note = page.getByTestId("pt-screen-error");
-      await expect(note).toContainText("The chart did not load: the server did not answer within 10 s.", { timeout: 15_000 });
+      await expect(note).toContainText("The chart did not load: the server did not answer within 30 s.", { timeout: 40_000 });
       const shown = await shownText(page, "pt-screen-error");
       expect(shown).toMatch(/\(\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\)/);
       for (const bad of ["API request", "ms:", "/api/"]) expect(shown).not.toContain(bad);
