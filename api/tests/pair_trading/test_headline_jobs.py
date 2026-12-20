@@ -262,14 +262,14 @@ def test_gdelt_429_backs_off_1_2_4_hours_up_to_a_day_and_an_answer_resets_it():
     r = _job("gdelt-crypto").run(_ctx(clock, fake, st))
     assert not r.ok and headline_store.disabled("gdelt-crypto")["reason"] == "rate_limited"
     fake.calls.clear()
-    clock.t += 3599                                              # inside the first hour: no request, the reason named
+    clock.t += 3600 - headlines_jobs.BACKOFF_SLACK_S - 1         # before the next hourly run: no request, the reason named
     r = _job("gdelt-crypto").run(_ctx(clock, fake, st))
     assert (r.ok, r.requests, r.notice, fake.calls) == (False, 0, True, [])
     assert st[-1][1]["reason"] == "rate_limited"
     clock.t += 1                                                 # the hour is over: one retry, refused again
     assert not _job("gdelt-crypto").run(_ctx(clock, fake, st)).ok and fake.calls == ["gdelt-crypto"]
     assert headline_store.disabled("gdelt-crypto")["strikes"] == 2
-    clock.t += 7199                                              # second refusal: two hours
+    clock.t += 7200 - headlines_jobs.BACKOFF_SLACK_S - 1         # second refusal: two hours
     assert _job("gdelt-crypto").run(_ctx(clock, fake, st)).notice and fake.calls == ["gdelt-crypto"]
     clock.t += 1
     fake.feeds["gdelt-crypto"] = hf.FeedResult(True, "", 1, [])
@@ -278,7 +278,17 @@ def test_gdelt_429_backs_off_1_2_4_hours_up_to_a_day_and_an_answer_resets_it():
     fake.feeds["gdelt-crypto"] = hf.FeedResult(False, "rate_limited", 1)
     clock.t += 3600
     _job("gdelt-crypto").run(_ctx(clock, fake, st))
-    assert headline_store.disabled("gdelt-crypto")["retry_s"] == 3600
+    assert headline_store.disabled("gdelt-crypto")["retry_s"] == 3600 - headlines_jobs.BACKOFF_SLACK_S
+
+
+def test_gdelt_is_asked_again_at_the_next_hourly_run_after_a_first_refusal():
+    """19-12-26: refused at 19:32:00, the 20:31:59 run was one second inside the marker, so the hour was skipped."""
+    clock, fake, st = Clock(T0), Fake(), []
+    fake.feeds["gdelt-crypto"] = hf.FeedResult(False, "rate_limited", 1)
+    _job("gdelt-crypto").run(_ctx(clock, fake, st))
+    clock.t += 3599
+    _job("gdelt-crypto").run(_ctx(clock, fake, st))
+    assert fake.calls == ["gdelt-crypto"] * 2
 
 
 def test_feed_format_failure_latches_and_rate_limit_elsewhere_does_not():

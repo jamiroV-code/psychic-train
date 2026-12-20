@@ -42,6 +42,11 @@ BACKOFF_FIRST_S = 3600
 BACKOFF_MAX_S = 86400
 
 
+# The marker is written seconds to minutes after its tick began (the price sweeps run first), so a full hour would
+# still hold at the next hourly run and the source would be asked every second hour only.
+BACKOFF_SLACK_S = 600
+
+
 def backoff_s(strikes: int) -> int:
     """The wait after the `strikes`-th refusal in a row: 1 h, 2 h, 4 h, 8 h, 16 h, then 24 h."""
     return min(BACKOFF_FIRST_S * 2 ** (max(strikes, 1) - 1), BACKOFF_MAX_S)
@@ -206,7 +211,7 @@ def _feed(sid: str):
         elif sid in BACKOFF_ON_429 and res.reason == ab.RATE_LIMITED:
             last = headline_store.disabled(sid)           # the expired marker still counts the refusals in a row
             strikes = int((last or {}).get("strikes") or 0) + 1
-            headline_store.disable(sid, at, res.reason, retry_s=backoff_s(strikes), strikes=strikes)
+            headline_store.disable(sid, at, res.reason, retry_s=backoff_s(strikes) - BACKOFF_SLACK_S, strikes=strikes)
         return _fail(ctx, sid, at, res.reason, res.requests)
     return run
 

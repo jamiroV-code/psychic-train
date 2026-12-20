@@ -140,6 +140,25 @@ def test_missing_coin_list_is_a_named_state(fixed_now, url, failed):
     assert no_value_field or _named(body), body
 
 
+def test_a_list_written_while_it_is_read_is_not_remembered_as_the_missing_list(fixed_now, monkeypatch):
+    """19-12-26, CI: the Timeline writer thread noted "no snapshot file", the file was written, and its date was then
+    remembered for "no snapshot file": later requests without a list read `ok`."""
+    from api.data.pair_trading import universe as universe_data
+    real, snapshot = universe_data.load_universe_rows, universe_store._path().read_text(encoding="utf-8")
+
+    def written_meanwhile(*a, **kw):
+        universe_store._path().write_text(snapshot, encoding="utf-8")
+        return real(*a, **kw)
+
+    _drop_list()
+    universe_data._internal_success.cache_clear()
+    with monkeypatch.context() as m:
+        m.setattr(universe_data, "load_universe_rows", written_meanwhile)
+        assert universe_data.internal_success()["attention-universe"] == SNAPSHOT_DATE
+    _drop_list()
+    assert universe_data.internal_success() == dict.fromkeys(INTERNAL)
+
+
 @pytest.mark.parametrize("url", [u.replace("SHIB", "NOTALISTEDCOIN") for u in COIN_ROUTES])
 def test_unknown_coin_in_an_existing_list_stays_404(fixed_now, url):
     r = client.get(url)

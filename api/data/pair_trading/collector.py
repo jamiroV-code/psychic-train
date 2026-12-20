@@ -32,6 +32,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
+import httpx
 import pandas as pd
 
 from api.data import logging_config
@@ -48,6 +49,12 @@ PULSE_S = 60.0
 PERSISTED_CADENCE_S = 86400                         # jobs this slow keep their last ok run across restarts
 FAILED_RETRY_S = 3600                               # a slow job that failed after making requests retries this late
 SWEEP_CADENCE_S = {"1m": 300, "15m": 900, "1h": 3600, "1d": 86400}
+BEHIND_RETRY_S = 300                                # a sweep that missed the newest closed bar is asked again this soon
+BEHIND_RETRIES = 2                                  # at most this often per slot, each wait twice the one before
+KRAKEN_WAIT_S = 65.0                                # longest ledger wait of one conversion request (its window is 60 s)
+KRAKEN_TIMEOUT_S = 10.0                             # a slow Kraken must not hold up the coin sweeps behind it
+CLOSE_DELAY_S = 20                                  # a sweep starts this long after a bar close (the venue has the bar)
+SWEEP_ORDER = ("1h", "15m", "1m", "1d")             # within a tick: the hourly bars first, the page reads them
 DAILY_AT_S = 300                                    # 00:05 UTC
 FIRST_SWEEP_BARS = 1000                             # a series without bars starts this far back; backfill does the rest
 BACKFILL_CHUNK_BARS = 1000
@@ -62,6 +69,7 @@ class JobResult:
     requests: int = 0
     errors: list[str] = field(default_factory=list)
     retry_at: float | None = None                   # a failed daily/weekly job: run again at this time
+    behind: bool = False                            # a sweep that missed a series' newest closed bar: asked again soon
     notice: bool = False                            # a condition, not a data-path error: heartbeat `last_notice`
 
 
@@ -77,6 +85,7 @@ class Context:
     last_bars: dict[tuple, pd.Timestamp | None] = field(default_factory=dict)
     first_bars: dict[tuple, pd.Timestamp | None] = field(default_factory=dict)
     exhausted: dict[tuple, float] = field(default_factory=dict)
+    cutoff: dict[str, datetime] = field(default_factory=dict)   # interval -> end of the conversion sweep just run
     stop: threading.Event | None = None             # set by a stop signal; jobs end at the next series boundary
     on_pulse: Callable[[], None] | None = None      # the heartbeat, called between series of long jobs
     last_pulse: float = float("-inf")
@@ -104,6 +113,8 @@ class Job:
     run: Callable[[Context], JobResult]
     daily_at_s: int | None = None                   # daily jobs: seconds after 00:00 UTC
     sweep_interval: str | None = None
+    on_close: bool = False                          # due at each `cadence_s` slot of the clock, not `cadence_s` after
+                                                    # the last run: an hourly sweep runs when the hour closes
 
     def due(self, now: float, last: float | None) -> bool:
         if last is None:
@@ -113,6 +124,8 @@ class Job:
             if now < slot:
                 slot -= 86400
             return last < slot <= now
+        if self.on_close:
+            return last < (now - CLOSE_DELAY_S) // self.cadence_s * self.cadence_s + CLOSE_DELAY_S
         return now - last >= self.cadence_s
 
 
@@ -125,7 +138,8 @@ def _bars_fetcher(module):
 
 
 def _kraken_fetcher(market: Market, interval: str, start: datetime, end: datetime, *, now: datetime, ctx: Context):
-    res = fx_kraken.fetch_bars(market.market, interval, now=now, since=int(start.timestamp()) - 1, caller="collector")
+    res = fx_kraken.fetch_bars(market.market, interval, now=now, since=int(start.timestamp()) - 1, caller="collector",
+                               timeout_s=KRAKEN_WAIT_S, client_factory=lambda: httpx.Client(timeout=KRAKEN_TIMEOUT_S))
     res.rows = [r for r in res.rows if start <= r["ts_open"] < end]
     return res
 
@@ -256,9 +270,18 @@ def _sweep(interval: str, kind: str) -> Callable[[Context], JobResult]:
         res = JobResult(ok=True)
         failed_sources: dict[str, str] = {}
         touched: set[str] = set()
+        current: set[str] = set()                   # sources with a series that already holds the newest bar
         attempts: dict[str, int] = {}
         successes: dict[str, int] = {}
         first_error: dict[str, str] = {}
+        # The coin sweep ends where the conversion sweep before it ended, also when a bar closes between the two.
+        end = now if kind == "conversion" else min(now, ctx.cutoff.pop(interval, now))
+        if kind == "conversion":
+            ctx.cutoff[interval] = now
+        # On the bar grid: the venues keep a bar that opened before `end` and closed by `now`, so a raw second would
+        # let through the bar that closed between the two sweeps.
+        end = pd.Timestamp(end).floor(step).to_pydatetime()
+        newest = pd.Timestamp(end) - step
         for cid, sid, m in series(kind, now=now):
             if ctx.stopping():
                 break
@@ -269,10 +292,13 @@ def _sweep(interval: str, kind: str) -> Callable[[Context], JobResult]:
                 failed_sources.setdefault(sid, "host halted by the ledger")
                 continue
             last = _last(ctx, cid, sid, m.market, interval)
+            if last is not None and last >= newest:     # a retry asks only for the series that are behind
+                current.add(sid)
+                continue
             start = max(last + step if last is not None else now - step * FIRST_SWEEP_BARS,
                         _retention_start(interval, now))
             r = _fetcher(ctx, sid)(m, interval, start.to_pydatetime() if hasattr(start, "to_pydatetime") else start,
-                                   now, now=now, ctx=ctx)
+                                   end, now=now, ctx=ctx)
             res.requests += r.requests
             attempts[sid] = attempts.get(sid, 0) + 1
             if r.state != "ok":
@@ -285,11 +311,16 @@ def _sweep(interval: str, kind: str) -> Callable[[Context], JobResult]:
             err = _write(cid, sid, m, interval, r.rows, now, ctx)
             if err:
                 res.errors.append(err)
+            elif (got := _last(ctx, cid, sid, m.market, interval)) is None or got < newest:
+                res.behind = True
+        res.behind = res.behind or bool(res.errors or failed_sources)
         for sid, n in attempts.items():               # every request of the source failed: the source is down
-            if n and not successes.get(sid):
+            if n and not successes.get(sid) and sid not in current:     # a few failing coins are not a source down
                 failed_sources.setdefault(sid, first_error[sid])
         at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         for sid in sorted(touched):
+            if sid not in failed_sources and not successes.get(sid):
+                continue                            # nothing answered in this partial sweep: nothing new is known
             ctx.record_status(sid, ok=sid not in failed_sources, at=at, reason=failed_sources.get(sid, ""))
         res.ok = not failed_sources
         res.detail = f"{kind} {interval}: {len(res.errors)} errors"
@@ -349,14 +380,24 @@ def _prune(ctx: Context) -> JobResult:
     return JobResult(ok=True, detail=f"pruned {n} rows")
 
 
+def _sweep_job(kind: str, interval: str) -> Job:
+    """One sweep job. Per interval the conversion bars come right before the coin bars, and both stop at the same bar
+    (`Context.cutoff`), so a coin bar has the US-dollar rate of its own slot unless Kraken failed. Every sweep runs
+    before the other jobs (negative priorities)."""
+    daily = interval == "1d"
+    conversion = kind == "conversion"
+    rank = SWEEP_ORDER.index(interval) - len(SWEEP_ORDER)
+    return Job(f"{kind}-{interval}", fx_kraken.HOST if conversion else None, SWEEP_CADENCE_S[interval],
+               2 * rank + (not conversion), _sweep(interval, kind), DAILY_AT_S if daily else None, interval,
+               on_close=not daily)
+
+
 def bar_sweep_jobs() -> list[Job]:
-    return [Job(f"bars-{iv}", None, SWEEP_CADENCE_S[iv], 0, _sweep(iv, "bars"),
-                DAILY_AT_S if iv == "1d" else None, iv) for iv in bar_store.FETCHED]
+    return [_sweep_job("bars", iv) for iv in bar_store.FETCHED]
 
 
 def conversion_jobs() -> list[Job]:
-    return [Job(f"conversion-{iv}", fx_kraken.HOST, SWEEP_CADENCE_S[iv], 0, _sweep(iv, "conversion"),
-                DAILY_AT_S if iv == "1d" else None, iv) for iv in bar_store.FETCHED]
+    return [_sweep_job("conversion", iv) for iv in bar_store.FETCHED]
 
 
 def backfill_jobs() -> list[Job]:
@@ -418,8 +459,14 @@ def run_once(now: float, jobs: list[Job], last: dict[str, float], ctx: Context,
     for job in sorted(jobs, key=lambda j: j.priority):
         if ctx.stopping():
             break
-        if not job.due(now, last.get(job.name)):
+        retry, tries = f"{job.name}#retry", f"{job.name}#tries"
+        if job.due(now, last.get(job.name)):
+            last[tries] = 0
+        elif now >= last.get(retry, float("inf")):
+            last[tries] += 1
+        else:
             continue
+        last.pop(retry, None)
         raised = False
         try:
             r = job.run(ctx)
@@ -434,6 +481,8 @@ def run_once(now: float, jobs: list[Job], last: dict[str, float], ctx: Context,
             last[job.name] = _retry_last(job, now, now + FAILED_RETRY_S)
         else:                                       # returned before any request (a collector stop): next tick
             last.pop(job.name, None)
+        if job.on_close and (raised or r.behind) and last[tries] < BEHIND_RETRIES:
+            last[retry] = ctx.clock() + BEHIND_RETRY_S * 2 ** last[tries]       # from the end of a long sweep
         out.append((job.name, r))
         if after_job is not None:
             after_job(job, r)
