@@ -17,7 +17,7 @@ EXISTING_WITH_P1A = frozenset({
     "attention_discovery", "attention_perp_oi", "attention_dex_activity",
     "btc_1d", "defillama_stablecoins", "direction_workbench",
     "equities_bars", "eth_1d", "fred_liquidity", "htf_evidence", "liqtide",
-    "narrative_proxies", "onchain_growth", "pair_trading_collector",
+    "narrative_proxies", "onchain_growth", "pair_trading_collector", "pair_trading_feeds",
     "pair_trading_supply_archive", "pairs_cointegration", "perp_positioning",
     "regime_composite", "screener_ohlcv",
 })
