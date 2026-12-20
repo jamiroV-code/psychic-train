@@ -225,7 +225,9 @@ for (const width of [1440, 1024, 375]) {
           const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
           for (let n = w.nextNode(); n; n = w.nextNode()) {
             const el = n.parentElement;
-            if (!el || el.closest("code, a[href], .visually-hidden, script, style")) continue;
+            // [data-source-text] is text quoted as the source published it (headline and release titles, a venue's own
+            // status words such as Kraken's "cancel-after-timeout"): a code there is the source's, not ours.
+            if (!el || el.closest("code, a[href], [data-source-text], .visually-hidden, script, style")) continue;
             if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
             for (const m of (n.textContent ?? "").matchAll(/\b[a-z0-9]+(?:-[a-z0-9]+){2,}\b|\b[a-z]+_[a-z_0-9]+\b/g)) {
               if (!/^\d{4}-\d{2}-\d{2}/.test(m[0]) && m[0] !== "bit-for-bit") out.add(m[0]);

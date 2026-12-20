@@ -80,6 +80,9 @@ export const STUDY_DEFAULT: StudyOptions = {
   subject: "pair", preset: "7d_14d", align_by: "effective_at", orient: "long_minus_short", include_day: false,
   known_after: false, facets: [],
 };
+/** The scan's small multiples line events up by when they became known: most events are only recorded after they
+ *  took effect, so aligning them by effective time (and leaving those out) would leave every panel empty. */
+export const SCAN_STUDY_DEFAULT: StudyOptions = { ...STUDY_DEFAULT, align_by: "known_at" };
 
 /** GET /api/pair-trading/timeline/study: the cohort of the ledger's selection, each path rebased at its t0, with the
  *  per-offset n, missing, median and quartiles computed on the server. */

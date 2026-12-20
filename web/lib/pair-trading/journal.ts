@@ -3,6 +3,8 @@
 // through an export the user starts. A newer `v` is never overwritten; an import is all or nothing with a named
 // reason; at the 2 MB cap or on `QuotaExceededError` the entries stay in memory for the session and the tray says so.
 
+import { sha256HexSync } from "./sha256";
+
 export const JOURNAL_KEY = "pt.journal";
 export const PREREG_KEY = "pt.journal.preregister";
 export const JOURNAL_VERSION = 1;
@@ -117,7 +119,10 @@ export function canonical(value: unknown): string {
 }
 
 export async function sha256Hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const bytes = new TextEncoder().encode(text);
+  // crypto.subtle is missing on plain-http pages (not a secure context): use the plain-JS digest there.
+  if (typeof crypto === "undefined" || !crypto.subtle) return sha256HexSync(bytes);
+  const buf = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
