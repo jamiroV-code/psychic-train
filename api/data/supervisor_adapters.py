@@ -789,7 +789,7 @@ def _newest_store_day(store_name: str) -> tuple[date | None, datetime | None]:
     """(newest stored day, newest file write) of one attention store. Reads only the most recently written file."""
     from api.data.attention import store as att_store
 
-    sdir = cache.CACHE_ROOT / "attention" / store_name
+    sdir = att_store.store_path(store_name, "_").parent
     if not sdir.is_dir():
         return None, None
     files = [p for p in sdir.glob("*.parquet") if p.is_file()]
