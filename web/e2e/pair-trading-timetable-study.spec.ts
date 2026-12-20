@@ -125,5 +125,8 @@ test.describe("PT-UI-5 discovery layer", () => {
     // One call per pair (a dev-mode effect re-run aborts and repeats the same URL, so distinct URLs are counted).
     await expect(page.locator(".pt-tl-multiples__panel svg")).toHaveCount(await page.locator(".pt-tl-multiples__panel").count());
     expect(new Set(calls).size).toBe(await page.locator(".pt-tl-multiples__panel").count());
+    // Most events are recorded after they take effect: the scan's panels align by known time so they are not empty.
+    expect(calls.every((u) => new URL(u).searchParams.get("align_by") === "known_at")).toBe(true);
+    await expect(page.getByTestId("pt-tl-multiples")).toContainText("lined up by when they became known");
   });
 });

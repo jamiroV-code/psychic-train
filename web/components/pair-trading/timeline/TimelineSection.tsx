@@ -55,6 +55,7 @@ import {
   type ZWindow,
 } from "@/lib/types/pair-trading/timeline-context";
 import type { ChartHealth } from "@/lib/types/screener";
+import { copyText } from "@/lib/pair-trading/clipboard";
 
 const DEFAULT_PRESET: Preset = "90D";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -455,7 +456,7 @@ export function TimelineSection({
   }, []);
   // Research journal (UI 8.4): pre-registration gate and look counting for the event-aligned view.
   const journal = useJournal();
-  const [copied, setCopied] = useState<string | null>(null);
+  const [copied, setCopied] = useState<{ link: string; ok: boolean } | null>(null);
   const [skippedPrereg, setSkippedPrereg] = useState(false);
   const studyShown = settingsUrl.mode === "study" && studyAllowed(journal, skippedPrereg);
   const lookKey = JSON.stringify({ q: ledgerQuery, o: studyOptions });
@@ -814,10 +815,9 @@ export function TimelineSection({
           <p className="pt-meta" data-testid="pt-tl-permalink">
             <button type="button" data-testid="pt-tl-permalink-copy" onClick={() => {
               const link = permalink(window.location.href, new Date(), shownRange);
-              void navigator.clipboard?.writeText(link);
-              setCopied(link);
+              void copyText(link).then((ok) => setCopied({ link, ok }));
             }}>Copy permalink</button>
-            {copied && <> Copied: <span data-testid="pt-tl-permalink-link">{copied}</span></>}
+            {copied && <> {copied.ok ? "Copied:" : "Copy this link:"} <span data-testid="pt-tl-permalink-link">{copied.link}</span></>}
             {" "}· index as of {data.index_as_of}. Events and unlock revisions replay exactly as known; a bar corrected
             later shows its current value. For a bit-for-bit record, export the view and keep its hash.
           </p>

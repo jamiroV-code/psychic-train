@@ -11,6 +11,7 @@ import { pct } from "./footprint-copy";
 import { studyErrorPhrase } from "./TimelineStudyView";
 
 export const MAX_PANELS = 9;
+const ALIGN_WORDS = { effective_at: "when they took effect", known_at: "when they became known", announced_at: "when they were announced" } as const;
 const W = 220;
 const H = 110;
 
@@ -65,6 +66,7 @@ export function StudySmallMultiples({ pairs, query = {}, options = STUDY_DEFAULT
     <div className="pt-tl-multiples" data-testid="pt-tl-multiples">
       <p className="pt-meta">
         The same cohort definition for each pair, one panel per pair, on one y scale ({pct(scale.lo)} to {pct(scale.hi)}).
+        {" "}Events are lined up by {ALIGN_WORDS[options.align_by]}.
       </p>
       <div className="pt-tl-multiples__grid">
         {panels.map((p) => {
