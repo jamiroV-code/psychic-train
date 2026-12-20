@@ -133,13 +133,90 @@ export interface TimelineQuery {
   scope?: TimelineScope;
   /** `tl_news` (frozen 7.1, TT-41): `all` draws news for every coin; `legs` (the default) is left out. */
   news?: NewsScope;
+  /** `tl_span_h` (Slice 6, frozen 5.5): the span half-width in hours, 6 to 168; 48 (the default) is left out. */
+  span_h?: number;
 }
 
 // --- Timetable v2 (frozen 7.1, 7.2; mirror of the Slice 1a models) ------------------------------------------------
 
 export type TimelineScope = "all" | "legs" | "long" | "short";
 export type TimelineTier = "1h" | "4h" | "1d";
-export type LedgerSort = "date" | "coin" | "kind";
+/** Footprint columns (Slice 6, frozen 5.3, 7.3): "<subject>.<field>", sorted on the server with `align_by` and
+ *  `orient`; missing values come last with their code. */
+export const PAIR_FOOTPRINT_FIELDS = [
+  "change_pre_7d", "change_pre_24h", "change_post_24h", "change_post_72h", "change_post_7d", "change_post_14d",
+  "vol_ratio_24h_vs_20d", "corr_change_7d_vs_30d", "volume_relative_24h_long", "volume_relative_24h_short",
+] as const;
+export const COIN_FOOTPRINT_FIELDS = [
+  "change_pre_7d", "change_pre_24h", "change_post_24h", "change_post_72h", "change_post_7d", "change_post_14d",
+  "vol_ratio_24h_vs_20d", "volume_relative_24h", "unlock_days_of_adv",
+] as const;
+export type PairFootprintField = (typeof PAIR_FOOTPRINT_FIELDS)[number];
+export type CoinFootprintField = (typeof COIN_FOOTPRINT_FIELDS)[number];
+export type FootprintSort = `pair.${PairFootprintField}` | `coin.${CoinFootprintField}`;
+export type LedgerSort = "date" | "coin" | "kind" | FootprintSort;
+export type AlignBy = "effective_at" | "known_at" | "announced_at";
+export type Orient = "long_minus_short" | "event_leg_minus_other";
+export type StudyPreset = "24h_72h" | "7d_14d" | "14d_30d";
+export type StudySubject = "pair" | "coin";
+
+export interface FootprintMeasured {
+  value: number | null;
+  unit: "log_return" | "ratio" | "correlation_diff" | "days";
+  state: "ok" | "missing";
+  reason: string | null;
+  window: { start: string; end: string } | null;
+  bars_used: number;
+  bars_expected: number;
+  price_date?: string | null;
+}
+
+export interface EventFootprint {
+  event_id: string;
+  align_by: AlignBy;
+  orient: Orient;
+  alignment: "hour" | "day-open" | "day-end" | null;
+  t0: string | null;
+  reason: string | null;
+  known_after_event: boolean;
+  known_after_alignment: boolean;
+  inside_bar: boolean;
+  pair: Record<PairFootprintField, FootprintMeasured>;
+  coin: (Record<Exclude<CoinFootprintField, "unlock_days_of_adv">, FootprintMeasured>
+         & { unlock_days_of_adv?: FootprintMeasured | null }) | null;
+}
+
+export interface TimelineSpan {
+  row_id: string;
+  start: string;
+  end: string;
+  families: string[];
+  event_ids: string[];
+}
+
+export interface EventStudyResponse {
+  range: { start: string; end: string; default: boolean; max_days: number };
+  asof: string | null;
+  offsets_h: number[];
+  cohort: {
+    n: number; excluded: Record<string, number>; excluded_total: number; overlapping_windows: number;
+    /** Events in the ledger's selection; above 1,000 the newest 1,000 are studied. */
+    selected?: number | null;
+    align_by: AlignBy; orient: Orient; preset: StudyPreset; step_h: number; subject: StudySubject;
+    include_day: boolean; known_after: boolean;
+  };
+  paths: { event_ids: string[]; values: (number | null)[][] } | null;
+  paths_omitted: boolean;
+  paths_step_h: number | null;
+  paths_offsets_h: number[] | null;
+  stats: {
+    n: number[]; missing: Record<string, number[]>; median: (number | null)[]; q25: (number | null)[];
+    q75: (number | null)[]; quantile_method: "linear"; min_n: number; below_min_reason: "fewer_than_min_paths";
+  };
+  headlines_stored_from: string | null;
+  generated_at: string;
+  sources: SourceStatus[];
+}
 export type LedgerDir = "asc" | "desc";
 
 /** Stub flag bits (frozen 7.1); `inside_1h`, `inside_4h`, `inside_1d` (Slice 2, D2-4) are set for every tier.
@@ -246,6 +323,10 @@ export interface TimelineResponseV2 {
   headlines_retained_from: string;
   emission_segments: EmissionSegment[];
   planned: PlannedLine[];
+  /** Slice 6: multi-family spans (frozen 5.5); `span_h` the H used, `span_market` whether market items count. */
+  spans?: TimelineSpan[];
+  span_h?: number;
+  span_market?: boolean;
 }
 
 export interface EventRevision {
@@ -271,6 +352,8 @@ export interface TimelineEventV2 extends TimelineEvent {
   notice_s: number;
   known_after_event: boolean;
   revisions: EventRevision[];
+  /** Slice 6: present when the request names both legs. */
+  footprint?: EventFootprint | null;
 }
 
 export interface TimelineEventsResponse {
@@ -292,6 +375,10 @@ export interface LedgerPage {
   asof: string | null;
   sort: LedgerSort;
   dir: LedgerDir;
+  align_by?: AlignBy;
+  orient?: Orient;
+  /** Footprint sorts: the page's values in order, missing last with a code; never a rank. */
+  sort_values?: { value: number | null; reason: string | null }[] | null;
   page: number;                      // 1-based
   page_size: number;
   pages: number;

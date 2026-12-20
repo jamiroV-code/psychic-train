@@ -85,7 +85,7 @@ def test_gdelt_keeps_title_url_time_domain_only(approve):
                                        "published_at": "2026-12-09T11:45:00Z", "source_tags": [],
                                        "domain": "news.example"}]
     q = calls[0].url.params
-    assert q["mode"] == "artlist" and q["format"] == "json" and q["maxrecords"] == "75" and q["timespan"] == "15min"
+    assert q["mode"] == "artlist" and q["format"] == "json" and q["maxrecords"] == "75" and q["timespan"] == hj.GDELT_TIMESPAN != "15min"
     assert "sourcelang:english" in q["query"] and "cryptocurrency" in q["query"]
     assert ledger.reports == [("api.gdeltproject.org", 200)]
 
@@ -238,7 +238,7 @@ def test_gdelt_title_quoting_the_notice_is_an_item_not_a_rate_limit(approve):
     assert res.ok and [r["title"] for r in res.records] == ["Exchange says: please limit requests"]
 
 
-def test_gdelt_200_notice_switches_it_off_for_a_day_then_recovers(approve):
+def test_gdelt_200_notice_backs_it_off_for_an_hour_then_recovers(approve):
     from api.data.pair_trading import headline_store, headlines_jobs
 
     approve("gdelt-crypto")
@@ -249,9 +249,10 @@ def test_gdelt_200_notice_switches_it_off_for_a_day_then_recovers(approve):
                             fetchers={"gdelt-crypto": fetch})
     job = next(j for j in headlines_jobs.collector_jobs() if j.name == "gdelt-crypto")
     assert not job.run(ctx).ok and headline_store.disabled("gdelt-crypto")["reason"] == "rate_limited"
-    t[0] = NOW + headline_store.DISABLED_RETRY_S - 1
+    held = headlines_jobs.BACKOFF_FIRST_S - headlines_jobs.BACKOFF_SLACK_S   # over before the next hourly run
+    t[0] = NOW + held - 1
     assert job.run(ctx).notice and len(calls) == 1
-    t[0], bodies[-1] = NOW + headline_store.DISABLED_RETRY_S, json.dumps(GDELT).encode()
+    t[0], bodies[-1] = NOW + held, json.dumps(GDELT).encode()
     assert job.run(ctx).ok and len(calls) == 2
     assert st == ["rate_limited", "rate_limited", "ok"]
 
@@ -264,3 +265,27 @@ def test_sec_submissions_shape():
     assert rec["title"] == "Trust: 8-K" and rec["published_at"] == "2026-12-08T00:00:00Z"
     assert rec["url"] == "https://www.sec.gov/Archives/edgar/data/1/000126000001/d.htm"
     assert hj.SHAPES["sec-submissions"]({"filings": {}}) is None
+
+
+# 19-12-26: GDELT answers "Timespan is too short." (HTTP 200, text/html) to a 15-minute window; the request must not
+# ask for one, and that answer stays a rejected body (the 24 h latch), never an empty result.
+def test_gdelt_window_is_not_the_refused_15_minutes():
+    assert hj.GDELT_TIMESPAN == "1d" and hj.GDELT_TIMEOUT_S > 25
+
+
+def test_gdelt_default_client_uses_the_longer_timeout(approve, monkeypatch):
+    approve("gdelt-crypto")
+    seen = []
+
+    def fake_gated_fetch(ctx, source_id, host, url, *, client_factory=None, **kw):
+        seen.append(client_factory().timeout.read)
+        return hj.hf.Got(False, hj.ab.RATE_LIMITED, 0)
+    monkeypatch.setattr(hj.hf, "gated_fetch", fake_gated_fetch)
+    hj.fetch(_ctx(Ledger()), "gdelt-crypto")
+    assert seen == [hj.GDELT_TIMEOUT_S]
+
+
+def test_gdelt_timespan_refusal_is_a_rejected_body(approve):
+    approve("gdelt-crypto")
+    res = hj.fetch(_ctx(Ledger()), "gdelt-crypto", client_factory=_client(raw=b"Timespan is too short.\n"))
+    assert (res.ok, res.format_failed) == (False, True)

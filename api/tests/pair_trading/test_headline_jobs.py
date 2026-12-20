@@ -77,7 +77,7 @@ def _job(name):
 
 
 CADENCE_05B = {"sec-press": 300, "sec-filings": 600, "fed-press": 300, "fed-speeches": 300, "cftc-press": 600,
-               "bls-latest": 300, "ecb-press": 300, "rekt-news": 300, "github-releases": 900, "gdelt-crypto": 900,
+               "bls-latest": 300, "ecb-press": 300, "rekt-news": 300, "github-releases": 900, "gdelt-crypto": 3600,
                "github-advisories": 1800, "snapshot-governance": 300}
 
 
@@ -253,19 +253,42 @@ def test_protocol_release_tags_its_repo_coin_and_gdelt_label_names_the_domain():
     assert pub["publisher_label"] == "news.example via GDELT" and pub["scope"] == "coin"
 
 
-def test_gdelt_429_switches_it_off_for_a_day_then_one_retry():
+def test_gdelt_429_backs_off_1_2_4_hours_up_to_a_day_and_an_answer_resets_it():
+    """Owner 19-12-26: one refusal no longer costs a day of news (it replaced the 24 h latch of 2026-12-09)."""
+    from api.data.pair_trading import headlines_jobs
+    assert [headlines_jobs.backoff_s(n) for n in range(1, 8)] == [3600, 7200, 14400, 28800, 57600, 86400, 86400]
     clock, fake, st = Clock(T0), Fake(), []
     fake.feeds["gdelt-crypto"] = hf.FeedResult(False, "rate_limited", 1)
     r = _job("gdelt-crypto").run(_ctx(clock, fake, st))
     assert not r.ok and headline_store.disabled("gdelt-crypto")["reason"] == "rate_limited"
     fake.calls.clear()
-    clock.t += 900
+    clock.t += 3600 - headlines_jobs.BACKOFF_SLACK_S - 1         # before the next hourly run: no request, the reason named
     r = _job("gdelt-crypto").run(_ctx(clock, fake, st))
     assert (r.ok, r.requests, r.notice, fake.calls) == (False, 0, True, [])
-    assert st[-1] == ("gdelt-crypto", {"ok": False, "at": "2026-12-09T12:15:00Z", "reason": "rate_limited"})
-    clock.t = (T0 + timedelta(days=1)).timestamp()
+    assert st[-1][1]["reason"] == "rate_limited"
+    clock.t += 1                                                 # the hour is over: one retry, refused again
+    assert not _job("gdelt-crypto").run(_ctx(clock, fake, st)).ok and fake.calls == ["gdelt-crypto"]
+    assert headline_store.disabled("gdelt-crypto")["strikes"] == 2
+    clock.t += 7200 - headlines_jobs.BACKOFF_SLACK_S - 1         # second refusal: two hours
+    assert _job("gdelt-crypto").run(_ctx(clock, fake, st)).notice and fake.calls == ["gdelt-crypto"]
+    clock.t += 1
     fake.feeds["gdelt-crypto"] = hf.FeedResult(True, "", 1, [])
-    assert _job("gdelt-crypto").run(_ctx(clock, fake, st)).ok and fake.calls == ["gdelt-crypto"]
+    assert _job("gdelt-crypto").run(_ctx(clock, fake, st)).ok and fake.calls == ["gdelt-crypto"] * 2
+    assert headline_store.disabled("gdelt-crypto") is None       # answered: the next refusal starts at 1 h
+    fake.feeds["gdelt-crypto"] = hf.FeedResult(False, "rate_limited", 1)
+    clock.t += 3600
+    _job("gdelt-crypto").run(_ctx(clock, fake, st))
+    assert headline_store.disabled("gdelt-crypto")["retry_s"] == 3600 - headlines_jobs.BACKOFF_SLACK_S
+
+
+def test_gdelt_is_asked_again_at_the_next_hourly_run_after_a_first_refusal():
+    """19-12-26: refused at 19:32:00, the 20:31:59 run was one second inside the marker, so the hour was skipped."""
+    clock, fake, st = Clock(T0), Fake(), []
+    fake.feeds["gdelt-crypto"] = hf.FeedResult(False, "rate_limited", 1)
+    _job("gdelt-crypto").run(_ctx(clock, fake, st))
+    clock.t += 3599
+    _job("gdelt-crypto").run(_ctx(clock, fake, st))
+    assert fake.calls == ["gdelt-crypto"] * 2
 
 
 def test_feed_format_failure_latches_and_rate_limit_elsewhere_does_not():

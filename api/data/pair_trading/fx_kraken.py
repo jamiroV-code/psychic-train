@@ -125,11 +125,13 @@ def _utc(t: float) -> datetime:
 
 
 def fetch_bars(market: str, interval: str, *, now: datetime, since: int | None = None,
-               client_factory: Callable[[], httpx.Client] | None = None, caller: str = "fx-kraken") -> FetchResult:
+               client_factory: Callable[[], httpx.Client] | None = None, caller: str = "fx-kraken",
+               timeout_s: float = 120.0) -> FetchResult:
     """Completed OHLC bars with at least one trade, projected to the store row (quote USD per one unit)."""
     s = _session(client_factory, caller)
     if s is None:
         return FetchResult([], "source-not-approved", f"{SOURCE} not approved for collect")
+    s.timeout_s = timeout_s
     step = STEP_S[interval]
     params = {"pair": market, "interval": INTERVAL_MIN[interval]}
     if since is not None:

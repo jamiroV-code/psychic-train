@@ -20,11 +20,14 @@ concurrent first requests compute once.
 from __future__ import annotations
 
 import dataclasses
+import logging
+import os
 import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 
@@ -42,6 +45,8 @@ from api.models.pair_trading.common import CARRIES_VALUE, Coverage, Provenance, 
 from api.models.pair_trading.screen import (AnchorOut, OwnStart, OwnStartRow, ScreenLine, ScreenListRow,
                                             ScreenResponse)
 
+log = logging.getLogger(__name__)
+
 BTC_SERIES = "btc-reference"
 UNASSIGNED = "unassigned"
 MODES = ("usd", "btc")
@@ -49,16 +54,30 @@ MODES = ("usd", "btc")
 # --- result cache ---------------------------------------------------------------------------------------------------
 
 CACHE_TTL_S = 300.0
+VALUE_TTL_S = 3600.0         # entries whose token names every input of their figures (`cached(..., now=)`)
+STALE_MAX_S = 90.0           # how long a result may stand in for a newer one that is being computed
+REFRESH_GAP_S = 20.0         # least time between two background refreshes of one key (a sweep writes coin after coin)
 CACHE_MAX = 16
 _entries: OrderedDict = OrderedDict()
 _locks: dict = {}
 _guard = threading.Lock()
+_refreshing: set = set()     # keys with a background refresh running
+_refreshed: dict = {}       # key -> when its last background refresh started
+_refresh_turn = threading.Lock()     # background refreshes compute one after the other
+_serve_stale = False         # on while the API runs its warm-up (`serve_stale`)
 _clock: Callable[[], float] = time.monotonic
+
+
+def serve_stale(on: bool) -> None:
+    """While on, a bar write answers with the last figures at once and computes the new ones in the background."""
+    global _serve_stale
+    _serve_stale = on
 
 
 def clear_cache() -> None:
     with _guard:
         _entries.clear()
+        _refreshed.clear()
         _locks.clear()
 
 
@@ -69,41 +88,151 @@ def _mtime(p) -> int:
         return 0
 
 
-def store_token(intervals: tuple[str, ...]) -> tuple:
-    """Changes whenever a bar file of these intervals, a source status, a registry, the universe snapshot or the
-    narratives file (the date on the two coin-list status rows) is written (newest partition file per series folder:
-    the collector writes there)."""
-    root = cache.cache_root() / "pair_trading"
+def _bar_marks(intervals: tuple[str, ...]) -> list[int]:
+    """The write time of the newest partition file per series folder (the collector writes there)."""
+    top = cache.cache_root() / "pair_trading" / "bars"
     marks: list[int] = []
+    folders = [str(top)]
+    for _ in range(3):                                       # coin / source / market
+        folders = [e.path for f in folders for e in _scan(f) if e.is_dir()]
     for base in {bar_store._base(i) for i in intervals}:
-        for d in (root / "bars").glob(f"*/*/*/{base}"):
-            files = sorted(d.glob("*.parquet"))
-            if files:
-                marks.append(_mtime(files[-1]))
-    marks += [_mtime(p) for p in (root / "_status").glob("*.json")]
-    marks += [_mtime(identity.path()), _mtime(ov.approved_path(ov.PAIR_IDENTITY)), _mtime(sources.path()),
-              _mtime(universe_store._path()), _mtime(narratives.NARRATIVES_PATH)]
+        for f in folders:
+            d = os.path.join(f, base)
+            names = [e.name for e in _scan(d) if e.name.endswith(".parquet")]
+            if names:
+                marks.append(_mtime(Path(d, max(names))))
+    return marks
+
+
+def _scan(folder: str) -> list[os.DirEntry]:
+    try:
+        with os.scandir(folder) as it:
+            return list(it)
+    except OSError:
+        return []
+
+
+def _registry_marks() -> list[int]:
+    return [_mtime(identity.path()), _mtime(ov.approved_path(ov.PAIR_IDENTITY)), _mtime(sources.path()),
+            _mtime(universe_store._path()), _mtime(narratives.NARRATIVES_PATH)]
+
+
+def _status_marks() -> list[int]:
+    return [_mtime(p) for p in (cache.cache_root() / "pair_trading" / "_status").glob("*.json")]
+
+
+def _fold(marks: list[int]) -> tuple:
     return len(marks), sum(marks), max(marks, default=0)
 
 
-def cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object]):
+def store_token(intervals: tuple[str, ...]) -> tuple:
+    """Changes whenever a bar file of these intervals, a source status, a registry, the universe snapshot or the
+    narratives file (the date on the two coin-list status rows) is written."""
+    return _fold(_bar_marks(intervals) + _status_marks() + _registry_marks())
+
+
+def _value_token(intervals: tuple[str, ...], now: datetime) -> tuple:
+    """Changes whenever a figure can change: a bar file or a registry is written, or the state a source reads at `now`
+    changes. A status write that only moves `last_success_at` (every feed, several times a minute) leaves it alone."""
+    states = []
+    for sid, row in sources.load().items():
+        st = sources._read_status(sid) or {}
+        since = st.get("unavailable_since")
+        states.append((sid, sources._state(row, st.get("last_success_at"), since, now), since, st.get("reason")))
+    return _fold(_bar_marks(intervals)), _fold(_registry_marks()), tuple(states)
+
+
+def _with_current_sources(value, now: datetime):
+    """`value` with its source status rows read again; every figure is kept."""
+    old = value.sources
+    rows = sources.status_rows(total=old[0].total if old else 0, covered={r.source_id: r.covered for r in old}, now=now)
+    return value.model_copy(update={"sources": rows})
+
+
+def cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], *, now: datetime | None = None,
+           stand_in: bool = True):
+    """The stored result of `key` while its token holds. With `now` the result is a response with `sources` rows: a
+    status write that changes no source's state then renews those rows only, and the figures are not computed again;
+    in the running API a bar write is answered from the last figures while new ones are computed (`serve_stale`), unless the
+    caller cannot ask again (`stand_in=False`)."""
+    if now is not None and stand_in and _serve_stale:
+        old = _stale(key, intervals, now)
+        if old is not None:
+            value, inputs = old
+            _refresh(key, intervals, compute, now, inputs)
+            return value
+    return _cached(key, intervals, compute, now)
+
+
+def _stale(key: tuple, intervals: tuple[str, ...], now: datetime):
+    """(the stored result, its registry and source-state marks) when only bars were written since and it was current less than `STALE_MAX_S` ago, else None.
+    A changed source state or registry never waits: those change what a figure means."""
+    with _guard:
+        hit = _entries.get(key)
+    if hit is None or _clock() - hit[4] >= STALE_MAX_S:
+        return None
+    token = _value_token(intervals, now)
+    if token == hit[0] or token[1:] != hit[0][1:]:
+        return None
+    return _with_current_sources(hit[2], now).model_copy(update={"refreshing": True}), token[1:]
+
+
+def _refresh(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], now: datetime, inputs: tuple) -> None:
+    """Computes `key` on a background thread: one per key, and one computing at a time. `compute` holds the registries
+    read by its request, so it is dropped when one of them, or a source state, changed while it waited."""
+    with _guard:
+        if key in _refreshing or _clock() - _refreshed.get(key, float("-inf")) < REFRESH_GAP_S:
+            return
+        _refreshing.add(key)
+        _refreshed[key] = _clock()
+
+    def run():
+        try:
+            with _refresh_turn:
+                _cached(key, intervals, compute, now, inputs)
+        except Exception:                                   # noqa: BLE001 - the next request computes it and names it
+            log.warning("pair trading background refresh failed", exc_info=True)
+        finally:
+            with _guard:
+                _refreshing.discard(key)
+
+    try:
+        threading.Thread(target=run, name="pair-trading-refresh", daemon=True).start()
+    except RuntimeError:                                    # no thread to be had: the last figures are still answered
+        log.warning("pair trading background refresh could not start", exc_info=True)
+        with _guard:
+            _refreshing.discard(key)
+
+
+def _cached(key: tuple, intervals: tuple[str, ...], compute: Callable[[], object], now: datetime | None,
+            inputs: tuple | None = None):
     with _guard:
         lock = _locks.setdefault(key, threading.Lock())
     with lock:
-        token = store_token(intervals)
+        seen = _clock()                                     # the marks below are read now: the result is current then
+        status = _fold(_status_marks()) if now is not None else None
+        token = store_token(intervals) if now is None else _value_token(intervals, now)
+        if inputs is not None and token[1:] != inputs:
+            return None                                     # a background refresh whose inputs are out of date
+        ttl = CACHE_TTL_S if now is None else VALUE_TTL_S
         with _guard:
             hit = _entries.get(key)
-            if hit is not None and hit[0] == token and _clock() - hit[1] < CACHE_TTL_S:
+            if hit is not None and hit[0] == token and _clock() - hit[1] < ttl:
                 _entries.move_to_end(key)
-                return hit[2]
-        value = compute()
+                _entries[key] = (*hit[:4], seen)
+                if hit[3] == status:
+                    return hit[2]
+            else:
+                hit = None
+        value, at = (compute(), _clock()) if hit is None else (_with_current_sources(hit[2], now), hit[1])
         with _guard:
-            _entries[key] = (token, _clock(), value)
+            _entries[key] = (token, at, value, status, seen)
             _entries.move_to_end(key)
             while len(_entries) > CACHE_MAX:
                 old, _ = _entries.popitem(last=False)
                 if old != key:
                     _locks.pop(old, None)
+                    _refreshed.pop(old, None)
         return value
 
 
@@ -164,7 +293,7 @@ def build_screen(anchor: str | None, tf: str | None, mode: str | None, narr: lis
     key = ("screen", resolved.requested, resolved.instant, resolved.tf, mode, tuple(sorted(narr)),
            anchors.newest_close(resolved.tf, now), tuple((c.symbol, c.coin_id) for c in pu.coins),
            str(cache.cache_root()), identity.registry_stamp(), str(sources.path()))
-    return cached(key, (resolved.tf,), lambda: _compute(resolved, n, mode, pu, shown, now))
+    return cached(key, (resolved.tf,), lambda: _compute(resolved, n, mode, pu, shown, now), now=now)
 
 
 def _compute(resolved: anchors.AnchorResolved, n: int, mode: str, pu: universe_data.PairUniverse,

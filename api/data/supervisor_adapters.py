@@ -805,6 +805,19 @@ PAIR_TRADING_CLOSED_CODES: frozenset[str] = frozenset({
     "zero_variance",
     # PT-UI-3 (UI spec 7.2, Bundle B D-B-7): the pair scan's `share_below`, phrase in `pair_scan.PHRASES`
     "distribution_short_history",
+    # Timetable v2 Slice 6 (frozen 7.4, Bundle D): footprint, study and export codes; phrases in
+    # `timeline_footprint.PHRASES`
+    "horizon_not_reached",
+    "date_not_precise_enough",
+    "instant_not_stated",
+    "known_after_alignment",
+    "day_precision_in_hourly_view",
+    "event_on_both_legs",
+    "event_market_wide",
+    "event_not_on_a_leg",
+    "cohort_too_large",
+    "fewer_than_min_paths",
+    "export_too_large",
 })
 
 _PAIR_TRADING_COLLECTOR_SOURCES: tuple[str, ...] = (
@@ -816,6 +829,14 @@ _PAIR_TRADING_COLLECTOR_SOURCES: tuple[str, ...] = (
     "coingecko-tickers",
     "coingecko-derivatives",
 )
+# Families the collector fetches beside prices (news, official notices, protocol and exchange announcements, service
+# status): their own dataset row, so a refused news source never reads as a price-collector fault (owner 20-12-26).
+_PAIR_TRADING_FEED_FAMILIES: frozenset[str] = frozenset({
+    "publisher", "official", "protocol", "governance", "announcements", "service-status", "voices",
+})
+# An archive day missed within this many days is a fault; an older one is history (kept in `permanent_gaps`, shown
+# on the views), never a warning for ever (owner 20-12-26: 29 Nov-6 Dec, before the daily task ran).
+_PAIR_TRADING_ARCHIVE_GAP_RECENT_DAYS = 7
 _PAIR_TRADING_ARCHIVE_SOURCES: tuple[str, ...] = (
     "curated-unlock-schedules",
     "coingecko-supply",
@@ -1040,12 +1061,21 @@ def sync_pair_trading_telemetry(
     hb_doc, hb_corrupt = _read_json_dict(hb_path)
     _, job_runs_corrupt = _read_json_dict(job_runs_path)
 
+    def _approved(sid: str) -> bool:                    # a source off by choice is no fault (unknown ids still count)
+        row = source_rows.get(sid)
+        return row is None or row.approval.get("status") == "approved"
+
+    def _feed(sid: str) -> bool:
+        row = source_rows.get(sid)
+        return row is not None and row.family in _PAIR_TRADING_FEED_FAMILIES
+
     collector_status_files: list[Path] = []
+    feed_status_files: list[Path] = []
     if status_dir.is_dir():
-        collector_status_files = sorted(
-            p for p in status_dir.glob("*.json")
-            if p.stem in _PAIR_TRADING_COLLECTOR_SOURCES or p.stem not in _PAIR_TRADING_ARCHIVE_SOURCES
-        )
+        for p in sorted(status_dir.glob("*.json")):
+            if not _approved(p.stem) or (p.stem in _PAIR_TRADING_ARCHIVE_SOURCES and p.stem != "coingecko-supply"):
+                continue
+            (feed_status_files if _feed(p.stem) else collector_status_files).append(p)
 
     if hb_path.is_file() or job_runs_path.is_file() or collector_status_files or budget_synced or budget_fault:
         existing_col = store.get_dataset_state("pair_trading_collector")
@@ -1122,8 +1152,6 @@ def sync_pair_trading_telemetry(
 
         for st_path in collector_status_files:
             sid = st_path.stem
-            if sid in _PAIR_TRADING_ARCHIVE_SOURCES and sid != "coingecko-supply":
-                continue
             st_doc, st_corrupt = _read_json_dict(st_path)
             if st_corrupt or st_doc is None:
                 corrupt_found = True
@@ -1196,6 +1224,64 @@ def sync_pair_trading_telemetry(
                     now_utc=now,
                 )
 
+    # --- 1b. News, notice and status feeds -> `pair_trading_feeds`
+    if feed_status_files:
+        existing_feed = store.get_dataset_state("pair_trading_feeds")
+        feed_succ = _safe_parse_utc(existing_feed.get("last_success_utc")) if existing_feed else None
+        feed_att = _safe_parse_utc(existing_feed.get("last_attempt_utc")) if existing_feed else None
+        feed_corrupt = False
+        feed_faults: list[str] = []
+        for st_path in feed_status_files:
+            st_doc, st_corrupt = _read_json_dict(st_path)
+            if st_corrupt or st_doc is None:
+                feed_corrupt = True
+                continue
+            succ_dt = _safe_parse_utc(st_doc.get("last_success_at"))
+            att_dt = _safe_parse_utc(st_doc.get("last_attempt_at"))
+            if succ_dt is not None and (feed_succ is None or succ_dt > feed_succ):
+                feed_succ = succ_dt
+            if att_dt is not None and (feed_att is None or att_dt > feed_att):
+                feed_att = att_dt
+            if st_doc.get("unavailable_since"):
+                feed_faults.append(sanitize_pair_trading_reason(str(st_doc.get("reason") or "source_unavailable")))
+            elif succ_dt is not None:
+                src_row = source_rows.get(st_path.stem)
+                if src_row is not None and src_row.stale_after_seconds is not None \
+                        and (now - succ_dt).total_seconds() > src_row.stale_after_seconds:
+                    feed_faults.append("source_stale")
+        if feed_corrupt:
+            feed_faults.insert(0, "corrupt_telemetry")
+        if feed_faults:
+            feed_status, feed_reason = ("warning" if feed_succ is not None else "unavailable"), feed_faults[0]
+        elif feed_succ is not None:
+            feed_status, feed_reason = "current", None
+        else:
+            feed_status, feed_reason = "bootstrapping", None
+        store.upsert_dataset_state(
+            dataset_id="pair_trading_feeds",
+            domain="pair_trading",
+            recovery_mode="observe_only",
+            status=feed_status,
+            reason=feed_reason,
+            last_success_utc=iso_z(feed_succ) if feed_succ else None,
+            last_attempt_utc=iso_z(feed_att) if feed_att else None,
+            last_bar_utc=iso_z(feed_succ) if feed_succ else None,
+            next_refresh_utc=None,
+            now_utc=now,
+        )
+        any_updated = True
+        if notifier is not None:
+            if feed_status == "current":
+                notifier.resolve_alert("dataset:pair_trading_feeds", now_utc=now)
+            elif feed_status == "unavailable" or feed_reason == "corrupt_telemetry":
+                notifier.record_fault(
+                    "dataset:pair_trading_feeds",
+                    severity="urgent" if feed_status == "unavailable" else "warning",
+                    reason=feed_reason or feed_status,
+                    dataset_id="pair_trading_feeds",
+                    now_utc=now,
+                )
+
     # --- 2. Supply archive telemetry -> `pair_trading_supply_archive`
     archive_status_files: list[Path] = []
     if status_dir.is_dir():
@@ -1243,7 +1329,8 @@ def sync_pair_trading_telemetry(
             arc_last_succ = datetime.combine(newest_day, datetime.min.time(), tzinfo=timezone.utc)
         if newest_day is not None and newest_day < yesterday_d:
             arc_faults.append("source_stale")
-        if perm_gaps:
+        recent_from = (today_d - timedelta(days=_PAIR_TRADING_ARCHIVE_GAP_RECENT_DAYS)).isoformat()
+        if any(g >= recent_from for g in perm_gaps):
             arc_faults.append("archive_gap")
         if arc_corrupt:
             arc_faults.insert(0, "corrupt_telemetry")

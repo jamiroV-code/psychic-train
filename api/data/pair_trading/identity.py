@@ -77,7 +77,7 @@ def _validate(doc, known: dict[str, sources.SourceRow] | None = None) -> Registr
     return reg
 
 
-_LOADED: dict[tuple[Path, bytes, bytes | None], tuple[frozenset[str], Registry]] = {}
+_LOADED: dict[tuple[Path, tuple[int, int] | None, tuple[int, int] | None], tuple[frozenset[str], Registry]] = {}
 
 
 def _stat_pair(p: Path) -> tuple[int, int] | None:
@@ -123,27 +123,33 @@ def _merge_overlay(committed_doc: dict, overlay_doc: dict) -> dict:
     return merged
 
 
+def _stat_key(p: Path) -> tuple[int, int] | None:
+    try:
+        st = os.stat(p)
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
 def load_registry(rows: dict[str, sources.SourceRow] | None = None, *, overlay: bool = True) -> Registry:
-    """The validated registry, kept per path, committed bytes, overlay bytes and the known source ids."""
+    """The validated registry, kept per path, the committed file's and the overlay file's (mtime_ns, size) and the
+    known source ids: a request reads two stats, and a changed file is read and validated again."""
     p = path()
     use_overlay = overlay and not os.environ.get(ENV)
-    ov_bytes = ov.file_bytes(ov.PAIR_IDENTITY) if use_overlay else None
-    try:
-        raw = p.read_bytes()
-        key = (p, raw, ov_bytes)
-        doc = None if key in _LOADED else json.loads(raw.decode("utf-8"))
-    except (OSError, ValueError) as exc:
-        raise IdentityError(f"identity: cannot read {p}: {exc}") from exc
+    ov_key = _stat_key(ov.approved_path(ov.PAIR_IDENTITY)) if use_overlay else None
+    key = (p, _stat_key(p), ov_key)
     known = sources.load() if rows is None else rows
-    hit = _LOADED.get(key)
+    hit = _LOADED.get(key) if key[1] is not None else None
     if hit is not None and hit[0] == frozenset(known):
         return hit[1]
-    if doc is None:
-        doc = json.loads(raw.decode("utf-8"))
+    try:
+        doc = json.loads(p.read_bytes().decode("utf-8"))
+    except (OSError, ValueError) as exc:
+        raise IdentityError(f"identity: cannot read {p}: {exc}") from exc
     if len(_LOADED) > 8:
         _LOADED.clear()
     reg: Registry | None = None
-    if use_overlay and ov_bytes is not None:
+    if use_overlay and ov_key is not None:
         try:
             ov_doc = ov.read_approved(ov.PAIR_IDENTITY)
             if ov_doc and ov_doc.get("entries"):

@@ -16,10 +16,14 @@ const FORBIDDEN_WORDS = [
   "aggressive", "passive", "buying", "selling", "dumping", "accumulation",
 ];
 
-function appendNewItem(): string {
+function seedHeadlines(command: "append" | "restore"): string {
   return execFileSync("uv", ["run", "--project", "api", "python", "-m", "api.scripts.pair_trading_seed.headlines",
-                             "append"],
+                             command],
                       { cwd: REPO_ROOT, env: { ...process.env, ...fixtureEnv }, encoding: "utf8" }).trim();
+}
+
+function appendNewItem(): string {
+  return seedHeadlines("append");
 }
 
 async function laneText(page: Page): Promise<string> {
@@ -70,13 +74,18 @@ test.describe("Pair Trading headline lanes (Phase 05b)", () => {
     const updated = page.getByTestId("pt-headlines-updated");
     const before = await updated.textContent();
     const title = appendNewItem();
-    await expect(official.getByText(title)).toHaveCount(0);
-    await page.clock.runFor(61_000);
-    await expect(official.getByText(title)).toBeVisible();
-    await expect(updated).not.toHaveText(before ?? "");
-    await expect(page.getByTestId("pt-headlines-collected")).toContainText("UTC");
-    await page.reload();
-    await expect(page.getByTestId("pt-headlines-interval")).toHaveValue("60");
+    try {
+      await expect(official.getByText(title)).toHaveCount(0);
+      await page.clock.runFor(61_000);
+      await expect(official.getByText(title)).toBeVisible();
+      await expect(updated).not.toHaveText(before ?? "");
+      await expect(page.getByTestId("pt-headlines-collected")).toContainText("UTC");
+      await page.reload();
+      await expect(page.getByTestId("pt-headlines-interval")).toHaveValue("60");
+    } finally {
+      // The appended item is market-wide: left in the store it would join the timeline's ledger in later specs.
+      seedHeadlines("restore");
+    }
   });
 
   test("my two legs: the three named coin states", async ({ page }) => {

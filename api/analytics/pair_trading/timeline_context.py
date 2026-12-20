@@ -27,7 +27,7 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -478,6 +478,23 @@ class TileCache:
         with self._guard:
             return len(self._entries)
 
+    def peek(self, key: tuple):
+        """The live entry for `key`, or None (no compute)."""
+        with self._guard:
+            hit = self._entries.get(key)
+            if hit is not None and self.clock() - hit[0] < self.ttl_s:
+                self._entries.move_to_end(key)
+                return hit[1]
+        return None
+
+    def put(self, key: tuple, value) -> None:
+        with self._guard:
+            self._entries[key] = (self.clock(), value)
+            self._entries.move_to_end(key)
+            while len(self._entries) > self.max_entries:
+                old, _ = self._entries.popitem(last=False)
+                self._locks.pop(old, None)
+
     def get(self, key: tuple, compute: Callable[[], object]):
         with self._guard:
             lock = self._locks.setdefault(key, threading.Lock())
@@ -512,28 +529,50 @@ def _stat(p) -> tuple[int, int]:
     return st.st_mtime_ns, st.st_size
 
 
-def fingerprints(coin_ids: list[str], intervals: tuple[str, ...]) -> tuple:
+def fingerprints(coin_ids: list[str], intervals: tuple[str, ...], *,
+                 also: Mapping[str, Sequence[str]] | None = None) -> tuple:
     """The bar-store fingerprint of every series a tile reads (frozen 10.2): the name, mtime and size of each
     partition file of the coin's primary series and of its conversion series, the source status files and the two
-    registries. A collector write changes it, so a stale tile is never served."""
+    registries. A collector write changes it, so a stale tile is never served. `also`: more coins for one interval
+    each (e.g. the daily bars of the coins with an unlock), in the same pass over the registries."""
     rows = sources.load()
     reg = identity.load_registry(rows)
+    tail = [_stat(identity.path()), _stat(sources.path())]
+    return _fingerprint(rows, reg, coin_ids, intervals, also, tail, {})
+
+
+def fingerprints_each(coin_ids: list[str], intervals: tuple[str, ...]) -> dict[str, tuple]:
+    """`fingerprints([c], intervals)` for each coin, from one registry load and one stat per path."""
+    rows = sources.load()
+    reg = identity.load_registry(rows)
+    tail = [_stat(identity.path()), _stat(sources.path())]
+    seen: dict = {}
+    return {c: _fingerprint(rows, reg, [c], intervals, None, tail, seen) for c in dict.fromkeys(coin_ids)}
+
+
+def _fingerprint(rows, reg, coin_ids, intervals, also, tail: list, seen: dict) -> tuple:
+    def stat(p):
+        if p not in seen:
+            seen[p] = _stat(p)
+        return seen[p]
     out: list = []
     sids: set[str] = set()
-    for interval in dict.fromkeys(bar_store._base(i) for i in intervals):
+    work = [(interval, coin_ids) for interval in dict.fromkeys(bar_store._base(i) for i in intervals)]
+    work += [(bar_store._base(i), list(ids)) for i, ids in (also or {}).items() if ids]
+    for interval, ids in work:
         refs: set[str] = set()
-        for cid in dict.fromkeys(coin_ids):
+        for cid in dict.fromkeys(ids):
             p = bar_store._plan(cid, interval, reg, rows)
             if p.mkt is not None and p.mkt.quote in usd_conversion.REFERENCE_FOR_QUOTE:
                 refs.add(usd_conversion.REFERENCE_FOR_QUOTE[p.mkt.quote])
             sids.update([p.sid] if p.sid else [])
-            out.append((cid, interval, tuple((f.name, *_stat(f)) for f in p.files)))
+            out.append((cid, interval, tuple((f.name, *stat(f)) for f in p.files)))
         for ref in sorted(refs):
             p = bar_store._plan(ref, interval, reg, rows)
             sids.update([p.sid] if p.sid else [])
-            out.append((ref, interval, tuple((f.name, *_stat(f)) for f in p.files)))
-    out += [(s, _stat(sources.status_path(s))) for s in sorted(sids)]
-    out += [_stat(identity.path()), _stat(sources.path())]
+            out.append((ref, interval, tuple((f.name, *stat(f)) for f in p.files)))
+    out += [(s, stat(sources.status_path(s))) for s in sorted(sids)]
+    out += tail
     return tuple(out)
 
 

@@ -352,14 +352,17 @@ def _read(ids: list[str], tf: str, now) -> dict[str, bar_store.UsdBarSeries]:
 
 
 def build_conditions(tf: str | None, now: datetime, *,
-                     universe: universe_data.PairUniverse | None = None) -> ConditionsResponse:
+                     universe: universe_data.PairUniverse | None = None,
+                     stand_in: bool = True) -> ConditionsResponse:
+    """`stand_in=False` for a caller that embeds the answer and cannot ask again (the Timeline)."""
     tf = anchors.DEFAULT_TF if tf is None else tf
     if tf not in TFS:
         raise ConditionsInputError(f"Interval {tf!r} is not one of {', '.join(TFS)}.")
     pu = universe if universe is not None else universe_data.load(pd.Timestamp(now).date())
     key = ("conditions", tf, anchors.newest_close(tf, now), anchors.newest_close("1d", now), pu.as_of,
            tuple(c.coin_id for c in pu.coins), str(cache.cache_root()), identity.registry_stamp(), str(sources.path()))
-    return cached(key, tuple(dict.fromkeys((tf, *BTC_INTERVALS))), lambda: _compute(tf, pu, now))
+    return cached(key, tuple(dict.fromkeys((tf, *BTC_INTERVALS))), lambda: _compute(tf, pu, now), now=now,
+                  stand_in=stand_in)
 
 
 def _compute(tf: str, pu: universe_data.PairUniverse, now: datetime) -> ConditionsResponse:

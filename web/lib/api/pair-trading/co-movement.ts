@@ -1,4 +1,4 @@
-import { getJson } from "@/lib/api/pair-trading/client";
+import { COMPUTED_TIMEOUT_MS, getJson } from "@/lib/api/pair-trading/client";
 import type { CoMoveGridResponse, CoMoveResponse } from "@/lib/types/pair-trading/co-movement";
 
 export interface CoMoveQuery {
@@ -14,7 +14,8 @@ export function fetchCoMovement(q: CoMoveQuery, signal?: AbortSignal): Promise<C
   const p = new URLSearchParams({ tf, window });
   if (q.narr.length) p.set("narr", q.narr.join(","));
   if (q.with) p.set("with", q.with);
-  return getJson<CoMoveResponse>(`/api/pair-trading/screen/co-movement?${p.toString().replace(/%2C/g, ",")}`, signal);
+  return getJson<CoMoveResponse>(`/api/pair-trading/screen/co-movement?${p.toString().replace(/%2C/g, ",")}`,
+    { signal, timeoutMs: COMPUTED_TIMEOUT_MS });
 }
 
 /** GET /api/pair-trading/screen/co-movement/grid?symbol=: one coin's 3 x 3 grid and rolling 30-day line. */

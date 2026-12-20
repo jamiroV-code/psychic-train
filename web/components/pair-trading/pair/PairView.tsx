@@ -223,9 +223,12 @@ export function PairView({ fetchers = REAL, canvasFoot = null }: { fetchers?: Pa
           </section>}
           {keys.canvas === "legs" && <section className="pt-pair-box" aria-label="Each leg since anchor">
             <LegsChart data={d} title={`Each leg since anchor, in US dollars (${d.tf})`} />
+            {/* The line ends carry each leg's own newest bar; this line states the pair's last joined bar, with the
+                Since anchor box's rounding (19-12-26: the same figures twice, rounded differently). */}
             <p className="pt-meta" data-testid="pt-legs-end">
-              {d.legs.long.symbol} {d.long_change.value !== null ? fmtSignedPctDigits(d.long_change.value, 1) : "no value"} ·{" "}
-              {d.legs.short.symbol} {d.short_change.value !== null ? fmtSignedPctDigits(d.short_change.value, 1) : "no value"}
+              At the last bar of both legs{d.legs.long.last_at ? ` (${utc(d.legs.long.last_at)})` : ""}:{" "}
+              {d.legs.long.symbol} {d.long_change.value !== null ? fmtSignedPctDigits(d.long_change.value, 2) : "no value"} ·{" "}
+              {d.legs.short.symbol} {d.short_change.value !== null ? fmtSignedPctDigits(d.short_change.value, 2) : "no value"}
             </p>
           </section>}
           <div className="pt-canvas-meta">

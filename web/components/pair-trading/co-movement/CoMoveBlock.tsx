@@ -1,5 +1,6 @@
 "use client";
 
+import { statusSummary } from "@/lib/pair-trading/status-summary";
 import { useEffect, useState } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
@@ -111,7 +112,7 @@ export function CoMoveBlock({ symbol, fetchGrid }: {
                 state: data.sources.some((s) => s.state !== "ok") ? "warning" : "current",
                 reasons: data.sources.filter((s) => s.state !== "ok").map((s) => `${s.source_id}:${s.state}`),
               }}
-              source={data.source_id ?? (data.sources.map((s) => s.label).filter(Boolean).join(", ") || null)}
+              source={data.source_id ?? (statusSummary(data.sources).source)}
               asOf={data.history_times.at(-1) ?? null}
               fetchedAt={data.generated_at}
               reason={data.sources.find((s) => s.state !== "ok")?.state ?? null}
@@ -120,7 +121,7 @@ export function CoMoveBlock({ symbol, fetchGrid }: {
             />
           </div>
           <p style={{ margin: "0 0 4px" }}>Rolling 30-day correlation of {data.history_tf} returns, one point per day over 90 days (scale −0.2 to 1.0):</p>
-          <div className="analytic-plot pt-spark" style={{ display: "flex", alignItems: "stretch", gap: 6 }}>
+          <div className="analytic-plot pt-spark" data-board-surface="comparison" style={{ display: "flex", alignItems: "stretch", gap: 6 }}>
             <div className="pt-muted" style={{ position: "relative", width: 28, height: 60, fontSize: 12, lineHeight: 1, textAlign: "right" }}
               data-testid="pt-cm-spark-range">
               <span style={{ position: "absolute", right: 0, top: -6 }}>1.0</span>

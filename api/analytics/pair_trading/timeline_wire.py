@@ -16,7 +16,8 @@ import numpy as np
 import orjson
 
 from api.analytics.chart_health import chart_health_for_status
-from api.analytics.pair_trading import governance, headlines, timeline_select, timeline_supply
+from api.analytics.pair_trading import (governance, headlines, timeline_footprint, timeline_select, timeline_study,
+                                        timeline_supply)
 from api.analytics.pair_trading import timeline as v1
 from api.analytics.pair_trading.screen import narrative_filter
 from api.analytics.pair_trading.timeline_index import (INT64_MAX, KINDS, PRECS, UKIND, IndexSnapshot, StatusOverlay,
@@ -70,6 +71,7 @@ class ViewParams:
     tf: str = "1d"
     span_h: int | None = None
     news: str = "legs"                          # `legs`: news only on the pinned legs' rows (TT-41); `all`
+    span_market: bool = False                   # market-wide items count toward coin rows' spans (5.5)
 
     @property
     def lo_ms(self) -> int:
@@ -414,8 +416,21 @@ def _tagged(snap: IndexSnapshot, code: int | None) -> np.ndarray:
     return np.searchsorted(snap.tag_ptr, idx, "right") - 1
 
 
+def span_data(snap: IndexSnapshot, p: ViewParams, pos: np.ndarray) -> tuple[list[dict], np.ndarray]:
+    """Multi-family spans (Slice 6, frozen 5.5) over the selection, with the in-span mask aligned to `pos`."""
+    out, mask = timeline_select.spans(snap, pos, h=p.span_h or timeline_select.SPAN_H_DEFAULT,
+                                      market_lut=_market_lut(snap), include_market=p.span_market)
+    for s in out:
+        s["start"], s["end"] = _iso_ms(s["start"]), _iso_ms(s["end"])
+    return out, mask
+
+
+def _iso_ms(ms: int) -> str:
+    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def project(snap: IndexSnapshot, pos: np.ndarray, *, row_lut: np.ndarray, legs: tuple[int | None, int | None],
-            tf: str, span_h: int | None, asof_ms: int | None) -> dict:
+            tf: str, span_h: int | None, asof_ms: int | None, in_span: np.ndarray | None = None) -> dict:
     """The frozen stub columns for one response. Only `row`, `inside_bar`, `both_legs`, `in_span` and the sizes
     depend on the query; the snapshot's intrinsic bits pass through unchanged (T1a-16). `inside_1h`, `inside_4h` and
     `inside_1d` (Slice 2, D2-4) are set by the `inside_bar` rule for every tier, whatever `tf` the request names."""
@@ -431,7 +446,8 @@ def project(snap: IndexSnapshot, pos: np.ndarray, *, row_lut: np.ndarray, legs: 
     uk = snap.ukind[pos]
     flags |= np.where(uk == UKIND["one-off"], STUB_FLAGS["one_off"], 0)
     flags |= np.where(uk == UKIND["step-change"], STUB_FLAGS["step_change"], 0)
-    # in_span (32) stays 0 until multi-family spans exist (Slice 6); `span_h` is accepted and echoed only.
+    if in_span is not None:                             # Slice 6: inside a multi-family span (5.5)
+        flags |= np.where(in_span, STUB_FLAGS["in_span"], 0)
     if asof_ms is None:
         size, scale = snap.live_size_pct[pos], snap.live_scale[pos]
     else:
@@ -463,11 +479,12 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
         fams = families(p, sc, srcs)
         segments = emission(snap, p, sc, now)
         lines = planned(snap, p, sc, now)
+        spans, in_span = span_data(snap, p, pos)
     with phase("ser"):
         code = _coin_index(snap)
         legs = (code.get(p.long) if p.long else None, code.get(p.short) if p.short else None)
         stubs = project(snap, pos, row_lut=rl.pop("row_lut"), legs=legs, tf=p.tf, span_h=p.span_h,
-                        asof_ms=p.asof_ms)
+                        asof_ms=p.asof_ms, in_span=in_span)
         body = encode({
             "range": {"start": p.start, "end": p.end, "default": p.default, "max_days": v1.MAX_DAYS},
             "kinds": list(p.kinds), "scope": p.scope, "news": p.news, "families": fams, "tf": p.tf, "asof": p.asof,
@@ -478,7 +495,8 @@ def timeline_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewP
             "stubs": stubs, "snapshot_gen": snap.gen, "index_as_of": snap.index_as_of, "generated_at": _iso(now),
             "sources": srcs, "chart_health": rl["chart_health"],
             "headlines_retained_from": _iso(now - timedelta(days=headline_store.KEEP_DAYS)),
-            "emission_segments": segments, "planned": lines})
+            "emission_segments": segments, "planned": lines, "spans": spans,
+            "span_h": p.span_h or timeline_select.SPAN_H_DEFAULT, "span_market": p.span_market})
     return body
 
 
@@ -497,7 +515,12 @@ def event_item(snap: IndexSnapshot, iid: str, asof_ms: int | None, now_ms: int) 
     rows = snap.id_rows.get(iid)
     if rows is None:
         return None
-    k = _visible_row(snap, rows, asof_ms)
+    return _item_at(snap, rows, _visible_row(snap, rows, asof_ms), asof_ms, now_ms)
+
+
+def _item_at(snap: IndexSnapshot, rows: tuple[int, ...], k: int | None, asof_ms: int | None,
+             now_ms: int) -> bytes | None:
+    """`event_item` for the version `k` already chosen among the event's `rows`."""
     if k is None or snap.kind[k] >= len(EVENT_KINDS):
         return None
     part = snap.partitions[snap.seg_part[k]]
@@ -521,15 +544,39 @@ def event_item(snap: IndexSnapshot, iid: str, asof_ms: int | None, now_ms: int) 
 
 
 def events_payload(snap: IndexSnapshot, status: StatusOverlay | None, ids: list[str], asof: str | None,
-                   asof_ms: int | None, now: datetime, phase: Phase = _no_phase) -> bytes:
+                   asof_ms: int | None, now: datetime, phase: Phase = _no_phase, *,
+                   legs: tuple[str, str] | None = None, align_by: str = "effective_at",
+                   orient: str = "long_minus_short") -> bytes:
     """`TimelineEventsResponse` bytes: items in first-seen order of the deduplicated ids; ids without a version
-    known at `asof` in `missing_ids`."""
+    known at `asof` in `missing_ids`. With both legs each item carries its `footprint` (Slice 6, frozen 7.2)."""
     with phase("slice"):
         now_ms = timeline_supply.now_ms(now)
-        items, missing = [], []
-        for iid in dict.fromkeys(ids):
-            b = event_item(snap, iid, asof_ms, now_ms)
+        items, missing, rows = [], [], []
+        # The version of each id known at `asof`, for every id in one mask (the last of its rows that passes).
+        uniq = list(dict.fromkeys(ids))
+        versions = [snap.id_rows.get(iid) for iid in uniq]
+        flat = [r for v in versions if v is not None for r in v]
+        known = timeline_select.known_mask(snap, np.fromiter(flat, dtype=np.int64, count=len(flat)),
+                                           asof_ms).tolist() if flat else []
+        at = 0
+        for iid, v in zip(uniq, versions):
+            k = None
+            if v is not None:
+                for j in range(len(v) - 1, -1, -1):
+                    if known[at + j]:
+                        k = int(v[j])
+                        break
+                at += len(v)
+            b = _item_at(snap, v, k, asof_ms, now_ms) if v is not None else None
             (items.append(b) if b is not None else missing.append(iid))
+            if b is not None and legs:
+                rows.append(k)
+        if legs and items:
+            fps = timeline_footprint.compute(snap, np.array(rows, dtype=np.int64), legs=legs, align_by=align_by,
+                                             orient=orient, now=now, asof_ms=asof_ms, as_json=True)
+            items = [b[:-1] + b',"footprint":' + fp + b"}" for b, fp in zip(items, fps)]
+        else:
+            items = [b[:-1] + b',"footprint":null}' for b in items]
     with phase("facets"):
         srcs = status_rows(snap, status, now, total=len(snap.universe.coins), wanted=_timeline_sources())
     with phase("ser"):
@@ -539,23 +586,79 @@ def events_payload(snap: IndexSnapshot, status: StatusOverlay | None, ids: list[
         return a + b"[" + b",".join(items) + b"]" + b
 
 
+def study_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewParams, *,
+                  facets: Mapping[str, frozenset[str]], subject: str, preset: str, align_by: str, orient: str,
+                  include_day: bool, known_after: bool, now: datetime, phase: Phase = _no_phase) -> bytes:
+    """`EventStudyResponse` bytes over the ledger's selection (the same facets and scope; frozen 5.4)."""
+    with phase("slice"):
+        sc = scope_of(snap, p)
+        pos = timeline_select.select(snap, query(snap, p, sc))
+        kept = timeline_select.facet_filter(snap, pos, facets) if facets else pos
+        legs = (p.long, p.short) if p.long and p.short else None
+        body = timeline_study.build(snap, kept, legs=legs, subject=subject, preset=preset, align_by=align_by,
+                                    orient=orient, include_day=include_day, known_after=known_after, now=now,
+                                    asof_ms=p.asof_ms)
+        srcs = status_rows(snap, status, now, total=sc.total, wanted=_timeline_sources())
+    with phase("ser"):
+        # The headline store keeps KEEP_DAYS before the request's own clock (as every other time on this page),
+        # not before the snapshot's build time: a snapshot built before midnight would name yesterday's date.
+        cutoff = int((now - timedelta(days=headline_store.KEEP_DAYS)).timestamp() * 1000)
+        stored_from = _iso(datetime.fromtimestamp(cutoff / 1000, tz=timezone.utc))[:10] \
+            if p.lo_ms < cutoff else None
+        return encode({"range": {"start": p.start, "end": p.end, "default": p.default, "max_days": v1.MAX_DAYS},
+                       "asof": p.asof, **body, "headlines_stored_from": stored_from, "generated_at": _iso(now),
+                       "sources": srcs})
+
+
+def footprint_order(snap: IndexSnapshot, pos: np.ndarray, sort: str, direction: str, *, p: ViewParams,
+                    now: datetime, align_by: str, orient: str) -> tuple[np.ndarray, dict[int, tuple]]:
+    """Positions ordered by one footprint column (frozen 7.3, TT-48): values by `direction`, ties in date order;
+    missing values last in date order whatever the direction. Returns the order and each row's (value, code)."""
+    subject, field = sort.split(".", 1)
+    legs = (p.long, p.short) if p.long and p.short else None
+    fps = timeline_footprint.compute(snap, pos, legs=legs, align_by=align_by, orient=orient, now=now,
+                                     asof_ms=p.asof_ms)
+    vals: dict[int, tuple] = {}
+    for k, fp in zip(pos.tolist(), fps):
+        block = fp.get(subject) or {}
+        m = block.get(field)
+        vals[k] = (None, "event_market_wide") if m is None else (m["value"], m["reason"])
+    has = np.array([vals[k][0] is not None for k in pos.tolist()], dtype=bool)
+    with_v, without = pos[has], pos[~has]
+    v = np.array([vals[k][0] for k in with_v.tolist()], dtype=np.float64)
+    key = -v if direction == "desc" else v
+    ordered = with_v[np.lexsort((np.arange(len(with_v)), key))]
+    return np.concatenate([ordered, without]).astype(np.int64), vals
+
+
 def ledger_payload(snap: IndexSnapshot, status: StatusOverlay | None, p: ViewParams, *, sort: str, direction: str,
-                   number: int, facets: Mapping[str, frozenset[str]], now: datetime, phase: Phase = _no_phase) -> bytes:
-    """`LedgerPage` bytes from the same selection as `/timeline` (TT-6)."""
+                   number: int, facets: Mapping[str, frozenset[str]], now: datetime, phase: Phase = _no_phase,
+                   align_by: str = "effective_at", orient: str = "long_minus_short") -> bytes:
+    """`LedgerPage` bytes from the same selection as `/timeline` (TT-6). A footprint column (Slice 6) sorts in
+    Python with `align_by` and `orient`; the page's values travel in `sort_values`, never a rank."""
+    sort_values = None
     with phase("slice"):
         sc = scope_of(snap, p)
         pos = timeline_select.select(snap, query(snap, p, sc))
     with phase("facets"):
-        counts = timeline_select.facet_counts(snap, pos)
-        kept = timeline_select.facet_filter(snap, pos, facets) if facets else pos
-        ordered = timeline_select.order(snap, kept, sort, direction)
+        extra = {"in_span": span_data(snap, p, pos)[1]}
+        counts = timeline_select.facet_counts(snap, pos, extra)
+        kept = timeline_select.facet_filter(snap, pos, facets, extra) if facets else pos
+        if "." in sort:
+            ordered, vals = footprint_order(snap, kept, sort, direction, p=p, now=now, align_by=align_by,
+                                            orient=orient)
+        else:
+            ordered = timeline_select.order(snap, kept, sort, direction)
         rows, pages = timeline_select.page(ordered, number)
+        if "." in sort:
+            sort_values = [{"value": vals[k][0], "reason": vals[k][1]} for k in rows.tolist()]
         srcs = status_rows(snap, status, now, total=sc.total, wanted=_timeline_sources())
     with phase("ser"):
         return encode({
             "snapshot_gen": snap.gen, "index_as_of": snap.index_as_of,
             "range": {"start": p.start, "end": p.end, "default": p.default, "max_days": v1.MAX_DAYS},
             "kinds": list(p.kinds), "scope": p.scope, "asof": p.asof, "sort": sort, "dir": direction, "page": number,
+            "align_by": align_by, "orient": orient, "sort_values": sort_values,
             "page_size": timeline_select.PAGE_SIZE, "pages": pages, "total": int(len(kept)),
             "in_window": int(len(pos)), "ids": [snap.id[k] for k in rows.tolist()], "facet_counts": counts,
             "generated_at": _iso(now), "sources": srcs})

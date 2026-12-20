@@ -131,6 +131,13 @@
   font-weight: 600;
   box-shadow: inset 0 -2px 0 var(--accent);
 }
+/* The Pair page's evidence tabs: the open one reads as selected like every other toggle (19-12-26: it did not). */
+.app-main .pt-section .pt-ev__tabs > [role="tab"][aria-selected="true"] {
+  background: var(--sh-3);
+  color: var(--ink-1);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
 .app-main .pt-section .pt-chips[role="group"] > button[aria-pressed="true"] {
   border-color: var(--accent);
   box-shadow: none;
@@ -321,6 +328,11 @@
 }
 [data-testid="pt-coin-table"] td {
   white-space: nowrap;
+}
+/* As wide as its cells need (the box scrolls): squeezed to the page, a cell's button covered the next column. */
+.pt-section .pt-coin-table {
+  width: max-content;
+  min-width: 100%;
 }
 .app-main .pt-section .pt-table[data-testid="pt-coin-table"] td button {
   min-height: 26px;
@@ -744,6 +756,8 @@
   right: 0;
   display: flex;
   align-items: center;
+  overflow-wrap: anywhere;   /* a narrow label column wraps the head, never cuts it */
+  line-height: 1.15;
   padding-left: var(--sp-2);
   font-size: var(--fs-2xs);
   font-weight: 600;
@@ -773,6 +787,23 @@
   margin-left: auto;
   font-size: var(--fs-2xs);
   color: var(--an-ink-3);
+}
+/* Narrow label column (phones): the swatch carries the leg and the word stays for screen readers, so the coin's name
+   keeps the room. */
+/* A long row name ("market-wide · Bybit announcements") wraps to a second line rather than being cut. */
+.pt-tl-lanes .pt-tl-row-label__name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+  font-size: var(--fs-xs);
+}
+.pt-tl-lanes--narrow .pt-tl-row-label__leg {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 /* Timetable v2 (Slice 1b): the gesture pipeline's units, registered so a wrong unit is rejected at the declaration
    (frozen 10.5). --x and --tx are lengths written with px, --k a plain number: --x * --k + --tx is a length. */
@@ -888,6 +919,80 @@
 .pt-tl-scheduled {
   stroke-width: 1;
   stroke-dasharray: 6 3;
+}
+/* Slice 6 (frozen 5.4, 5.5): neutral ink only; no colour by value. */
+.pt-tl-span path {
+  fill: none;
+  stroke: var(--an-ink-2);
+  stroke-width: 1;
+}
+.pt-tl-span__label {
+  font-size: 10px;
+  fill: var(--an-ink-2);
+}
+.pt-tl-study__chart {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  display: block;
+}
+.pt-tl-study__paths path {
+  fill: none;
+  stroke: var(--an-ink-1);
+  stroke-opacity: 0.06;
+  stroke-width: 1;
+}
+.pt-tl-study__band {
+  fill: var(--an-ink-1);
+  fill-opacity: 0.12;
+  stroke: none;
+}
+.pt-tl-study__median {
+  fill: none;
+  stroke: var(--an-ink-1);
+  stroke-width: 1.5;
+}
+.pt-tl-study__t0,
+.pt-tl-study__cursor {
+  stroke: var(--an-ink-2);
+  stroke-width: 1;
+}
+.pt-tl-study__zero {
+  stroke: var(--an-axis);
+  stroke-dasharray: 2 3;
+}
+.pt-tl-study__tick {
+  font-size: 10px;
+  fill: var(--an-ink-2);
+}
+.pt-tl-ledger__footprint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.25rem 0;
+}
+.pt-tl-multiples__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+}
+.pt-tl-multiples__panel {
+  margin: 0;
+}
+.pt-tl-multiples__panel svg {
+  width: 100%;
+  height: auto;
+}
+.pt-tl-study__band-edge {
+  fill: none;
+  stroke: var(--an-ink-2);
+  stroke-dasharray: 2 2;
+}
+.pt-tl-export ul {
+  display: flex;
+  gap: 1rem;
+  list-style: none;
+  padding: 0;
 }
 .pt-tl-scheduled--long {
   stroke: var(--pt-ink-long);
@@ -1314,6 +1419,9 @@
   color: var(--an-ink-2);
   pointer-events: auto;
 }
+.pt-tl-ctx-legend {
+  min-width: 0;              /* wraps on a phone; the band measures it and keeps the plot below */
+}
 .pt-tl-ctx-legend__item {
   display: inline-flex;
   align-items: center;
@@ -1332,9 +1440,12 @@
 .pt-tl-ctx-tick {
   position: absolute;
   left: 2px;
+  padding: 0 2px;
+  background: var(--an-bg);  /* the line passes under the label, never through it */
   font-size: 10px;
   line-height: 14px;
   color: var(--an-ink-3);
+  background: var(--an-bg);  /* the line starts at the left edge too: the number stays readable over it */
   font-variant-numeric: tabular-nums;
 }
 .pt-tl-ctx-gap-label {
@@ -1345,8 +1456,11 @@
 .pt-tl-ctx-foot {
   position: absolute;
   right: 4px;
-  bottom: 2px;
+  left: 4px;
+  bottom: 0;
   font-size: 11px;
+  line-height: 12px;
+  text-align: right;
   color: var(--an-ink-3);
 }
 .pt-tl-strip-row {
@@ -1358,6 +1472,8 @@
   position: absolute;
   top: 0;
   right: 4px;
+  max-width: calc(100% - 28px);   /* clear of the status dot; a long label wraps and its row grows (19-12-26) */
+  text-align: right;
   font-size: 10px;
   line-height: 14px;
   color: var(--an-ink-2);
@@ -1533,10 +1649,13 @@
   font-weight: 600;
 }
 
-/* Ledger: the accessible twin, linked to the marks. */
+/* Ledger: the accessible twin, linked to the marks. Its controls and pager sit above the scroll box (19-12-26: inside
+   it they left room for one row), up to 80 % of the window high. */
 .pt-tl-ledger {
   margin-top: var(--sp-3);
-  max-height: 380px;
+}
+.pt-tl-ledger__scroll {
+  max-height: 80vh;
   overflow: auto;
   border: 1px solid var(--sh-rule);
   border-radius: var(--radius-md);
@@ -1894,46 +2013,54 @@
   border-radius: 2px;
   background: var(--sh-2);
 }
+/* The hatch marks the gap beside the words, never under them (20-12-26: hatching ran through "not loaded"). */
 .pt-not-loaded {
-  display: inline-block;
-  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 0;
   font-size: var(--fs-xs);
   color: var(--ink-2);
-  background-image: repeating-linear-gradient(45deg, var(--ink-3) 0 1px, transparent 1px 4px);
   background-color: var(--sh-1);
-  background-clip: padding-box;
+}
+.pt-not-loaded::before {
+  content: "";
+  align-self: stretch;
+  width: 8px;
+  background-image: repeating-linear-gradient(45deg, var(--ink-3) 0 1px, transparent 1px 4px);
 }
 
-/* Range track (6.4): positions only, no band colour. */
+/* Range track (6.4): positions only, no band colour. The small marks in tables sit on the page ground, not on a
+   chart's, so they take the page inks, which turn light in Dusk (19-12-26: invisible in Dusk). */
 .pt-range-track {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
 }
 .pt-range-track__line {
-  stroke: var(--an-ink-3);
+  stroke: var(--ink-3);
   stroke-width: 1;
 }
 .pt-range-track__box {
   fill: none;
-  stroke: var(--an-ink-2);
+  stroke: var(--ink-2);
   stroke-width: 1;
 }
 .pt-range-track__median {
-  stroke: var(--an-ink-2);
+  stroke: var(--ink-2);
   stroke-width: 1;
 }
 .pt-range-track__dot {
-  fill: var(--an-ink-1);
+  fill: var(--ink-1);
 }
 
 /* Sparkline (6.5). */
 .pt-sparkline__line {
-  stroke: var(--an-ink-1);
+  stroke: var(--ink-1);
   stroke-width: 1.5;
 }
 .pt-sparkline__dot {
-  fill: var(--an-ink-1);
+  fill: var(--ink-1);
 }
 
 /* Pairs tab (UI spec 7.2; PT-UI-3): the set editor, the scan's pair cell and the pager. No colour of its own. */
@@ -1989,23 +2116,37 @@
   stroke-width: 2;
 }
 
-/* Market context bar (6.14): one read-only line, at most 32 px. */
+/* Market context bar (6.14): read-only, one line where the width allows. When it does not, whole figures wrap to the
+   next line: a figure is never cut, scrolled out of view or covered by the button (owner, 19-12-26). */
 .pt-context-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-4);
-  max-height: 32px;
+  gap: var(--sp-1) var(--sp-4);
   min-height: 24px;
-  overflow-x: auto;
-  white-space: nowrap;
   font-size: var(--fs-sm);
   color: var(--ink-1);
 }
+.pt-context-bar__fig {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .pt-context-bar__fig {
+    white-space: normal;   /* a phone may be narrower than one figure */
+  }
+}
 .app-main .pt-section .pt-context-bar__open {
+  flex: none;
   margin-left: auto;
   min-height: 24px;
-  position: sticky;        /* PT-UI-2a: stays in view at the end of the line while the figures scroll under it */
-  right: 0;
+}
+/* The Pair page's phone label column is 64 px: "L1 context" has to end inside it. */
+@media (max-width: 767px) {
+  .pt-tl-ctx-head-label {
+    padding-left: 2px;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
 }
 .pt-context-row {
   display: flex;
@@ -2129,9 +2270,12 @@
   position: relative;
   margin: 0 0 var(--sp-2);
 }
+.pt-market-series__plot {
+  position: relative;
+}
 .pt-market-series__band svg {
   display: block;
-  overflow: visible;
+  overflow: hidden;        /* the year tiles reach before the window: their line stays inside the plot */
 }
 .pt-market-series__legend {
   font-size: var(--fs-2xs);
@@ -2429,6 +2573,11 @@
 .pt-scatter__tick {
   fill: var(--an-ink-2);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.pt-scatter__grid {
+  stroke: var(--an-grid);
+  stroke-width: 1;
 }
 .pt-scatter__point {
   fill: var(--an-ink-3);
@@ -2473,7 +2622,7 @@
   outline-offset: 2px;
 }
 .pt-dot-strip__dot {
-  fill: var(--an-ink-3);
+  fill: var(--ink-3);
   fill-opacity: 0.8;
 }
 .pt-dot-strip__values > summary {
@@ -2524,4 +2673,166 @@
 .pt-splitter:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
+}
+
+/* Bundle D Part 4 (TT-63, TT-64, UI-42, UI-43): targets and links.
+   - Every disclosure and stand-alone link is at least 24 px high (SC 2.5.8).
+   - A link inside running text is underlined, so it never depends on colour alone (SC 1.4.1).
+   - On a touch screen every control of the section is at least 44 px (house rule); inline text links keep the
+     SC 2.5.8 inline exception. */
+.pt-section details > summary {
+  min-height: 24px;
+  padding-block: 2px;
+  box-sizing: border-box;
+}
+.pt-target-link,
+.pt-attribution a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+.pt-section p a,
+.pt-section .pt-meta a,
+.pt-scan-swap {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .app-main .pt-section.pt-section :is(button, summary, select, input:not([type="hidden"]), [role="tab"], [role="button"], a),
+  .app-main .pt-section.pt-section .pt-target-link,
+  .app-main .pt-section.pt-section .pt-attribution a {
+    /* !important: the house touch rule beats every compact desktop size (28 and 32 px controls, the shell row). */
+    min-height: 44px !important;
+    min-width: 44px !important;
+    box-sizing: border-box;
+  }
+  .app-main .pt-section.pt-section a {
+    display: inline-flex;
+    align-items: center;
+  }
+  /* Inline text links keep the SC 2.5.8 inline exception and stay in their line. */
+  .app-main .pt-section.pt-section :is(p, li, td, dd) a:not([class]) {
+    display: inline;
+    min-height: 0 !important;
+    min-width: 0 !important;
+  }
+}
+/* 375 px (TT-63, UI-42; closes the Bundle B follow-up): the "As known on" form wraps inside the page. */
+@media (max-width: 767px) {
+  .pt-asof {
+    display: flex;
+    flex-wrap: wrap;
+    white-space: normal;
+    max-width: 100%;
+  }
+  .pt-asof label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-1);
+    min-width: 0;
+  }
+  .pt-asof input {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+/* A narrow label column keeps each head word whole ("GOVERNANCE" on a phone): tighter letters, no mid-word break. */
+.pt-tl-lanes--narrow .pt-tl-lane-head {
+  letter-spacing: 0.02em;
+  padding-left: var(--sp-1);
+}
+
+/* Wide tables (ScrollHints sets data-more): the side that holds more fades out, and a note above the table says so
+   and stays in view while the table scrolls. */
+.pt-section [data-more]::before {
+  content: "More columns: scroll sideways";
+  display: block;
+  position: sticky;
+  left: 0;
+  width: max-content;
+  margin-bottom: 2px;
+  font-size: var(--fs-2xs);
+  color: var(--ink-2);
+}
+.pt-section [data-more="right"]::before { content: "More columns to the right: scroll sideways →"; }
+.pt-section [data-more="left"]::before { content: "← More columns to the left"; }
+.pt-section [data-more="both"]::before { content: "← More columns on both sides →"; }
+.pt-section [data-more="right"] { mask-image: linear-gradient(to right, var(--ink-1) calc(100% - 28px), transparent); }
+.pt-section [data-more="left"] { mask-image: linear-gradient(to left, var(--ink-1) calc(100% - 28px), transparent); }
+.pt-section [data-more="both"] {
+  mask-image: linear-gradient(to right, transparent, var(--ink-1) 28px, var(--ink-1) calc(100% - 28px), transparent);
+}
+/* On a phone the pinned coin and spark columns took about 250 px, leaving a digit of the chosen column group in view
+   (19-12-26). There only the coin's name stays pinned, narrower; the spark line scrolls with the figures. */
+@media (max-width: 640px) {
+  .pt-coin-table .pt-pin--coin {
+    min-width: 96px;
+    max-width: 120px;
+  }
+  .pt-coin-table .pt-pin--spark {
+    position: static;
+    border-right: 0;
+  }
+}
+/* Controls and notes never pass the page's right edge on a phone (19-12-26: "Bar size and window", the Scatter's X and
+   Y, the Collection notes). */
+.pt-section select {
+  max-width: 100%;
+}
+.pt-section label:has(> select) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+/* The opened Sources and Collection blocks stay inside the page width; their tables scroll sideways inside it
+   (19-12-26: the Sources table ran past a phone's right edge, cut after "State"). */
+.pt-shell-meta > .pt-status-line,
+.pt-status-line details,
+.pt-status-line .pt-table-scroll {
+  min-width: 0;
+  max-width: 100%;
+}
+.pt-status-line details > *:not(summary) {
+  max-width: 100%;
+}
+.pt-status-line details p,
+.pt-status-line details li {
+  overflow-wrap: break-word;
+}
+.pt-status-line .pt-table-scroll table {
+  overflow-wrap: normal;
+}
+/* The identity inks re-declared on each chart surface: a custom property holding var() is computed where it is
+   declared, so the section-level values kept the Paper inks inside Dusk charts (19-12-26: the BTC line and the other
+   coins' lines were dark on the dark plot). */
+.pt-section,
+.pt-section [data-board-surface] {
+  --pt-ink-btc: var(--an-ink-1);
+  --pt-ink-long: var(--series-1);
+  --pt-ink-short: var(--series-7);
+  --pt-ink-other: var(--an-ink-3);
+}
+/* The date picker's own icon follows the palette (19-12-26: dark on dark in Dusk). */
+:root[data-palette="dusk"] .pt-section input {
+  color-scheme: dark;
+}
+/* A pressed Timeline chip outside a button group (the Event-aligned view switch) reads as pressed like the others. */
+.app-main .pt-section button.pt-tl-chip[aria-pressed="true"] {
+  background: var(--sh-3);
+  color: var(--ink-1);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* Texts in the timetable plot sit on the plot ground, so the today and scheduled lines never run through them
+   (20-12-26, 375 px: the today line through a row note). */
+.pt-tl-plot .pt-tl-row-note,
+.pt-tl-plot .pt-tl-scheduled-label,
+.pt-tl-plot .pt-tl-scheduled-more,
+.pt-tl-plot .pt-tl-retention-label,
+.pt-tl-plot .pt-tl-inside-note {
+  background: var(--an-bg);
 }

@@ -13,6 +13,12 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-19 — Pair Trading section complete (branch claude/project-thread-w6vgmm)
+
+- Bundle D (PR #317) merged: Timetable Slices 6-7, discovery layer (journal, permalinks, section export), Supply point-in-time; all T 10.6 perf budgets met with never-stale, stat-keyed caches in `sources.py`, `bar_store.py`, `usd_conversion.py`, `identity.py` (owner exception to the Untouched list).
+- Close-out: headline seed records runs at the wall clock (`headlines:82`); the headlines refresh E2E undoes its appended item (`timeline:68`); named off-Windows skips for the DPAPI-seeded E2E tests (pair activity table, section "source unavailable since", two supply measures); timetable lanes re-measure on a layout shift (ResizeObserver).
+- Feature guide `process/features/pair-trading/_GUIDE.md` marks the section complete; task folders stay under `active/` because curated data cites their paths.
+
 ## 2026-12-18 — Zero-cost narrative pipeline P5 (branch claude/narrative-p5)
 
 - Added pure offline calibration package `api/analytics/attention/calibration/` (`labels.py`, `clean_days.py`, `folds.py`, `stats.py`, `objective.py`, `gates.py`, `register.py`, `report.py`): L-1/L-2/L-3 labels from `close_1d`, R9.3 clean coin-days from frozen snapshots, purged walk-forward folds (`purge=H-1`, `embargo=max(7, ceil(0.01*T))`), Spearman IC, Newey-West SE, circular block bootstrap, DSR/BH using register count `M`, CSCV PBO, F-12 simplex-box weights (`[0, 0.35]`, <= 5 pts/quarter), mandatory leakage canary, append-only hash-chained `trials.jsonl` (never pruned), weekly Sunday-UTC / `--force` `calibration` runner in `refresh_attention.py` + last non-fatal step in `deploy/run-attention-refresh.ps1`, quiet-hours Telegram note via `telegram_notifier`, `GET /api/attention/discovery/calibration` with `chart_health`, and plain-table `CalibrationReadout.tsx` in the Discovery tab.

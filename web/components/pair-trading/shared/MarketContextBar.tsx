@@ -1,6 +1,7 @@
 "use client";
 
-// Market context bar (UI spec 6.14; P1-9): one read-only line, at most 32 px high, from the `/conditions` response the
+// Market context bar (UI spec 6.14; P1-9): one read-only line where the width allows; whole figures wrap to a next
+// line rather than being cut or covered by the button (owner 19-12-26). From the `/conditions` response the
 // page already loads. BTC against its average, the share of coins above their own average, the return spread across
 // coins, co-movement and volatility, each with its window, and the closed-code phrase where a value is missing. One
 // neutral style for every value: nothing is coloured, marked or ordered by its value. Built here, mounted in PT-UI-2
@@ -33,7 +34,7 @@ export function MarketContextBar({ data, onOpenConditions }: {
           <Num v={btc.distance_pct} fmt={pct} />
         </Fig>
       )}
-      <Fig id="share" name="coins above own average" window={`${s.length}-bar average, ${win(s.window)}`}>
+      <Fig id="share" name={`coins above own ${s.length}-bar average`} window={win(s.window)}>
         <Num v={s.share} fmt={share} />
       </Fig>
       <Fig id="dispersion" name="return spread" window={win(data.return_dispersion.window)}>
@@ -45,7 +46,8 @@ export function MarketContextBar({ data, onOpenConditions }: {
       <Fig id="volatility" name="volatility per bar, median" window={win(data.volatility.window)}>
         <Num v={data.volatility.universe_median} fmt={(x) => `${x.toFixed(3)}%`} />
       </Fig>
-      <button type="button" className="pt-context-bar__open" data-testid="pt-context-open" onClick={onOpenConditions}>
+      <button type="button" className="pt-context-bar__open" data-testid="pt-context-open" onClick={onOpenConditions}
+              title="Every market figure, on the Conditions tab">
         Conditions
       </button>
     </p>

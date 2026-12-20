@@ -1,11 +1,12 @@
 """Headline collector jobs (Phase 05a Step I3; CR-P05-3). Appended to `collector_jobs.JOB_FACTORIES` (R-4).
 
 Fetch jobs (05a: Bybit announcements 300 s, Bybit instruments diff 900 s, six status hosts 300 s each; 05b: the
-`FEED_CADENCE_S` sources, 300-1800 s; Q9 floor 60 s) and one daily prune (`daily_at_s` 600). A run: fetch through
+`FEED_CADENCE_S` sources, 300-3600 s; Q9 floor 60 s) and one daily prune (`daily_at_s` 600). A run: fetch through
 the adapter (gate, ledger, report), tag with the rules file, classify, cluster against recent stored items, append,
 `record_run`, `ctx.record_status` with a `PAIR_TRADING_CLOSED_CODES` reason. A source whose body fails its format
-check (and GDELT on a 429) is switched off (`headline_store.disable`); the marker expires after 24 h, so a disabled
-source makes one retry request a day (05b Q-B6). Each job is separate, so one failing source never stops the
+check is switched off (`headline_store.disable`); the marker expires after 24 h, so a disabled source makes one
+retry request a day (05b Q-B6). GDELT is asked hourly and backs off on a 429: 1 h, then 2, 4, 8, 16, at most 24 h while
+it keeps refusing, back to hourly after an answer (owner 19-12-26; replaces the 24 h latch of 2026-12-09). Each job is separate, so one failing source never stops the
 others. Tests inject fetchers through `ctx.fetchers[source_id]`.
 """
 from __future__ import annotations
@@ -25,7 +26,7 @@ PRIORITY = 12                                       # after the bar sweeps and t
 FEED_SOURCES = {**hf.FEEDS, **hj.SOURCES}           # 05b: XML feeds + JSON sources (lane, host, label)
 FEED_CADENCE_S = {"sec-press": 300, "sec-filings": 600, "fed-press": 300, "fed-speeches": 300, "cftc-press": 600,
                   "bls-latest": 300, "ecb-press": 300, "rekt-news": 300, "github-releases": 900,
-                  "gdelt-crypto": 900, "github-advisories": 1800, "snapshot-governance": 300}   # 05b section 8
+                  "gdelt-crypto": 3600, "github-advisories": 1800, "snapshot-governance": 300}   # 05b section 8
 CADENCE_S = {ab.SOURCE_ID: 300, ab.DIFF_SOURCE_ID: 900, **{sid: 300 for sid in si.SOURCES}, **FEED_CADENCE_S}
 PRUNE_DAILY_AT_S = 600
 LABELS = {ab.SOURCE_ID: "Bybit announcements", ab.DIFF_SOURCE_ID: "Bybit instrument changes",
@@ -36,7 +37,19 @@ RECENT = 2 * headline_dedupe.EVENT_WINDOW
 # Owner-PC probe 2026-12-09 (05b P-1): Optimism's `/v3/summary.json` carries `page` only, no notices or incidents
 # (Q-B7); its row is `pending` and the job sends nothing. Arbitrum's notices shape is built (`summary-v3-notices`).
 FORMAT_DISABLED = frozenset({"status-optimism"})
-LATCH_ON_429 = frozenset({"gdelt-crypto"})          # owner 2026-12-09: a GDELT 429 switches it off for 24 h
+BACKOFF_ON_429 = frozenset({"gdelt-crypto"})        # owner 19-12-26: growing waits, not one 24 h latch
+BACKOFF_FIRST_S = 3600
+BACKOFF_MAX_S = 86400
+
+
+# The marker is written seconds to minutes after its tick began (the price sweeps run first), so a full hour would
+# still hold at the next hourly run and the source would be asked every second hour only.
+BACKOFF_SLACK_S = 600
+
+
+def backoff_s(strikes: int) -> int:
+    """The wait after the `strikes`-th refusal in a row: 1 h, 2 h, 4 h, 8 h, 16 h, then 24 h."""
+    return min(BACKOFF_FIRST_S * 2 ** (max(strikes, 1) - 1), BACKOFF_MAX_S)
 
 
 def _iso(t: datetime) -> str:
@@ -190,11 +203,15 @@ def _feed(sid: str):
             rules = headline_tagging.load_rules()
             new = store_items(feed_items(sid, res.records, rules, at), now, rules)
         if res.ok:
+            if sid in BACKOFF_ON_429:
+                headline_store.clear_disabled(sid)        # answered: the next refusal starts at 1 h again
             return _done(ctx, sid, at, new, res.requests)
         if res.format_failed and res.cause != hf.UA_MISSING:
             headline_store.disable(sid, at, res.cause or ab.FORMAT)
-        elif sid in LATCH_ON_429 and res.reason == ab.RATE_LIMITED:
-            headline_store.disable(sid, at, res.reason)
+        elif sid in BACKOFF_ON_429 and res.reason == ab.RATE_LIMITED:
+            last = headline_store.disabled(sid)           # the expired marker still counts the refusals in a row
+            strikes = int((last or {}).get("strikes") or 0) + 1
+            headline_store.disable(sid, at, res.reason, retry_s=backoff_s(strikes) - BACKOFF_SLACK_S, strikes=strikes)
         return _fail(ctx, sid, at, res.reason, res.requests)
     return run
 

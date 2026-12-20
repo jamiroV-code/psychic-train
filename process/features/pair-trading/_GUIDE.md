@@ -8,8 +8,9 @@ The Pair Trading section at `/pair-trading` (planned): every coin that passes th
 
 ## Key Source Files
 
-None exist yet. Planned paths (all proposals) are listed per phase in
-`active/pair-trading_16-11-26/phase-blast-radius-registry.md`.
+- API: `api/routers/pair_trading/` (section, screen, pair, supply, headlines, conditions, timeline, export), `api/analytics/pair_trading/` (incl. `timeline_*.py` read model, footprint, study, export), `api/data/pair_trading/` (stores, collectors, `sources.json`, curated `unlock_schedules/`), `api/models/pair_trading/`.
+- Web: `web/app/pair-trading/`, `web/components/pair-trading/`, `web/lib/pair-trading/`, islands in `web/islands/`.
+- Tests: `api/tests/pair_trading/` (incl. `no_verdict.py`, the "data, not verdicts" gate), `web/e2e/pair-trading-*.spec.ts`; seeds in `api/scripts/pair_trading_seed/`.
 
 ## Related Context
 
@@ -23,7 +24,7 @@ None exist yet. Planned paths (all proposals) are listed per phase in
 
 ## Current Status
 
-Status: Phase 01 (Identity) ✅ VERIFIED (owner confirmed 2026-11-17) on branch `claude/pair-trading-p01-identity` (not merged): `/pair-trading` section, coin list, identity registry (`status: reviewed`), source gate; real-store parity 74 = 74. Phase 06 Stage 1 and Phase 02 at RESEARCH (started 2026-11-17); phases 03-05 and 07-09 not started. Report: `active/pair-trading_16-11-26/phase-01-identity_REPORT_16-11-26.md`.
+Status (19-12-26): **complete; see `pair-trading_CLOSEOUT_19-12-26.md`** (built vs. specs, checks, the last-day flaws and their fixes, open items). Program Phases 01-09 (`active/pair-trading_16-11-26/`), the UI upgrade (`active/pair-trading-ui-upgrade_12-12-26/`, PT-UI-0 to PT-UI-6) and Timetable v2 (`active/pair-trading-timetable-v2_10-12-26/`, Slices 1-7) are all built and merged; Bundle D (PR #317) was the last build. A lean conformance audit on 19-12-26 mapped all 146 acceptance rows (UI-*, TT-*) to tests and traced every briefing pain point (UI-54). The three task folders stay under `active/` because curated data files and code comments cite their paths; they are finished, not in progress. Open items are backlog notes only (`backlog/`).
 
 ## Folder Contents
 

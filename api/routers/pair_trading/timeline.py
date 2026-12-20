@@ -27,11 +27,14 @@ from fastapi.responses import Response
 from api.analytics.pair_trading import evidence as evidence_analytics
 from api.analytics.pair_trading import timeline as timeline_analytics
 from api.analytics.pair_trading import timeline_context, timeline_index, timeline_select, timeline_wire
+from api.analytics.pair_trading import timeline_export
+from api.analytics.pair_trading import timeline_study as timeline_study_analytics
 from api.analytics.pair_trading.anchors import AnchorError
 from api.data.pair_trading import universe as universe_data
 from api.middleware import server_timing
-from api.models.pair_trading.timeline import (EVENT_KINDS, ContextSeriesResponse, EvidenceResponse, LedgerPage,
-                                              TimelineEventsResponse, TimelineResponseV2)
+from api.models.pair_trading.timeline import (EVENT_KINDS, AlignBy, ContextSeriesResponse, EventStudyResponse,
+                                              EvidenceResponse, LedgerPage, LedgerSort, Orient, StudyPreset,
+                                              StudySubject, TimelineEventsResponse, TimelineResponseV2)
 from api.routers.pair_trading.screen import SYMBOL_PATTERN
 
 router = APIRouter()
@@ -120,7 +123,7 @@ async def _snapshot():
 
 
 def _view(snap, now: datetime, start, end, long, short, narr, kinds, scope, asof, tf,
-          span_h, news: str = "legs") -> timeline_wire.ViewParams:
+          span_h, news: str = "legs", span_mw: bool = False) -> timeline_wire.ViewParams:
     long_id, short_id = _legs(snap.universe, long, short)
     s, e, default = _range(start, end, now)
     wanted = _kinds(kinds)
@@ -130,7 +133,7 @@ def _view(snap, now: datetime, start, end, long, short, narr, kinds, scope, asof
     return timeline_wire.ViewParams(
         start=s, end=e, default=default, long=long_id, short=short_id, narr=tuple(_list(narr)),
         kinds=tuple(k for k in EVENT_KINDS if wanted is None or k in wanted), scope=scope, asof=asof_iso,
-        asof_ms=asof_ms, tf=tf, span_h=span_h, news=news)
+        asof_ms=asof_ms, tf=tf, span_h=span_h, news=news, span_market=span_mw)
 
 
 @router.get("/timeline", response_model=TimelineResponseV2)
@@ -143,28 +146,42 @@ async def timeline(start: str | None = Query(None, max_length=10), end: str | No
                    asof: str | None = Query(None, max_length=40),
                    tf: Literal["1h", "4h", "1d"] = Query("1d"),
                    span_h: int | None = Query(None, ge=6, le=168),
-                   news: Literal["legs", "all"] = Query("legs")) -> Response:
+                   news: Literal["legs", "all"] = Query("legs"),
+                   span_mw: bool = Query(False)) -> Response:
     """Dated events of the coins on one time axis (unlocks, listings, delistings, governance votes, market-wide
     notices) with per-kind coverage and the three counts: `TimelineResponseV2`, columnar stubs over the whole range
     from the in-memory snapshot."""
     snap, status = await _snapshot()
     now = _now()
-    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, tf, span_h, news)
+    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, tf, span_h, news, span_mw)
     body = await _off_loop(timeline_wire.timeline_payload, snap, status, p, now, server_timing.recorder())
     return Response(body, media_type=_JSON)
 
 
 @router.get("/timeline/events", response_model=TimelineEventsResponse)
 async def timeline_events(ids: str = Query(..., min_length=1, max_length=MAX_EVENT_IDS * 128),
-                          asof: str | None = Query(None, max_length=40)) -> Response:
+                          asof: str | None = Query(None, max_length=40),
+                          long: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                          short: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                          align_by: AlignBy = Query("effective_at"),
+                          orient: Orient = Query("long_minus_short")) -> Response:
     """Full event detail per id (at most 200, deduplicated in first-seen order) from the snapshot's detail store;
-    an id without a version known at `asof` is listed in `missing_ids`, never an error."""
+    an id without a version known at `asof` is listed in `missing_ids`, never an error. With `long` and `short`
+    each item carries its `footprint` (Slice 6, frozen 5.3) for `align_by` and `orient`."""
     wanted = [x for x in ids.split(",") if x]
     if not wanted or len(wanted) > MAX_EVENT_IDS:
         raise HTTPException(status_code=422, detail=f"ids holds 1 to {MAX_EVENT_IDS} event ids")
     asof_iso, asof_ms = _asof(asof)
     snap, status = await _snapshot()
-    body = timeline_wire.events_payload(snap, status, wanted, asof_iso, asof_ms, _now(), server_timing.phase)
+    long_id, short_id = _legs(snap.universe, long, short)
+    legs = (long_id, short_id) if long_id and short_id else None
+    now = _now()
+    if legs is None:
+        body = timeline_wire.events_payload(snap, status, wanted, asof_iso, asof_ms, now, server_timing.phase)
+    else:                                       # footprints read bars: off the loop
+        phase = server_timing.recorder()
+        body = await anyio.to_thread.run_sync(lambda: timeline_wire.events_payload(
+            snap, status, wanted, asof_iso, asof_ms, now, phase, legs=legs, align_by=align_by, orient=orient))
     return Response(body, media_type=_JSON)
 
 
@@ -187,21 +204,114 @@ async def timeline_ledger(start: str | None = Query(None, max_length=10), end: s
                           kinds: str | None = Query(None, max_length=200),
                           scope: Literal["all", "legs", "long", "short"] = Query("all"),
                           asof: str | None = Query(None, max_length=40),
-                          sort: Literal["date", "coin", "kind"] = Query("date"),
+                          sort: LedgerSort = Query("date"),
                           dir: Literal["asc", "desc"] = Query("asc"),
                           page: int = Query(1, ge=1),
                           facets: str | None = Query(None, max_length=2000),
-                          news: Literal["legs", "all"] = Query("legs")) -> Response:
+                          news: Literal["legs", "all"] = Query("legs"),
+                          align_by: AlignBy = Query("effective_at"),
+                          orient: Orient = Query("long_minus_short"),
+                          span_h: int | None = Query(None, ge=6, le=168),
+                          span_mw: bool = Query(False)) -> Response:
     """One page (100) of event ids in server order from the same selection as `/timeline?v=2`, with facet counts
-    over the window; filters by `facets` (`name:value`, comma separated)."""
+    over the window; filters by `facets` (`name:value`, comma separated). A footprint column (`pair.<field>` or
+    `coin.<field>`, Slice 6) sorts server-side with `align_by` and `orient`; missing values last with their code."""
     wanted_facets = _facets(facets)
     snap, status = await _snapshot()
     now = _now()
-    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, "1d", None, news)
+    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, "1d", span_h, news, span_mw)
     body = await _off_loop(lambda: timeline_wire.ledger_payload(
         snap, status, p, sort=sort, direction=dir, number=page, facets=wanted_facets, now=now,
-        phase=server_timing.recorder()))
+        phase=server_timing.recorder(), align_by=align_by, orient=orient))
     return Response(body, media_type=_JSON)
+
+
+@router.get("/timeline/study", response_model=EventStudyResponse)
+async def timeline_study(start: str | None = Query(None, max_length=10), end: str | None = Query(None, max_length=10),
+                         long: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                         short: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                         narr: str | None = Query(None, max_length=2000),
+                         kinds: str | None = Query(None, max_length=200),
+                         scope: Literal["all", "legs", "long", "short"] = Query("all"),
+                         asof: str | None = Query(None, max_length=40),
+                         facets: str | None = Query(None, max_length=2000),
+                         news: Literal["legs", "all"] = Query("legs"),
+                         subject: StudySubject = Query("pair"),
+                         preset: StudyPreset = Query("7d_14d"),
+                         align_by: AlignBy = Query("effective_at"),
+                         orient: Orient = Query("long_minus_short"),
+                         include_day: bool = Query(False),
+                         known_after: bool = Query(False)) -> Response:
+    """The event-aligned view (Slice 6, frozen 5.4): the ledger's cohort (same filters and facets), each event's
+    path rebased to 0 at its t0 on the preset's grid, exclusions by code, and per-offset n, missing, median and
+    quartiles. Above 1,000 events the newest 1,000 are studied and `cohort.selected` counts the whole selection."""
+    wanted_facets = _facets(facets)
+    snap, status = await _snapshot()
+    now = _now()
+    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, "1h", None, news)
+    phase = server_timing.recorder()
+    try:
+        body = await anyio.to_thread.run_sync(lambda: timeline_wire.study_payload(
+            snap, status, p, facets=wanted_facets, subject=subject, preset=preset, align_by=align_by, orient=orient,
+            include_day=include_day, known_after=known_after, now=now, phase=phase))
+    except timeline_study_analytics.CohortTooLarge as exc:
+        raise HTTPException(status_code=422, detail={"code": "cohort_too_large", "message": str(exc)}) from exc
+    return Response(body, media_type=_JSON)
+
+
+@router.get("/timeline/export", response_class=Response)
+async def timeline_export_route(format: Literal["json", "csv", "parquet"] = Query("csv"),
+                                start: str | None = Query(None, max_length=10),
+                                end: str | None = Query(None, max_length=10),
+                                long: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                                short: str | None = Query(None, pattern=SYMBOL_PATTERN),
+                                narr: str | None = Query(None, max_length=2000),
+                                kinds: str | None = Query(None, max_length=200),
+                                scope: Literal["all", "legs", "long", "short"] = Query("all"),
+                                asof: str | None = Query(None, max_length=40),
+                                facets: str | None = Query(None, max_length=2000),
+                                news: Literal["legs", "all"] = Query("legs"),
+                                tf: Literal["1h", "4h", "1d"] = Query("1d"),
+                                anchor: str | None = Query(None, max_length=40),
+                                align_by: AlignBy = Query("effective_at"),
+                                orient: Orient = Query("long_minus_short"),
+                                hedge: Literal["unit", "ols"] = Query("unit"),
+                                z_fit: Literal["same", "prior"] = Query("same"),
+                                preset: StudyPreset = Query("7d_14d")) -> Response:
+    """Research export (Slice 6, frozen 5.6): a zip of `bars`, `context`, `events`, `footprints` in the chosen
+    format plus `manifest.json`, for the same filters as the view. Built in memory, never stored; above 50 MB a 422
+    (`export_too_large`). Under `asof` nothing first seen or closed after it is written."""
+    wanted_facets = _facets(facets)
+    snap, status = await _snapshot()
+    now = _now()
+    p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, tf, None, news)
+    legs = (p.long, p.short) if p.long and p.short else None
+    symbols = (long, short) if legs else None
+    query = {"format": format, "start": p.start, "end": p.end, "long": long, "short": short, "narr": list(p.narr),
+             "kinds": list(p.kinds), "scope": scope, "asof": p.asof, "facets": facets, "news": news, "tf": tf,
+             "anchor": anchor, "align_by": align_by, "orient": orient, "hedge": hedge, "z_fit": z_fit,
+             "preset": preset}
+
+    def build() -> tuple[bytes, str]:
+        sc = timeline_wire.scope_of(snap, p)
+        pos = timeline_select.select(snap, timeline_wire.query(snap, p, sc))
+        kept = timeline_select.facet_filter(snap, pos, wanted_facets) if wanted_facets else pos
+        tables = timeline_export.build(
+            snap, kept, legs=legs, symbols=symbols, tf_=tf, start=pd.Timestamp(p.start, tz="UTC"),
+            end=pd.Timestamp(p.end, tz="UTC") + pd.Timedelta(days=1),
+            asof=None if p.asof is None else pd.Timestamp(p.asof), align_by=align_by, orient=orient, hedge=hedge,
+            z_fit=z_fit, anchor=anchor, now=now, universe=snap.universe)
+        return timeline_export.package_and_hash(tables, fmt=format, query=query,
+                                                generated_at=now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    try:
+        body, sha = await anyio.to_thread.run_sync(build)
+    except timeline_export.ExportTooLarge as exc:
+        raise HTTPException(status_code=422, detail={"code": "export_too_large", "message": str(exc)}) from exc
+    except (AnchorError, timeline_context.ContextInputError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    name = f"pair-trading-timeline-{p.start}-{p.end}-{format}.zip"
+    return Response(body, media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "X-Content-SHA256": sha})
 
 
 @router.get("/timeline/context", response_model=ContextSeriesResponse)

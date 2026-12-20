@@ -30,6 +30,8 @@ export interface Measured {
 }
 
 export interface UnlockEvent extends Measured {
+  /** PT-Supply-PIT (UI-41): the US-dollar measures use the last daily close before the event. */
+  valued_at_event?: boolean;
   id: string;
   coin_id: string;
   event_id: string;

@@ -11,7 +11,11 @@ import { MISSING_PHRASE } from "@/components/pair-trading/timeline/detail-cache"
 import {
   BASIS_PHRASE, KIND_PHRASE, basisStyle, dateText, sizeText, type TimetableEvent,
 } from "@/components/pair-trading/timeline/types";
-import type { LedgerDir, LedgerSort, TimelineEvent } from "@/lib/types/pair-trading/timeline";
+import {
+  COIN_FOOTPRINT_FIELDS, PAIR_FOOTPRINT_FIELDS,
+  type AlignBy, type FootprintSort, type LedgerDir, type LedgerSort, type Orient, type TimelineEvent,
+} from "@/lib/types/pair-trading/timeline";
+import { ALIGN_LABEL, ORIENT_LABEL, fieldUnit, measuredText, sortLabel } from "./footprint-copy";
 
 /** One event with its detail: null while it loads; `missing` when the index no longer holds it. */
 export interface DetailedEvent {
@@ -44,17 +48,63 @@ export interface LedgerControls {
   facetCounts: Record<string, Record<string, number>>;
   facets: readonly string[];
   onFacet: (facet: string) => void;
+  /** Slice 6 (frozen 7.3, TT-48): footprint columns sorted on the server, with the page's served values. */
+  footprint?: {
+    hasLegs: boolean;
+    alignBy: AlignBy;
+    orient: Orient;
+    onAlign: (a: AlignBy) => void;
+    onOrient: (o: Orient) => void;
+    values: readonly { value: number | null; reason: string | null }[] | null;
+  };
 }
+
+const isFootprint = (s: LedgerSort): s is FootprintSort => s.includes(".");
 
 const SORT_COLS: readonly { sort: LedgerSort; label: string }[] = [
   { sort: "date", label: "Date" }, { sort: "coin", label: "Coin" }, { sort: "kind", label: "Kind" },
 ];
 const FACET_LABEL: Readonly<Record<string, string>> = {
   layer: "Layer", kind: "Kind", family: "Family", coin: "Coin", basis: "Date basis", known_after_event: "Known after the event",
+  in_span: "Inside a multi-family span",
 };
 const facetValue = (name: string, v: string) =>
   name === "kind" ? KIND_PHRASE[v as keyof typeof KIND_PHRASE] ?? v
-    : name === "known_after_event" ? (v === "true" ? "yes" : "no") : v.replace(/[-_]/g, " ");
+    : name === "known_after_event" || name === "in_span" ? (v === "true" ? "yes" : "no") : v.replace(/[-_]/g, " ");
+
+function FootprintControls({ c, testId }: { c: LedgerControls; testId: string }) {
+  const f = c.footprint!;
+  const options: FootprintSort[] = [
+    ...(f.hasLegs ? PAIR_FOOTPRINT_FIELDS.map((x) => `pair.${x}` as FootprintSort) : []),
+    ...COIN_FOOTPRINT_FIELDS.map((x) => `coin.${x}` as FootprintSort),
+  ];
+  return (
+    <div className="pt-tl-ledger__footprint" role="group" aria-label="Sort by a measured column">
+      <label>
+        Sort by a measured column{" "}
+        <select data-testid={`${testId}-fp-sort`} value={isFootprint(c.sort) ? c.sort : ""}
+                onChange={(e) => { if (e.target.value) c.onSort(e.target.value as FootprintSort); }}>
+          <option value="">(date, coin or kind)</option>
+          {options.map((o) => <option key={o} value={o}>{sortLabel(o)}</option>)}
+        </select>
+      </label>
+      <label>
+        Aligned by{" "}
+        <select data-testid={`${testId}-fp-align`} value={f.alignBy} onChange={(e) => f.onAlign(e.target.value as AlignBy)}>
+          {(Object.keys(ALIGN_LABEL) as AlignBy[]).map((a) => <option key={a} value={a}>{ALIGN_LABEL[a]}</option>)}
+        </select>
+      </label>
+      {f.hasLegs && (
+        <label>
+          Orientation{" "}
+          <select data-testid={`${testId}-fp-orient`} value={f.orient} onChange={(e) => f.onOrient(e.target.value as Orient)}>
+            {(Object.keys(ORIENT_LABEL) as Orient[]).map((o) => <option key={o} value={o}>{ORIENT_LABEL[o]}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
 
 function Controls({ c, testId }: { c: LedgerControls; testId: string }) {
   const names = Object.keys(FACET_LABEL).filter((n) => Object.keys(c.facetCounts[n] ?? {}).length);
@@ -67,6 +117,7 @@ function Controls({ c, testId }: { c: LedgerControls; testId: string }) {
         <input type="checkbox" checked={c.whole} onChange={(e) => c.onWhole(e.target.checked)}
                data-testid={`${testId}-whole`} /> Whole range
       </label>
+      {c.footprint && <FootprintControls c={c} testId={testId} />}
       {names.length > 0 && (
         <details className="pt-tl-ledger__facets" data-testid={`${testId}-facets`}>
           <summary>Filter{c.facets.length ? ` (${c.facets.length})` : ""}</summary>
@@ -90,6 +141,14 @@ function Controls({ c, testId }: { c: LedgerControls; testId: string }) {
   );
 }
 
+function captionFor(c: LedgerControls): string {
+  const dir = c.dir === "asc" ? "ascending" : "descending";
+  if (!isFootprint(c.sort)) return `Dated events by ${c.sort}, ${dir}`;
+  const f = c.footprint;
+  const how = f ? `, aligned by ${ALIGN_LABEL[f.alignBy]}${c.sort.startsWith("pair.") ? `, ${ORIENT_LABEL[f.orient]}` : ""}` : "";
+  return `Dated events by ${sortLabel(c.sort)}, ${dir}${how}; events without a value come last`;
+}
+
 function SortHead({ c, sort, label }: { c?: LedgerControls; sort: LedgerSort; label: string }) {
   if (!c) return <th scope="col">{label}</th>;
   const on = c.sort === sort;
@@ -106,6 +165,8 @@ export type TimelineEventLedgerProps = {
   selectedId: string | null;
   onSelect: (id: string) => void;
   caption?: string;
+  /** The page or its details are still on their way: the empty list reads "Loading", not "no event". */
+  loading?: boolean;
   testId?: string;
   pager?: LedgerPager;
   controls?: LedgerControls;
@@ -134,14 +195,21 @@ function DetailCell({ ev, detail, missing }: DetailedEvent) {
 }
 
 export function TimelineEventLedger(props: TimelineEventLedgerProps) {
-  const { selectedId, onSelect, caption = "Dated events in date order", testId = "pt-tl-ledger", pager, controls } = props;
+  const { selectedId, onSelect, caption = "Dated events in date order", testId = "pt-tl-ledger", pager, controls,
+          loading = false } = props;
   const rows = props.rows ?? detailedFromV1(props.events, props.who);
   const els = useRef(new Map<string, HTMLTableRowElement>());
   useEffect(() => {
     if (selectedId) els.current.get(selectedId)?.scrollIntoView?.({ block: "nearest" });
   }, [selectedId]);
 
-  if (!rows.length && !pager) return <p className="pt-meta" data-testid={`${testId}-empty`}>No dated event in this view.</p>;
+  // While the page or its details are on their way the list says so, never "no event" (20-12-26, live: 2,523 events).
+  const empty = loading
+    ? <p className="pt-meta" role="status" data-testid={`${testId}-loading`}>Loading the events…</p>
+    : <p className="pt-meta" data-testid={`${testId}-empty`}>No dated event in this view.</p>;
+  if (!rows.length && !pager) return empty;
+  const fpSort = controls && isFootprint(controls.sort) ? controls.sort : null;
+  const fpValues = controls?.footprint?.values ?? null;
   return (
     <div className="pt-tl-ledger" data-testid={testId}>
       {controls && <Controls c={controls} testId={testId} />}
@@ -152,18 +220,20 @@ export function TimelineEventLedger(props: TimelineEventLedgerProps) {
           <button type="button" disabled={pager.page >= pager.pages} onClick={() => pager.onPage(pager.page + 1)}>Next page</button>
         </div>
       )}
-      {!rows.length ? <p className="pt-meta" data-testid={`${testId}-empty`}>No dated event in this view.</p> : (
+      {!rows.length ? empty : (
+        <div className="pt-tl-ledger__scroll" data-testid={`${testId}-scroll`}>
         <table>
-          <caption>{controls ? `Dated events by ${controls.sort}, ${controls.dir === "asc" ? "ascending" : "descending"}` : caption}</caption>
+          <caption>{controls ? captionFor(controls) : caption}</caption>
           <thead>
             <tr>
               {SORT_COLS.map((s) => <SortHead key={s.sort} c={controls} sort={s.sort} label={s.label} />)}
+              {fpSort && <SortHead c={controls} sort={fpSort} label={sortLabel(fpSort)} />}
               <th scope="col">Detail</th>
               <th scope="col">Source</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
+            {rows.map((row, i) => {
               const { ev, detail } = row;
               const on = ev.id === selectedId;
               return (
@@ -181,6 +251,12 @@ export function TimelineEventLedger(props: TimelineEventLedgerProps) {
                     {KIND_PHRASE[ev.kind]}
                     <span className="pt-muted"> · {BASIS_PHRASE[basisStyle(ev)]}</span>
                   </td>
+                  {fpSort && (
+                    <td data-testid={`pt-tl-ledger-fp-${ev.id}`}
+                        className={fpValues?.[i]?.value === null ? "pt-muted" : undefined}>
+                      {fpValues?.[i] ? measuredText(fieldUnit(fpSort), fpValues[i].value, fpValues[i].reason) : "loading"}
+                    </td>
+                  )}
                   <td><DetailCell {...row} /></td>
                   <td>
                     {detail
@@ -194,6 +270,7 @@ export function TimelineEventLedger(props: TimelineEventLedgerProps) {
             })}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );

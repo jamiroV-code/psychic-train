@@ -65,7 +65,7 @@ def test_an_enabled_observe_only_dataset_with_no_handler_is_a_noop():
 EXISTING_DATASET_IDS = frozenset({
     "attention_discovery", "btc_1d", "defillama_stablecoins", "direction_workbench",
     "equities_bars", "eth_1d", "fred_liquidity", "htf_evidence", "liqtide",
-    "narrative_proxies", "onchain_growth", "pair_trading_collector",
+    "narrative_proxies", "onchain_growth", "pair_trading_collector", "pair_trading_feeds",
     "pair_trading_supply_archive", "pairs_cointegration", "perp_positioning",
     "regime_composite", "screener_ohlcv",
 })

@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date, datetime, timezone
 
-from api.analytics.pair_trading import coin_list, unlock_measures, unlock_revisions
+from api.analytics.pair_trading import coin_list, timeline_footprint, unlock_measures, unlock_revisions
 from api.analytics.pair_trading.unlock_revisions import CURATED, RATE_KIND, Snapshot
 from api.data.pair_trading import coingecko_store, sources, supply_archive, unlock_schedules
 from api.data.pair_trading import supply_borrow_bybit, supply_store, supply_treasury_coingecko   # Phase 06 S2b
@@ -113,6 +113,25 @@ def _supply_record(coin_id: str, now: datetime) -> tuple[dict | None, str]:
     return rec, ""
 
 
+def _pit_price(coin_id: str, ev: dict, start: date | None, now: datetime, window_days: int,
+               cache: dict) -> unlock_measures.PriceInput | None:
+    """PT-Supply-PIT (UI-41): a day-precision unlock whose day has begun is valued through the timetable's
+    point-in-time path (frozen 5.3.1): `load_price(coin, now = t0, price_date = D)`, t0 the day's 00:00 UTC and D the
+    last UTC day completed at or before t0, so no bar closing after t0 is read. Month and quarter dates (no t0) and
+    future unlocks keep today's close, labelled with its date. Phase 06 `compute()` is unchanged."""
+    if start is None or ev.get("date_precision") != "day":
+        return None
+    t0 = datetime(start.year, start.month, start.day, tzinfo=timezone.utc)
+    if t0 > now:
+        return None
+    t0_ms = int(t0.timestamp() * 1000)
+    now_ms = int(now.timestamp() * 1000)
+    d = timeline_footprint.price_date(t0_ms, now_ms - now_ms % timeline_footprint.H_MS)
+    if d not in cache:
+        cache[d] = unlock_measures.load_price(coin_id, t0, window_days=window_days, price_date=d)
+    return cache[d]
+
+
 def unlocks(coin_id: str | None, symbol: str, now: datetime, *, window_days: int = unlock_measures.WINDOW_DAYS
             ) -> SupplyUnlocksResponse:
     """`coin_id` is None only while the coin list itself is missing: no archived schedule is read."""
@@ -129,6 +148,7 @@ def unlocks(coin_id: str | None, symbol: str, now: datetime, *, window_days: int
         need_measures = any(e.get("kind") != RATE_KIND for e in evs)
         s_in = unlock_measures.load_supply(coin_id, now) if need_measures else None
         p_in = unlock_measures.load_price(coin_id, now, window_days=window_days) if need_measures else None
+        pit: dict = {}
         for ev in evs:
             kind = ev.get("kind")
             if kind == RATE_KIND:
@@ -156,7 +176,11 @@ def unlocks(coin_id: str | None, symbol: str, now: datetime, *, window_days: int
                     inputs=inputs, **m))
                 continue
             start = _start(ev)
+            at_event = _pit_price(coin_id, ev, start, now, window_days, pit)
+            if at_event is not None:                  # PT-Supply-PIT: a past unlock valued as of the event (5.3.1)
+                m, inputs = unlock_measures.compute(amount, s_in, at_event)
             events.append(UnlockEvent(
+                valued_at_event=at_event is not None,
                 id=f"{coin_id}:{ev['event_id']}", coin_id=coin_id, event_id=ev["event_id"], kind=kind,
                 kind_text=kind if kind is not None else "as-published", date=ev["date"],
                 date_precision=ev["date_precision"], end=ev.get("end"), tokens=ev.get("tokens"),

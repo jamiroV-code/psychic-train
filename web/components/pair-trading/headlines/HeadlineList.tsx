@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { CoinStatePhrase } from "@/components/pair-trading/headlines/CoinStatePhrase";
 import { utc } from "@/components/pair-trading/headlines/RefreshControl";
+import { statusSummary } from "@/lib/pair-trading/status-summary";
 import type { SourceStatus } from "@/lib/types/pair-trading/common";
 import type { EventType, HeadlineCoinState, HeadlineItem, HeadlineLane } from "@/lib/types/pair-trading/headlines";
 import type { ChartHealth } from "@/lib/types/screener";
@@ -37,7 +38,7 @@ function Item({ item }: { item: HeadlineItem }) {
         {item.scope === "market-wide" && <span>market-wide</span>}
         {item.coins.map((t) => (
           <span key={t.coin_id}>
-            {t.symbol} (tagged by {t.rule}: <span data-source-text>{t.matched_text}</span>)
+            {t.symbol} (tagged by {RULE_WORDS[t.rule] ?? t.rule}: <span data-source-text>{t.matched_text}</span>)
           </span>
         ))}
         {others > 0 && <span>also reported by {others} other source{others === 1 ? "" : "s"}</span>}
@@ -46,32 +47,43 @@ function Item({ item }: { item: HeadlineItem }) {
   );
 }
 
+/** How a headline was tied to a coin, in words (the served rule code stays in the API). */
+const RULE_WORDS: Readonly<Record<string, string>> = {
+  "source-tag": "the source's own tag", "bracketed-ticker": "ticker in brackets", cashtag: "cashtag",
+  "full-name": "full name", "case-sensitive-ticker": "ticker, exact case",
+};
+
 /** Items shown at first and added per click (UI spec 7.9, UI-58). */
 export const LANE_STEP = 20;
 
-/** One lane's list with its own ChartStatus; lanes are never mixed. `/headlines` serves a lane oldest first, so the
- *  lane shows the 20 newest served items (the end of the list, in served order) and "Show 20 more" adds the 20
- *  before them (UI spec 7.9; no new request, PT-UI-2a D-P2-10). Focus stays on the button; when the last click shows
- *  the rest and the button goes, focus moves to the first item that click added. */
+/** One lane's list with its own ChartStatus; lanes are never mixed. `/headlines` serves a lane oldest first; the lane
+ *  shows the 20 newest, newest first, and "Show 20 more" adds the 20 older ones below them (UI spec 7.9, amended
+ *  19-12-26; no new request, PT-UI-2a D-P2-10). Focus stays on the button; when the last click shows the rest and the
+ *  button goes, focus moves to the first item that click added. */
 export function HeadlineList({ lane, label, items, rows, health, collectedAt, states }: HeadlineListProps) {
+  const summary = statusSummary(rows, ["not-approved"]);
   const down = rows.length > 0 && rows.every((r) => r.state !== "ok");
   const phrases = Object.entries(states ?? {});
   const [limit, setLimit] = useState(LANE_STEP);
   const listId = useId();
   const list = useRef<HTMLUListElement | null>(null);
   const focusFirst = useRef(false);
-  const shown = items.slice(Math.max(0, items.length - limit));
+  // Newest first (19-12-26: oldest first put the newest item at the bottom of the lane); "Show 20 more" adds older ones
+  // below.
+  const shown = items.slice(Math.max(0, items.length - limit)).reverse();
   const more = items.length > shown.length;
   useEffect(() => {
-    if (focusFirst.current && !more) list.current?.querySelector<HTMLElement>("li a")?.focus();
+    if (focusFirst.current && !more) list.current?.querySelectorAll<HTMLElement>("li a")[limit - LANE_STEP]?.focus();
     focusFirst.current = false;
   }, [limit, more]);
   return (
     <section className="pt-headlines-list" data-testid={`pt-headlines-list-${lane}`} aria-label={label}>
       <header className="pt-headlines-head">
         <h3>{label}</h3>
-        <ChartStatus health={health} source={rows.map((r) => r.label).join(", ")} fetchedAt={collectedAt}
-                     reason={down ? "source_unavailable" : null} testId={`pt-headlines-status-${lane}`} />
+        {/* No health from the server (20-12-26, live: every lane read "Data unavailable" with its rows there): the
+            lane's own sources decide, in words. */}
+        <ChartStatus health={health ?? summary.health} source={summary.source} fetchedAt={collectedAt}
+                     reason={down ? summary.reason : null} testId={`pt-headlines-status-${lane}`} />
       </header>
       {phrases.map(([sym, st]) => <CoinStatePhrase key={sym} symbol={sym} state={st} />)}
       {items.length === 0 && phrases.length === 0 && <p className="pt-meta">No items in this period.</p>}

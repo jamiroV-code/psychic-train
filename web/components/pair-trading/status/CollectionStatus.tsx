@@ -95,6 +95,7 @@ function CoverageTable({ testId, prefix, caption, heading, rows }: {
   testId: string; prefix: string; caption: string; heading: ValueState; rows: IntervalCoverage[];
 }) {
   return (
+    <div className="pt-table-scroll">
     <table data-testid={testId} style={TABLE}>
       <caption style={CAPTION}>{caption}</caption>
       <thead>
@@ -119,6 +120,7 @@ function CoverageTable({ testId, prefix, caption, heading, rows }: {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
@@ -197,6 +199,7 @@ export function CollectionStatus({ fetchData = fetchCollection }: CollectionStat
                          heading={src ? HEADING_VALUE_STATE[src.state] : "ok"} rows={q.intervals} />
         );
       })}
+      <div className="pt-table-scroll">
       <table data-testid="pt-coll-budget" style={TABLE}>
         <caption style={CAPTION}>Exchange request budget (this program&apos;s share of each limit)</caption>
         <thead>
@@ -218,6 +221,7 @@ export function CollectionStatus({ fetchData = fetchCollection }: CollectionStat
           ))}
         </tbody>
       </table>
+      </div>
       </>
       )}
     </details>

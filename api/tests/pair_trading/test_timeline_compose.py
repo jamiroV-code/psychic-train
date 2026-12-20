@@ -104,7 +104,7 @@ def producers(monkeypatch):
     monkeypatch.setattr(governance, "vote_coverage", lambda *a, **k: p.vote_cov(*a, **k))
     monkeypatch.setattr(governance, "governance_state", lambda cid, m=None: p.gov_state(cid))
     monkeypatch.setattr(governance, "unavailable_since", lambda: "2026-12-09T00:00:00Z")
-    monkeypatch.setattr(conditions, "build_conditions", lambda *a, **k: p.cond(*a, **k))
+    monkeypatch.setattr(conditions, "build_conditions", lambda *a, stand_in: p.cond(*a) if not stand_in else 1 / 0)
     return p
 
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { valueReason } from "@/lib/pair-trading/format-value-state";
 import { Figure } from "@/components/pair-trading/pair/Figure";
 import { PAST_ONLY, scalingLine } from "@/components/pair-trading/pair/pair-format";
@@ -24,19 +25,16 @@ function Corr({ value, testId, range = false }: { value: Sourced<CorrValue>; tes
   return <Figure value={asNumber(value)} format={(r) => text ?? two(r)} testId={testId} />;
 }
 
-function LegRow({ leg, role }: { leg: ContextLeg; role: "long" | "short" }) {
-  return (
-    <tr data-testid={`pt-context-${role}`}>
-      <th scope="row"><span className={`pt-leg__swatch pt-leg__swatch--${role}`} aria-hidden="true" />{leg.symbol}</th>
-      <td><Corr value={leg.corr_btc} testId={`pt-context-${role}-corr`} range /></td>
-      <td><Figure value={leg.beta_btc} format={two} testId={`pt-context-${role}-beta`} /></td>
-      <td><Figure value={leg.residual_vol_per_day} format={pct} testId={`pt-context-${role}-resid`} /></td>
-      <td><Corr value={leg.corr_btc_7d} testId={`pt-context-${role}-7d`} /></td>
-      <td><Corr value={leg.corr_btc_90d} testId={`pt-context-${role}-90d`} /></td>
-      <td className="pt-meta">{leg.span.bars_used}/{leg.span.bars_expected} returns</td>
-    </tr>
-  );
-}
+/** The measures as rows and the two legs as columns: seven measures side by side were wider than the evidence column
+ *  and hid the last ones behind a sideways scroll (19-12-26). */
+const MEASURES: { name: string; cell: (leg: ContextLeg, role: "long" | "short") => ReactNode }[] = [
+  { name: "Corr with BTC (95% range)", cell: (l, r) => <Corr value={l.corr_btc} testId={`pt-context-${r}-corr`} range /> },
+  { name: "Beta to BTC", cell: (l, r) => <Figure value={l.beta_btc} format={two} testId={`pt-context-${r}-beta`} /> },
+  { name: "Residual vol", cell: (l, r) => <Figure value={l.residual_vol_per_day} format={pct} testId={`pt-context-${r}-resid`} /> },
+  { name: "7d corr", cell: (l, r) => <Corr value={l.corr_btc_7d} testId={`pt-context-${r}-7d`} /> },
+  { name: "90d corr", cell: (l, r) => <Corr value={l.corr_btc_90d} testId={`pt-context-${r}-90d`} /> },
+  { name: "Bars used", cell: (l) => <span className="pt-meta">{l.span.bars_used}/{l.span.bars_expected} returns</span> },
+];
 
 /** Leg context: co-movement with BTC per leg (the Screen's own row numbers), the legs' correlation, the pair's
  *  spread volatility and the BTC exposure at the split with its arithmetic (REF 17; owner decision 2026-11-20). */
@@ -50,16 +48,29 @@ export function ContextBlock({ data }: { data: PairContextResponse }) {
   return (
     <section className="pt-pair-box" data-testid="pt-context" aria-label="Leg context">
       <h3>Leg context: co-movement with BTC ({data.tf}, {data.window})</h3>
-      <table className="pt-pair-table">
-        <thead>
-          <tr><th>Leg</th><th>Corr with BTC (95% range)</th><th>Beta to BTC</th><th>Residual vol</th>
-            <th>7d corr</th><th>90d corr</th><th>Bars used</th></tr>
-        </thead>
-        <tbody>
-          <LegRow leg={long} role="long" />
-          <LegRow leg={short} role="short" />
-        </tbody>
-      </table>
+      <div className="pt-table-scroll" tabIndex={0} role="region" aria-label="Leg context table">
+        <table className="pt-pair-table">
+          <thead>
+            <tr>
+              <th scope="col">Measure</th>
+              {([["long", long], ["short", short]] as const).map(([role, leg]) => (
+                <th key={role} scope="col" data-testid={`pt-context-${role}`}>
+                  <span className={`pt-leg__swatch pt-leg__swatch--${role}`} aria-hidden="true" />{leg.symbol}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {MEASURES.map((m) => (
+              <tr key={m.name}>
+                <th scope="row">{m.name}</th>
+                <td>{m.cell(long, "long")}</td>
+                <td>{m.cell(short, "short")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p data-testid="pt-context-spread">
         Pair spread volatility, 30d{" "}
         <Figure value={data.pair_spread_vol_per_day} format={pct} testId="pt-context-spread-value" />{" "}

@@ -39,11 +39,14 @@ def expected_bars(first: pd.Timestamp, last: pd.Timestamp, now: datetime, interv
     return (hi - lo) // step + 1 if hi >= lo else 0
 
 
-def summary_stats(coin_id: str, source_id: str, market: str, interval: str
+def summary_stats(coin_id: str, source_id: str, market: str, interval: str, cutoff: int | None = None
                   ) -> tuple[int, pd.Timestamp, pd.Timestamp, int] | None:
     """(stored bars, first bar, newest bar, gap count) from the series summary, partitions in key order, gaps by
     `bar_store.series_stats`' rule (inside each partition plus one per hole between partitions). None when the
-    summary lists no bar."""
+    summary lists no bar. With `cutoff` (epoch s, the retention window's start) bars before it are left out, as
+    `expected_bars` leaves them out: a partition wholly before it adds no bar, and one that straddles it at most the
+    grid bars from the cutoff to its last bar; the first bar and the gaps stay those of everything stored (19-12-26: bars older than the window, stored until the next
+    clean-up, printed 45,778 stored of 44,639 expected)."""
     parts = bar_store._load_summary(bar_store.series_dir(coin_id, source_id, market, interval))
     step = bar_store.STEP_S[interval]
     rows = gaps = 0
@@ -52,11 +55,15 @@ def summary_stats(coin_id: str, source_id: str, market: str, interval: str
         e = parts[key]
         if not isinstance(e, dict) or not e.get("rows") or e.get("first") is None or e.get("last") is None:
             continue
+        n = int(e["rows"])
+        if cutoff is not None and e["first"] < cutoff:
+            start = -(-cutoff // step) * step
+            n = 0 if e["last"] < start else min(n, (e["last"] - start) // step + 1)
         if hi is not None and e["first"] - hi > step:
             gaps += 1
         lo = e["first"] if lo is None else lo
         hi = e["last"]
-        rows += int(e["rows"])
+        rows += n
         gaps += int(e.get("gaps") or 0)
     if lo is None:
         return None
@@ -66,7 +73,8 @@ def summary_stats(coin_id: str, source_id: str, market: str, interval: str
 def _interval(cid: str, sid: str, market: str, interval: str, now: datetime) -> CoinIntervalBars:
     keep = bar_store.RETENTION[interval]
     days = keep.days if keep is not None else None
-    st = summary_stats(cid, sid, market, interval)
+    st = summary_stats(cid, sid, market, interval,
+                       cutoff=int((now - keep).timestamp()) if keep is not None else None)
     if st is None:
         return CoinIntervalBars(interval=interval, source_id=sid, state="not-collected-yet", first_bar=None,
                                 last_bar=None, stored=None, expected=None, retention_days=days, gap_count=None)

@@ -125,9 +125,10 @@ export function TimelineInspectorDrawer(props: TimelineInspectorDrawerProps) {
         <ul className="pt-tl-members">
           {items.map(({ ev, detail }) => (
             <li key={ev.id}>
-              <button type="button" onClick={() => onPick(ev.id)} aria-label={ev.name}>
-                <span className="pt-tl-members__date">{dateText(ev)}</span>
-                <span className="pt-tl-members__kind">{KIND_PHRASE[ev.kind]}</span>
+              {/* The name is the visible text (SC 2.5.3): the kind, then the date, then the source title. */}
+              <button type="button" onClick={() => onPick(ev.id)}>
+                <span className="pt-tl-members__kind">{KIND_PHRASE[ev.kind]}</span>{" "}
+                <span className="pt-tl-members__date">{dateText(ev)}</span>{" "}
                 {detail?.title && <span className="pt-tl-members__title" data-source-text="">{detail.title}</span>}
               </button>
             </li>

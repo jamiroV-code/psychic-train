@@ -297,7 +297,7 @@ def build_co_movement(tf: str | None, window: str | None, narr: list[str], with_
     key = ("co-movement", tf, window, tuple(sorted(narr)), with_symbol, anchors.newest_close(tf, now),
            tuple((c.symbol, c.coin_id) for c in pu.coins), str(cache.cache_root()), identity.registry_stamp(),
            str(sources.path()))
-    return cached(key, (tf,), lambda: _compute(tf, window, pu, shown, with_symbol, now))
+    return cached(key, (tf,), lambda: _compute(tf, window, pu, shown, with_symbol, now), now=now)
 
 
 def _compute(tf, window, pu, shown, with_symbol, now) -> CoMoveResponse:

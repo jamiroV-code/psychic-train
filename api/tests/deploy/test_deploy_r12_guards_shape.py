@@ -358,3 +358,17 @@ def test_no_credentials_or_literal_remote_hosts_in_deploy_scripts():
             assert "securestring" not in rest.lower(), "_common.ps1 uses securestring outside DPAPI import helpers"
         for m in re.finditer(r"https?://", code):
             assert code[m.end():m.end() + 1] == "$", f"{path.name}: URL must take a variable host: {code[m.start():m.end() + 20]!r}"
+
+
+def test_build_web_saves_build_output_and_logs_its_tail_on_failure():
+    lines = _code_lines(_read("build-web.ps1"))
+    build = _first_index(lines, "& $config.PnpmPath @buildArgs")
+    assert "2>&1" in lines[build] and "Tee-Object -FilePath $buildOutputLog" in lines[build], (
+        "hidden scheduled builds must keep their output in a log file"
+    )
+    cont = _first_index(lines, "$ErrorActionPreference = 'Continue'")
+    assert 0 <= cont < build, "stderr must not become terminating errors under Stop"
+    restore = _first_index(lines, "$ErrorActionPreference = $prevPref", build)
+    assert restore > build, "restore the error preference after the build"
+    tail = _first_index(lines, "-Tail 40", build)
+    assert tail > build, "copy the output tail into build-web.log on failure"

@@ -99,6 +99,7 @@ class ConditionsResponse(BaseModel):
     sources: list[SourceStatus]
     chart_health: ChartHealth | None = None
     cross_section: ConditionsCrossSection | None = None   # PT-UI-2b1 D-P2b-3/4
+    refreshing: bool = False     # these are the last figures; newer ones are being computed (ask again shortly)
 
 
 # --- CoinGecko rows 6 and 7 (`/conditions/market`) and row 5 (`/conditions/aggregate-prices`) -------------------

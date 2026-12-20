@@ -95,8 +95,15 @@ export function useTileLoader<T>(o: TileLoaderOptions<T>): TileNote | null {
     }
   }, [o.enabled, o.dataKey, o.window.from, o.window.to, o.range.from, o.range.to]);
 
-  useEffect(() => () => {
-    for (const c of flying.current.values()) c.abort();
+  // The unmount aborts what is in flight and forgets it, so a remount that keeps this state (React StrictMode in
+  // dev, an <Activity> shown again) asks again. Kept in the map, an aborted request read as "flying" and the
+  // panel stayed on "loading" with no request out (19-12-26, the Conditions market series).
+  useEffect(() => {
+    const live = flying.current;
+    return () => {
+      for (const c of live.values()) c.abort();
+      live.clear();
+    };
   }, []);
 
   return note;

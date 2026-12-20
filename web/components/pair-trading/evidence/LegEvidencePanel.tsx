@@ -25,7 +25,7 @@ import { usePairSelection } from "@/lib/pair-trading/selection";
 import { parseViewParams, writeViewParams, type EvidenceTab } from "@/lib/pair-trading/view-params";
 import { EVENT_KINDS, type EvidenceResponse, type LegEvidence, type TimelineEvent } from "@/lib/types/pair-trading/timeline";
 
-const REASON: Readonly<Record<string, string>> = {
+export const REASON: Readonly<Record<string, string>> = {
   "no-unlock-schedule-in-source": "no unlock schedule in the source",
   "schedule-has-no-upcoming-unlock": "the schedule has no upcoming unlock",
   "source-unavailable": "source unavailable",
@@ -49,7 +49,7 @@ export interface Q4SlotProps {
   anchor: string | null;
   onAnchorChange: (anchor: string | null) => void;
 }
-/** The slot's reserved height (UI-33); its label column is 168 px (112 px compact, 64 px under 768 px). */
+/** The slot's reserved height (UI-33); its label column is 168 px (112 px compact, 96 px under 768 px). */
 export const Q4_MIN_HEIGHT = 260;
 
 export interface LegEvidencePanelProps {
@@ -81,12 +81,16 @@ function CountLine({ id, count, noun, reason, tab, label }: {
   ) : <Reason id={`${id}-reason`}>{reason}</Reason>;
 }
 
-function Block({ id, title, sources, children }: { id: string; title: string; sources: string[]; children: ReactNode }) {
+/** Source ids in words: the served label of each source, the id only where none is served. */
+type LabelOf = (id: string) => string;
+
+function Block({ id, title, sources, children, label = (x) => x }: { id: string; title: string; sources: string[];
+                                                                   children: ReactNode; label?: LabelOf }) {
   return (
     <section className="pt-leg-block" data-testid={id} id={id}>
       <h4>{title}</h4>
       {children}
-      <p className="pt-leg-block__source">Source: {sources.length ? sources.join(", ") : "none"}</p>
+      <p className="pt-leg-block__source">Source: {sources.length ? sources.map(label).join(", ") : "none"}</p>
     </section>
   );
 }
@@ -95,7 +99,7 @@ function Reason({ id, children }: { id: string; children: ReactNode }) {
   return <p className="pt-leg-block__reason" data-testid={id}>{children}</p>;
 }
 
-function LegColumn({ leg }: { leg: LegEvidence }) {
+function LegColumn({ leg, label }: { leg: LegEvidence; label: LabelOf }) {
   const p = `pt-leg-evidence-${leg.side}`;
   const href = useTabHref();
   const d = leg.dated_events;
@@ -106,24 +110,24 @@ function LegColumn({ leg }: { leg: LegEvidence }) {
         <span className={`pt-leg__swatch pt-leg__swatch--${leg.side}`} aria-hidden="true" />
         {leg.side} leg · <strong>{leg.symbol}</strong>
       </h3>
-      <Block id={`${p}-unlocks`} title="Next unlocks" sources={leg.unlocks.sources}>
+      <Block id={`${p}-unlocks`} label={label} title="Next unlocks" sources={leg.unlocks.sources}>
         <CountLine id={`${p}-unlocks`} count={leg.unlocks.items.length} noun="upcoming unlock" tab={href("supply")}
                    label="in the Supply tab" reason={REASON[leg.unlocks.reason ?? ""]} />
         {leg.unlocks.items[0] && <p className="pt-muted" data-testid={`${p}-unlocks-next`}>next {leg.unlocks.items[0].date}</p>}
       </Block>
-      <Block id={`${p}-headlines`} title="Tagged headlines" sources={leg.headlines.sources.slice(0, 4).concat(
+      <Block id={`${p}-headlines`} label={label} title="Tagged headlines" sources={leg.headlines.sources.slice(0, 4).concat(
         leg.headlines.sources.length > 4 ? [`and ${leg.headlines.sources.length - 4} more`] : [])}>
         <CountLine id={`${p}-headlines`} count={leg.headlines.items.length} noun="tagged headline" tab={href("headlines")}
                    label="in the Headlines tab"
                    reason={<>{REASON[leg.headlines.reason ?? ""]} ({formatWhen(leg.headlines.period_start)} to {formatWhen(leg.headlines.period_end)})</>} />
       </Block>
-      <Block id={`${p}-supply`} title="Other supply evidence" sources={leg.supply.sources}>
+      <Block id={`${p}-supply`} label={label} title="Other supply evidence" sources={leg.supply.sources}>
         {leg.supply.reason ? <Reason id={`${p}-supply-reason`}>{REASON[leg.supply.reason]}</Reason> : (
           <CountLine id={`${p}-supply`} count={supplyCount} noun="supply evidence item" tab={href("supply")}
                      label="in the Supply tab" reason="no borrow sample or treasury list for this coin" />
         )}
       </Block>
-      <Block id={`${p}-narrative`} title="Narrative" sources={leg.narrative.sources}>
+      <Block id={`${p}-narrative`} label={label} title="Narrative" sources={leg.narrative.sources}>
         {leg.narrative.items.length ? (
           <p>
             {leg.narrative.items.map((n) => `${n.name}${n.primary ? " (primary)" : ""}`).join(", ")}
@@ -255,8 +259,11 @@ export function LegEvidencePanel({ fetchEvidence = getEvidence, slot }: LegEvide
         {data && <ChartStatus health={data.chart_health} source="Pair Trading evidence" asOf={data.generated_at}
                               testId="pt-leg-evidence-status" />}
         <AsofNotApplied />
-        <Link className="pt-leg-evidence__link" data-testid="pt-leg-evidence-timeline-link"
-              href={`/pair-trading/timeline${query ? `?${query}` : ""}`}>Open on the Timeline</Link>
+        {/* The slot's timetable has its own link (with its window and anchor): one link, not two. */}
+        {!slot && (
+          <Link className="pt-leg-evidence__link" data-testid="pt-leg-evidence-timeline-link"
+                href={`/pair-trading/timeline${query ? `?${query}` : ""}`}>Open on the Timeline</Link>
+        )}
       </header>
       {error && (
         <BlockFailed block="Leg evidence" error={error.error} at={error.at} onRetry={() => setAttempt((n) => n + 1)}
@@ -266,7 +273,9 @@ export function LegEvidencePanel({ fetchEvidence = getEvidence, slot }: LegEvide
         <>
           <Q4Slot data={data} slot={slot} />
           <div className="pt-leg-evidence__cols">
-            {data.legs.map((l) => <LegColumn key={l.side} leg={l} />)}
+            {data.legs.map((l) => (
+              <LegColumn key={l.side} leg={l} label={(id) => data.sources.find((x) => x.source_id === id)?.label ?? id} />
+            ))}
           </div>
         </>
       )}

@@ -30,7 +30,7 @@ const EVENT_LANES: readonly LaneId[] = ["headlines", "governance", "supply"];
 const L1: ContextKey = "pair-ratio";
 /** Label column (UI-33): 112 px in the compact slot, 64 px under 768 px. */
 const LABEL_W = 112;
-const LABEL_W_NARROW = 64;
+const LABEL_W_NARROW = 96;
 
 export interface PairTimetableFetchers {
   fetchTimeline?: (q: TimelineQuery, signal?: AbortSignal) => Promise<TimelineResponseV2>;

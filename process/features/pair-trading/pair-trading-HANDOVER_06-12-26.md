@@ -63,6 +63,10 @@ with approvals: `api/data/pair_trading/sources.json` (REF 6).
 
 Collector (`collector.py`, job list `collector_jobs.py`, read once at start; 10 s tick):
 - `bars-1m/15m/1h/1d` every 300 / 900 / 3600 / 86400 s (1d at 00:05 UTC); Binance spot and Bybit spot only.
+  Since 2026-12-19 a sweep is due at the clock slot (20 s after the bar close), not a cadence after its last run,
+  and each interval's conversion runs right before its coin bars; within a tick: 1h, 15m, 1m, 1d.
+  A sweep that missed a newest closed bar asks again after 300 s and 600 s, only for the series
+  that are behind.
 - `conversion-*` the same cadences for `usdt-usd` / `usdc-usd` from Kraken (`fx_kraken.py`), with a trades
   backfill manifest under `_backfill/`.
 - backfill to the retention start (lowest priority); `prune` daily 00:15 UTC (retention 1m 31 d, 15m 90 d, 1h 730 d,
