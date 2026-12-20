@@ -22,6 +22,8 @@ PHASE05B_APPROVED_IDS = {"sec-press", "sec-filings", "sec-submissions", "fed-pre
                          "github-releases", "github-advisories", "snapshot-governance"}               # (R-1, G-b)
 NARRATIVE_P1B_APPROVED_IDS = {"telegram-preview", "news-feeds", "discourse-forums", "hn-algolia"}  # P1b (OH-P1b-06)
 NARRATIVE_P1C_APPROVED_IDS = {"binance-vision-archive", "defillama-dex-volume"}  # P1c (OH-P1c-1)
+NARRATIVE_V4_APPROVED_IDS = {"binance-usdm-activity", "hyperliquid-activity", "dexscreener-pairs", "github-graphql",
+                             "youtube-data-api", "neynar", "monid"}  # owner terms decision 2026-12-20 (v4 switch)
 
 
 def _row(sid, status="pending", **scope):
@@ -66,6 +68,10 @@ def test_real_file_rows_pending_except_probe_and_internal():
     assert NARRATIVE_P1C_APPROVED_IDS <= approved                           # P1c (OH-P1c-1, owner 2026-12-16)
     approved -= NARRATIVE_P1C_APPROVED_IDS                                  # P1c (OH-P1c-1)
     for sid in NARRATIVE_P1C_APPROVED_IDS:
+        assert rows[sid].approval["scope"] == {"collect": True, "retain": False, "display": False, "retain_raw": False}
+    assert NARRATIVE_V4_APPROVED_IDS <= approved                            # v4 switch (owner 2026-12-20)
+    approved -= NARRATIVE_V4_APPROVED_IDS
+    for sid in NARRATIVE_V4_APPROVED_IDS:
         assert rows[sid].approval["scope"] == {"collect": True, "retain": False, "display": False, "retain_raw": False}
     for sid in PHASE05B_APPROVED_IDS:                                       # Phase 05b (CR-P05-11)
         r = rows[sid]                                                       # Phase 05b

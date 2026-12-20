@@ -37,7 +37,21 @@ const STATE_TEXT: Record<DiscoverySourceRow["state"], string> = {
 function summary(d: DiscoverySourcesResponse): { text: string; tone: "ok" | "partial" | "none" } {
   const tone = d.live_sources === 0 ? "none" : d.live_sources === d.total_sources ? "ok" : "partial";
   const newest = d.newest ? `, newest data ${d.newest}` : "";
-  return { text: `Sources: ${d.live_sources} of ${d.total_sources} live, ${Math.round(d.live_weight)} of 100 weight${newest}`, tone };
+  const total = Math.round(scored(d).reduce((sum, r) => sum + (r.weight ?? 0), 0)) || 100;
+  return { text: `Sources: ${d.live_sources} of ${d.total_sources} live, ${Math.round(d.live_weight)} of ${total} weight${newest}`, tone };
+}
+
+/** The sources that carry score weight (kind "weighted", weight above 0). */
+function scored(d: DiscoverySourcesResponse): DiscoverySourceRow[] {
+  return d.sources.filter((r) => r.kind === "weighted" && (r.weight ?? 0) > 0);
+}
+
+/** Owner 20-12-26: say plainly which sources feed the score today and which do not yet, and why. */
+function feeding(d: DiscoverySourcesResponse): { on: string; off: string } {
+  const rows = scored(d);
+  const on = rows.filter((r) => r.state === "ok").map((r) => `${r.label} ${r.weight}`);
+  const off = rows.filter((r) => r.state !== "ok").map((r) => `${r.label} ${r.weight} (${r.state})`);
+  return { on: on.join(", ") || "none", off: off.join(", ") };
 }
 
 /** Watch-list file cap (api trends_runs.WATCH_MAX_FILES): a streak this long reads "30+". */
@@ -98,17 +112,24 @@ export function DiscoverySourcesPanel({ fetchSources = fetchDefault, fetchReadin
   const { text, tone } = summary(data);
   return (
     <>
-    {/* Outside the collapsed table: whether the collector runs is visible at a glance. */}
-    <CollectorStatus
-      collector={data.collector}
-      xHealth={data.sources.find((r) => r.id === "xsearch")?.health}
-      redditHealth={data.sources.find((r) => r.id === "reddit")?.health}
-    />
+    {/* Outside the collapsed table: whether the collector runs is visible at a glance. Since the v4 switch the
+        API leaves out the X/Reddit collector (no rows, no collector box) while the owner keeps it switched off. */}
+    {(data.collector || data.sources.some((r) => r.id === "xsearch" || r.id === "reddit")) && (
+      <CollectorStatus
+        collector={data.collector}
+        xHealth={data.sources.find((r) => r.id === "xsearch")?.health}
+        redditHealth={data.sources.find((r) => r.id === "reddit")?.health}
+      />
+    )}
     <details data-testid="sources-panel" className="discovery-sources">
       <summary data-testid="sources-summary">
         <span className={`discovery-dot discovery-dot--${tone}`} data-testid="sources-dot" data-tone={tone} aria-hidden="true" />
         {text}
       </summary>
+      <p className="basket-note" data-testid="sources-feeding">Feeding the score now: {feeding(data).on}.</p>
+      {feeding(data).off && (
+        <p className="basket-note" data-testid="sources-not-feeding">Not feeding yet: {feeding(data).off}.</p>
+      )}
       <div className="table-scroll" role="region" aria-label="Source coverage" tabIndex={0}>
         <table className="discovery-coins" data-testid="sources-table">
           <thead>

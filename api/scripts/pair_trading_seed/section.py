@@ -56,6 +56,10 @@ STATUS_ONLY |= {sid: "narrative P1b voice source; collect-only, not served in pa
 # Narrative P1c sources (collect-only: OI archive backfill + DEX volume context, not served in the Pair Trading section).
 STATUS_ONLY |= {sid: "narrative P1c source; collect-only, not served in pair-trading" for sid in (
     "binance-vision-archive", "defillama-dex-volume")}
+# Narrative v4 sources approved 2026-12-20 (collect-only in attention, not served in the Pair Trading section).
+STATUS_ONLY |= {sid: "narrative v4 source; collect-only, not served in pair-trading" for sid in (
+    "binance-usdm-activity", "hyperliquid-activity", "dexscreener-pairs", "github-graphql", "youtube-data-api",
+    "neynar", "monid")}
 # Stores outside `cache/pair_trading/`. `attention-narratives` reads a committed config file, so it has no store
 # this helper may move.
 EXTERNAL_STORES = {"attention-universe": ("attention", "universe.json")}

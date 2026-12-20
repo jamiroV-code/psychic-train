@@ -31,16 +31,18 @@ def _no_network(monkeypatch):
 
 
 @pytest.mark.parametrize("sid", P2_SOURCE_IDS, ids=list(P2_SOURCE_IDS))
-def test_p2_source_rows_are_pending_and_key_required(monkeypatch, sid):
+def test_p2_source_rows_are_approved_for_collect_only_and_key_required(monkeypatch, sid):
     monkeypatch.delenv("PAIR_TRADING_SOURCES_PATH", raising=False)
     rows = pt_sources.load()
     assert sid in rows
     row = rows[sid]
     assert row.phase == "narrative-p2"
     assert row.key_required is True
-    assert row.approval["status"] == "pending"
-    assert row.approval["record_ref"] is None
-    for action in ("collect", "retain", "display", "retain_raw"):
+    # Owner terms decision 2026-12-20 (v4 switch): collect only.
+    assert row.approval["status"] == "approved"
+    assert row.approval["record_ref"] == "owner-v4-terms-approval-20-12-26"
+    assert pt_sources.permits(sid, "collect", rows) is True
+    for action in ("retain", "display", "retain_raw"):
         assert pt_sources.permits(sid, action, rows) is False
 
 
@@ -89,7 +91,7 @@ def test_p2_dataset_specs_disabled_and_gated(tmp_path, monkeypatch, sys_id, src_
     sup = freshness_supervisor.FreshnessSupervisor()
     assert sys_id not in sup._handlers
 
-    approve_rows(tmp_path, monkeypatch, [])
+    approve_rows(tmp_path, monkeypatch, [src_id], status="pending")
     toggles = set_toggle(tmp_path, monkeypatch, [sys_id])
     # Pending terms row keeps gate closed even when toggled on.
     assert social_gate.source_enabled(sys_id, toggles_path=toggles)[0] is False
@@ -103,7 +105,7 @@ def test_p2_panel_rows_off_by_default(isolated_cache, tmp_path, monkeypatch):
     set_toggle(tmp_path, monkeypatch, [])
     resp = panel_sources.build_sources(date(2026, 12, 16))
     ids = [r.id for r in resp.sources]
-    assert ids[-4:] == list(P2_STORES)
+    assert set(P2_STORES) <= set(ids)   # sorted by weight since the v4 switch
     for sid in P2_STORES:
         row = next(r for r in resp.sources if r.id == sid)
         # Since the v4 switch (2026-12-20) a P2 source is weighted: one row, its v4 weight, still switched off.
@@ -119,3 +121,18 @@ def test_s4_utf8_bom_system_toggles_enables_switch(tmp_path, monkeypatch):
     toggles.write_bytes(b"\xef\xbb\xbf" + json.dumps({"attention_github_dev": True}).encode("utf-8"))
     enabled, _ = social_gate.source_enabled("attention_github_dev", toggles_path=toggles)
     assert enabled is True
+
+
+def test_v4_panel_drops_switched_off_collectors_and_sorts_by_weight(isolated_cache, tmp_path, monkeypatch):
+    """Owner 20-12-26: once v4 is live the old Reddit and X rows leave the panel; scored rows come first, heaviest first."""
+    approve_rows(tmp_path, monkeypatch, [])
+    set_toggle(tmp_path, monkeypatch, [])
+    resp = panel_sources.build_sources(date(2026, 12, 21))
+    ids = [r.id for r in resp.sources]
+    assert "reddit" not in ids and "xsearch" not in ids
+    kinds = [r.kind for r in resp.sources]
+    n = kinds.count("weighted")
+    assert kinds[:n] == ["weighted"] * n
+    weights = [r.weight for r in resp.sources[:n]]
+    assert weights == sorted(weights, reverse=True)
+    assert resp.collector is None   # the X/Reddit collector box leaves with its rows

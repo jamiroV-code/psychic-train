@@ -1033,6 +1033,8 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
     for sid, w in cfg["source_weights"].items():
         if sid in helper_backed and w > 0:
             continue
+        if live_settings and w <= 0:   # owner 20-12-26: switched-off collectors (old Reddit, X) leave the v4 panel
+            continue
         if w <= 0:   # parked (T130): not fetched, not failing, not counted
             out.append(DiscoverySourceRow(id=sid, label=LABELS[sid], kind="weighted", weight=w, state="off",
                                           newest=None, history_days=0, coins_with_data=0, eligible_size=n,
@@ -1101,6 +1103,10 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
                 out[i] = r.model_copy(update={"kind": "weighted", "weight": float(w),
                                               "v3_weight": float(w3) if w3 is not None else None})
 
+    if live_settings:   # scored sources first, heaviest first; then the exchange breakdown and helper rows
+        order = {"weighted": 0, "exchange-member": 1, "fallback": 1}
+        out = sorted(out, key=lambda r: (order.get(r.kind, 2), -(r.weight or 0) if r.kind == "weighted" else 0))
+
     weighted = [r for r in out if r.kind == "weighted" and (r.weight or 0) > 0]
     live = [r for r in weighted if r.state == "ok"]
     agg_status = "ok" if weighted and len(live) == len(weighted) else ("warning" if live else "unavailable")
@@ -1110,7 +1116,7 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
         newest=max((r.newest for r in live if r.newest), default=None), sources=out,
         trends_keyword=_trends_keyword(eligible),
         trends_watch=[DiscoveryTrendsWatch(**w) for w in trends_runs.watch_list(today)],
-        collector=_collector_status(out, end, now),
+        collector=None if live_settings else _collector_status(out, end, now),
         chart_health=chart_health_for_status(
             agg_status,
             source="attention_discovery",

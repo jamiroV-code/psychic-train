@@ -165,14 +165,23 @@ def test_low_median_too_little_interest():
 
 
 def test_many_zero_days_too_little_interest():
-    s, _ = _fetch(_alone([0] * 40 + [50] * 60))  # 40 % zero days: at the limit
+    s, _ = _fetch(_alone([50] * 60 + [0] * 40))  # 40 % zero days: at the limit (and a dead last fortnight)
     assert (s.state, s.reason) == ("unavailable", trends.TOO_LITTLE_INTEREST)
-    s, _ = _fetch(_alone([0] * 39 + [50] * 61))
+    s, _ = _fetch(_alone([50] * 61 + [0] * 39))
+    assert s.state == "ok"
+
+
+def test_a_live_last_fortnight_is_ok_despite_a_quiet_past():
+    """Owner 20-12-26: no endless "waking up". The last RECENT_LIVE_DAYS days live on their own -> ok."""
+    assert trends.RECENT_LIVE_DAYS == 14
+    assert trends.interest_verdict([0] * 86 + [50] * 14) == "ok"
+    assert trends.interest_verdict([0] * 92 + [50] * 8) == trends.QUIET_THEN_SURGE   # 6 of 14 days still zero
+    s, _ = _fetch(_alone([0] * 40 + [50] * 60))
     assert s.state == "ok"
 
 
 def test_quiet_then_surge_distinct_reason():
-    for vals in ([0] * 93 + [80] * 7, [0] * 60 + [2] * 33 + [80] * 7):
+    for vals in ([0] * 93 + [80] * 7, [0] * 60 + [2] * 26 + [0] * 7 + [80] * 7):
         s, _ = _fetch(_alone(vals))
         assert (s.state, s.reason, s.points) == ("unavailable", trends.QUIET_THEN_SURGE, [])
     s, _ = _fetch(_alone([0] * 93 + [80] * 6 + [0]))  # a zero inside the last 7 days: no surge, plain sparse
@@ -280,7 +289,7 @@ def test_surge_boundaries(last, verdict):
 
 
 def test_surge_needs_a_ratio_over_the_baseline():
-    base = [0] * 40 + [2] * 53                      # baseline median 2: quiet
+    base = [0] * 30 + [2] * 56 + [0] * 7            # baseline median 2: quiet (and no live fortnight)
     assert trends.interest_verdict(base + [5] * 7) == trends.TOO_LITTLE_INTEREST  # 5 < 3 x 2: no real surge
     assert trends.interest_verdict(base + [6] * 7) == trends.QUIET_THEN_SURGE      # 6 = 3 x 2
     assert trends.SURGE_RATIO == 3

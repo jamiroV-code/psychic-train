@@ -406,7 +406,7 @@ describe("DiscoveryTab", () => {
       render(<DiscoveryTab fetchDiscovery={() => Promise.resolve(resp())} fetchSources={() => Promise.resolve(src())} />);
       const panel = await screen.findByTestId("sources-panel");
       expect(panel).not.toHaveAttribute("open");
-      expect(screen.getByTestId("sources-summary")).toHaveTextContent("Sources: 2 of 7 live, 35 of 100 weight, newest data 2026-10-17");
+      expect(screen.getByTestId("sources-summary")).toHaveTextContent("Sources: 2 of 7 live, 35 of 40 weight, newest data 2026-10-17");
       expect(screen.getByTestId("sources-dot")).toHaveAttribute("data-tone", "partial");
       const table = screen.getByTestId("sources-table");
       expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
@@ -421,7 +421,7 @@ describe("DiscoveryTab", () => {
     it("has a red dot with nothing live and a green dot with everything live", async () => {
       const { rerender } = render(<DiscoveryTab fetchDiscovery={() => Promise.resolve(resp())} fetchSources={() => Promise.resolve(src({ live_sources: 0, live_weight: 0, newest: null }))} />);
       expect(await screen.findByTestId("sources-dot")).toHaveAttribute("data-tone", "none");
-      expect(screen.getByTestId("sources-summary")).toHaveTextContent("Sources: 0 of 7 live, 0 of 100 weight");
+      expect(screen.getByTestId("sources-summary")).toHaveTextContent("Sources: 0 of 7 live, 0 of 40 weight");
       expect(screen.getByTestId("sources-summary").textContent).not.toContain("newest");
       rerender(<div />);
       render(<DiscoveryTab fetchDiscovery={() => Promise.resolve(resp())} fetchSources={() => Promise.resolve(src({ live_sources: 7, live_weight: 100 }))} />);
