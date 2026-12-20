@@ -12,7 +12,7 @@ import logging
 import os
 import re
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -769,6 +769,93 @@ def sync_narrative_bot_heartbeat(store: SupervisorStore, now_mono: float | None 
     except Exception:
         return False
 
+
+
+# Attention sources run by the PC refresh task (observe-only, no supervisor handler): dataset -> stores it writes.
+ATTENTION_OBSERVED_STORES: dict[str, tuple[str, ...]] = {
+    "attention_perp_oi": ("perp_oi_binance", "perp_oi_hyperliquid"),
+    "attention_dex_activity": ("dex_activity",),
+    "attention_telegram_channels": ("telegram_channels",),
+    "attention_news_gov": ("news_gov",),
+    "attention_dex_volume_ctx": ("dex_volume_ctx",),
+    "attention_github_dev": ("github_dev_ev",),
+    "attention_youtube_channels": ("youtube_channels",),
+    "attention_farcaster": ("farcaster",),
+    "attention_tiktok_rotated": ("tiktok_rotated",),
+}
+
+
+def _newest_store_day(store_name: str) -> tuple[date | None, datetime | None]:
+    """(newest stored day, newest file write) of one attention store. Reads only the most recently written file."""
+    from api.data.attention import store as att_store
+
+    sdir = cache.CACHE_ROOT / "attention" / store_name
+    if not sdir.is_dir():
+        return None, None
+    files = [p for p in sdir.glob("*.parquet") if p.is_file()]
+    if not files:
+        return None, None
+    newest = max(files, key=lambda p: p.stat().st_mtime)
+    wrote = datetime.fromtimestamp(newest.stat().st_mtime, tz=timezone.utc)
+    try:
+        pts = att_store.read_points(store_name, newest.stem)
+    except Exception:  # noqa: BLE001 - an unreadable file reads as no data
+        return None, wrote
+    return (max(d for d, _ in pts) if pts else None), wrote
+
+
+def sync_attention_observed(store: SupervisorStore, now_utc: datetime | None = None) -> bool:
+    """Mirror the PC-run attention sources into `supervisor_store` (observe-only): status from the newest stored day.
+
+    These datasets have no handler, so without this they stay `bootstrapping` for good once switched on. A source
+    whose newest closed day is at most `stale_after_seconds` old is `current`; an older one is `warning`
+    (`source_stale`); one with nothing stored yet stays `bootstrapping`. Switched-off datasets are left alone.
+    """
+    now = utc_now(now_utc)
+    from api.data import dataset_registry
+
+    registry = dataset_registry.REGISTRY
+    sys_states = dataset_registry.resolve_system_states(registry=registry)
+    changed = False
+    for dataset_id, stores in ATTENTION_OBSERVED_STORES.items():
+        if dataset_id not in registry:
+            continue
+        spec = registry.get(dataset_id)
+        sys_st = sys_states.get(dataset_id)
+        if sys_st is not None and not sys_st.enabled:
+            continue
+        newest_day: date | None = None
+        last_write: datetime | None = None
+        for st in stores:
+            d, w = _newest_store_day(st)
+            if d is not None and (newest_day is None or d > newest_day):
+                newest_day = d
+            if w is not None and (last_write is None or w > last_write):
+                last_write = w
+        if newest_day is None:
+            status, reason, bar = "bootstrapping", None, None
+        else:
+            closed = datetime.combine(newest_day + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
+            stale = (now - closed).total_seconds() > spec.stale_after_seconds
+            status, reason = ("warning", "source_stale") if stale else ("current", None)
+            bar = iso_z(datetime.combine(newest_day, datetime.min.time(), tzinfo=timezone.utc))
+        existing = store.get_dataset_state(dataset_id) or {}
+        if (existing.get("status"), existing.get("reason"), existing.get("last_bar_utc")) == (status, reason, bar):
+            continue
+        store.upsert_dataset_state(
+            dataset_id=dataset_id,
+            domain=spec.domain,
+            recovery_mode=spec.recovery_mode,
+            status=status,
+            reason=reason,
+            last_success_utc=iso_z(last_write) if (last_write and newest_day) else None,
+            last_attempt_utc=iso_z(last_write) if last_write else None,
+            last_bar_utc=bar,
+            next_refresh_utc=None,
+            now_utc=now,
+        )
+        changed = True
+    return changed
 
 
 PAIR_TRADING_CLOSED_CODES: frozenset[str] = frozenset({
