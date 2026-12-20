@@ -10,8 +10,7 @@
  * Screenshots go to E2E_SHOT_DIR when set (never into the repo).
  */
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-
-const API_BASE_URL = process.env["NEXT_PUBLIC_API_BASE_URL"] ?? "http://127.0.0.1:8001";
+import { API_BASE_URL } from "./fixture-config";
 const WIDTHS = [375, 768, 1280] as const;
 const SHOT_DIR = process.env["E2E_SHOT_DIR"];
 
@@ -105,7 +104,7 @@ test.describe("narrative: My baskets", () => {
 
   test("three tabs, 30d default, a row per basket, window switch, coin expand", async ({ page }) => {
     await page.goto("/narrative");
-    await expect(page.getByRole("tab")).toHaveText(["My baskets", "Discovery", "New coins"]);
+    await expect(page.getByRole("tab")).toHaveText(["My baskets", "Discovery", "New coins", "Mindshare"]);
     await expect(page.getByTestId("attention-window-30")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("attention-row-majors")).toBeVisible();
     await expect(page.getByTestId("attention-row-layer2")).toBeVisible();
@@ -208,8 +207,11 @@ test.describe("narrative: My baskets", () => {
     test(`removing a coin in the screener names the basket at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/screener");
-      await page.getByRole("button", { name: /remove ETH/i }).first().click();
-      await page.getByRole("button", { name: /confirm/i }).first().click();
+      // Remove lives in the Regroup dialog since the board layout work.
+      await page.getByTestId("regroup-toggle").click();
+      await expect(page.getByTestId("regroup-dialog")).toBeVisible();
+      await page.getByTestId("remove-ETH").click();
+      await page.getByTestId("confirm-remove-ETH").click();
       const notice = page.getByTestId("board-announcement-visible");
       await expect(notice).toBeVisible();
       await expect(notice).toContainText(/Basket Majors no longer counts it/);
@@ -301,7 +303,7 @@ test.describe("narrative: Discovery", () => {
       await expect(page.getByTestId("discovery-excluded-stablecoin")).toContainText("USDT");
       await expect(page.getByTestId("discovery-unassigned")).toContainText("4 unassigned coins");
       await expect(page.getByTestId("discovery-hidden")).toContainText("1 hidden narrative");
-      await expect(page.getByTestId("discovery-tab")).not.toContainText(/floor|exchange tokens/i);
+      await expect(page.getByTestId("discovery-exclusions")).not.toContainText(/floor|exchange tokens/i);
       await expect(page.getByTestId("discovery-unranked")).toContainText("Too few coins to rank (need 3)");
       await expect(page.getByTestId("discovery-row-oracle")).toHaveCount(0);
       await page.getByTestId("sources-summary").click();
