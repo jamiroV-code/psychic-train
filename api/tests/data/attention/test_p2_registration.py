@@ -98,7 +98,7 @@ def test_p2_dataset_specs_disabled_and_gated(tmp_path, monkeypatch, sys_id, src_
     assert social_gate.source_enabled(sys_id, toggles_path=toggles)[0] is True
 
 
-def test_p2_panel_helper_rows_off_by_default(isolated_cache, tmp_path, monkeypatch):
+def test_p2_panel_rows_off_by_default(isolated_cache, tmp_path, monkeypatch):
     approve_rows(tmp_path, monkeypatch, [])
     set_toggle(tmp_path, monkeypatch, [])
     resp = panel_sources.build_sources(date(2026, 12, 16))
@@ -106,8 +106,9 @@ def test_p2_panel_helper_rows_off_by_default(isolated_cache, tmp_path, monkeypat
     assert ids[-4:] == list(P2_STORES)
     for sid in P2_STORES:
         row = next(r for r in resp.sources if r.id == sid)
-        assert row.kind == "helper"
-        assert row.weight is None
+        # Since the v4 switch (2026-12-20) a P2 source is weighted: one row, its v4 weight, still switched off.
+        assert row.kind == "weighted"
+        assert row.weight == row.v4_weight and row.weight > 0
         assert row.state == "switched-off"  # P3 AC-16 panel states (pin move)
 
 

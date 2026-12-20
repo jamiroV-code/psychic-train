@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
+from api.tests.analytics.attention.v3_config import v3_config
 from api.analytics.attention import discovery
 from api.data.attention import registry, scoring_settings as ss, store, web_evidence
 from api.data.attention.types import SourceSeries
@@ -78,7 +79,7 @@ def test_floor_above_0_accepted_for_daily_count_and_refused_without_breadth_kind
 
 
 def _v4_reddit_cfg(floor: int = 8) -> dict:
-    cfg = discovery.load_config()
+    cfg = v3_config()
     return {
         **cfg,
         "weights_version": 4,
