@@ -958,7 +958,9 @@ def test_stream_values_stored_under_reddit_stream_never_reddit_web():
 def test_reddit_impl_order_equals_discovery_source_impl_reddit():
     doc = json.loads(apr.DISCOVERY_PATH.read_text(encoding="utf-8"))
     order = doc["source_impl"]["reddit"]
-    assert tuple(order) == wq.load().config.reddit_impl_order == (
+    # Q6 B (owner 20-12-26): scoring reads Reddit through Monid first; the PC collectors keep their own order after it.
+    assert order[0] == "reddit_monid"
+    assert tuple(order[1:]) == wq.load().config.reddit_impl_order == (
         "reddit_live_browser", "reddit_live_gql", "reddit_web", "reddit_stream")
 
 
