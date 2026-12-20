@@ -63,6 +63,7 @@ class SourceSummary:
     written: int = 0
     skipped_existing: int = 0
     failed: int = 0
+    no_data: int = 0  # the provider answered "nothing for this key today" (not a failure, nothing written)
     total: int = 0
     reason: str | None = None
     errors: list[str] = field(default_factory=list)
@@ -78,6 +79,8 @@ class SourceSummary:
             text += f" ({self.reason})"
         text += (f" written={self.written} skipped-existing={self.skipped_existing}"
                  f" failed={self.failed} of {self.total}")
+        if self.no_data:
+            text += f" no-data={self.no_data}"
         return text
 
 
@@ -147,7 +150,10 @@ def snapshot_pytrends_sources(categories: list[dict], today: str) -> list[Source
     for cat in need_prim:
         kw = _keyword(cat)
         try:
-            value, top_as_of = pytrends_adapter._fetch_live(kw)
+            value, top_as_of, empty = pytrends_adapter.fetch_live_detail(kw)
+            if empty:  # Google has no data for this term today: no row, no made-up zero, not a failure
+                prim.no_data += 1
+                continue
             if value is None or top_as_of is None:
                 prim.failed += 1
                 prim.errors.append(f"{kw}: fetch-failed")

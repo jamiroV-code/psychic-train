@@ -197,3 +197,22 @@ def test_fetch_batch_live_no_ispartial_column_unchanged(monkeypatch):
     assert df is not None and len(df) == 3
     assert df.index[-1].strftime("%Y-%m-%d") == "2026-09-28"
     assert float(df.iloc[-1]["x"]) == 70.0
+
+
+def test_fetch_live_detail_flags_an_empty_answer(monkeypatch):
+    import pandas as pd
+
+    class FakeReq:
+        def __init__(self, *a, **k):
+            pass
+
+        def build_payload(self, *a, **k):
+            pass
+
+        def interest_over_time(self):
+            return pd.DataFrame()
+
+    import pytrends.request as pr
+    monkeypatch.setattr(pr, "TrendReq", FakeReq)
+    assert pytrends_adapter.fetch_live_detail(KEYWORD) == (None, None, True)
+    assert pytrends_adapter._fetch_live(KEYWORD) == (None, None)
