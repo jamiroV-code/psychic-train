@@ -51,3 +51,26 @@ def test_nothing_pending_is_an_empty_list(isolated_cache):
     led["coins"]["new"] = coin_ledger._entry({"symbol": "ZZNEW"}, "2026-11-01", state="inactive", count=0)
     ob.write_ledger(led)
     assert onboarding.build().coins[0].pending == []
+
+
+def test_owner_view_filter_rank_days_and_telegram(isolated_cache, monkeypatch):
+    # Owner view 20-12-26: universe count, filter outcome, rank, days in the universe, Telegram rated/pending.
+    monkeypatch.setattr(onboarding, "_universe_view", lambda: ({"ZZIN", "BTC"}, {"ZZOUT": ("stablecoin", "stablecoin")},
+                                                              {"BTC": 1, "ZZIN": 40, "ZZOUT": 55}))
+    led = coin_ledger.empty()
+    led["last_advanced_date"] = "2026-12-20"
+    led["coins"]["a"] = coin_ledger._entry({"symbol": "ZZIN"}, "2026-11-01", state="member", count=20)
+    led["coins"]["b"] = coin_ledger._entry({"symbol": "ZZOUT"}, "2026-12-01", state="watching", count=3)
+    led["coins"]["c"] = coin_ledger._entry({"symbol": "ZZGONE"}, "2026-10-01", state="inactive", count=0)
+    ob.write_ledger(led)
+    res = onboarding.build()
+    assert res.universe_count == 2
+    rows = {c.symbol: c for c in res.coins}
+    probation = res.probation_days
+    assert (rows["ZZIN"].filter, rows["ZZIN"].rank, rows["ZZIN"].days_in_universe) == (
+        "approved", 40, 20 - probation + 1)
+    assert (rows["ZZOUT"].filter, rows["ZZOUT"].filter_reason, rows["ZZOUT"].days_in_universe) == (
+        "rejected", "stablecoin", None)
+    assert rows["ZZGONE"].filter == "not-in-snapshot"
+    # No bot record: a watching coin waits for the bot, older coins count as rated.
+    assert (rows["ZZOUT"].telegram, rows["ZZIN"].telegram, rows["ZZGONE"].telegram) == ("pending", "rated", "rated")

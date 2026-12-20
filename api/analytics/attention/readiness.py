@@ -153,7 +153,7 @@ def build_readiness(
     u = discovery.eligibility(cfg, urows, today=today)
     eligible = u.eligible
     doc = narratives.load_narratives()
-    nm = narratives.memberships(eligible, discovery.min_narrative_coins(cfg), doc)
+    nm = narratives.memberships(eligible, discovery.min_narrative_coins(cfg), doc, auto=True)
     sym_narratives: dict[str, set[str]] = {}
     for nid, syms in nm.visible.items():
         for s in syms:

@@ -224,8 +224,9 @@ def test_excluded_counts_sum_to_universe_minus_shown(isolated_cache, tmp_path, m
     gain("A"), gain("B"), gain("HID")
     res = disc.build_discovery(30, today=TODAY)
     assert res.excluded_counts == {"stablecoin": 1, "wrapped-staked": 1, "commodity-backed": 0, "no-market": 1,
-                                   "not-tradeable-config": 1, "not-tradeable": 1, "unassigned": 1,
-                                   "hidden-narrative": 1, "no-source-data": 1, "watching": 0, "inactive": 0,
+                                   "not-tradeable-config": 1, "not-tradeable": 1, "unassigned": 0,
+                                   # owner 20-12-26: NOCAT is auto-placed in `other` (1 coin < 2, so hidden)
+                                   "hidden-narrative": 2, "no-source-data": 1, "watching": 0, "inactive": 0,
                                    "unclassified": 0}
     assert res.shown_size == 2 and res.universe_size == 10
     assert res.shown_size + sum(res.excluded_counts.values()) == res.universe_size

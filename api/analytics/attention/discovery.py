@@ -890,7 +890,7 @@ def build_discovery(window: int, *, today: date, probe_path: Path | None = None,
     u = eligibility(cfg, urows, today=today)
     eligible = u.eligible
     min_coins = min_narrative_coins(cfg)
-    nm = narratives.memberships(eligible, min_coins, doc)
+    nm = narratives.memberships(eligible, min_coins, doc, auto=True)
     cats_asof = nm.as_of
     flags = {"narratives_status": nm.status, "unassigned": nm.unassigned, "weights_version": wver,
              "hidden_narratives": [DiscoveryHiddenNarrative(**h) for h in nm.hidden],

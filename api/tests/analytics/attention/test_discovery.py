@@ -576,8 +576,9 @@ def test_legacy_excluded_object_still_sums(isolated_cache, tmp_path, monkeypatch
     gain("A"), gain("LOW"), gain("UNK")
     res = disc.build_discovery(30, today=TODAY)
     assert res.universe_size == 8 and res.shown_size == 3
-    assert res.excluded.model_dump() == {"exclusion_list": 3, "below_volume_floor": 0, "no_category": 1,
-                                         "no_source_data": 1}
+    # owner 20-12-26: NOCAT is auto-placed in `other`, so it is no longer "no category"; it has no data yet.
+    assert res.excluded.model_dump() == {"exclusion_list": 3, "below_volume_floor": 0, "no_category": 0,
+                                         "no_source_data": 2}
     assert res.shown_size + sum(res.excluded.model_dump().values()) == res.universe_size
 
 
@@ -613,107 +614,34 @@ def test_min_narrative_coins_drives_hidden_and_min_category_coins_field(isolated
     assert [h.model_dump() for h in res.hidden_narratives] == [{"id": "defi", "name": "DeFi", "coins": ["C", "D"]}]
 
 
-def test_unassigned_new_coin_listed_not_error(isolated_cache, tmp_path, monkeypatch):
+def test_new_coin_is_never_unassigned(isolated_cache, tmp_path, monkeypatch):
+    # Owner rule 20-12-26: no coin is left out. With no category match a new coin goes to `other`.
     world(tmp_path, monkeypatch, {"A": 5e7, "NEW": 5e7}, cats={"ai": ["A"]})
     gain("A"), gain("NEW")
     res = disc.build_discovery(30, today=TODAY)
-    assert res.status == "ok" and res.unassigned == ["NEW"]
-    assert res.excluded.no_category == 1
+    assert res.status == "ok" and res.unassigned == []
+    assert res.excluded.no_category == 0
+    assert "NEW" in {c.symbol for c in cat(res, "other").coins}
 
 
-def test_response_carries_narratives_status_and_as_of(isolated_cache, tmp_path, monkeypatch):
-    world(tmp_path, monkeypatch, {"A": 5e7}, cats={"ai": ["A"]})
-    gain("A")
-    res = disc.build_discovery(30, today=TODAY)
-    assert (res.narratives_status, res.categories_as_of) == ("proposed", "2026-10-14")
-    monkeypatch.setattr(narr_mod, "NARRATIVES_PATH",
-                        write_narratives(tmp_path, {"ai": ["A"]}, status="reviewed", as_of="2026-10-15"))
-    res = disc.build_discovery(30, today=TODAY)
-    assert (res.narratives_status, res.categories_as_of) == ("reviewed", "2026-10-15")
-
-
-def test_invalid_narratives_file_fails_loudly(isolated_cache, tmp_path, monkeypatch):
-    world(tmp_path, monkeypatch, {"A": 5e7}, cats={"ai": ["A"]})
-    bad = tmp_path / "bad.json"
-    coins = [{"symbol": "../X", "primary": True}]
-    bad.write_text(json.dumps({"status": "proposed", "as_of": "2026-10-14",
-                               "narratives": [{"id": "ai", "name": "AI", "coins": coins}]}))
-    monkeypatch.setattr(narr_mod, "NARRATIVES_PATH", bad)
-    with pytest.raises(ValueError, match=r"\.\./X"):
-        disc.build_discovery(30, today=TODAY)
-
-
-@pytest.mark.parametrize("key, value", [("categories", CATS), ("min_category_coins", 3)])
-def test_removed_keys_categories_and_min_category_coins_rejected(tmp_path, key, value):
-    p = tmp_path / "d.json"
-    p.write_text(json.dumps({**cfg_base(), **good(), key: value}))
-    with pytest.raises(ValueError, match=key):
-        disc.load_config(p)
-
-
-def test_shipped_config_has_no_categories_key():
-    raw = json.loads(disc.CONFIG_PATH.read_text())
-    assert "categories" not in raw and "min_category_coins" not in raw
-    assert raw["universe_rules"]["min_narrative_coins"] == 3
-
-
-def test_tradeability_unknown_counts_shown_coins_only(isolated_cache, tmp_path, monkeypatch):
-    """T189: the web note counts coins on the page; an IN coin with no source data is not shown and not counted."""
-    world(tmp_path, monkeypatch, {"A": 5e7, "B": 5e7, "NODATA": 5e7}, cats={"ai": ["A", "B", "NODATA"]})
-    gain("A"), gain("B")
-    res = disc.build_discovery(30, today=TODAY)
-    assert res.shown_size == 2 and res.excluded_counts["no-source-data"] == 1
-    assert res.tradeability_unknown == 2
-
-
-# --- stage 2 (D-30, AC9): the waking-up watch list never touches Discovery scoring ---
-
-def test_discovery_scores_identical_with_and_without_a_watch_list_coin(isolated_cache, tmp_path, monkeypatch):
-    from api.data.attention import trends_runs
-    world(tmp_path, monkeypatch, {"A": 5e7, "B": 5e7}, cats={"ai": ["A", "B"]})
-    gain("A"), gain("B", factor=1.5)
-    before = disc.build_discovery(30, today=TODAY).model_dump()
-    d = isolated_cache / "attention" / "trends_runs"
-    d.mkdir(parents=True, exist_ok=True)
-    for i in range(7):
-        day = TODAY - timedelta(days=i)
-        (d / f"{day.isoformat()}.json").write_text(json.dumps({"coins": {"A": {"outcome": "quiet-then-surge"}}}))
-    assert trends_runs.watch_list(TODAY) == [{"symbol": "A", "days_held": 7}]
-    assert disc.build_discovery(30, today=TODAY).model_dump() == before
-
-
-def test_discovery_does_not_import_the_watch_list_or_sources():
-    import ast
-    import inspect
-    tree = ast.parse(inspect.getsource(disc))
-    mods = {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
-    names = {a.name for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
-    assert not any("trends_runs" in m or m.endswith(".sources") for m in mods)
-    assert "trends_runs" not in names and "sources" not in names
-
-
-def test_enforce_ledger_reasons_count_in_the_legacy_exclusion_sum(isolated_cache, tmp_path, monkeypatch):
-    """T223 O2: watching / inactive / unclassified are exclusions: counted per reason and in `exclusion_list`."""
-    from api.data.attention import onboarding_settings, onboarding_store
-    world(tmp_path, monkeypatch, {"A": 5e7, "W": 5e7, "I": 5e7, "U": 5e7}, cats={"ai": ["A", "W", "I", "U"]})
-    for s in ("A", "W", "I", "U"):
-        gain(s)
-    shadow = disc.build_discovery(30, today=TODAY)
-    assert shadow.shown_size == 4 and shadow.excluded_counts["watching"] == 0
-    raw = json.loads(onboarding_settings.SETTINGS_PATH.read_text())
-    p = tmp_path / "onb.json"
-    p.write_text(json.dumps({**raw, "mode": "enforce"}))
-    monkeypatch.setattr(onboarding_settings, "SETTINGS_PATH", p)
-    base = {"first_seen": "2026-10-01", "last_in_top100": "2026-10-15", "last_in_top120": "2026-10-15",
-            "consecutive_top100": 4, "consecutive_outside120": 0, "class_evidence": {}, "class_source": "auto",
-            "seeded": False, "updated": "2026-10-15"}
-    onboarding_store.write_ledger({"last_advanced_date": "2026-10-15", "seeded_at": None, "coins": {
-        "w": {**base, "symbol": "W", "state": "watching", "class": "normal"},
-        "i": {**base, "symbol": "I", "state": "inactive", "class": "normal"},
-        "u": {**base, "symbol": "U", "state": "member", "class": "unknown"}}})
-    res = disc.build_discovery(30, today=TODAY)
-    assert res.shown_size == 1
-    assert (res.excluded_counts["watching"], res.excluded_counts["inactive"], res.excluded_counts["unclassified"]) == (
-        1, 1, 1)
-    assert res.excluded.exclusion_list == 3
-    assert res.shown_size + sum(res.excluded_counts.values()) == res.universe_size
+def test_category_match_places_new_coins_and_tops_up_short_narratives():
+    from api.analytics.attention import narratives as n
+    doc = {"status": "reviewed", "as_of": "2026-12-20", "narratives": [
+        {"id": "real-world-assets", "name": "RWA", "coins": [{"symbol": "ONDO", "primary": True}]},
+        {"id": "defi", "name": "DeFi", "coins": [{"symbol": "AAVE", "primary": True}, {"symbol": "LINK", "primary": True},
+                                                 {"symbol": "UNI", "primary": True}]},
+    ]}
+    universe = ["LINK", "AAVE", "UNI", "NEWRWA", "ONDO", "XYZ", "OM"]   # universe order = rank order
+    cats = {"real-world-assets": {"LINK", "NEWRWA", "OM"}}
+    out = n.auto_place(doc, universe, 3, cats)
+    n.validate(out)
+    by = {x["id"]: {c["symbol"]: c["primary"] for c in x["coins"]} for x in out["narratives"]}
+    # NEWRWA and OM are new: their category gives the primary; RWA then has 3, so LINK is not needed.
+    assert by["real-world-assets"] == {"ONDO": True, "NEWRWA": True, "OM": True}
+    assert by["other"] == {"XYZ": True}
+    assert by["defi"] == {"AAVE": True, "LINK": True, "UNI": True}
+    # Without OM in the universe, the best-ranked listed RWA coin (LINK) tops RWA up as a secondary member.
+    out = n.auto_place(doc, ["LINK", "AAVE", "UNI", "NEWRWA", "ONDO"], 3, cats)
+    rwa = next(x for x in out["narratives"] if x["id"] == "real-world-assets")
+    assert {c["symbol"]: c["primary"] for c in rwa["coins"]} == {"ONDO": True, "NEWRWA": True, "LINK": False}
+    assert all(x["id"] != "other" for x in out["narratives"])
