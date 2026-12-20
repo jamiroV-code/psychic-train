@@ -101,31 +101,43 @@ export function SupplyTab({ data }: { data: EvidenceResponse }) {
 /** The Events tab: this pair's dated events from `/timeline` with `scope=legs` (UI-57; amended 19-12-26: one list
  *  oldest first hid the recent ones). Upcoming events soonest first, then past events newest first; the count says how
  *  many are about the legs and how many are market-wide. */
+/** Rows a list shows before "Show all". */
+export const EVENTS_STEP = 20;
+
 export function EventsTab({ data, timetableHref }: { data: TimelineResponseV2; timetableHref: string }) {
-  const { upcoming, past, market } = useMemo(() => {
+  // The lists hold the legs' own events; the market-wide ones are counted and live on the Timeline (20-12-26, live:
+  // 2,439 events in one list some 100,000 px long, 25 of them about the two coins).
+  const { upcoming, past, market, total } = useMemo(() => {
     const all = buildEvents(data, decodeStubs(data), (id) => data.sources.find((s) => s.source_id === id)?.label ?? id).order;
     const now = Date.parse(data.generated_at);
-    return { upcoming: all.filter((e) => e.startMs > now), past: all.filter((e) => e.startMs <= now).reverse(),
-             market: all.filter((e) => e.flags & STUB_FLAG.market_row).length };
+    const legs = all.filter((e) => !(e.flags & STUB_FLAG.market_row));
+    return { upcoming: legs.filter((e) => e.startMs > now), past: legs.filter((e) => e.startMs <= now).reverse(),
+             market: all.length - legs.length, total: all.length };
   }, [data]);
-  const total = upcoming.length + past.length;
+  const [whole, setWhole] = useState<Record<string, boolean>>({});
   const list = (events: typeof past, label: string, testId: string) => events.length > 0 && (
     <>
       <h4 className="pt-ev-events__head" data-testid={testId}>{label} ({events.length})</h4>
       <ol className="pt-ev-events__list">
-        {events.map((e) => <li key={e.id} data-testid={`pt-events-item-${e.id}`}>{e.name}</li>)}
+        {(whole[testId] ? events : events.slice(0, EVENTS_STEP)).map((e) =>
+          <li key={e.id} data-testid={`pt-events-item-${e.id}`}>{e.name}</li>)}
       </ol>
+      {events.length > EVENTS_STEP && !whole[testId] && (
+        <button type="button" className="pt-ev-events__more" data-testid={`${testId}-more`}
+                onClick={() => setWhole((w) => ({ ...w, [testId]: true }))}>Show all {events.length}</button>
+      )}
     </>
   );
   return (
     <section className="pt-ev-events" data-testid="pt-events" aria-label="This pair's events">
       <p className="pt-meta" data-testid="pt-events-count">
         {total} dated event{total === 1 ? "" : "s"} from {data.range.start} to {data.range.end}: {total - market} about
-        the legs, {market} market-wide.{" "}
+        the legs (listed here), {market} market-wide (on the timetable).{" "}
         <Link href={timetableHref} data-testid="pt-events-timetable-link">Open in timetable</Link>
       </p>
       {list(upcoming, "Upcoming, soonest first", "pt-events-upcoming")}
       {list(past, "Past, newest first", "pt-events-past")}
+      {total - market === 0 && <p className="pt-meta" data-testid="pt-events-none">No dated event about the legs in this period.</p>}
       <p className="pt-meta" data-testid="pt-events-aligned">
         <Link href={`${timetableHref}&tl_mode=study`} data-testid="pt-events-study-link">Event-aligned view of these events</Link>{" "}
         on the Timeline: each event&apos;s move from its own start.

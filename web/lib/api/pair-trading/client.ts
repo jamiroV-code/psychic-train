@@ -6,7 +6,9 @@
 // `message` keeps the text of before (PLAN D-P1-4), which the Timeline still prints until Timetable Slice 3.
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 
-export const DEFAULT_TIMEOUT_MS = 10_000;
+// 30 s (20-12-26, live with 60 coins and ~2,500 events: the matrix, coverage and section answers passed 10 s under
+// load and the blocks gave up while the server was still answering). A server that is down fails at once anyway.
+export const DEFAULT_TIMEOUT_MS = 30_000;
 
 /** A cold answer is computed from the bar store and can take longer than the default limit; the block counts the
  *  seconds meanwhile. */

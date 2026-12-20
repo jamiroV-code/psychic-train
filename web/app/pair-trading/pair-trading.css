@@ -2013,14 +2013,21 @@
   border-radius: 2px;
   background: var(--sh-2);
 }
+/* The hatch marks the gap beside the words, never under them (20-12-26: hatching ran through "not loaded"). */
 .pt-not-loaded {
-  display: inline-block;
-  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 0;
   font-size: var(--fs-xs);
   color: var(--ink-2);
-  background-image: repeating-linear-gradient(45deg, var(--ink-3) 0 1px, transparent 1px 4px);
   background-color: var(--sh-1);
-  background-clip: padding-box;
+}
+.pt-not-loaded::before {
+  content: "";
+  align-self: stretch;
+  width: 8px;
+  background-image: repeating-linear-gradient(45deg, var(--ink-3) 0 1px, transparent 1px 4px);
 }
 
 /* Range track (6.4): positions only, no band colour. The small marks in tables sit on the page ground, not on a
@@ -2818,4 +2825,14 @@
   color: var(--ink-1);
   font-weight: 600;
   box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* Texts in the timetable plot sit on the plot ground, so the today and scheduled lines never run through them
+   (20-12-26, 375 px: the today line through a row note). */
+.pt-tl-plot .pt-tl-row-note,
+.pt-tl-plot .pt-tl-scheduled-label,
+.pt-tl-plot .pt-tl-scheduled-more,
+.pt-tl-plot .pt-tl-retention-label,
+.pt-tl-plot .pt-tl-inside-note {
+  background: var(--an-bg);
 }

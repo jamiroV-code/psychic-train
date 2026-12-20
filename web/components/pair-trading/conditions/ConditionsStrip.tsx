@@ -29,6 +29,10 @@ const NAME = { display: "block", fontSize: 12 } as const;
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 const MARKET_SOURCES = ["coingecko-global", "coingecko-categories"];
 
+
+/** CoinGecko's market-share keys are its lower-case tickers ("btc", "figr_heloc"): shown as tickers. */
+export const shareName = (key: string) => key.replace(/_/g, " ").toUpperCase();
+
 export const pct = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}%`;
 export const share = (x: number) => `${x.toFixed(1)}%`;
 export const ratio = (x: number) => `${x.toFixed(2)}×`;
@@ -240,7 +244,7 @@ export function ConditionsMarketBlock({ fetchData = fetchConditionsMarket }: {
             <p className="pt-meta" data-testid="pt-cg-shares">
               Market value share:{" "}
               {g.market_cap_shares.map((s, i) => (
-                <span key={s.coin_id}>{i ? ", " : ""}{s.coin_id} <Num v={s.share_pct} fmt={share} /></span>
+                <span key={s.coin_id}>{i ? ", " : ""}{shareName(s.coin_id)} <Num v={s.share_pct} fmt={share} /></span>
               ))}
             </p>
           )}

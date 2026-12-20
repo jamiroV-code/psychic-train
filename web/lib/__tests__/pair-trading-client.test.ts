@@ -65,9 +65,9 @@ describe("getJson typed errors (UI-55, D-P1-4, D-P1-5)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     const err = (await p) as PairTradingFetchError;
-    expect(DEFAULT_TIMEOUT_MS).toBe(10_000);
-    expect(err).toMatchObject({ kind: "timeout", path: "/api/slow", status: null, timeoutMs: 10_000 });
-    expect(err.message).toBe("API request timed out after 10000ms: /api/slow");
+    expect(DEFAULT_TIMEOUT_MS).toBe(30_000);
+    expect(err).toMatchObject({ kind: "timeout", path: "/api/slow", status: null, timeoutMs: 30_000 });
+    expect(err.message).toBe("API request timed out after 30000ms: /api/slow");
   });
 
   it("takes a per-call time limit in the options form", async () => {

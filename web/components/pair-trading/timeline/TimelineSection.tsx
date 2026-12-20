@@ -798,6 +798,7 @@ export function TimelineSection({
                                   anchorMs={anchorShown && (ctx === "pair-ratio" || ctx === "leg-changes") ? Date.parse(anchorShown) : null} />
           )}
           <TimelineEventLedger rows={ledgerRows} selectedId={selectedId} onSelect={select}
+                               loading={ledger === null || ledger.ids.some((id) => !detailed(id))}
                                pager={ledger ? { page: ledger.page, pages: ledger.pages, onPage: setPage } : undefined}
                                controls={ledger ? {
                                  whole: ledgerWhole, onWhole: setLedgerWhole, shown: ledger.total, ofTotal: built.order.length,
