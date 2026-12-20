@@ -39,6 +39,7 @@ class DexVolumeResult:
     skipped: int
     errors: int = 0
     stopped: str = "none"
+    samples: tuple[tuple[str, str], ...] = ()
 
 
 def _dex_path(kind: str, name: str) -> str:
@@ -103,6 +104,7 @@ def collect_for_symbols(
     errors = 0
     stopped = "none"
     made_request = False
+    samples: list[tuple[str, str]] = []
 
     for sym in cleaned:
         halted, hreason = source_halt.is_halted(HALT_SOURCE, now_utc)
@@ -137,8 +139,9 @@ def collect_for_symbols(
                 headers={"User-Agent": web_queries.HONEST_USER_AGENT},
                 timeout=TIMEOUT,
             )
-        except httpx.HTTPError:
+        except httpx.HTTPError as exc:
             errors += 1
+            samples.append((sym, f"fetch-failed: {type(exc).__name__}"))
             continue
 
         budget.report(BUDGET_HOST, used_weight_header=None, status=resp.status_code, clock=clk)
@@ -155,13 +158,20 @@ def collect_for_symbols(
             skipped += 1
             continue
         if resp.status_code != 200:
+            if resp.status_code >= 500 and not existing:
+                # DefiLlama answers 500 "Internal server error" for a chain with no DEX volume (CosmosHub, Litecoin,
+                # checked 20-12-26). With nothing stored yet that means no DEX data, not a failed coin.
+                skipped += 1
+                continue
             errors += 1
+            samples.append((sym, f"fetch-failed: HTTP {resp.status_code}"))
             continue
 
         try:
             payload = resp.json()
         except ValueError:
             errors += 1
+            samples.append((sym, "fetch-failed: invalid JSON"))
             continue
 
         pts = _parse_chart(payload.get("totalDataChart") if isinstance(payload, dict) else None, today)
@@ -181,4 +191,5 @@ def collect_for_symbols(
         skipped=skipped,
         errors=errors,
         stopped=stopped,
+        samples=tuple(samples),
     )
