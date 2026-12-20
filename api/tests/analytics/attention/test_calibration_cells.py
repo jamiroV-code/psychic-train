@@ -185,3 +185,18 @@ def test_s2_held_note_is_sent_once_at_the_next_run_outside_quiet_hours(isolated_
     assert stored["note_status"] == "sent"
     assert report.resend_held_note(now_utc=day, base_dir=base, sender=sent.append)["action"] == "nothing-held"
     assert len(sent) == 1
+
+
+def test_b1_cell_settings_apply_on_days_of_older_weights_versions():
+    """Review recheck: a day scored under an older `weights_history` version (no source_settings) must still use the
+    cell's k and b_min, or cells differing only in those are the same trial on those days."""
+    cfg = discovery.load_config(discovery.V4_CONFIG_PATH)
+    assert cfg.get("weights_history"), "fixture assumes v4 keeps older versions"
+    old_day = date.fromisoformat(cfg["weights_history"][-1]["until"]) - timedelta(days=5)
+    cc = discovery.cell_config(cfg, k=3, rising_pct=25, trigger_pct=50, b_min=12)
+    assert "weights_history" not in cc and "weights_history" in cfg
+    assert discovery.weights_for_day(cc, old_day)["weights_version"] == cfg["weights_version"]
+    st = discovery.settings_for_day(cc, old_day)
+    assert st["telegram_channels"].smoothing_k == 3 and st["telegram_channels"].breadth_floor == 12
+    assert st["farcaster"].breadth_floor == 12
+    assert discovery.aggregate_view(cc, old_day).source_thresholds["dex_activity"] == 25

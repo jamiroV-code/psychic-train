@@ -723,6 +723,9 @@ def cell_config(cfg: dict, *, k: float, rising_pct: float, trigger_pct: float, b
     import copy
 
     out = copy.deepcopy(cfg)
+    # The cell applies on every scored day: without this, days covered by an older `weights_history` version (no
+    # `source_settings` before 2026-12-16) would ignore the cell's `k` and `b_min`.
+    out.pop("weights_history", None)
     out["rising_threshold_pct"] = float(rising_pct)
     out["trigger_pct"] = float(trigger_pct)
     for src, raw in (out.get("source_settings") or {}).items():
