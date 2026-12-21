@@ -414,7 +414,7 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Must not be weakened:** D-2, D-31, D-33, D-40, D-42; the exec air gap; no keys on the site host.
 - **Status:** approved 19-12-26 (owner review of Step 12 r1, "approve D-47 now"); r1.1 applies that review. PLAN only when the owner asks.
 
-## D-48 Data reliability layer and 0 USD repair agent (DRAFT, owner to approve; specified in `step-00-data-reliability-layer-spec.md` r3.1)
+## D-48 Data reliability layer and 0 USD repair agent (DRAFT, owner to approve; specified in `step-R-data-reliability-layer-spec.md` r3.1)
 
 - **Decision (draft):** software may quarantine bad batches before they are stored, fail over to a pre-verified second
   source written to its own series (never mixed, never rebased), run deterministic self-repair (dependency-upgrade
@@ -428,7 +428,7 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
   second sources for Hyperliquid perps, FRED liquidity, Screener/PT spot.
 - **Must not be weakened:** D-2, D-31, D-38, D-41, D-42, D-46; Step 1's six lake columns and closed `quality_flag` set;
   "no live provider calls from tests".
-- **Status:** draft. Its phase 0A (write-audit-publish) comes before Step 1 EXECUTE.
+- **Status:** draft. Its phase R1 (write-audit-publish) comes before Step 1 EXECUTE.
 
 ## Narrative sync log (14-12-26)
 
