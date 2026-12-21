@@ -1,0 +1,1413 @@
+name: spec:step-o-site-operator description: "Step O
+(Site Operator) SPEC (revision r2.1): one zero-cost
+autonomous operator extending existing onboarding,
+overlay, and Telegram infrastructure behind a shared
+multi-bucket free LLM gateway. Applies all 15 r1
+review fixes, locks owner decisions OD-O1..OD-O8,
+corrects baseline PR status, restricts the daily coin
+cap to LLM work only, enables blind historical replay
+for shadow graduation, marks all venue-coin coverage
+claims as [SPIKE S1], and defines the pre-Step-2
+storage home for daily_reference_only." keywords:
+step-o, site-operator, autonomous, free-llm,
+cloudflare-workers-ai, gemma-4, clef-2, groq,
+sambanova, entity-resolution, coin-onboarding,
+class-filter, wikidata, pair-trading-identity, okx, kraken,
+coinbase, gate, step-r, overlays, bitemporal,
+telegram-digest, d-2, d-31, d-48, d-49 date: 21-12-26
+revision: r2.1 (21-12-26) — applies 4 pre-validation
+fixes (baseline PR status, LLM-only daily coin cap,
+blind historical replay for shadow graduation, [SPIKE
+S1] venue markers + pre-Step-2 daily_reference_only
+home); ready to commit to claude/quant-step1-specs
+for validator pass and Phase O-0 spike script status:
+DRAFT r2.1 (owner decisions OD-O1..OD-O8 locked
+21-12-26; ready for validator + Phase O-0 spikes
+S1..S8). No PLAN, no code. Depends on D-31,
+D-39..D-48; proposes D-49 and D-48 amendment.
+
+Step O: Zero-Cost Autonomous Site
+Operator (SPEC, r2.1)
+ ●​ Date: 21-12-26 (Europe/Brussels).
+ ●​ Status: DRAFT r2.1 — ready for validator and Phase O-0 spikes (S1–S8). Owner
+    decisions OD-O1–OD-O8 are locked (Section 10). All 15 r1 review items and all 4
+    pre-validation fixes are applied. No PLAN and no production code until validation passes
+    and spikes run on the owner's EU PC.
+ ●​ Naming: Governance is Step G, Data Reliability is Step R (phases R1–R5), and this
+    layer is Step O (Site Operator)—split into five independently shippable phases (O-0
+    through O-4).
+ ●​ Code & spec baseline: main at 98b039c, claude/quant-step1-specs at b7e41c95,
+    claude/project-thread-qzpjxr at ceff0d79.
+ ●​ Markers: [STEP-n SYNC] cross-spec amendment required; [SPIKE] live probe required
+    in Phase O-0 before PLAN relies on it; [PLAN VERIFY] internal constant/path verified on
+    main at PLAN; [UNVERIFIED] claim not backed by a directly inspected primary source.
+
+Revision History (r1 → r2 → r2.1)
+#                     Revision & Finding       Change Applied           Section
+R21-1                 r2.1: Baseline status Filler parts 1 & 2          0.2, 3.3, 5.3, 7.2, 9.2
+                      table overstated what is marked built, not
+                      merged/built             merged (waiting on
+                                               PR #337); filler part 3
+                                               (coverage table)
+                                               marked not started;
+                                               A-VEN-1 marked on
+                                               branch (not merged);
+                                               A-CAND-1 marked
+                                               written (pending PR).
+                                               Updated 0.2, 3.3, 5.3,
+                                               7.2, 9.2.
+R21-2                 r2.1: Daily coin cap     Daily coin cap (3/day in 5.1, 9.3 (AC-O-13)
+                      must limit LLM work      O-0, 5/day in O-1+)
+                      only; AC-O-13 math       now explicitly limits
+                      inconsistent             LLM onboarding work
+                                               only—universe
+                                               admission and Day-1
+                                               collection (A-CAND-1)
+                                               never wait on it. Fixed
+                                               8-coin bulk math: 3
+                                               UTC days (3 + 3 + 2) in
+                                               O-0, 2 UTC days (5 +
+                                               3) in O-1+.
+R21-3                 r2.1: Live-only shadow Shadow case counts 7.1, 7.2, 9.2, 9.3
+                      graduation takes         (>= 15 Tier A, >= 20
+                      months at ~5 new         Tier B/C) may combine
+#          Revision & Finding       Change Applied           Section
+           coins/week               blind historical replay
+                                    of owner-approved
+                                    ground truth
+                                    (identity.json 76 coins,
+                                    existing wiki_articles,
+                                    historical top-120
+                                    snapshots & class
+                                    decisions, past
+                                    llm_onboarding_store
+                                    cards) plus a short live
+                                    soak (>= 2 / >= 4
+                                    weeks, >= 3 live coins)
+                                    to verify runtime
+                                    plumbing.
+R21-4      r2.1: Venue              Tagged every             4.2, 5.1, 9.3 (AC-O-19)
+           coin-coverage claims coin-to-venue claim (PI,
+           need [SPIKE S1] &        LEO, WBT, M, PEARL,
+           pre-Step-2               GT, RAIN, BDX) with
+           daily_reference_only [SPIKE S1]. Defined
+           home                     exact pre-Step-2
+                                    storage home for
+                                    daily_reference_only +
+                                    executable: false in
+                                    pair_identity overlay /
+                                    api/data/pair_trading/id
+                                    entity.py and
+                                    bar_store.py (mirrored
+                                    into Step 2 Catalog
+                                    when it lands).
+R2-1..15   r2: 15 r1 review fixes & Non-MiCA venue gate All
+           OD-O1–OD-O8              (terms + EU
+                                    reachability + quality);
+                                    dropped unsourced
+                                    legal claims & KuCoin
+                                    hard ban; repo URL in
+                                    User-Agent; batched
+                                    terms card for new
+                                    Tier-2 spot collectors;
+                                    unified 4-unit systemd
+                                    split + D-48
+                                    amendment; pre-Step-1
+                                    get_mapping_as_of()
+                                    on 3 replayed fields;
+                                    read-only
+                                    /system/operator
+                                    (reverts in Telegram
+#                       Revision & Finding       Change Applied            Section
+                                                 only); aligned
+                                                 identity_min_corr = 0.2
+                                                 & filler PR 1 DEX rule;
+                                                 removed
+                                                 mod_calibration; fixed
+                                                 exit_days outside rank
+                                                 120, Monid <= 45/day
+                                                 (OD-O6 = NO),
+                                                 stored-snapshot
+                                                 vol_30d,
+                                                 api/analytics/attention/u
+                                                 niverse_classes.py;
+                                                 slimmed core (1 new
+                                                 SQLite file
+                                                 llm_buckets.sqlite3); no
+                                                 re-shadowing of
+                                                 already-live resolvers;
+                                                 superseded
+                                                 OD-B5/OD-B16;
+                                                 Gemini deferred
+                                                 (OD-O8 = NOT NOW);
+                                                 split into 5 standalone
+                                                 phases.
+0. Summary, Baseline & Non-Negotiable Invariants
+0.1 Core Design
+Step O turns the existing onboarding bot and Step R's LLM repair stage into one slim,
+deterministic-first autonomous operator that runs at 0 USD forever and fits cleanly into the
+existing codebase:
+  1.​ Deterministic first, LLM second, hard verifier always. Identifiers and deterministic
+       resolvers handle the majority of mappings with zero LLM calls. LLMs are restricted to
+       choosing among retrieved verified candidates (E1..En) with a mandatory "abstain" option,
+       followed by a deterministic post-verifier before any overlay change.
+  2.​ Selective cross-family consensus. Zero LLMs where identifiers decide; 1 model +
+       deterministic verifier for objectively checkable picks (Trends, Wiki fallback, short-ticker
+       aliases); cross-family 2-model agreement (gemma-4-26b-a4b-it + qwen3.8-27b or
+       gpt-oss-120b) only on subjective semantic calls (class edge cases, narrative placement).
+  3.​ Token-safe free LLM capacity (3.73x peak burst, zero Gemini dependency).
+       Spreading free traffic across Cloudflare Workers AI (@cf/google/gemma-4-26b-a4b-it,
+       fallback @cf/qwen/qwen3.8-27b) and Groq's three independent free model buckets
+       (gpt-oss-120b, qwen/qwen3.8-27b, gpt-oss-20b) delivers 343 token-safe calls/day
+       (3.73x site-wide worst-case peak of 92 calls/day) with zero overflow on Groq's 200K TPD
+       / 8K TPM limits—before touching SambaNova (+40 RPD) and without needing Gemini
+       Free (OD-O8 = NOT NOW).
+  4.​ Slim extension of existing code, shipped in 5 standalone phases. Extends
+      llm_onboarding_store.py, llm_onboarding_overlay.py, llm_onboarding_telegram.py, and
+      llm_client.py rather than building a parallel persistence stack. Every phase (O-0..O-4)
+      ships and delivers standalone value even if later phases wait.
+
+0.2 Accurate Baseline on main & Open Branches (21-12-26)
+Baseline Piece                  Actual Status (21-12-26)        Step O Relationship
+DefiLlama slug auto-mapping Live on main                        Stays live; not re-shadowed.
+(defillama_map.json)
+Perp OI venue matching +        Live on main                    Stays live; not re-shadowed.
+Bybit/OKX archive history
+(A-OI-1)
+GitHub first-run commit history Live on main                    Stays live; not re-shadowed.
+(A-GH-1)
+llm_onboarding_* store, overlay Live on main                   Extended directly in place to
+writer, prompts, Telegram bot                                  form Step O's core; no
+                                                               duplicate store or applier.
+Coverage filler parts 1 & 2      Built, not merged (waiting on Once PR #337 merges, both
+(DEX contract auto-mapping + PR #337)                          stay live under their existing
+GitHub repo auto-mapping)                                      verifiers ([PLAN VERIFY] exact
+                                                               DEX % rule) and are not
+                                                               re-shadowed. Step O adds
+                                                               optional GitHub LLM+back-link
+                                                               fallback only when CoinGecko
+                                                               repos_url is empty.
+Coverage filler part 3 (per-coin Not started                   Independent of Step O;
+coverage table UI)                                             /system/operator (Phase O-1)
+                                                               renders its own read-only
+                                                               audit/coverage summary and
+                                                               aligns cleanly once filler part 3
+                                                               lands.
+Day-1 watching at rank <= 120 Written (pending PR)             Prerequisite merged
+(A-CAND-1)                                                     alongside/before Phase O-0.
+Exchange rule dropped; 8         On branch (not merged)        Prerequisite merged
+non-Binance/Bybit coins                                        alongside/before Phase O-0;
+tagged;                                                        provides immediate 8-coin
+SOFID/EURCV/EURC/JAAA                                          bulk-queue test case.
+filed as stablecoin/fund
+(A-VEN-1)
+0.3 Non-Negotiable Invariants
+  ●​ O-INV-1 ($0 Forever): Zero paid tiers, zero payment cards on file, zero access to Step
+     8A's $5/month paid key (D-46), and maxCost: 0 pinned on every Monid request.
+  ●​ O-INV-2 (D-2 Data, Not Verdicts): Missing stays missing (cannot_exist_* or closed
+     reason code), never 0 or fabricated. /system/operator displays pure audit facts and
+     coverage counts only.
+  ●​ O-INV-3 (D-31 Owner Precedence): Software writes only to PC-local overlays (<data
+     root>/llm_onboarding/approved/) and local state. Committed repo files (discovery_v4.json,
+     identity.json, sources.json, budget_shares.json) are never modified by software and
+     always override bot overlays.
+  ●​ O-INV-4 (Human-Only Legal, Secrets, Code, Money): Provider ToS (sources.json), host
+     budgets (budget_shares.json), API keys, PR merges (Draft PR only via Step R), service
+     restarts, and execution (D-42) stay strictly human.
+  ●​ O-INV-5 (Research & Execution Isolation): Step 8 / Step 8A remain completely outside
+     Step O behind the D-41 3-zone firewall, sharing only llm_client's stateless SQLite
+     rate-limit ledger. Step R L0–L1.5 stay independent. mysite-exec (D-42) has zero coupling
+     to Step O.
+  ●​ O-INV-6 (No Owner PII in Outbound Headers): Every outbound User-Agent or contact
+     header uses the public repository URL
+     ([https://github.com/jamiroV-code/psychic-train](https://github.com/jamiroV-code/psychic-tr
+     ain)), never the owner's email.
+
+1. Slim Shared Core, Module Contract & Unified
+Service Units
+1.1 Extending Existing Infrastructure (Minimal Moving Parts)
+Instead of creating three parallel SQLite databases and a second applier, Step O extends the
+production onboarding stack in place and adds only one small SQLite file (llm_buckets.sqlite3):
+   Triggers                                EXTENDED EXISTING CORE (zero duplicate
+stores)​
+   • top120_diff ──────►
+┌────────────────────────────────────────────────────────────┐​
+   • step_r_episode ───► │ [1] Extended llm_onboarding_store.py (single
+queue+audit) │​
+   • weekly_reverify ──► │                Adds: priority (P0..P5), deferred_quota,
+parked_pending│​
+   • manual_requeue ───► │                shadow_would_apply, evidence_sha256,
+model_ids,                │​
+                                  │       verifier_checks, reverted_at_utc
+│​
+                                  │
+│​
+                                  │ [2] Shared llm_client.py +
+llm_buckets.sqlite3 (1 new DB) │​
+                                  │       Cross-process 60s TPM/RPM + daily
+TPD/RPD/neuron caps │​
+                                  │       (Groq bucket ALSO shared with isolated
+Step 8 / 8A)           │​
+                                  │
+│​
+                                  │ [3] Extended llm_onboarding_overlay.py
+(apply_all)                  │​
+                                      │    Adds: 30-version ring, daily cap,
+bitemporal windows              │​
+                                      │    on 3 replayed fields +
+get_mapping_as_of()                          │​
+                                      │
+│​
+                                      │ [4] Extended llm_onboarding_telegram.py /
+_bot.py               │​
+                                      │    1 daily digest (08:00 Brussels) + 4
+urgent triggers +          │​
+                                      │    14d auto-park + owner-only Telegram
+1-tap revert               │​
+
+└───────────────┬───────────────────────────────┬────────────┘​
+                                        │
+│​
+             ┌──────────────────────────┴────────┐
+┌──────────┴────────────┐​
+             ▼ PLUG-IN MODULES (inside Step O)   │           ▼
+STRICTLY OUTSIDE      │​
+             • mod_coin_onboarding (P2/P3)       │           • Step R
+L0/L1/L1.5     │​
+             • mod_pair_identity   (P2)          │              (0
+LLMs, autonomous) │​
+             • mod_step_r_l2       (P1)          │           • Step 8
+/ Step 8A      │​
+             • mod_reverify        (P4)          │              (3-zone
+firewall +    │​
+             • mod_channel_upkeep (P5)           │               $5/mo
+paid D-46)     │​
+             └───────────────────────────────────┘           • Steps
+9–11 Execution │​
+
+(mysite-exec, D-42)              │​
+
+└───────────────────────┘​
+
+Priority arbitration in the extended store when free LLM quotas tighten:
+  ●​ P0 Deterministic admission, health, and quarantine checks (0 LLM calls; never throttled)
+  ●​ P1 Step R L2 episode diagnosis & Draft PR repair (mod_step_r_l2)
+  ●​ P2 New-coin class edge cases & Pair Trading market identity (mod_coin_onboarding,
+       mod_pair_identity)
+  ●​ P3 New-coin narrative placement, ambiguous aliases, Trends/Wiki/GitHub fallbacks
+       (mod_coin_onboarding)
+  ●​ P4 Weekly/monthly re-verification (mod_reverify)
+  ●​ P5 Channel/feed upkeep & narrative definitions/keywords (mod_channel_upkeep)
+1.2 Uniform OperatorModule Protocol (api/operator/contract.py)
+Every Step O module implements one lightweight Python Protocol enforced by CI tests:
+from dataclasses import dataclass​
+from typing import Any, Literal, Protocol​
+from pydantic import BaseModel​
+​
+Priority = Literal["P0", "P1", "P2", "P3", "P4", "P5"]​
+LlmMode = Literal["none", "single_verified", "dual_cross_family"]​
+GateMode = Literal["shadow", "card_only", "auto_apply"]​
+​
+@dataclass(frozen=True, slots=True)​
+class EvidenceItem:​
+     evidence_id: str                 # "E1", "E2", ... (replaces fragile
+verbatim substring matching)​
+     source_id: str                   # e.g., "coingecko_profile", "wikidata",
+"dexscreener"​
+     fetched_at_utc: str​
+     fact_text: str                   # Redacted, bounded snippet​
+​
+@dataclass(frozen=True, slots=True)​
+class EvidencePack:​
+     module_id: str​
+     target_id: str                   # coingecko_id, episode_id, or scope key​
+     evidence_sha256: str​
+     items: tuple[EvidenceItem, ...]​
+     candidates: tuple[dict[str, Any], ...] # Closed verified choices
+(always includes "abstain")​
+     token_estimate: int​
+​
+@dataclass(frozen=True, slots=True)​
+class VerifyResult:​
+     passed: bool​
+     failed_checks: tuple[str, ...]​
+     canonical_patch: dict[str, Any] | None # Ready for
+llm_onboarding_overlay.apply_all​
+     revert_patch: dict[str, Any] | None                # Exact inverse for
+Telegram 1-tap revert​
+     summary_facts: tuple[str, ...]                     # 2–3 concrete facts for
+digest / audit log​
+​
+class OperatorModule(Protocol):​
+     module_id: str​
+     priority: Priority​
+     llm_mode: LlmMode​
+     gate_mode: GateMode​
+     max_daily_calls: int​
+    provider_chain: tuple[str, ...]​
+    response_schema: type[BaseModel]        #
+additionalProperties=False, explicit "abstain"​
+​
+    def build_evidence(self, target_id: str, now_utc: str) ->
+EvidencePack: ...​
+    def deterministic_solve(self, pack: EvidencePack) -> VerifyResult
+| None: ...​
+    def verify_proposal(self, pack: EvidencePack, proposal: BaseModel)
+-> VerifyResult: ...​
+
+
+1.3 Unified Service Units (Merged With Step R d5) [STEP-R SYNC]
+[STEP-OPS SYNC]
+Step O and Step R share one 4-unit privilege-split set on the 24/7 Debian 13 laptop (and
+equivalent isolated tasks on Windows). mysite-operator-llm absorbs and replaces Step R d5's
+mysite-repair-propose:
+Unified systemd Secrets Held           Network Access Write Scope             Role
+Unit
+mysite-operator-ll Free LLM keys       Outbound HTTPS Writes only raw         Runs all Step O &
+m (replaces Step only                  to approved free schema-validated Step R L2 LLM
+R                   (/etc/my_site/oper LLM hosts only.    proposals and       calls through
+mysite-repair-prop ator-llm.env:                          bucket ticks to     shared
+ose)                CLOUDFLARE_A                          llm_onboarding_st llm_client.py.
+                    PI_KEY,                               ore &
+                    GROQ_API_KEY,                         llm_buckets.sqlite3
+                    optional                              . Zero overlay
+                    SAMBANOVA_API                         writes, zero code
+                    _KEY). Zero                           execution.
+                    GitHub token,
+                    zero Step 8A paid
+                    key, zero trading
+                    keys.
+mysite-operator-a Telegram bot         Outbound HTTPS Writes only to          Runs deterministic
+pply                token + read-only to approved data <data                  resolvers/verifiers,
+                    free data keys     hosts + Telegram root>/llm_onboardi atomic overlay
+                    (COINGECKO_DE API.                    ng/approved/        apply, Telegram
+                    MO_KEY,                               overlays and        daily digest &
+                    MONID_API_KEY,                        store/state files.  1-tap revert, and
+                    GITHUB_PAT_RE                         Repo mounted        mod_reverify.
+                    ADONLY). Zero                         read-only
+                    LLM keys, zero                        (ProtectSystem=st
+                    GitHub write                          rict, <repo>:ro).
+                    token.
+mysite-repair-test Zero secrets.       Zero network       Ephemeral scratch Runs Step R's 6
+(Step R d5,                            (PrivateNetwork= workspace only. deterministic
+Unified systemd    Secrets Held       Network Access     Write Scope        Role
+Unit
+unchanged)                            yes).                                 sandbox gates
+                                                                            (allow-list,
+                                                                            fail-to-pass,
+                                                                            pass-to-pass,
+                                                                            golden parity, etc.)
+                                                                            on Step R L2
+                                                                            proposals.
+mysite-repair-pr Scoped GitHub        GitHub API only.   Feature-branch     Opens Draft PRs
+(Step R d5,      token                                   Draft PRs only.    for verified Step R
+unchanged)       (pull_requests:                                            L2 fixes or
+                 write, contents:                                           owner-approved
+                 write on feature                                           batched
+                 branches only;                                             sources.json /
+                 main protected).                                           budget_shares.jso
+                                                                            n updates. Never
+                                                                            merges.
+2. Free LLM Gateway, Token-Safe Capacity Math &
+Anti-Hallucination
+2.1 Approved Free LLM Providers (December 2026)
+Disqualified free tiers (excluded permanently): GitHub Models (retired July 30, 2026), Mistral
+API (Free mode excludes API; requires paid balance as of Nov 2026), Cerebras (card-gated
+30-day $5 trial only), and HuggingFace Inference ($0 monthly Free credits). Google Gemini
+API Free is disabled / deferred per OD-O8 = NOT NOW (revisited only if Spike S6 reveals a
+capacity shortfall; Step R d4 is synced accordingly in Section 8.1).
+Provider             Verified Free       Strict JSON          Privacy & Terms Role in Step O
+                     Limits (Dec 2026) Schema
+Cloudflare           10,000              JSON mode            Zero Data       Primary
+Workers AI           Neurons/day         documented;          Retention, no   Workhorse
+                     shared (site soft clef-2 emits native training; GDPR     (OD-O4: switch to
+                     cap 9,000), 300     typed probabilities. DPA v6.4.       gemma-4-26b-a4b
+                     RPM, reset 00:00 Strict reliability on                   -it if S2 passes;
+                     UTC, no card.       gemma-4 verified                     keep qwen3.8-27b
+                     Verified Dec 14, in [SPIKE S2].                          as fallback;
+                     2026:                                                    shadow-test
+                     @cf/google/gemm                                          clef-2).
+                     a-4-26b-a4b-it
+                     (9,091 / 27,273
+                     neurons/M in/out
+                     → 230 calls/day
+                     @ 2.5K/600);
+                     @cf/cloudflare/clef
+                     -2 (21,818 / 0 →
+Provider         Verified Free      Strict JSON          Privacy & Terms     Role in Step O
+                 Limits (Dec 2026) Schema
+                 165 calls/day);
+                 gpt-oss-20b (145);
+                 gpt-oss-120b (74);
+                 @cf/qwen/qwen3.
+                 8-27b (32).
+GroqCloud Free Per model            strict: true         No training by      Primary for Step
+                 (org-wide, Dec     token-level          contract; enable    R L2 & Step 8/8A
+                 14, 2026): 10 RPM constrained           Console ZDR         (gpt-oss-120b) +
+                 / 100 RPD / 8,000 decoding on all 3 toggle in [SPIKE        Cross-Family
+                 TPM / 200,000      models               S3].                Verifier /
+                 TPD, no card.      (additionalProperti                      Overflow
+                 Three independent es: false, all fields                     (qwen3.8-27b,
+                 text buckets:      required).                               gpt-oss-20b).
+                 openai/gpt-oss-12
+                 0b,
+                 qwen/qwen3.8-27b
+                 ,
+                 openai/gpt-oss-20
+                 b.
+SambaNova Free 20 RPM / 20 RPD JSON mode on              No-training         Overflow #3 (+40
+                 / 200,000 TPD per gpt-oss-120b;         directory listing   RPD if Groq
+                 model              checked in [SPIKE [UNVERIFIED            returns 429s;
+                 (gpt-oss-120b + S6].                    primary ToS].       never relied on for
+                 gemma-4-31B-it =                                            steady load).
+                 40 RPD), no card.
+                 Preview status
+                 (may change).
+OpenRouter :free 20 RPM / 50 RPD Best-effort only.       Upstream :free      Emergency
+                 global (< $10                           providers may       Reserve #4 Only
+                 credits).                               log/train unless    (non-sensitive
+                                                         restricted.         public text only).
+2.2 Token-Safe Daily Capacity Math (3.73x Peak Without Gemini)
+Defect fixed: Putting Step 8 (20) + Step 8A (20) + Step R (30) + narrative (30) = 100 calls/day
+onto one Groq openai/gpt-oss-120b bucket burns ~380,000 tokens/day—1.90x over Groq's
+200K TPD limit.
+Modeled Site-Wide Workload (~120 coins, ~5 new coins/week):
+  ●​ Steady daily load: ~2.2 new-coin calls + ~0.9 re-verify failures + 2.0 channel/definition
+      refinement + 3.0 steady Step R L2 = 8.1 calls/day (16.2 at 2x margin).
+  ●​ Worst-case burst day: 3 fully ambiguous new coins (18 calls) + upkeep (4) + Step R
+      max outage (30) + Step 8 max (20) + Step 8A free max (20) = 92 calls/day (2x target =
+      184 calls/day).
+Token-Safe Sharded Allocation (Zero TPD Overflow, Zero Gemini):
+Pool / Model      Avg Tokens / Call Token-Safe Daily  Dedicated           Headroom &
+                                     Cap              Allocation          Fallback
+Cloudflare Hybrid 2,200 in / 600 out 170 calls/day    Step O primary      7,673 / 9,000
+(150                                                  (mod_coin_onboar neurons (14.7%
+gemma-4-26b-a4b                                       ding, mod_reverify, buffer). If S2 fails
+-it + 20                                              mod_channel_upk on gemma-4:
+gpt-oss-120b)                                         eep)                qwen3.8-27b (32)
+                                                                          + gpt-oss-20b (90)
+                                                                          on CF + Groq
+                                                                          buckets still yields
+                                                                          > 290 calls/day.
+Groq             4,000–5,000         48 calls/day (<= Step R L2 (18 /     Step O routine
+openai/gpt-oss-1                     195K / 200K TPD) 90K) + Step 8 (18 / work removed
+20b                                                   63K) + Step 8A      from this bucket;
+                                                      free (12 / 42K)     zero TPD overflow.
+Groq            3,000–5,000          55 calls/day (<= Step O              Distinct model
+qwen/qwen3.8-27                      195K / 200K TPD) cross-family        family from
+b                                                     verifier (25 / 75K) Gemma-4 and
+                                                      + Step R            gpt-oss.
+                                                      2nd-model PR
+                                                      review (12 / 60K) +
+                                                      Step 8/8A overflow
+                                                      (10 / 35K) +
+                                                      reserve (8)
+Groq             2,500–2,800         70 calls/day (<= Step O              Fast strict: true
+openai/gpt-oss-2                     196K / 200K TPD) verifier-backed     backup.
+0b                                                    fallback (aliases,
+                                                      Trends/Wiki,
+                                                      mod_pair_identity
+                                                      collision)
+Base Core Total —                    343 calls/day    3.73x worst-case Exceeds 2x
+(CF + Groq)                                           peak (92) · 1.86x margin with zero
+                                                      the 2x target       Gemini and zero
+                                                      (184)               SambaNova
+                                                                          required.
++ SambaNova       4,000              +40 calls/day    Burst overflow if Preview status;
+Overflow                                              S6 passes (383      never relied on for
+                                                      total = 4.16x peak) steady load.
+2.3 Gateway Pacing, Anti-Hallucination & Quota Exhaustion
+  1.​ Shared SQLite 60-Second Bucket (llm_buckets.sqlite3): Every process (Step O, Step
+      R, Step 8, Step 8A) reserves estimated_prompt + max_completion atomically inside a
+      60-second sliding window capped at 7,200 TPM and 9 RPM per Groq model, recalibrating
+      from x-ratelimit-remaining-* and retry-after headers.
+  2.​ Static Prompt Prefix & Low Reasoning Effort: Keep system prompts and closed enums
+      static at the prefix; verify in [SPIKE S3] whether Groq actually exempts cached prompt
+      tokens from TPM/TPD limits before relying on prompt-cache savings in capacity math. Set
+      reasoning_effort="low" on structured classification calls so hidden reasoning tokens
+      cannot trip the 8K TPM cap.
+  3.​ Anti-Hallucination Discipline:
+        ○​ Closed candidates + "abstain": Models pick only from pack.candidates[] or return
+             "abstain" (never parametric recall).
+        ○​ Evidence-ID citations (E1..En): Replaces verbatim quote matching (fixing
+             PIEVERSE's 2 historical validation failures); verifier checks every cited evidence_id
+             exists in pack.items.
+        ○​ Selective cross-family dual-model consensus: Applied only to subjective
+             semantic calls (narrative_placement, class_edge_case), requiring two distinct
+             model families (e.g., gemma-4-26b-a4b-it + qwen3.8-27b). Any disagreement or
+             "abstain" routes directly to the Daily Digest.
+  4.​ Exhaustion Behavior: If all providers in a module's chain exhaust for the day, jobs mark
+      deferred_quota (not_before_utc = next 00:00 UTC). Deterministic resolvers, collectors,
+      verifiers, and Step R L0–L1.5 keep running without interruption; P1 Step R L2 preempts
+      P3–P5 at reset.
+
+3. New-Coin State Machine, 3-Layer Class Filter &
+Source Resolvers
+3.1 Per-Coin Lifecycle State Machine
+Keyed permanently by coingecko_id (matching Step 1). Matches actual coin_ledger.py
+mechanics (watching -> member after 11 of 14 snapshots at rank <= 105; member -> inactive
+after exit_days snapshots outside rank 120). Universe admission and Day-1 collection
+(A-CAND-1) are never gated by the daily LLM coin cap.
+   [Daily CoinGecko Top-120 Snapshot] (Ranks 121–150: local zero-cost
+alias match ONLY, OD-O7; never scored/shown)​
+                     │ (first day rank <= 120; A-CAND-1 — NEVER capped by
+LLM budget)​
+                     ▼​
+            ┌──────────────┐​
+            │ SEEN_TOP120 │ Read CG /coins/{id} + cached DefiLlama
+stablecoins + stored daily snapshots (vol_30d)​
+            └──────┬───────┘​
+                    ▼​
+       ┌─────────────────────┐         Layer 1/2 Clear Exclude
+(stablecoin/wrapped/LST-receipt/fund)​
+       │ 3-LAYER CLASS CHECK
+├────────────────────────────────────────────► [EXCLUDED_AUTO]​
+       └──────────┬──────────┘
+(audit log + Telegram override)​
+                    │ Layer 3 Flag (vol_30d < 0.8% OR peg/fund regex)​
+                    │    └─► Dual Cross-Family LLM ─► Disagree/Abstain ─►
+[PENDING_CLASS] (Daily Digest)​
+                    │ Clear Investable (or LLM Agreed Investable)​
+                 ▼​
+     ┌────────────────────────────────────────────────────────────┐​
+     │ DETERMINISTIC MAPPING PASS (0 LLM calls — NEVER capped)     │​
+     │ • Live / PR #337 resolvers (stay live, no re-shadow):       │​
+     │    DEX contracts, GitHub CG repos, DefiLlama, Perp OI       │​
+     │ • New Tier A deterministic resolvers (replay + 2wk soak): │​
+     │    Wikidata enwiki, Tier-1 Pair Trading identity,           │​
+     │    unambiguous aliases (len >= 3, non-stopword)             │​
+     └─────────────────────────────┬──────────────────────────────┘​
+                                    │​
+           ┌───────────────────────┴───────────────────────┐​
+           ▼ (Starts Day 1 immediately: A-CAND-1)           ▼ (Only
+unresolved fields; LLM coin cap applies HERE)​
+  ┌─────────────────────┐
+┌─────────────────────────────────┐​
+  │ WATCHING_COLLECTING │                          │ LLM CANDIDATE
+SELECTION +         │​
+  │ • Live mentions &    │◄──(verifier passed)─────┤ DETERMINISTIC
+VERIFIER            │​
+  │   DEX start Day 1    │                         │ • Narrative (dual
+cross-family) │​
+  │ • Backfills: A-OI-1 │                          │ • Ambiguous
+aliases / Trends / │​
+  │   A-GH-1, DefiLlama │                          │   Wiki / GitHub
+fallback         │​
+  └──────────┬──────────┘                          │ • Fail/Disagree ->
+PENDING_CARD │​
+             │ >= 11 of 14 snapshots rank <= 105 │     (Daily Digest;
+never blocks    │​
+             ▼                                     │
+already-verified signals!)    │​
+       ┌──────────┐    `exit_days` snapshots
+└─────────────────────────────────┘​
+       │ MEMBER ├──── outside rank 120 ───► [INACTIVE / ARCHIVED]
+(history frozen)​
+       └────┬─────┘​
+            │ mod_reverify fails (> 2% px drift / contract migration /
+rename)​
+            └──► Close effective_to_utc = now on replayed field ->
+[PENDING_REVERIFY]​
+
+
+3.2 Hardened 3-Layer Class Filter
+(api/analytics/attention/universe_classes.py)
+Eliminates SOFID, EURCV, EURC, and JAAA escapes while spending 0 extra CoinGecko API
+calls:
+  1.​ Layer 1 — CoinGecko categories[] Denylist: Auto-exclude (excluded_class_cat) on
+      normalized categories[] matches for stablecoins, usd-stablecoin, eur-stablecoin,
+      fiat-backed-stablecoin, algorithmic-stablecoin, wrapped-tokens, liquid-staking-tokens,
+      liquid-restaking-tokens, tokenized-treasuries, tokenized-products, tokenized-gold,
+      tokenized-stock, bridged-tokens.
+         ○​ Precision rule: Ban receipt-token categories (liquid-staking-tokens,
+             liquid-restaking-tokens), not protocol governance categories (liquid-staking,
+             restaking), so governance tokens like ETHFI and LDO pass cleanly.
+  2.​ Layer 2 — DefiLlama Stablecoin Registry Cross-Check: Single cached daily fetch of
+      [https://stablecoins.llama.fi/stablecoins](https://stablecoins.llama.fi/stablecoins) (keyless).
+      Any coingecko_id match auto-excludes (excluded_defillama_stablecoin), catching
+      non-USD fiat pegs (EURC, EURCV) and newly issued bank stablecoins (SOFID).
+  3.​ Layer 3 — Stored-Snapshot Volatility + Regex Anomaly Gate: Compute 30-day
+      realized daily return standard deviation (vol_30d) strictly from the daily top-120
+      snapshots already stored on disk (never calling /market_chart, preserving 0 extra
+      CoinGecko calls; require >= 10 stored daily closes else vol_unavailable falls back to
+      regex-only + LLM edge check if flagged). Test name + symbol + description.en[:800]
+      against \b(USD[A-Z0-9]*|EUR[A-Z0-9]*|GBP|JPY|CHF|Fund|Treasury|T-Bill|CLO|Money
+      Market|Yield[- ]Bearing|Wrapped|Staked|Synthetic)\b.
+         ○​ If vol_30d < 0.008 (0.8%/day) OR the regex matches → route to Dual
+             Cross-Family LLM Class Check (gemma-4-26b-a4b-it + qwen3.8-27b). Never
+             auto-include on Layer 3 trigger without dual-model consensus or owner approval.
+         ○​ Otherwise → deterministic investable_clear.
+
+3.3 Per-Source Resolution, Aligned Thresholds & cannot_exist_*
+Rules
+Every missing source records a closed cannot_exist_* reason so Narrative rescales remaining
+weights (>= 30/100 required) and never prints 0:
+Source (Weight)        Deterministic Resolver LLM Fallback +               Status, Threshold
+                       (0 LLM)                   Deterministic Verifier Alignment & Closed
+                                                                           Codes
+Telegram (16), News If len(symbol) >= 3 and Short/ambiguous                New Tier B for
+(8), Reddit (6),       symbol.upper() not in tickers (M, PI, RAIN,         ambiguous aliases;
+Farcaster (4),         top-5,000 English         ONE, S): 1 LLM            unambiguous aliases
+YouTube (3)            stopwords:                (gemma-4) proposes deterministic.
+                       [exact_name,              include_terms[],          cannot_exist_ambiguou
+                       f"${SYMBOL}",             exclude_terms[],          s if noise cap fails
+                       SYMBOL]                   forbid_bare_ticker: true. (fallback = exact full
+                       (case-sensitive on        Verifier: rejects bare name).
+                       3-char tickers). Ranks <= 2-char tokens &
+                       121–150 (OD-O7):          stopwords; dry-runs on
+                       local alias match on      7d cached corpus
+                       free global streams       requiring < 500 hits/day
+                       only (len >= 3,           on non-top-10 coins.
+                       non-stopword; stored
+                       silently, never scored
+Source (Weight)        Deterministic Resolver LLM Fallback +           Status, Threshold
+                       (0 LLM)                Deterministic Verifier   Alignment & Closed
+                                                                       Codes
+                    or displayed until coin
+                    enters
+                    watching/member).
+DEX Activity —      Built in filler PR 1     None (0 LLM). Price Stays live once PR
+DexScreener (14)    (waiting on PR #337): mismatch or competing #337 merges (not
+                    CG platforms ->          bridges -> Daily Digest. re-shadowed).
+                    DexScreener pool >=                                cannot_exist_structural
+                    $50k + existing filler                             for native L1 with empty
+                    PR 1 price-match rule                              platforms. Weekly
+                    [PLAN VERIFY exact                                 re-verify alerts on >
+                    % in filler PR 1].                                 90% 7d liquidity drop.
+Perp OI (12) & Exch Live on main (A-OI-1): None (0 LLM). Price Stays live (not
+Vol (10)            Venue lists (Binance, mismatch > 1.5%              re-shadowed).
+                    Bybit, OKX,              (ticker collision) ->     cannot_exist_no_mark
+                    Hyperliquid) +           Daily Digest.             et if absent from
+                    scale-adjusted price                               approved venues.
+                    check (<= 1.5% vs.
+                    CG).
+DefiLlama (8)       Live on main             None (0 LLM). Multiple Stays live (not
+                    (defillama_map.json): slugs per gecko_id -> re-shadowed).
+                    Exact gecko_id ==        Daily Digest.             cannot_exist_no_tvl.
+                    coingecko_id.
+GitHub Dev (8)      Built in filler PR 1     Only when CG              CG-linked stays live
+                    (waiting on PR #337) repos_url is empty: 1 once PR #337
+                    + A-GH-1 (live): CG      LLM (gemma-4) picks merges; LLM fallback
+                    links.repos_url.github from homepage GitHub = New Tier B.
+                    -> GitHub API HTTP       links + top-5 GitHub      cannot_exist_closed_s
+                    200, non-fork,           Search -> Verifier        ource.
+                    non-archived.            requires HTTP 200,
+                                             non-fork, non-archived,
+                                             AND back-link to official
+                                             homepage domain.
+Google Trends (5)   Existing strict matcher Multiple autocomplete New Tier B.
+                    in coin_onboarding.json candidates: 1 LLM          Single-letter/failing
+                    (identity_min_corr = (gemma-4) picks topic coins (M) cleanly
+                    0.2 preserved as         ID or "abstain" ->        marked
+                    baseline; only raise if Verifier requires ID in cannot_exist_ambiguou
+                    shadow data proves       candidates AND            s.
+                    false positives at 0.2). volume correlation >=
+                                             identity_min_corr (0.2).
+Wikipedia Pageviews New Wikidata             Wikidata miss: 1 LLM Wikidata = New Tier A;
+(4)                 SPARQL resolver:         (gemma-4) picks from LLM fallback = New
+                    query                    MediaWiki top-5 search Tier B.
+                    query.wikidata.org with + lead extracts or         cannot_exist_no_article
+Source (Weight)        Deterministic Resolver LLM Fallback +           Status, Threshold
+                       (0 LLM)                Deterministic Verifier   Alignment & Closed
+                                                                       Codes
+                      User-Agent:              "abstain" -> Verifier   . Same repo-URL
+                      psychic-train-operator/1 checks exact title      User-Agent on
+                      .0                       exists,                 Wikimedia Pageviews.
+                      ([https://github.com/jam non-disambiguation,
+                      iroV-code/psychic-train] crypto/blockchain term
+                      (https://github.com/jami in lead.
+                      roV-code/psychic-train))
+                      (no personal email!)
+                      matching P856 (official
+                      homepage) or
+                      CoinGecko URL ->
+                      enwiki sitelink.
+TikTok — Monid (2)    Keep today's rotation None (0 LLM). 14           Deterministic;
+                      (OD-O6 = NO): <= 45 consecutive empty runs cannot_exist_no_sourc
+                      calls/day rotating ranks on high-Telegram        e if Monid free tier
+                      1–100 (plus Reddit 50 top-50 coin -> Daily       ends.
+                      = <= 95/200 Monid        Digest.
+                      quota). Pin maxCost:
+                      0 on every Monid call.
+YouTube / Farcaster / Deterministic            Additions only: 1 LLM Never auto-adds global
+RSS Channels          auto-retire:             (gemma-4) proposes editorial channels;
+(mod_channel_upkee channel/feed with           candidate               dead-channel cleanup
+p)                    HTTP 404/410 or 0        channels/feeds (P5)     runs autonomously with
+                      posts for > 90           verified active in last 0 LLM calls.
+                      consecutive days is      30d & quota-safe ->
+                      automatically retired to always Human-Gated
+                      retired_dead (logged in in Daily Digest.
+                      audit + 1-tap Telegram
+                      revert).
+Pair Trading Market Probe approved             0 LLM for ~95% of       Tier-1 (APT) = New
+Identity              venues (Binance, Bybit coins; 1 LLM              Tier A; Tier-2 = New
+(mod_pair_identity) today; OKX, Kraken,        (gpt-oss-20b) only on Tier B. Uncovered
+                      Coinbase, Gate only      ambiguous two-venue coins ->
+                      after batched terms      ticker collision, still daily_reference_only
+                      card & new collector     hard-gated by <= 1.0% (Section 4.2).
+                      PR). Verify CG           price verifier.
+                      tickers[].coin_id == id,
+                      24h vol >= $1M (Tier-1)
+                      / >= $500k (Tier-2), 24h
+                      median px dev <= 0.5%
+                      multi-venue (<= 1.0%
+                      single venue), + 24-bar
+                      smoke test.
+4. Price Sources for Non-Binance/Bybit Coins & Terms
+Approval (OD-O3)
+4.1 Venue Data-Gate Criteria (Not MiCA)
+Because the site only reads public market data and never executes trades on these
+venues, MiCA licensing is not a data-collection gate. Every candidate spot venue is evaluated
+strictly on three objective data criteria:
+   1.​ API Terms for Personal, Non-Commercial Use (explicitly reviewed by owner and
+        recorded in api/data/pair_trading/sources.json with collect/retain/display/retain_raw
+        scopes + budget_shares.json row).
+   2.​ EU IP Reachability (verified live from the owner's EU PC in Spike S1).
+   3.​ Data Quality (24h volume floor, <= 1.0% cross-venue price agreement vs. CoinGecko,
+        clean closed-bar history).
+MiCA authorization status is displayed only as an informational tag in the coin's "where it
+trades" UI metadata (never gating data collection). No venue receives a hard-coded CI
+ban—any venue without an approved sources.json row (including KuCoin, Bitfinex, Bitget, or
+any unreviewed exchange) is automatically unused by construction (AC-O-17).
+
+4.2 Phased Pricing Plan & Pre-Step-2 Storage Home for
+daily_reference_only
+  ●​ Today's Code Fact: Pair Trading price bars come only from Binance and Bybit spot. OKX
+     is currently approved in sources.json for open interest (collect only), not spot candles;
+     Kraken, Coinbase, and Gate have no sources.json rows (Kraken and Coinbase appear
+     only in the unmerged Step R spec as cold backups for majors). Therefore every Tier-2
+     spot collector is new collector code requiring explicit owner terms approval.
+  ●​ Immediate Bridge (Phase O-0 / O-2a — 0 Extra CoinGecko Calls): Until a coin has an
+     approved intraday spot venue, it uses the daily price already fetched in the daily
+     CoinGecko top-120 snapshot. Owner reviews CoinGecko's caching/retention terms
+     (api_terms, Q13) in Spike S4.
+  ●​ Where daily_reference_only Lives Before Step 2 Catalog Exists:
+        1.​ Market-identity overlay & loader (<data
+            root>/llm_onboarding/approved/pair_identity.json +
+            api/data/pair_trading/identity.py): Every resolved MarketIdentity record carries
+            explicit price_tier: Literal["cex_intraday", "daily_reference_only"] and executable:
+            bool (existing Binance/Bybit rows in committed identity.json default to price_tier =
+            "cex_intraday", executable = True; CoinGecko snapshot rows carry price_tier =
+            "daily_reference_only", executable = False).
+        2.​ Bar store & Pair Trading API responses (api/data/pair_trading/bar_store.py &
+            pair/screen routers): Daily reference series carry granularity =
+            "daily_reference_only" and executable = False. Intraday (15m/1h/4h) bar queries
+            check price_tier first and immediately return missing with closed reason code
+            no_approved_spot_venue (registered in
+            PAIR_TRADING_CLOSED_CODES)—never interpolating or mixing daily reference
+            closes into intraday bar stores.
+        3.​ Forward alignment ([STEP-2 SYNC]): When Step 2 Catalog lands, its
+            DatasetSpec / series metadata mirrors these exact granularity =
+           "daily_reference_only" and executable = False fields with zero schema drift.
+  ●​ Ordered Tier-2 Spot Collector Rollout (Phase O-2b — After Spikes S1 & S4 + One
+     Batched Terms Card):
+       1.​ OKX Spot (Priority #1): /api/v5/market/history-candles (20 req/2s, 100 bars/call,
+           deep history, keyless). Candidate for PI and LEO [SPIKE S1].
+       2.​ Kraken Spot (Priority #2): /0/public/OHLC (1 req/s, 720 completed candles,
+           keyless). Candidate for WBT and M [SPIKE S1].
+       3.​ Coinbase Spot (Priority #3): /api/v3/brokerage/market/products/{id}/candles (10
+           req/s, 350 bars/call, keyless). Candidate for PEARL [SPIKE S1].
+       4.​ Gate Spot (Priority #4, conditional on Spot API v4 ToS in Spike S4):
+           /api/v4/spot/candlesticks (900 req/s, 1,000 pts/call, keyless). Candidate for GT,
+           RAIN, PI, and BDX [SPIKE S1].
+       5.​ Remaining 1–2 single-venue orphans (e.g., LEO, BGB): Stay cleanly on
+           daily_reference_only (with optional GeckoTerminal 30 req/min cold backup for
+           DEX-only pools >= $250k liquidity if approved later).
+
+4.3 Batched New-Provider Terms Card
+Step O never sends per-coin cards to add an exchange. Phase O-2b emits one Batched
+Provider Terms Card covering OKX spot, Kraken spot, Coinbase spot, and Gate spot
+together—listing affected coins confirmed in Spike S1, EU reachability & price-parity results,
+direct official ToS/rate links, and pre-drafted sources.json + budget_shares.json rows ready for
+an owner-merged Draft PR. Future unapproved venues follow the same rule (>= 3 coins
+needing the venue or a top-50 coin missing intraday prices for 7 days -> 1 batched card).
+
+5. Live Overlays, Selective Bitemporality, Audit &
+Re-Verification
+5.1 Versioned Overlays, Pre-Step-1 Bitemporal Reader & LLM-Only
+Coin Cap
+Only the three mapping fields that feed historical scores or price bars are stored
+bitemporally with (effective_from_utc, effective_to_utc) intervals:
+   1.​ pair_identity (Pair Trading spot venue/symbol + price_tier + executable)
+   2.​ dex_contracts (chain + contract address for DEX activity)
+   3.​ mention_aliases (terms feeding Telegram/News/Reddit/YouTube/Farcaster scoring)
+Non-replayed fields (class display tags, narrative definitions/keywords, channel lists,
+Trends/Wiki metadata) remain current-snapshot entries.
+Pre-Step-1 As-Of Reader (get_mapping_as_of) & Required Callers: Because Step 1's lake
+does not exist yet and today's loaders read overlays as "current", Phase O-1 adds
+get_mapping_as_of(field, coin_id, as_of_utc) directly to
+api/data/attention/llm_onboarding_overlay.py and switches these callers immediately:
+   1.​ Narrative mention & DEX scoring (api/analytics/attention/ + web_evidence.py /
+       registry.strict_points): Queries get_mapping_as_of("mention_aliases" | "dex_contracts",
+       coin_id, bar_ts_utc) when evaluating or replaying historical windows.
+   2.​ Pair Trading market identity loader (api/data/pair_trading/identity.py / bar_store.py):
+      Queries get_mapping_as_of("pair_identity", coin_id, as_of_utc) when resolving historical
+      bar series (merged underneath committed identity.json per D-31).
+  3.​ Audit & coverage views (/system/operator, and filler part 3 once built): Reads at
+      now_utc (or explicit as_of_utc when inspecting historical coverage).
+Overlay Safety Rules & Canonical Daily Caps:
+  ●​ Atomic writes & 30-version rollback ring: apply_all validates the entire merged overlay
+      via Pydantic (1 invalid entry refuses the file), writes overlay_v<N>.json + fsync + atomic
+      swap via api/data/cache.py, and keeps 30 versions.
+  ●​ D-31 owner-file precedence: Committed files (discovery_v4.json, identity.json,
+      sources.json, budget_shares.json) always win on read; bot writes targeting an
+      owner-locked key are rejected and logged as owner_precedence.
+  ●​ LLM-Only Daily Coin Cap & Bulk-Event Rule:
+         ○​ Universe admission (coin_ledger.py), deterministic resolvers, and Day-1
+            collection (A-CAND-1) are NEVER throttled by the daily coin cap. Every coin
+            entering the top 120 starts watching and deterministic collection on Day 1.
+         ○​ Phase O-0 (before shared gateway): LLM onboarding work is capped at 3 new
+            coins/UTC day and 20 LLM calls/UTC day (today's limits). An 8-coin bulk event
+            (e.g., A-VEN-1) admits all 8 coins on Day 1 for deterministic watching/collection,
+            while LLM onboarding processes them across 3 UTC days (Day 1: 3, Day 2: 3, Day
+            3: 2).
+         ○​ Phase O-1+ (after shared gateway): LLM onboarding work is capped at 5 new
+            coins/UTC day, and automated overlay mapping edits are capped at 15 edits/UTC
+            day. An 8-coin bulk event admits all 8 coins on Day 1 for deterministic
+            watching/collection, while LLM onboarding processes them across 2 UTC days
+            (Day 1: 5, Day 2: 3). Excess automated edits queue cleanly to the next UTC day in
+            rank order.
+
+5.2 Continuous Re-Verification (mod_reverify, P4)
+  ●​ Cadence & CoinGecko Budget: Weekly for watching coins; staggered monthly (~4
+     coins/day) for stable member coins (~142 /coins/{id} calls/month total; stays inside the
+     9,500 CoinGecko Demo soft cap).
+  ●​ Canaries: (1) Contract migration (platforms changed or DexScreener 7d liquidity drop >
+     90%), (2) ticker reuse/collision (> 2.0% cross-venue price divergence over 3 checks), (3)
+     token rebrand/rename (symbol or name changed), (4) Day-1 or 7d mention explosion (>
+     10x peer baseline without volume move -> Step R L1 quarantine).
+  ●​ Action: Closes effective_to_utc = now on the affected bitemporal field, suspends
+     corrupted collection without rewriting historical rows, marks pending_reverify, and notifies
+     Telegram.
+
+5.3 Read-Only Audit Surface (/system/operator)
+  ●​ Strictly read-only (GET only; zero POST routes) because the site runs over plain HTTP
+     on Tailscale with no login session.
+  ●​ Displays: (1) Filterable audit table from extended llm_onboarding_store.py (decision_id,
+     module_id, coin_id, provenance, evidence_sha256, model_ids, verifier_checks,
+     overlay_version), (2) read-only per-coin mapping/coverage summary (standalone in O-1,
+     aligned cleanly with filler part 3's coverage table once built), and (3) live daily quota %
+     across Cloudflare, Groq 3 buckets, Monid, YouTube, and CoinGecko.
+  ●​ Passes no_verdict.py (D-2) and WCAG 2.2 AA contrast/axe checks. All reverts happen
+     exclusively via owner-authenticated Telegram buttons.
+
+6. Telegram Digest, Safe Defaults & Owner-Only
+Revert
+  ●​ Supersedes OD-B5 & OD-B16: Replaces individual per-coin cards (3/day cap) with at
+     most one Daily Digest card at 08:00 Europe/Brussels aggregating every Step O
+     module.
+  ●​ Four Urgent Exceptions (Immediate Push Only): (1) Step R L3 outage/quarantine, (2)
+     active member contract migration or > 2% ticker-reuse alert, (3) reversal circuit-breaker
+     demotion, (4) overlay/auth/systemd fault. Quiet hours (23:00–07:00 Europe/Brussels)
+     apply to non-critical alerts.
+  ●​ Digest Sections:
+        1.​ Auto-Applied Yesterday: Compact 1-line tally per decision type + inline [Revert last
+            <id>] buttons (owner-only Telegram chat ID) and /system/operator link.
+        2.​ Pending Decisions: Grouped by type; each shows coin_id, proposed value, 2–3
+            verified numbers, model/verifier status, safe default (keep pending), expiry, and
+            [Approve] / [Reject] / [Park].
+        3.​ Quota Footer: CF xx% · Groq(120b/qwen/20b) xx%/xx%/xx% · Monid xx% · CG
+            xx%.
+  ●​ Safe Default & Stale Parking: Unanswered cards never auto-apply. One compact
+     reminder at Day 7, then auto-park (parked_pending) at Day 14 (preventing stuck cards
+     like APT from clogging the digest while never blocking already-verified sources for that
+     coin).
+
+7. Gold-Set Regression, Blind Historical Replay &
+Shadow Graduation
+7.1 Combining Offline Gold Set, Blind Historical Replay & Live
+Shadow
+Because ~5 new coins/week arrive live, waiting strictly for live entrants would stretch a 15- or
+20-case shadow gate across an entire quarter. Step O therefore evaluates every new decision
+type across three complementary evidence pools logged into shadow_eval.jsonl:
+   1.​ Offline Gold Set v1 (11 historical cases — CI regression floor, zero network):
+         ○​ 4/4 class exclusions: SOFID, EURCV, EURC, JAAA blocked before coin card (while
+             ETHFI passes).
+         ○​ 4/4 citations & schemas: DASH, ETHFI, PEARL, PIEVERSE pass E1..En validation
+             on pass 1.
+         ○​ 2/2 ambiguity & hold: M cleanly marks Trends cannot_exist_ambiguous & blocks
+             bare "M"; BDX holds without inventing a Binance/Bybit pair.
+         ○​ 1/1 deterministic pair identity: APT resolves via multi-venue match + price
+             agreement.
+  2.​ Blind Historical Replay (Counts Directly Toward Shadow Case Floors): Replays
+      owner-approved historical ground truth with the target owner file masked/removed from
+      all inputs and prompts, scoring exact match against owner decisions:
+         ○​ tier1_pair_identity / tier2_pair_identity: Blind replay across the 76
+              owner-approved coins in identity.json.
+         ○​ wiki_wikidata / wiki_llm_verified: Blind replay across all existing owner-approved
+              wiki_articles entries.
+         ○​ clear_class_exclude / class_edge_case: Blind replay across the full stored
+              top-120 daily snapshot history and prior class outcomes.
+         ○​ narrative_placement / trends_topic / ambiguous_aliases: Blind replay across all
+              prior owner-approved/rejected llm_onboarding_store cards and existing
+              discovery_v4.json / trends_keywords / attention_queries mappings.
+  3.​ Live Shadow Soak (Runtime Plumbing Verification): During the shadow window,
+      existing Telegram cards remain active and every owner [Approve]/[Reject] answer
+      appends to shadow_eval.jsonl. Requiring a brief live soak (>= 2 weeks for Tier A, >= 4
+      weeks for Tier B/C, with >= 3 live coins observed) verifies production scheduling, rate
+      limits, and Telegram cards without forcing a 3-month wait for case count.
+
+7.2 Selective Shadow-to-Live Gates (Never Re-Shadow Already-Live
+Resolvers)
+Category               Decision Types            Graduation Gate (Blind Automatic Pullback
+                                                 Replay + Live Soak       Breaker
+                                                 Combined)
+Live / PR #337 (No     defillama_slug,           Stay live under existing >= 2 reversals in 14d ->
+Re-Shadow)             perp_oi_symbol            deterministic verifiers card_only + Urgent
+                       (A-OI-1), plus            (OD-O1).                 alert.
+                       dex_contracts &
+                       github_cg_linked once
+                       PR #337 merges
+New Tier A             clear_class_exclude, >= 15 evaluated cases >= 1 critical class
+(Deterministic)        wiki_wikidata,             (blind historical replay + escape OR >= 2
+                       tier1_pair_identity (e.g., live) at 100% precision reversals in 14d ->
+                       APT),                      (0                         card_only + Urgent
+                       dead_channel_retire        mismatches/reversals) alert.
+                                                  AND >= 2 weeks live
+                                                  soak (>= 3 live coins).
+New Tier B (1 LLM +    trends_topic,              >= 20 non-trivial cases >= 2 reversals in 14d ->
+Verifier)              wiki_llm_verified,         (blind historical replay + card_only + Urgent
+                       github_llm_verified,       live) at >= 95%            alert.
+                       ambiguous_aliases,         precision (0 corruption
+                       tier2_pair_identity        reversals) AND >= 4
+                                                  weeks live soak (>= 3
+                                                  live coins).
+New Tier C (Dual       narrative_placement, >= 20 coins (blind               >= 2 reversals in 14d ->
+Cross-Family)          class_edge_case            historical replay + live) card_only + Urgent
+                                                  at >= 95% owner            alert.
+Category               Decision Types          Graduation Gate (Blind Automatic Pullback
+                                               Replay + Live Soak     Breaker
+                                               Combined)
+                                               agreement AND >= 4
+                                               weeks live soak (>= 3
+                                               live coins).
+Tier D (Always         new_narrative_definitio Never auto-applied     N/A
+Human)                 n, narrative_keywords, (Daily Digest or Draft
+                       channel_list_additions, PR only).
+                       provider_tos_budget,
+                       step_r_draft_pr_merge
+7.3 Promotion Order (coin_ledger.py vs. Step O)
+  1.​ Ship Phase O-0 (3-layer class filter, E1..En, Wikidata, short-ticker guard, maxCost: 0,
+      merge A-CAND-1 & A-VEN-1, plus PR #337 when ready).
+  2.​ Run coin_ledger.py in shadow for 14 clean days verifying zero stablecoin/fund escapes
+      -> promote coin_ledger.py to live.
+  3.​ Ship Phase O-1 (shared llm_client buckets + daily digest + bitemporal overlay reader +
+      read-only /system/operator).
+  4.​ Ship Phase O-2 (CoinGecko daily_reference_only bridge + 1 batched terms card for
+      OKX/Kraken/Coinbase/Gate new spot collectors + Tier A blind replay & 2-week soak).
+  5.​ Ship Phase O-3 (graduate Tier A; plug Step R L2 into Step O; run Tier B/C blind replay &
+      4-week soak).
+  6.​ Ship Phase O-4 (graduate Tier B/C under reversal breaker; activate mod_reverify +
+      mod_channel_upkeep dead-channel auto-retire; deploy unified 4-unit systemd split on
+      Debian 13).
+
+8. Governance (D-49, D-48 Amendment), Non-Goals &
+File Scope
+8.1 Proposed Governance D-49 & D-48 Amendment
+  ●​ D-49 (Step O — Zero-Cost Autonomous Site Operator):
+       1.​ One shared operator (Step O) handles recurring onboarding, mapping,
+           re-verification, dead-channel cleanup, and Step R L2 LLM repair using deterministic
+           resolvers, free LLMs ($0 forever, zero card, zero access to D-46's $5/mo cap), and
+           mandatory post-verifiers.
+       2.​ Verified runtime decisions write only to versioned PC-local overlays (D-31
+           owner-committed files remain untouched and take precedence); bitemporal
+           (effective_from_utc, effective_to_utc) applies to the 3 history-replayed fields
+           (pair_identity, dex_contracts, mention_aliases).
+       3.​ Reverts are owner-only via Telegram; /system/operator is read-only (GET only).
+       4.​ Formally supersedes OD-B5 and OD-B16 (per-coin cards / 3-card cap) in favor of
+           the Daily Digest (08:00 Brussels) + 14-day parking. Daily coin caps limit LLM work
+           only and never delay universe admission or Day-1 watching (A-CAND-1).
+       5.​ New auto-apply decision types graduate per-type via blind historical replay + live
+          soak (>= 15 @ 100% Tier A; >= 20 @ >= 95% Tier B/C) with automatic 14-day
+          reversal pullback; live/PR #337 deterministic resolvers stay live.
+      6.​ Provider ToS (sources.json), host budgets (budget_shares.json), API keys, PR
+          merges, and execution (D-42) remain strictly human; venues are gated on
+          personal-use terms, EU IP reachability, and data quality (never MiCA).
+      7.​ Step 8/8A remain outside Step O behind D-41, sharing only llm_client's SQLite
+          rate-limit ledger.
+ ●​ D-48 Amendment ([STEP-R SYNC]):
+      1.​ Step R L2 diagnosis & Draft PR orchestration plugs into Step O (mod_step_r_l2,
+          priority P1) using the shared llm_client.py + llm_buckets.sqlite3 gateway and unified
+          mysite-operator-llm unit (replacing standalone mysite-repair-propose). Step R L0,
+          L1, L1.5, mysite-repair-test, and mysite-repair-pr remain completely independent of
+          Step O.
+      2.​ Sync Step R d4 with OD-O8 = NOT NOW: Gemini API Free is disabled/deferred
+          by default across both Step R and Step O (Groq gpt-oss-120b + qwen3.8-27b
+          2nd-model reviewer + optional SambaNova cover Step R L2 without Gemini;
+          re-enable only by owner decision if Spike S6 reveals a shortfall).
+
+8.2 Non-Goals (Explicitly Out of Scope for Step O r2.1)
+ ●​ Calibration auto-apply (mod_calibration): Removed; stays human until a separate
+    owner decision defines bounds and approves it.
+ ●​ Paid LLM tiers or drawing on D-46 ($5/mo); Gemini API Free (OD-O8 = NOT NOW); any
+    venue without an approved sources.json row; web-based POST mutations without login
+    auth; auto-merging PRs; touching api/execution/** (D-42).
+
+8.3 File Inventory (Slimmed)
+ ●​ New:
+      ○​ api/operator/{__init__,contract,verifiers,reverify,shadow_replay}.py
+      ○​ api/operator/modules/{coin_onboarding,pair_identity,step_r_l2,channel_upkeep}.py
+      ○​ api/data/attention/wikidata_resolver.py
+      ○​ api/routers/operator.py (GET-only read-only /api/operator/{audit,coverage,quotas})
+      ○​ web/app/system/operator/page.tsx +
+         web/components/system/OperatorAuditView.tsx
+      ○​ deploy/systemd/{mysite-operator-llm.service,mysite-operator-apply.service,mysite-o
+         perator.timer} (replaces mysite-repair-propose.service; shares
+         mysite-repair-test.service & mysite-repair-pr.service)
+      ○​ api/scripts/step_o_spikes.py (Phase O-0 read-only probe script)
+      ○​ api/tests/operator/{test_gold_set_v1,test_llm_buckets,test_class_filter_v2,test_wikid
+         ata_resolver,test_overlay_bitemporal,test_shadow_replay,test_reversal_breaker,tes
+         t_firewall_guards}.py
+ ●​ Changed (Extended in Place):
+      ○​ api/data/attention/llm_client.py (Cloudflare gemma-4-26b-a4b-it / clef-2, Groq
+         3-model shard + llm_buckets.sqlite3, SambaNova overflow)
+      ○​ api/data/attention/llm_onboarding_{store,overlay,run,prompts,evidence,validate,gat
+         es,telegram,bot}.py (priority queue/audit columns, bitemporal get_mapping_as_of()
+         on 3 fields, 30-version ring, E1..En, 1 daily digest + 14d parking + Telegram 1-tap
+           revert)
+       ○​ api/analytics/attention/universe_classes.py (3-layer class filter using stored daily
+           snapshots for vol_30d)
+       ○​ api/data/attention/coin_ledger.py (promote shadow -> live after 14d clean run)
+       ○​ api/data/pair_trading/{collector_jobs,identity,bar_store,sources,budget_shares}.*
+           (Phase O-2b new Tier-2 spot collectors + price_tier: daily_reference_only &
+           no_approved_spot_venue closed code + get_mapping_as_of("pair_identity"), via
+           owner-approved PR)
+       ○​ api/tests/tooling_guards/test_freshness_coverage_guards.py (register GET-only
+           operator.py, AST isolation guards, sources.json venue gate)
+  ●​ Untouched: api/execution/** (D-42), Step 8/8A research worker internals (D-41), Step R
+     L0/L1/L1.5 deterministic pipelines, committed owner override files at runtime (D-31),
+     web/app/globals.css.
+
+9. Spikes (S1–S8), Independently Shippable Phases &
+Acceptance Criteria
+9.1 Phase O-0 Verification Spikes (api/scripts/step_o_spikes.py,
+Owner EU PC, Before PLAN)
+Spike                          What It Probes (Read-Only, < Decision / Fallback Trigger
+                               10 min total)
+S1                             EU IP reachability + 24h candle Verifies which venue actually
+                               & price-parity check (<= 1.0% covers each coin from the
+                               vs CG) for PI/USDT &            owner's EU IP and sets the
+                               LEO/USDT (OKX), WBT/USD Phase O-2b collector list; any
+                               & M/USD (Kraken),               blocked or unlisted coin stays
+                               PEARL-USD (Coinbase),           on daily_reference_only.
+                               GT_USDT/RAIN_USDT/PI_US
+                               DT/BDX_USDT (Gate), plus
+                               Binance/Bybit EU status
+S2                             Replay 11 Gold Set v1 cases Confirm >= 95% first-pass valid
+                               on Cloudflare                   JSON & actual neurons/call
+                               @cf/google/gemma-4-26b-a4b- (OD-O4); keep
+                               it and @cf/cloudflare/clef-2    @cf/qwen/qwen3.8-27b as
+                                                               primary fallback if S2 fails.
+S3                             Verify Groq Console org caps Locks real token budgets in
+                               (10 RPM / 100 RPD / 8K TPM / llm_buckets.sqlite3; if cached
+                               200K TPD), toggle ZDR ON,       tokens are counted, do not rely
+                               test strict: true +             on prompt-cache savings in
+                               reasoning_effort="low", and     capacity math.
+                               empirically verify whether
+                               cached prompt tokens are
+                               exempt from TPM/TPD
+                               headers
+S4                             Owner browser review of         Locks sources.json scopes for
+Spike                          What It Probes (Read-Only, < Decision / Fallback Trigger
+                               10 min total)
+                               CoinGecko api_terms (Q13         the Phase O-2b batched terms
+                               caching) and official Spot API card; if Gate Spot ToS restricts
+                               terms for OKX, Kraken,           derivative use, omit Gate
+                               Coinbase, and Gate               cleanly.
+S5                             Run Wikidata SPARQL              Measures real deterministic
+                               (P856/CG URL, User-Agent = enwiki hit rate and confirms 0%
+                               repo URL) across current ~69 false positives.
+                               live coins
+S6                             Send 2 schema calls to           Confirms overflow JSON
+                               SambaNova Free                   reliability; if shortfall ever
+                               (gpt-oss-120b,                   appears alongside S2/S3,
+                               gemma-4-31B-it)                  re-evaluate OD-O8 (Gemini).
+S7                             Test Monid /free/tiktok/search + Confirms $0.00 spend on free
+                               1 paid endpoint with maxCost: route and hard HTTP 400
+                               0                                MAX_COST_EXCEEDED on
+                                                                paid route.
+S8                             Mocked full-provider exhaustion Proves deferred_quota
+                               drill in local pytest            queueing keeps all
+                                                                deterministic resolvers and
+                                                                Step R L0–L1.5 100% green.
+9.2 Five Independently Shippable Phases
+Each phase is its own RIPER-5 PLAN + PR that leaves main cleanly deployable even if later
+phases wait:
+Phase                  Standalone Value         Dependencies        Exit Criteria
+                       Shipped
+Phase O-0: Spikes & Runs S1–S8; ships           None                AC-O-1..AC-O-6
+Immediate Hardening 3-layer class filter
+                       (vol_30d from stored
+                       daily snapshots, 0 extra
+                       CG calls), E1..En
+                       citations, Wikidata
+                       enwiki resolver
+                       (repo-URL
+                       User-Agent),
+                       short-ticker ambiguity
+                       guard (M), Monid
+                       maxCost: 0 (keeping
+                       <= 45/day ranks
+                       1–100), top-150 silent
+                       mention matching
+                       (OD-O7); merges
+                       A-CAND-1 & A-VEN-1
+                       (plus PR #337 for filler
+                       parts 1–2 when ready).
+Phase                Standalone Value             Dependencies       Exit Criteria
+                     Shipped
+                     Keeps 3 coins/day LLM
+                     cap & 20 calls/day
+                     (never capping
+                     admission/A-CAND-1).
+Phase O-1: Shared    Adds                         Phase O-0, D-49    AC-O-7..AC-O-16
+LLM Gateway, Daily llm_buckets.sqlite3 + approved
+Digest & Bitemporal Cloudflare gemma-4 +
+Core                 Groq 3-model shard +
+                     SambaNova overflow in
+                     llm_client.py; extends
+                     llm_onboarding_store.p
+                     y (priorities, audit fields,
+                     deferred_quota); adds
+                     bitemporal
+                     get_mapping_as_of()
+                     on the 3 replayed fields
+                     + switches
+                     scoring/identity callers
+                     + 30-version ring + 5
+                     coins/day LLM cap &
+                     15 edits/day cap; ships
+                     1 Daily Digest (08:00
+                     Brussels) + 14d parking
+                     + owner-only Telegram
+                     1-tap revert; ships
+                     read-only
+                     /system/operator.
+Phase O-2: Live Coin Promotes                     Phase O-1, S1/S4   AC-O-17..AC-O-21
+Ledger, Tier-2 Spot  coin_ledger.py to live
+Prices & New Tier A after 14d zero class
+Shadow               escapes; adds
+                     price_tier:
+                     daily_reference_only +
+                     no_approved_spot_ven
+                     ue to identity.py /
+                     bar_store.py (0 extra
+                     CG calls); emits 1
+                     batched terms card
+                     for OKX -> Kraken ->
+                     Coinbase -> Gate new
+                     spot collectors (merged
+                     via owner PR); runs
+                     blind historical replay
+                     (identity.json 76 coins,
+                     wiki_articles, top-120
+Phase                 Standalone Value         Dependencies        Exit Criteria
+                      Shipped
+                      history) + 2-week live
+                      soak for new Tier A
+                      types (>= 15 cases @
+                      100%) while live/PR
+                      #337 resolvers stay
+                      live.
+Phase O-3: Tier A     Graduates passing new Phase O-2, D-48        AC-O-22..AC-O-25
+Auto-Apply, Step R L2 Tier A types to          amendment
+Plug-In & Tier B/C    auto_apply; plugs Step
+Shadow                R L2 (mod_step_r_l2,
+                      P1) into shared
+                      llm_client.py (with
+                      Gemini disabled per
+                      OD-O8); runs blind
+                      historical replay +
+                      4-week live soak for
+                      Tier B (trends_topic,
+                      wiki_llm, github_llm,
+                      ambiguous_aliases,
+                      tier2_pair_identity) and
+                      Tier C
+                      (narrative_placement,
+                      class_edge_case,
+                      clef-2 shadow) (>= 20
+                      cases @ >= 95%).
+Phase O-4:            Graduates passing Tier Phase O-3, Ops laptop AC-O-26..AC-O-28
+Autonomous LLM        B/C types under the      cutover
+Graduation, Re-Verify 14-day reversal
+& Linux Laptop Units circuit-breaker;
+                      activates
+                      weekly/monthly
+                      mod_reverify and
+                      deterministic
+                      dead-channel
+                      auto-retire
+                      (mod_channel_upkeep)
+                      ; deploys unified 4-unit
+                      systemd privilege split
+                      on the Debian 13
+                      laptop.
+9.3 Acceptance Criteria (Hard Exit Gates)
+  ●​ AC-O-1 (Class Filter v2 — Zero Extra CG Calls): SOFID, EURCV, EURC, and JAAA
+     are 100% excluded (0 reach coin cards); ETHFI passes cleanly; vol_30d computes solely
+     from stored daily snapshots (0 /market_chart calls).
+●​ AC-O-2 (Evidence Citations): DASH, ETHFI, PEARL, and PIEVERSE pass E1..En
+   citation verification on pass 1; invented evidence IDs fail deterministically.
+●​ AC-O-3 (Ambiguity & Top-150 Silent Match): Bare <= 2-char tickers (M) and stopwords
+   are blocked; M Trends maps to cannot_exist_ambiguous; ranks 121–150 (len >= 3,
+   non-stopword) match locally on free global streams only and never appear in scores or UI
+   until entry.
+●​ AC-O-4 (Wikidata & Privacy User-Agent): Wikidata SPARQL resolves exact
+   non-disambiguation enwiki sitelinks; every outbound User-Agent uses
+   [https://github.com/jamiroV-code/psychic-train](https://github.com/jamiroV-code/psychic-tr
+   ain) and zero personal email addresses.
+●​ AC-O-5 (Monid Budget & maxCost: 0): TikTok stays on <= 45 calls/day rotating ranks
+   1–100 (total <= 95/200 with Reddit); every Monid request sends maxCost: 0.
+●​ AC-O-6 (Offline Tests): Full pytest api/tests/operator/ runs offline with zero live network
+   calls.
+●​ AC-O-7 (Token-Safe Multi-Bucket): Simulated 92-call site-wide burst obeys <= 7,200
+   TPM and <= 195K TPD per Groq model and <= 9,000 neurons on Cloudflare with 0
+   unthrottled 429 bursts (and respects S3's empirical prompt-cache finding).
+●​ AC-O-8 (Priority & Exhaustion): P1 Step R L2 preempts P3–P5 under tight quota;
+   exhausted pools mark deferred_quota without stalling deterministic jobs.
+●​ AC-O-9 (Strict Schema / No Repair): Malformed JSON triggers max 1 retry and zero
+   heuristic repair; extra keys fail Pydantic.
+●​ AC-O-10 (Selective Cross-Family Consensus): Dual-model tasks
+   (narrative_placement, class_edge_case) assert distinct provider families; disagreement or
+   "abstain" routes to Pending Digest.
+●​ AC-O-11 (Atomic Overlay Ring & Telegram Revert): One corrupt record aborts the
+   entire overlay write; Telegram owner-only [Revert] restores prior state in 1 tap;
+   /system/operator exposes zero POST routes.
+●​ AC-O-12 (Selective Bitemporal Invariance): Updating or revoking pair_identity,
+   dex_contracts, or mention_aliases at t + 10\text{d} leaves get_mapping_as_of(..., t) and
+   historical scoring/identity replays bit-identical.
+●​ AC-O-13 (LLM-Only Daily Cap & Bulk-Event Math): Universe admission and Day-1
+   watching (A-CAND-1) are never blocked by the daily coin cap. LLM onboarding enforces
+   <= 3 coins/day in O-0 (an 8-coin bulk event processes LLM work across 3 UTC days: 3 +
+   3 + 2) and <= 5 coins/day + <= 15 automated overlay edits/day in O-1+ (an 8-coin bulk
+   event processes LLM work across 2 UTC days: 5 + 3).
+●​ AC-O-14 (D-31 Owner Precedence): Overlay writes colliding with keys in committed
+   owner files are rejected and logged as owner_precedence.
+●​ AC-O-15 (Firewall & Budget Isolation AST Guard): CI AST guard verifies api/operator/
+   imports nothing from Step 8/8A research or api/execution/ and never reads D-46 paid env
+   vars.
+●​ AC-O-16 (Daily Digest & 14d Parking): At most 1 non-urgent digest/24h (08:00
+   Brussels); unanswered cards remind at Day 7, park at Day 14, and never block verified
+   A-CAND-1 collection.
+●​ AC-O-17 (Approved Venue Gate): CI guard and collector loader enforce that a venue is
+   fetched only when it has an approved sources.json row (with required scope) and
+   budget_shares.json row—blocking every unapproved venue automatically.
+●​ AC-O-18 (Tier-2 Spot Verification & Threshold Alignment): APT and approved Tier-2
+   spot markets require CG coin_id match, volume floor, price-deviation check (<= 0.5%/<=
+      1.0%), and 24-bar smoke test; Trends preserves identity_min_corr = 0.2 and DEX
+      preserves filler PR 1's rule.
+ ●​   AC-O-19 (Tier-3 Daily Reference Home & Isolation): price_tier = "daily_reference_only"
+      and executable = False live on MarketIdentity (pair_identity overlay / identity.py) and
+      bar_store.py (mirrored to Step 2 Catalog later), use 0 extra CoinGecko calls, and cause
+      Pair Trading intraday queries to return missing with closed reason
+      no_approved_spot_venue.
+ ●​   AC-O-20 (Batched Provider Terms Card): Demand for OKX/Kraken/Coinbase/Gate (or
+      >= 3 coins on any future venue) produces exactly 1 batched ToS/budget card, never
+      per-coin spam.
+ ●​   AC-O-21 (Shadow Ledger & Tier A Blind Replay Gate): coin_ledger.py promotes only
+      after 14d zero class escapes (using exit_days outside rank 120); new Tier A types
+      promote only at >= 15 combined blind-replay + live cases @ 100% precision AND >= 2
+      weeks live soak (>= 3 live coins), with owner target files provably masked during replay;
+      live/PR #337 resolvers never re-shadow.
+ ●​   AC-O-22 (Step R L0–L1.5 Independence): Stopping mysite-operator-* leaves Step R
+      L0/L1/L1.5 100% operational.
+ ●​   AC-O-23 (Step R L2 Integration): mod_step_r_l2 runs at P1 with < 5,500-token bundles,
+      6 sandbox gates, and Gemini disabled by default (OD-O8).
+ ●​   AC-O-24 (Tier B/C Blind Replay & Live Soak Gate): Blind replay of past
+      owner-approved cards plus live Telegram shadow answers populate shadow_eval.jsonl;
+      Tier B/C types promote only at >= 20 non-trivial cases @ >= 95% precision AND >= 4
+      weeks live soak (>= 3 live coins).
+ ●​   AC-O-25 (Zero Secrets in Prompts/Logs): Redaction guard scans all EvidencePacks,
+      LLM payloads, and store/audit rows for secrets and personal emails.
+ ●​   AC-O-26 (Reversal Circuit-Breaker): >= 2 owner Telegram reverts of one decision type
+      within 14d (or 1 critical class escape) auto-demotes that type to card_only and fires an
+      Urgent alert.
+ ●​   AC-O-27 (Re-Verification & Dead-Channel Auto-Retire): Simulated > 90% DEX liquidity
+      drop or > 2% price drift closes effective_to_utc without rewriting history and alerts
+      Telegram; mod_channel_upkeep deterministically retires 90d-dead/404 channels while
+      keeping additions human-gated.
+ ●​   AC-O-28 (Read-Only Audit UI & Unified 4-Unit systemd Guard): /system/operator
+      passes no_verdict.py, WCAG 2.2 AA axe checks, and has zero mutating routes;
+      test_systemd_units_guard.py verifies the unified 4-unit privilege split (mysite-operator-llm,
+      mysite-operator-apply, mysite-repair-test, mysite-repair-pr).
+
+10. Locked Owner Decisions (OD-O1–OD-O8, Locked
+21-12-26)
+#                       Decision                 Status                   Locked Scope
+OD-O1                   Deterministic            YES                      Only new Tier A types
+                        auto-apply                                        (clear_class_exclude,
+                                                                          tier1_pair_identity,
+                                                                          wiki_wikidata,
+                                                                          dead_channel_retire)
+#       Decision                Status          Locked Scope
+                                                run the blind-replay (>=
+                                                15 cases @ 100%) +
+                                                2-week live soak gate;
+                                                live / PR #337 resolvers
+                                                stay live.
+OD-O2   LLM semantic/verified YES               Tier B & C graduate via
+        auto-apply                              blind historical replay +
+                                                4-week live soak (>= 20
+                                                cases @ >= 95%
+                                                precision), with 14-day
+                                                reversal pullback (>= 2
+                                                reverts -> card_only).
+OD-O3   Non-Binance/Bybit       YES (amended)   CoinGecko
+        prices                                  daily_reference_only
+                                                (from existing
+                                                snapshot, 0 extra calls,
+                                                stored on
+                                                MarketIdentity /
+                                                bar_store.py until Step
+                                                2) until new Tier-2 spot
+                                                collectors land via 1
+                                                batched terms card
+                                                (OKX -> Kraken ->
+                                                Coinbase -> Gate after
+                                                S1 & S4), gated on
+                                                personal terms, EU
+                                                reachability, and data
+                                                quality (never MiCA).
+                                                No venue CI ban.
+OD-O4   Cloudflare model        YES             Switch primary to
+        upgrade                                 @cf/google/gemma-4-2
+                                                6b-a4b-it if S2 passes;
+                                                keep
+                                                @cf/qwen/qwen3.8-27b
+                                                as fallback;
+                                                shadow-test
+                                                @cf/cloudflare/clef-2.
+OD-O5   Step 8/8A firewall      YES             Step 8/8A remain
+        separation                              strictly outside Step O
+                                                behind D-41, sharing
+                                                only llm_client's SQLite
+                                                rate-limit ledger.
+OD-O6   Monid TikTok rotation   NO              Keep today's rotation
+                                                (<= 45 calls/day over
+                                                ranks 1–100, ~95/200
+                                                total with Reddit). Pin
+#                      Decision                Status               Locked Scope
+                                                                    maxCost: 0 on every
+                                                                    Monid call.
+OD-O7                  Top-150 silent mention YES (collection only) Match ranks 121–150
+                       matching                                     locally on free global
+                                                                    streams using >=
+                                                                    3-char non-stopword
+                                                                    aliases; never scored
+                                                                    or shown until coin
+                                                                    enters.
+OD-O8                  Gemini API Free        NOT NOW               Deferred (base CF +
+                       overflow                                     Groq 3-bucket +
+                                                                    SambaNova delivers
+                                                                    343–383 calls/day;
+                                                                    EEA terms unclear).
+                                                                    Synced into Step R d4;
+                                                                    revisit only if S6 shows
+                                                                    a shortfall.
+Recommended Next Step
+Let your repo agent commit r2.1 directly to claude/quant-step1-specs and run the
+independent validator there—it has live access to main, PR #337, A-VEN-1, and the Step R /
+Step 1–8 specs so it can cross-check exact file paths and generate api/scripts/step_o_spikes.py
+against your real llm_client.py and DPAPI/env loaders in one pass.
+
