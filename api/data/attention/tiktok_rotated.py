@@ -33,7 +33,10 @@ ENV_KEY = "NARRATIVE_MONID_KEY"
 METHOD = "monid-tiktok-rotated"
 PROVIDER = "monid"
 ENDPOINT = "/free/tiktok/search"
-QUERY_FIELD = "query"   # confirm with Monid /v1/inspect on the PC
+# Confirmed with Monid /v1/inspect on 21-12-26 (sft, price 0): query, limit (max 20), postedWithin (rolling,
+# "yesterday" = the past 24 h), sortBy. Output: up to 20 videos with id, author, text, postedAt, ...; no match = 404.
+QUERY_FIELD = "query"
+QUERY_EXTRA = {"limit": 20, "postedWithin": "yesterday", "sortBy": "date-posted"}
 USER_AGENT = monid_client.USER_AGENT
 MAX_CALLS_PER_DAY = monid_parse.MAX_CALLS_PER_DAY
 TIME_BUDGET_S = 600.0
@@ -99,13 +102,15 @@ def run(
         if isinstance(grant, budget.Refused):
             return f"halted budget written={written} errors={errors}"
 
-        res = monid_client.run(client, key, ENDPOINT, {QUERY_FIELD: sym}, sleep=sleep)
+        res = monid_client.run(client, key, ENDPOINT, {QUERY_FIELD: sym, **QUERY_EXTRA}, sleep=sleep)
         budget.report(BUDGET_HOST, used_weight_header=None, status=res.status or 200, clock=clk)
         if res.kind == "key":
             return "skipped key"
         if res.kind == "halt":
             source_halt.halt(HALT_SOURCE, now_utc, reason=res.reason)
             return f"halted {res.reason}"
+        if res.status == 404:
+            continue   # the free tool answers 404 when no video matches: no creators, not an error
         if res.kind != "ok":
             errors += 1
             continue

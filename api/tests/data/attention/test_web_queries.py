@@ -795,3 +795,16 @@ def test_local_labels_cannot_replace_tracked_identity(local_x_config, tmp_path, 
     local.write_text(json.dumps({"x_accounts": ["beta"], "x_accounts_db_path": str(tmp_path)}),
                      encoding="utf-8")
     _assert_safe_local_error(_runtime_loader(name), local)
+
+
+def test_pc_placed_coin_without_owner_entry_never_stops_runtime_readers(local_x_config, monkeypatch):
+    """21-12-26: four bot-approved coins with no owner entry made every runtime reader raise. They now load,
+    each matched by cashtag only; owner entries are unchanged."""
+    _, _, owner = local_x_config
+    placed = sorted(owner["coins"]) + ["NEWPC"]
+    monkeypatch.setattr(wq, "placed_symbols", lambda *a, **k: placed)
+    assert wq.load_runtime_effective().coins.keys() == wq.load().coins.keys()
+    merged = wq.load_runtime_merged()
+    assert merged.coins["NEWPC"] == {"name": "NEWPC", "cashtag_only": True}
+    for sym in owner["coins"]:
+        assert merged.coins[sym] == wq.load().coins[sym]

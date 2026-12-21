@@ -20,7 +20,7 @@ import httpx
 BASE_URL = "https://api.monid.ai"
 RUN_PATH = "/v1/run"
 RUNS_PATH = "/v1/runs/"
-PROVIDER = "monid"   # free social tools; confirm with /v1/inspect on the PC
+PROVIDER = "sft"   # Monid's free social tools (/free/...), confirmed with /v1/discover and /v1/inspect on 21-12-26
 USER_AGENT = "my-site-narrative-voices/1.0 (+https://github.com/jamiroV-code/psychic-train)"
 REQUEST_TIMEOUT_S = 30.0
 MAX_POLLS = 6

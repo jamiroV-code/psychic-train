@@ -16,8 +16,8 @@ from api.tests.p1b_support import FakeClock, approve_rows
 TODAY = date(2026, 12, 21)
 DAY = date(2026, 12, 20)
 NOW = datetime(2026, 12, 21, 2, 0, tzinfo=timezone.utc)
-T_IN = int(datetime(2026, 12, 20, 12, tzinfo=timezone.utc).timestamp())
-T_OLD = int(datetime(2026, 12, 19, 12, tzinfo=timezone.utc).timestamp())
+T_IN = "2026-12-20T12:00:00.000Z"   # the free tool's postedAt (ISO, UTC)
+T_OLD = "2026-12-19T12:00:00.000Z"
 
 
 @pytest.fixture(autouse=True)
@@ -33,12 +33,12 @@ def _queries():
 
 def _posts(sub):
     return [
-        {"id": f"{sub}1", "author": "alice", "title": "Bitcoin breaking out", "created_utc": T_IN},
-        {"id": f"{sub}2", "author": "bob", "title": "why $BTC and Solana", "created_utc": T_IN},
-        {"id": f"{sub}3", "author": "alice", "selftext": "more bitcoin", "created_utc": T_IN},
-        {"id": f"{sub}4", "author": "carol", "title": "bitcoin yesterday", "created_utc": T_OLD},
-        {"id": f"{sub}5", "author": "[deleted]", "title": "bitcoin", "created_utc": T_IN},
-        {"id": f"{sub}6", "author": "dave", "title": "Sky is ambiguous", "created_utc": T_IN},
+        {"id": f"{sub}1", "author": {"handle": "alice"}, "title": "Bitcoin breaking out", "postedAt": T_IN},
+        {"id": f"{sub}2", "author": {"handle": "bob"}, "title": "why $BTC and Solana", "postedAt": T_IN},
+        {"id": f"{sub}3", "author": {"handle": "alice"}, "title": "", "text": "more bitcoin", "postedAt": T_IN},
+        {"id": f"{sub}4", "author": {"handle": "carol"}, "title": "bitcoin yesterday", "postedAt": T_OLD},
+        {"id": f"{sub}5", "author": {"handle": "[deleted]"}, "title": "bitcoin", "postedAt": T_IN},
+        {"id": f"{sub}6", "author": {"handle": "dave"}, "title": "Sky is ambiguous", "postedAt": T_IN},
     ]
 
 
@@ -47,11 +47,9 @@ def _handler(seen):
         body = json.loads(req.content)
         assert str(req.url) == "https://api.monid.ai/v1/run" and body["endpoint"] == reddit_monid.ENDPOINT
         seen.append(body["input"])
+        assert body["provider"] == "sft" and body["input"]["limit"] <= 25
         sub = body["input"]["subreddit"]
-        out = {"posts": _posts(sub)}
-        if "after" not in body["input"]:
-            out["after"] = "t3_next"
-        return httpx.Response(200, json={"status": "SUCCEEDED", "output": out})
+        return httpx.Response(200, json={"status": "COMPLETED", "output": {"subreddit": sub, "posts": _posts(sub)}})
     return handler
 
 
@@ -65,7 +63,9 @@ def test_full_sweep_writes_distinct_authors_for_every_coin(isolated_cache, tmp_p
         line = reddit_monid.run(["BTC", "SOL", "ETH"], c, TODAY, clock.sleep, clock=clock, now=NOW,
                                 queries=_queries())
     assert line.startswith("ok subreddits=2"), line
-    assert len(seen) == 4 and seen[1]["after"] == "t3_next"
+    assert len(seen) == 4
+    assert seen[0]["sort"] == "new" and seen[1] == {"subreddit": seen[1]["subreddit"], "limit": 25, "sort": "top",
+                                                    "postedWithin": "yesterday"}
     assert dict(store.read_points("reddit_monid", "BTC")) == {DAY: 2.0}   # alice, bob (old and deleted dropped)
     assert dict(store.read_points("reddit_monid", "SOL")) == {DAY: 1.0}
     assert dict(store.read_points("reddit_monid", "ETH")) == {DAY: 0.0}   # full sweep read: a real zero

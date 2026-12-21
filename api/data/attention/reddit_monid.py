@@ -1,6 +1,7 @@
 """Reddit voices through Monid's free Reddit tool for the v4 `reddit` source (SPEC Q6 B, owner 20-12-26).
 
-Once a day it reads the newest posts of 25 crypto subreddits, two pages each (50 Monid calls), through
+Once a day it reads 25 crypto subreddits with two free reads each (50 Monid calls): the 25 newest posts and the
+top 25 of the past day (Monid's free tool has no cursor and returns at most 25 posts a call), through
 `monid_client` (`POST https://api.monid.ai/v1/run`). It never calls a Reddit host itself (PL-13, guard 12 narrow
 exemption). Posts created on the scored UTC day are matched to coins with the Reddit matching rules
 (`reddit_metrics`), and the value for a coin is the number of distinct hashed authors that mentioned it.
@@ -40,16 +41,19 @@ BUDGET_HOST = "monid"
 HALT_SOURCE = "monid"
 ENV_KEY = "NARRATIVE_MONID_KEY"
 METHOD = "monid-reddit-subreddits"
-PROVIDER = "monid"
+PROVIDER = "monid"   # provenance label in the store; the Monid tool provider is monid_client.PROVIDER ("sft")
 ENDPOINT = "/free/reddit/subreddit-posts"
-# Input and cursor field names: confirm with Monid `/v1/inspect` on the PC (one edit here fixes them).
+# Input fields confirmed with Monid /v1/inspect on 21-12-26 (sft, price 0): subreddit, sort (hot|new|top),
+# limit (max 25), postedWithin (yesterday|this-week|...). Output: {"subreddit", "posts": [{id, url, author:
+# {handle}, title, subreddit, text, likes, comments, postedAt}]}; there is no cursor.
 INPUT_SUBREDDIT = "subreddit"
 INPUT_SORT = "sort"
 INPUT_LIMIT = "limit"
-INPUT_CURSOR = "after"
-CURSOR_KEYS = ("after", "next", "cursor", "nextCursor", "next_cursor")
-PAGE_LIMIT = 100
-PAGES = 2
+INPUT_WINDOW = "postedWithin"
+PAGE_LIMIT = 25
+# One free read per view: the newest posts, then the top posts of the past day.
+VIEWS: tuple[dict, ...] = ({INPUT_SORT: "new"}, {INPUT_SORT: "top", INPUT_WINDOW: "yesterday"})
+PAGES = len(VIEWS)
 SUBREDDIT_COUNT = 25
 DEFAULT_SUBREDDITS = (
     "CryptoCurrency", "CryptoMarkets", "altcoin", "CryptoMoonShots", "SatoshiStreetBets", "defi",
@@ -112,16 +116,6 @@ def _ts(raw: object) -> datetime | None:
     return None
 
 
-def _cursor(output: object) -> str | None:
-    if not isinstance(output, dict):
-        return None
-    for src in (output, output.get("data") if isinstance(output.get("data"), dict) else {}):
-        for k in CURSOR_KEYS:
-            v = src.get(k)
-            if isinstance(v, str) and v.strip():
-                return v.strip()
-    return None
-
 
 def reduce_posts(output: object, day: date, coins: list[reddit_metrics.CoinTerms],
                  hash_author: Callable[[str], str]) -> dict[str, dict]:
@@ -133,13 +127,13 @@ def reduce_posts(output: object, day: date, coins: list[reddit_metrics.CoinTerms
         item = raw.get("data") if isinstance(raw, dict) and isinstance(raw.get("data"), dict) else raw
         if not isinstance(item, dict):
             continue
-        created = _ts(item.get("created_utc") or item.get("created") or item.get("createdAt")
-                      or item.get("created_at"))
+        created = _ts(item.get("postedAt") or item.get("created_utc") or item.get("created")
+                      or item.get("createdAt") or item.get("created_at"))
         if created is None or created.date() != day:
             continue
         who = item.get("author")
         if isinstance(who, dict):
-            who = who.get("name") or who.get("username")
+            who = who.get("handle") or who.get("name") or who.get("username")
         who = str(who or "").strip()
         if who.lower() in {"", "[deleted]", "[removed]", "automoderator"}:
             continue
@@ -196,7 +190,7 @@ def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callab
     deadline = clk() + TIME_BUDGET_S
     calls = errors = 0
     for sub in subs:
-        state = doc["pages"].setdefault(sub, {"read": 0, "cursor": None, "done": False})
+        state = doc["pages"].setdefault(sub, {"read": 0, "done": False})
         while not state["done"] and state["read"] < PAGES:
             if clk() >= deadline:
                 _save_day(day, doc)
@@ -205,9 +199,7 @@ def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callab
             if isinstance(grant, budget.Refused):
                 _save_day(day, doc)
                 return f"partial budget calls={calls} errors={errors}"
-            payload = {INPUT_SUBREDDIT: sub, INPUT_SORT: "new", INPUT_LIMIT: PAGE_LIMIT}
-            if state["cursor"]:
-                payload[INPUT_CURSOR] = state["cursor"]
+            payload = {INPUT_SUBREDDIT: sub, INPUT_LIMIT: PAGE_LIMIT, **VIEWS[state["read"]]}
             res = monid_client.run(client, key, ENDPOINT, payload, sleep=sleep)
             calls += 1
             budget.report(BUDGET_HOST, used_weight_header=None, status=res.status or 200, clock=clk)
@@ -231,8 +223,7 @@ def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callab
                 state["failed"] = True
                 break
             state["read"] += 1
-            state["cursor"] = _cursor(res.output)
-            if not state["cursor"]:
+            if state["read"] >= PAGES:
                 state["done"] = True
 
     failed = sum(1 for s in subs if doc["pages"].get(s, {}).get("failed"))
