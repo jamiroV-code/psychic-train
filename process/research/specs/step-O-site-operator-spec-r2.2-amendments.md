@@ -92,7 +92,7 @@ bulk onboarding event. AC-O-13 and section 5.1 use a hypothetical day with 8 new
 ## A10. Spike script limits (S1-S8)
 
 `api/scripts/step_o_spikes.py`: read-only; writes no data, state or overlay files; at most one call per probe;
-S2 replays at most 11 cases × 2 models inside today's free Cloudflare neuron cap; S4 stays a browser checklist for
+S2 sends one synthetic class case per model (the full 11-case replay runs at PLAN on recorded outputs); S4 stays a browser checklist for
 the owner; prints one Markdown summary; never imported or run by tests or CI (guard
 `test_step_o_spikes_are_never_imported`). It is the one named exception to the provider-host guard (D-PLAN-7):
 it sends one probe per model and keeps no budget state, so it cannot go through `llm_client`'s persisted budget.
