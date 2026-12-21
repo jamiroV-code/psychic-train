@@ -128,8 +128,8 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
 
 ### D-40 Backtesting and Quant Mode exception to D-2, confined to research routes
 - **Decision:** (owner, DD-MM-26) three research routes, **`/backtest`**, **`/research`** and **`/workbench`**
-  (the cross-domain stacker) (`/backtest` and `/research` confirmed by the Step 6 and Step 8 SPECs; `[ROADMAP CHECK
-  §4.3: /workbench name and scope, Steps 3–4]`), are research workspaces:
+  (the cross-domain stacker) (`/backtest` and `/research` confirmed by the Step 6 and Step 8 SPECs; `[RESOLVED 21-12-26 by Step 3 r1 (c): /workbench is the catalog stacker,
+  data and verdict-free transforms only]`), are research workspaces:
   for them only, the North Star non-goals "A standalone charts/indicators page" and "Signal generation, scoring…" are
   lifted. **Directional labels (including `bullish`/`bearish`) and strategy backtest results/statistics** are allowed
   on `/backtest` and `/research` only (not `/workbench`), computed in Python only from **point-in-time lake reads**
@@ -137,7 +137,7 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
   labelled hypothetical. The site-wide **Quant Mode** may add **verdict-free descriptive/statistical transforms** on
   monitoring routes (the same class as `/onchain`'s existing `rolling-180d-z-ema28`, e.g. robust z-score, percentile,
   rolling beta, cross-correlation, structural-break markers; for research routes the list is Step 2 r3's feature-op
-  registry plus Step 7's C1 ops; `[ROADMAP CHECK §3, §4.3: Quant Mode subset, Step 4]`),
+  registry plus Step 7's C1 ops; `[RESOLVED 21-12-26 by Step 4 r1 (c): the monitoring subset is `MONITORING_OPS` with band-free aliases, Step 2 addendum S34 R8-R9]`),
   computed in Python and shown as data with units; it never adds a directional label, signal score, ranking or
   backtest statistic there. **D-2 stays in full force on every monitoring page:** `/`, `/screener`, `/equities`,
   `/regime`, `/bitcoin-context`, `/narrative`, `/pairs` (+`/pairs/[a]/[b]`), `/onchain`, `/perp`, `/pair-trading`
