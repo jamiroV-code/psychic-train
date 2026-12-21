@@ -45,6 +45,8 @@ STATUS_ONLY: dict[str, str] = {
     "xrpl-escrow": "evidence check only, display not approved",
     "bitstamp-spot": "conversion fallback; the seed converts through kraken-spot",
     "sec-submissions": "row only; no job until the owner names CIKs",
+    "bybit-activity": "narrative perp_oi open interest only; collect approved, display not approved",
+    "okx-activity": "narrative perp_oi open interest only; collect approved, display not approved",
 }
 # Rows named only in an `/evidence` lane source list, with no seeded item or value (Phase 09 report, S2 finding).
 STATUS_ONLY |= {sid: "named only in the evidence lane source list; no seeded item" for sid in (
