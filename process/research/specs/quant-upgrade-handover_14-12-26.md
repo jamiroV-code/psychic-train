@@ -15,7 +15,7 @@ yet: every document below is a validated spec. No PLAN, no code. Read the repo's
 2. **Only after that are the Step 3 and Step 4 specs written.** They have no spec yet, on purpose.
 3. **The full step plan is not ready yet and is not final.** The order in section 2 is the current draft; it will
    change once Steps 3-4 are specified and narrative and Pair Trading are done.
-4. **Until then, the quant work is spec-only:** keep the specs, governance draft and README in sync (section 7).
+4. **(Lifted 21-12-26 for MF-1a, Step 12A/12B and the Steps 3-4 specs; see section 4.) Until then, the quant work is spec-only:** keep the specs, governance draft and README in sync (section 7).
    No spikes, no code, no PLAN, no builder brief or WORKER envelope, unless j asks for it.
 5. Section 5 lists what comes first **once building starts**. It is not a to-do for now; ask j before any of it.
 
@@ -79,11 +79,16 @@ Q5 A, Q6 A early capture, Q7 A Binance USD-M validation, Q8 B no blended score, 
 `decisions.md` with the MF-2a PR). Ops Q1 = B (one Linux laptop runs P3 and P4*). Narrative class 4 items: "apply all
 three" (S1-07, S1-08, S8-04; see `narrative-sync_14-12-26.md`).
 
-Still open (owner):
-1. **D-39, D-40, D-41, D-42** are drafts. Nothing is in `decisions.md` or `north-star.md`. Only D-39 gates Step 1.
-2. **D-43** (Linux laptop is production) and **D-45** (Healthchecks.io heartbeat) are drafts in the ops spec / governance.
-3. Governance open question: confirm the D-40 monitoring route list (now 14 `page.tsx` routes incl. `/pair-trading/timeline`).
-4. Step 10 owner prerequisites (mainnet deposit for the testnet faucet, testnet USDC).
+Decided 21-12-26 (owner decisions brief, `briefs/big-upgrade-open-decisions_21-12-26.md` in the project files):
+D-39, D-40, D-41, D-42, D-43, D-45 and D-48 approved, with syncs in their status lines (D-40: band-free statistics that
+pass `no_verdict.py`, monitoring pages = every route except `/backtest`, `/research/*`, `/workbench`; D-41: provider
+clause aligned with D-46). Steps renamed: governance = Step G, data reliability = Step R. Timing: MF-1a (archive-only
+Hyperliquid capture) and Step 12A/12B (fill archive by public address) start now as small isolated PRs, because
+Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Step 2 PLAN.
+
+Still open (owner actions only): Step R S1 reachability probe on the PC; Gemini limits in AI Studio; narrative sign-off
+for the Gemini host; laptop, NVMe and router mini-UPS purchase; router and Tailscale ACL settings; Step 10 testnet
+deposit; Step 12 addresses and CSV venues.
 
 ## 5. First actions once building starts (not now, see section 0; ask j first)
 
