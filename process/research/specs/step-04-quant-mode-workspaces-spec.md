@@ -3,13 +3,13 @@ name: research:step-04-quant-mode-workspaces-spec
 description: "Step 4 SPEC of the quant-platform roadmap: site-wide Quant Mode (QuantModeProvider in the root layout, data-quant-mode on <html>, chrome collapse that never unmounts FreshnessStrip or ChartStatus), the site keymap and Cmd/Ctrl+K palette lifted from Pair Trading, the transform dock with a band-free no_verdict-compliant monitoring subset (D-40), and the /api/workspaces saved-layout router."
 keywords: step 4, quant mode, QuantModeProvider, data-quant-mode, chrome collapse, telemetry line, FreshnessStrip, ChartStatus, keymap, palette, cmd+k, g chords, transform dock, monitoring ops, share_below, standardized, band-free, no_verdict, D-2, D-40, workspaces, optimistic revision, workbench keys
 date: 21-12-26
-revision: r1 (21-12-26) — first draft, written with Step 3 r1 before Step 2 PLAN (owner decision 11, 21-12-26)
-status: DRAFT (not validated). No PLAN, no code. Depends on Step 3 (step-03-synced-chart-stack-spec.md r1), Step 2 (r3 + addendum S34), D-40 (approved 21-12-26 with owner syncs).
+revision: r1.1 (21-12-26) — validation pass applied (2 HIGH: scope module location vs Step 2 import guard, series ids under the no_verdict value check; 3 MEDIUM: workspaces router list, shift combos vs `?`, boot order for `?quant=`). r1: first draft with Step 3 r1 before Step 2 PLAN (owner decision 11)
+status: VALIDATED-DRAFT (r1.1, lean single-pass validation 21-12-26). No PLAN, no code. Depends on Step 3 (step-03-synced-chart-stack-spec.md r1), Step 2 (r3 + addendum S34), D-40 (approved 21-12-26 with owner syncs).
 ---
 
 # Step 4: Site-wide Quant Mode, transform dock, keyboard and saved workspaces
 
-**STATUS: DRAFT r1.** No PLAN, no code. Section (f) adds Step 4's requirements on Step 2 to addendum S34.
+**STATUS: VALIDATED-DRAFT r1.1.** No PLAN, no code. Section (f) adds Step 4's requirements on Step 2 to addendum S34.
 
 ## Summary
 
@@ -56,7 +56,8 @@ from PT: the attribute is set, no layout rule applies).
   The attribute is always present (`"true"|"false"`); `clearQuantMode()` on PT unmount is removed (the mode is now
   site-wide). Storage key stays `pt.quantMode`, so a device's existing choice carries over.
 - **Shared links.** `?quant=1` / `?quant=0` sets the mode for that browser tab only (`sessionStorage`), never the device
-  choice, and the parameter is removed from the address bar after it is read. Design call: a link can open in Quant
+  choice, and the parameter is removed from the address bar after it is read. The root boot script reads, in order,
+  the `quant` URL parameter, then `sessionStorage`, then `localStorage`, before first paint. Design call: a link can open in Quant
   Mode without changing someone's preference; QU-6's "device preference, not view state" stays true.
 - **Switch.** Key `q` (site keymap), and the pill (`QuantModeToggle`, moved to `web/components/quant/`) in each page
   header slot; on PT it stays where it is.
@@ -76,9 +77,12 @@ from PT: the attribute is set, no layout rule applies).
 
 ## (b) Site keymap and palette
 
-- **Registry.** `web/lib/keymap.ts` (moved from PT; PT re-exports) gains `shift+` combos (`"shift+ArrowUp"`) and a
+- **Registry.** `web/lib/keymap.ts` (moved from PT; PT re-exports) gains `shift+` combos for non-printing keys only (`"shift+ArrowUp"`; printed keys such as `?` keep matching on
+  `e.key`, so `?` never needs `shift+`) and a
   scope order: bindings registered by a section (`scope: "section"`) are tried before site bindings (`scope: "site"`),
-  so a section key shadows a site key with the same keys while the section is mounted. Rules of F2 unchanged; the
+  so a section key shadows a site key with the same keys while the section is mounted. A section binding that returns
+  `false` passes the key on: PT's `l` (set long on a focused row) wins on a focused row, the dock's `l` (log scale)
+  everywhere else `[PLAN VERIFY: CoinTable's l returns false without a focused row]`. Rules of F2 unchanged; the
   single-key switch key becomes `singleKeys` (reads `pt.singleKeys` once as its default).
 - **One listener.** `SiteKeys` in the root layout owns the only `keydown` listener and the key list (`?`). PT's
   `SectionKeys` keeps its API (`useKeyBinding`) but registers into the site keymap with `scope: "section"` instead of
@@ -166,10 +170,11 @@ from PT: the attribute is set, no layout rule applies).
 - Validation: series ids match the Step 2 grammar (not checked against the live index, so a workspace survives a source
   turned off; the UI shows such a pane as missing); if `route` is a monitoring route, every op must be in
   `MONITORING_OPS` with monitoring params (same function Step 2 uses, imported from
-  `api/analytics/transforms/scope.py` `[STEP-2 REQ R8]`), else 422.
+  `api/analytics/transform_scope.py` `[STEP-2 REQ R8]`), else 422.
 - Names are the owner's own text (like PT journal entries): exempt from `no_verdict.py`, never generated.
-- Registration: classified like `chart_markers.py` in `test_freshness_coverage_guards.py` `[PLAN VERIFY: utility list
-  vs page contract]`; no dataset, no domain.
+- Registration: `workspaces.py` joins `UTILITY_ROUTERS` in `test_freshness_coverage_guards.py`, as `chart_markers.py`
+  is (checked on `main`); it stores layouts and serves no chart data, so D-40's "research page routers get a domain"
+  rule does not apply. No dataset, no domain.
 - UI: workspace selector on the telemetry line and in the palette; "Save", "Save as", "Rename", "Delete"; a 409 shows
   "Changed elsewhere: reload or save as new" and never overwrites.
 
@@ -187,15 +192,15 @@ script removed), `pair-trading.css` (Quant Mode block moved), page components th
 dock targets, `web/components/shell/AppNav.tsx` (overlay reopen), `web/components/screener/FreshnessStrip.tsx` and
 `web/components/chart/ChartStatus.tsx` (folded forms, CSS hooks only), `api/main.py` (one `include_router`),
 `test_freshness_coverage_guards.py` (one entry).
-Untouched: every page router and model, `no_verdict.py` word lists, `test_perp_label_scope.py`, D-33/D-34 components'
+Untouched: every page router and model, `no_verdict.py` (word lists and exemptions), `test_perp_label_scope.py`, D-33/D-34 components'
 label scopes.
 
 ## (f) Requirements on Step 2 (added to addendum S34)
 
 | # | Requirement |
 |---|---|
-| R8 | `api/analytics/transforms/scope.py`: `MONITORING_OPS`, the alias map (op and output-field names), monitoring parameter limits (`pct_rank`: `scale="pct"`, `lower=false`) and `check_scope(scope, chain) -> None \| error`, used by the catalog query and the workspaces router. |
-| R9 | Monitoring-scope responses: `transform_chain[].op` carries the alias, output fields are renamed, `extras.static` has no band constants, `badge` is always null; a test runs `no_verdict.py`'s payload and schema checks on monitoring-scope responses for every op in `MONITORING_OPS` (existing series ids such as `…:mvrv_rank` are identifiers and stay as they are `[PLAN VERIFY: how payload_problems treats id strings]`). |
+| R8 | `api/analytics/transform_scope.py` (outside the `transforms/` package and stdlib-only, so importing it from a router never loads `api.analytics.transforms` or Polars and S2-G10's `import api.main` check stays green; a test asserts `MONITORING_OPS ⊆ TRANSFORMS`): `MONITORING_OPS`, the alias map (op and output-field names), monitoring parameter limits (`pct_rank`: `scale="pct"`, `lower=false`) and `check_scope(scope, chain) -> None \| error`, used by the catalog query and the workspaces router. |
+| R9 | Monitoring-scope responses: `transform_chain[].op` carries the alias, output fields are renamed, `extras.static` has no band constants, `badge` is always null; a test runs `no_verdict.py`'s payload and schema checks on monitoring-scope responses for every op in `MONITORING_OPS` `payload_problems` checks every string value against `VALUE_WORDS` (checked on `main`), so in monitoring scope a series or group id that contains one of those words (e.g. `…:mvrv_rank`) is refused with 422 `series-not-allowed-in-scope`; such series stay on `/workbench`. |
 
 ## (g) Non-goals
 
@@ -210,7 +215,7 @@ syncing workspaces across devices other than through the API; a public endpoint.
 | S4-G1 Mode everywhere | `quant-mode-site.spec.ts` over the route inventory (incl. `/workbench`) at 1440 px, Paper and Dusk | `q` toggles on every route; first paint in the stored mode (no attribute flip after hydration); `?quant=1` applies for the tab only and leaves `pt.quantMode` unchanged; CLS < 0.1. |
 | S4-G2 Never unmounted | same spec + `freshness-coverage-guard.test.ts` | In both states every route has `AppNav`, `<FreshnessStrip />`, each `<ChartStatus />` in the DOM; any `role="alert"` stays visible; a forced overdue state shows its text in Quant Mode. |
 | S4-G3 Keymap | `keymap-site.test.ts`, PT `keymap.test.ts`, PT E2E | Section bindings shadow site bindings; one `keydown` listener per document; all PT key tests green unchanged; `shift+` combos; single keys off in text fields, dialogs and when switched off; no registered key without an action. |
-| S4-G4 Monitoring scope (API) | `test_quant_monitoring_scope.py` | For every op in `MONITORING_OPS` on a fixture series: the monitoring response passes `no_verdict.py` schema and payload checks, has no band constants and alias names only; every op outside the set ⇒ 422 `op-not-allowed-in-scope`; `scope` omitted ⇒ monitoring. |
+| S4-G4 Monitoring scope (API) | `test_quant_monitoring_scope.py` | For every op in `MONITORING_OPS` on a fixture series: the monitoring response passes `no_verdict.py` schema and payload checks, has no band constants and alias names only; every op outside the set ⇒ 422 `op-not-allowed-in-scope`; a series id containing a `VALUE_WORDS` word ⇒ 422 `series-not-allowed-in-scope`; `scope` omitted ⇒ monitoring. |
 | S4-G5 Monitoring scope (web) | `research-query-scope-guard.test.ts` | `research-query.ts` imported only under `web/app/{workbench,research,backtest}/`; fails red on a planted import from a monitoring page; no monitoring module imports `web/app/workbench/**`. |
 | S4-G6 Band-free | `transform-dock.spec.ts` on `/regime`, `/onchain`, `/perp`, `/pair-trading/pair` | With `z` and `p` active: zero price lines and zero shaded areas created in the overlay panes (library call spy); the same keys on `/workbench` draw bands; keys `h`, `c` and `b`-retrospective absent from the key list on monitoring pages. |
 | S4-G7 Labels | `test_perp_label_scope.py`, `perp-label-scope.spec.ts` | Unchanged and green; no new allowance. |
@@ -221,6 +226,7 @@ syncing workspaces across devices other than through the API; a public endpoint.
 
 ## Open questions
 
-None for the owner. Design calls made here: `?quant=` is tab-only; site `g` chords avoid PT's `s`, `p`, `t`; Fisher
+Owner questions S34-Q1..Q5 are in the project brief `briefs/steps-3-4-open-decisions_21-12-26.md`; each spec line
+above follows its recommended option until the owner answers. Design calls made here: `?quant=` is tab-only; site `g` chords avoid PT's `s`, `p`, `t`; Fisher
 intervals are drawn as two lines (an estimate's interval, not a threshold zone); `*_rank` series are not dock targets on
 monitoring pages.
