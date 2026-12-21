@@ -475,7 +475,7 @@ in empty or cut JSON. The agent's Groq calls therefore send `reasoning_effort: "
 minute (F4) `[STEP-8 SYNC: Step 8's `max_tokens` 1,000 default has the same risk (its own PLAN VERIFY); raise it the
 same way]` `[PLAN VERIFY: reasoning tokens count in max_completion_tokens; strict json_schema on this model]`. The agent has its **own** daily quota
 `groq_calls_per_day` (default 10, at most 20), counted in its own state file; it never reads another service's
-counters. Groq limits are per account, so the fixed quotas must add up: agent ≤ 20 + Step 8 CLI ≤ 20 + Step 0 (data
+counters. Groq limits are per account, so the fixed quotas must add up: agent ≤ 20 + Step 8 CLI ≤ 20 + Step R (data
 reliability, D-48) ≤ 30 + the narrative bot's own daily cap (≤ 30) ≤ 100 requests a day on `openai/gpt-oss-120b`
 (free plan, verified 19-12-26: 10 RPM, 100 RPD, 8K TPM, 200K TPD per model) `[PLAN VERIFY: narrative's Groq cap on
 main]`. The 8K tokens a minute are shared by every service on the account, so all Groq callers go through one
@@ -759,5 +759,5 @@ r1.2 → r1.3 (owner audit PDF, 18-12-26; each claim checked against `main`, the
 | C1-C4 | Wednesday placebo critic; empty credit balance; `B = 100·M/α`; Debian spike | Yes | (g), (b), (f), (i). |
 
 r1.3 → r1.3.1 (validation against `main` 5f330572, 21-12-26; Gate PASS, 0 CRITICAL, 0 HIGH): V1 the Groq daily sum now includes
-Step 0 (data reliability, D-48); V2 a shared per-model minute bucket for the 8K TPM; V3 hand-run entry points call
+Step R (data reliability, D-48); V2 a shared per-model minute bucket for the 8K TPM; V3 hand-run entry points call
 `cache.require_single_root()`; V4 cache.py line cite. Report: `validation-step08a-step12_21-12-26.md`.
