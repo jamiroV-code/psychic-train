@@ -167,6 +167,9 @@ before sending; over the cap ⇒ route to Gemini (d4) or abstain.
 | Independent review | Groq `qwen/qwen3.8-27b` (preview) | 30 req, 60K tokens |
 | Large context or Groq exhausted | Gemini API free tier (host `generativelanguage.googleapis.com`; model chosen at 0D-1 from those AI Studio lists as free for the owner's project) | start at 20 req/day; raised only after the owner reads the project's free limits in AI Studio (S3) |
 
+Shared quota on `openai/gpt-oss-120b` (100 RPD): Step 8A ≤ 20 + Step 8 ≤ 20 + Step R ≤ 30 + narrative ≤ 30. The 8K TPM
+is per model across all services, so calls go through the shared per-model minute bucket that the 21-12-26
+validation asks `llm_client.py` to gain (`validation-step08a-step12_21-12-26.md` V2).
 `llm_client.py` reads `x-ratelimit-remaining-*` headers and moves down the table at the Step 0 cap or under 20 %
 remaining. When Groq and Gemini are both exhausted or down, the episode waits for the next quota day and the
 overlay shows `repairing (quota)`; L0, L1 and L1.5 keep running. No local model (owner, 19-12-26). SambaNova: not used.
