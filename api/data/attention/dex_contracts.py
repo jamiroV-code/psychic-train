@@ -100,10 +100,11 @@ def collect_platforms(
         sym = str(meta.get("symbol") or "").strip().upper()
         if not sym or sym not in placed_set or sym_counts.get(sym, 0) > 1:
             continue
-        if cid in coins_map:
+        # A coin is fetched once; an entry stored before repos were kept (21-12-26) is fetched again for them.
+        if cid in coins_map and "repos" in (coins_map.get(cid) or {}):
             continue
         existing_meta = approved_entries.get(sym)
-        if isinstance(existing_meta, Mapping) and existing_meta.get("contracts"):
+        if isinstance(existing_meta, Mapping) and existing_meta.get("contracts") and "repos" in existing_meta:
             continue
         todo.append((str(cid), sym))
 
@@ -158,10 +159,12 @@ def collect_platforms(
                 if str(k).strip() and str(v or "").strip()
             }
             ap = detail.get("asset_platform_id") if isinstance(detail, Mapping) else None
+            raw_repos = detail.get("repos") if isinstance(detail, Mapping) else None
             coins_map[cid] = {
                 "symbol": sym,
                 "asset_platform_id": str(ap).strip() if ap else None,
                 "platforms": clean_plat,
+                "repos": [str(u) for u in (raw_repos or []) if isinstance(u, str)],
             }
             fetched += 1
     finally:

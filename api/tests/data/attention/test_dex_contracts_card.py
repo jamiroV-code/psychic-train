@@ -70,8 +70,8 @@ def test_one_open_record_per_batch_and_a_rejected_batch_can_be_redrafted_once_da
     rec = st.create("dex-contracts", "dex-20261215", now=now, mode="live", proposal=_sample_proposal())
     assert st.subject(rec) == "dex-20261215"
     assert st.open_for("dex-contracts", "dex-20261215") is not None
-    # A second check while open returns 'open' and creates no second record
-    assert dex_activity._maybe_propose_contracts(["TOK0"], {}, date(2026, 12, 15), now, client=None, sleep=lambda _: None) == "open"
+    # The daily step never creates a card (owner 21-12-26: automatic); an open card is left as it is
+    assert dex_activity._maybe_propose_contracts(["TOK0"], {}, date(2026, 12, 15), now, client=None, sleep=lambda _: None) == "none"
     assert len([r for r in st.all_records() if r["kind"] == "dex-contracts"]) == 1
 
     st.transition(rec, "sent", actor="system", reason="sent", now=now)
@@ -215,7 +215,7 @@ def test_no_text_of_any_model_is_involved(isolated_cache):
     assert rec["model"] is None
 
 
-def test_dex_activity_step_creates_one_batch_card_through_the_real_store(isolated_cache, tmp_path, monkeypatch):
+def test_dex_activity_step_maps_verified_contracts_without_a_card(isolated_cache, tmp_path, monkeypatch):
     from api.data.attention import dex_activity
 
     rows = json.loads(Path(sources.__file__).with_name("sources.json").read_text(encoding="utf-8"))
@@ -255,7 +255,9 @@ def test_dex_activity_step_creates_one_batch_card_through_the_real_store(isolate
         line1 = dex_activity.run(["UNI"], client, today, lambda _: None, now=now, universe_counts={"UNI": 1})
         line2 = dex_activity.run(["UNI"], client, today, lambda _: None, now=now, universe_counts={"UNI": 1})
 
-    assert "proposal=sent" in line1
-    assert "proposal=open" in line2
-    recs = [r for r in st.all_records() if r["kind"] == "dex-contracts"]
-    assert len(recs) == 1
+    assert "coins=0/0" in line1 and "proposal=applied" in line1      # mapped automatically, no card
+    assert "coins=1/1" in line2 and "proposal=none" in line2         # the next run collects from the mapping
+    assert [r for r in st.all_records() if r["kind"] == "dex-contracts"] == []
+    entry = ov.read_approved(ov.COIN_METADATA)["entries"]["UNI"]
+    assert entry["coin_id"] == "uniswap"
+    assert entry["contracts"] == [{"chain": "ethereum", "address": "0xUniEth", "origin": "coingecko", "verified": False}]

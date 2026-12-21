@@ -76,18 +76,10 @@ def _maybe_propose_contracts(
     client: httpx.Client | None,
     sleep,
 ) -> str:
-    """Create at most one open `dex-contracts` batch card per day when platforms are complete."""
-    from api.data.attention import dex_contracts, llm_onboarding_settings, llm_onboarding_store as st, onboarding_store
-
-    all_recs = [r for r in st.all_records() if r.get("kind") == "dex-contracts"]
-    if any(r.get("state") in st.OPEN for r in all_recs):
-        return "open"
-    today_prefix = today.isoformat()
-    if any(
-        r.get("history") and str(r["history"][0].get("at") or "").startswith(today_prefix)
-        for r in all_recs
-    ):
-        return "none"
+    """Map verified contracts for coins that have none, straight into `coin_metadata.json` (owner 21-12-26: it
+    should go automatically; no card). Only contracts `dex_contracts.build_proposal` verifies are written: a
+    DexScreener pool with at least $50k liquidity whose price matches the coin's reference price."""
+    from api.data.attention import coverage_filler, dex_contracts, onboarding_store
 
     missing = [s for s in eligible_symbols if s not in approved]
     if not missing:
@@ -109,16 +101,7 @@ def _maybe_propose_contracts(
     )
     if proposal is None:
         return "none"
-    bot_mode = llm_onboarding_settings.current()[0].mode
-    st.create(
-        "dex-contracts",
-        proposal["batch_id"],
-        now=now_dt,
-        mode=bot_mode,
-        reason="dex-contracts-bootstrap",
-        proposal=proposal,
-    )
-    return "sent"
+    return coverage_filler.apply_contracts(proposal, now_dt)
 
 
 def run(

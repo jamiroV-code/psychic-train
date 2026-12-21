@@ -864,7 +864,7 @@ def _run_venue_lists(symbols, client, today, sleep) -> str:
 
 def _run_enrichment(symbols, client, today, sleep) -> str:
     """Slice B AC-B5/AC-B12: enrich watching coins and unverified members. Fixed-token status only."""
-    from api.data.attention import dex_contracts, enrichment_probe, web_queries
+    from api.data.attention import coverage_filler, dex_contracts, enrichment_probe, web_queries
     settings, _ = onboarding_settings.safe_load()
     if settings is None:
         return "unavailable settings"
@@ -875,15 +875,18 @@ def _run_enrichment(symbols, client, today, sleep) -> str:
     doc = enrichment_probe.run(led, settings, today=today, sleep=sleep, budget_s=ENRICHMENT_TIME_BUDGET_S, placed=placed)
     if doc.get("stopped") == enrichment_probe.GATE_REFUSED:
         return "skipped no terms record dexp=0"
-    dexp = dex_contracts.collect_platforms(placed, None, sleep, today, ledger=led)
+    # Every universe coin, placed or not yet placed, gets its CoinGecko detail (platforms and repos) once.
+    wanted = placed | {str(s).strip().upper() for s in symbols if str(s).strip()}
+    dexp = dex_contracts.collect_platforms(wanted, None, sleep, today, ledger=led)
     dexp_n = int((dexp or {}).get("fetched") or 0)
+    repos_tok = coverage_filler.fill_repos(today)
     n = len(doc.get("coins") or {})
     suffix = ""
     if doc.get("stopped"):
         suffix = ", stopped on HTTP 429" if "429" in str(doc["stopped"]) else ", stopped"
     elif doc.get("limited"):
         suffix = ", limited keyless"
-    return f"ok {n} coins{suffix} dexp={dexp_n}"
+    return f"ok {n} coins{suffix} dexp={dexp_n} {repos_tok}"
 
 
 def _run_pit(symbols, client, today, sleep) -> str:
