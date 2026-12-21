@@ -37,7 +37,8 @@ governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PL
 | R (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-R-data-reliability-layer-spec.md` (r3.1, validated) | D-48; phase R1 before Step 1 |
 | 1 | Bitemporal lakehouse (DuckDB + DuckLake, ALFRED, deep OHLCV, research worker) + addendum A3 (momentum data) | `step-01-bitemporal-lakehouse-spec.md` (r5) | D-39 |
 | 2 | Series catalog + causal transforms (+ MF-3) | `step-02-catalog-transforms-spec.md` (r3) | Step 1, D-39 |
-| 3-4 | Frontend: Lightweight Charts N-pane stack, epoch sync, site-wide Quant Mode, workspaces, keyboard | **no spec yet; written only after the narrative and Pair Trading sections are done** (roadmap section 4 and Phase 1). Overlaps PT-UI-1 Quant Mode/keymap/epoch bus (Pair Trading handover) | Step 2; narrative and Pair Trading done |
+| 3 | Synced chart stack: site-wide epoch bus, Lightweight Charts v5 N-pane stack, `/workbench`, island live props, per-route bundles | `step-03-synced-chart-stack-spec.md` (r1, draft 21-12-26) | Step 2 (+ addendum S34), D-40 |
+| 4 | Site-wide Quant Mode, site keymap and palette, transform dock (band-free monitoring subset), `/api/workspaces` | `step-04-quant-mode-workspaces-spec.md` (r1, draft 21-12-26) | Step 3, Step 2 S34, D-40 |
 | 5 | Backtest engine, perp realism (+ MF-4 `xs_factor`) | `step-05-backtest-engine-spec.md` (r3) | Step 1 (+ `lake_perp_mirror`), D-40 |
 | 6 | Validation: CPCV, DSR, PBO, trial ledger, `/backtest` (+ MF-5) | `step-06-validation-cpcv-dsr-spec.md` (r2.2) | Steps 1, 2, 5, D-40 |
 | 7 | AI firewall (three zones) + causal DSL (+ MF-7a) | `step-07-ai-firewall-dsl-spec.md` (r2.1) | Steps 1, 2, 5, 6, D-41 |
@@ -174,3 +175,12 @@ answers Q1-Q4 are in the spec (j). Local model dropped by j. Open: D-48, the S1 
 container cannot reach providers; Bybit is limiting EEA access), narrative sign-off for the Gemini host, the names: governance is "Step G", data reliability "Step R" (owner, 21-12-26). 21-12-26: Step 8A (r1.3.1) and Step 12 (r1.1.1) validated against `main`
 5f330572, both PASS (`validation-step08a-step12_21-12-26.md`). One-text list of every open decision for j:
 project file `briefs/big-upgrade-open-decisions_21-12-26.md`.
+
+## 11. Addendum 21-12-26: Steps 3-4 specs written
+
+Written after Narrative P5 (#316) and Pair Trading (#331) merged and before Step 2 PLAN (owner decision 11). Both are
+r1 DRAFT, not yet validated. They lock Step 2's catalog contract as **addendum S34** in the Step 2 spec (R1-R9: `scope`
+field defaulting to monitoring, `MONITORING_OPS` with band-free aliases `standardized` and `share_below`, `ids` lookup,
+`native_step_ms`, error codes, narrative and pair-trading inventory rows). Governance D-40's two `[ROADMAP CHECK]`
+markers (`/workbench` scope, Quant Mode subset) are resolved by them. Next: validate Steps 3-4 (one lean pass), then
+Step 2 PLAN takes S34.
