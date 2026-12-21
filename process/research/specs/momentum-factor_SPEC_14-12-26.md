@@ -308,6 +308,8 @@ knowledge = period close + Step 1's 60 s.
 Raw responses are archived write-once (`archive/<dataset>/<YYYY>/<YYYY-MM-DD>/<HH>.json.gz` + `.sha256.json`, via
 `cache._atomic_write_bytes`), the b4 pattern, so the lake can be rebuilt from archives.
 
+**MF-1a as built (21-12-26, PR #338, `api/data/hl_archive.py`).** Archives are gzip JSON Lines, one response per line: `archive/<dataset>/<YYYY>/<YYYY-MM-DD>/<HH>[.<n>].jsonl.gz` + `.sha256.json` (write-once; `.<n>` when a second run lands in the same hour). Per-key cursors live in `state/hl_archive/<dataset>.json` and move only after the file is on disk. Forward runs fetch from the cursor, so an outage shorter than the 5,000-candle window heals itself. Funding forward capture starts 7 days back; the full funding backfill since 2023 moves to MF-1b (still fetchable later). `lake_hl_ctx_hourly` skips the heavy-job lock and memory gate (section 15): one small call per DEX, and a missed hour is lost.
+
 ### 4.2 Funding as an hourly-interval series
 
 Step 1 b5 mirrors BTC/ETH funding as event series (`interval '-'`), for which `availability='exchange_close'` raises.
