@@ -330,6 +330,8 @@ def merged_metadata_doc(
             continue
 
         entry = dict(base_entries.get(sym) or {})
+        if entry.get("coin_id") not in (None, cid):
+            continue                                   # the ticker's entry names another coin: never mix them
         entry.setdefault("coin_id", cid)
         entry["proposal_id"] = batch_id
         entry["decided_at"] = decided

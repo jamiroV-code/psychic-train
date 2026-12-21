@@ -34,7 +34,15 @@ def repo_urls(urls) -> list[str]:
     """CoinGecko GitHub links that name one repository, as canonical https URLs, de-duplicated, capped."""
     out: list[str] = []
     for u in urls or ():
-        parts = gh_parse.split_repo(u) if isinstance(u, str) else None
+        if not isinstance(u, str):
+            continue
+        s = u.strip()
+        low = s.lower()
+        for pre in ("https://www.github.com/", "http://www.github.com/", "https://github.com/", "http://github.com/"):
+            if low.startswith(pre):
+                s = "https://github.com/" + "/".join(s[len(pre):].strip("/").split("/")[:2])   # drop /tree/... paths
+                break
+        parts = gh_parse.split_repo(s)
         if parts is None:
             continue
         url = f"https://github.com/{parts[0]}/{parts[1]}"
@@ -71,8 +79,11 @@ def merged_repos_doc(current: Mapping | None, platforms_doc: Mapping | None, *, 
             continue
         if isinstance(entry, Mapping) and entry.get("coin_id") not in (None, cids[0]):
             continue                                   # the entry names another coin: leave it alone
+        urls = repo_urls(info.get("repos"))
+        if info.get("repos") and not urls:
+            continue                                   # links exist but name no repository (org page): not "none"
         new = dict(entry or {"coin_id": cids[0], "proposal_id": pid, "decided_at": decided_at[:40]})
-        new["repos"] = [{"url": u, "origin": "coingecko", "verified": False} for u in repo_urls(info.get("repos"))]
+        new["repos"] = [{"url": u, "origin": "coingecko", "verified": False} for u in urls]
         entries[sym] = new
         changed += 1
     if not changed:

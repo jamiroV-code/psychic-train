@@ -78,3 +78,33 @@ def test_a_shared_ticker_or_an_unchecked_coin_is_never_guessed(isolated_cache):
 def test_a_broken_platforms_file_never_breaks_the_step(isolated_cache):
     onboarding_store.write_json("dex_platforms.json", {"coins": "not-a-dict"})
     assert coverage_filler.fill_repos(TODAY, NOW) == "repos=0"
+
+
+def test_www_and_tree_links_resolve_and_org_only_links_stay_unrecorded(isolated_cache):
+    assert coverage_filler.repo_urls(["https://www.github.com/aave/aave-v3-core/tree/master"]) == [
+        "https://github.com/aave/aave-v3-core"]
+    _platforms({"aave": {"symbol": "AAVE", "asset_platform_id": "ethereum", "platforms": {},
+                         "repos": ["https://github.com/aave"]}})
+    assert coverage_filler.fill_repos(TODAY, NOW) == "repos=0"       # links exist but name no repo: not "none"
+
+
+def test_a_contract_never_lands_on_an_entry_naming_another_coin():
+    from api.data.attention import dex_contracts
+    current = {"entries": {"ABC": {"coin_id": "token-a", "proposal_id": "p", "decided_at": "x",
+                                   "contracts": [{"chain": "ethereum", "address": "0xa", "origin": "coingecko",
+                                                  "verified": False}]}}}
+    prop = {"batch_id": "dex-1", "items": [{"symbol": "ABC", "coin_id": "token-b", "chain": "base", "address": "0xb"}]}
+    out = dex_contracts.merged_metadata_doc(current, prop, decided_at="2026-12-21T00:00:00+00:00")
+    assert out["entries"]["ABC"]["contracts"] == current["entries"]["ABC"]["contracts"]
+
+
+def test_a_failing_contract_write_returns_a_token(isolated_cache, monkeypatch):
+    from api.data.attention import dex_activity, dex_contracts
+    _platforms({})
+    monkeypatch.setattr(dex_contracts, "build_proposal", lambda *a, **k: {"batch_id": "dex-1", "items": []})
+
+    def boom(*a, **k):
+        raise OSError("disk")
+    monkeypatch.setattr(coverage_filler, "apply_contracts", boom)
+    assert dex_activity._maybe_propose_contracts(["UNI"], {}, TODAY, NOW, client=None,
+                                                 sleep=lambda _: None) == "unavailable-OSError"

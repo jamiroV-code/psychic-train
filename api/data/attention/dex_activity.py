@@ -75,6 +75,7 @@ def _maybe_propose_contracts(
     *,
     client: httpx.Client | None,
     sleep,
+    universe_counts: Mapping[str, int] | None = None,
 ) -> str:
     """Map verified contracts for coins that have none, straight into `coin_metadata.json` (owner 21-12-26: it
     should go automatically; no card). Only contracts `dex_contracts.build_proposal` verifies are written: a
@@ -85,8 +86,8 @@ def _maybe_propose_contracts(
     if not missing:
         return "none"
     platforms_doc = onboarding_store.read_json(dex_contracts.DEX_PLATFORMS_FILE)
-    if not isinstance(platforms_doc, Mapping) or not platforms_doc.get("complete"):
-        return "none"
+    if not isinstance(platforms_doc, Mapping):
+        return "none"                                  # coins not fetched yet are simply not proposed today
 
     enr_doc = onboarding_store.read_json("enrichment.json")
     approved_doc = ov.read_approved(ov.COIN_METADATA)
@@ -95,13 +96,17 @@ def _maybe_propose_contracts(
         today=today,
         approved_metadata=approved_doc,
         enrichment_doc=enr_doc if isinstance(enr_doc, Mapping) else None,
+        universe_counts=universe_counts,
         client=client,
         sleep=sleep,
         now=now_dt,
     )
     if proposal is None:
         return "none"
-    return coverage_filler.apply_contracts(proposal, now_dt)
+    try:
+        return coverage_filler.apply_contracts(proposal, now_dt)
+    except Exception as exc:  # noqa: BLE001 - mapping never hides the pool points written this run
+        return f"unavailable-{type(exc).__name__}"
 
 
 def run(
@@ -200,7 +205,8 @@ def run(
             total_pools += day.pools
 
     if stopped == "none":
-        proposal_tok = _maybe_propose_contracts(uniq, approved, today, now_dt, client=client, sleep=sleep)
+        proposal_tok = _maybe_propose_contracts(uniq, approved, today, now_dt, client=client, sleep=sleep,
+                                              universe_counts=universe_counts)
     else:
         proposal_tok = "none"
     status = "partial" if stopped != "none" else "ok"
