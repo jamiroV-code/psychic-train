@@ -567,3 +567,23 @@ Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1
   output at `≤ t₀` bit-identical. S2-G10 import guards cover `causal/xs/` and `causal/derive/`.
 - Names with `rank`/`score` stay in `api/analytics/transforms/` and research models; never in monitoring payloads.
 - Gates: MF spec AC-MF-15, AC-MF-16.
+
+## Addendum S34: frontend contract from Steps 3-4 (PROPOSED 21-12-26, before Step 2 PLAN)
+
+Source: `step-03-synced-chart-stack-spec.md` r1 (f) and `step-04-quant-mode-workspaces-spec.md` r1 (f), written before
+Step 2 PLAN so the catalog matches the chart stack and Quant Mode (owner decision 11, 21-12-26). Status: PROPOSED; Step 2
+PLAN takes all rows. D-40 (approved 21-12-26) sync 1 is the reason for R1, R8 and R9.
+
+| # | Change to Step 2 |
+|---|---|
+| R1 | `POST /api/catalog/query` gains `scope: "monitoring" \| "research"`, default `"monitoring"`. Monitoring scope accepts only `MONITORING_OPS` (else 422 `op-not-allowed-in-scope`), uses the alias names, sends no band constants. |
+| R2 | `GET /api/catalog/series?ids=…` (≤ 48) returns those entries in order plus `missing`. |
+| R3 | Every response series carries `cadence` and `native_step_ms` (null for `event`). |
+| R4 | `decimation` gains `loaded_from_ms`, `loaded_to_ms`. |
+| R5 | The `narrative` and `pair_trading` inventory rows are resolved at PLAN against `main` after #316 and #331. |
+| R6 | User markers are returned for every request, independent of panes, ≤ 512. |
+| R7 | 4xx bodies are `{code, field, message}` with a closed `code` set. |
+| R8 | New `api/analytics/transforms/scope.py`: `MONITORING_OPS = {robust_z, pct_rank, kalman_beta, fisher_corr, vol_parkinson, vol_garman_klass, vol_yang_zhang, drawdown, cusum, page_hinkley, adwin}` (+ MF-3 `simple_return`, `log_return` when they land), aliases (`robust_z` → `standardized_robust` with field `z` → `standardized`; `pct_rank` → `share_below` with field `rank` → `share_below`), monitoring limits (`pct_rank` `scale="pct"`, `lower=false`), `check_scope()`; also used by the Step 4 workspaces router. |
+| R9 | Monitoring-scope responses pass `no_verdict.py` schema and payload checks for every op in the set (new test in S2-G3); `badge` null; no `xs_*`, `derive`, `study` or `diagnostic` op in the set, ever. |
+
+Gates: S2-G3 gains the R1/R7 negative cases and the R9 check; S2-G2 gains the `ids` lookup.
