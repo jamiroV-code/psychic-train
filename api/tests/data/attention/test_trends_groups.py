@@ -59,9 +59,9 @@ def test_term_stats_and_shares():
 def test_verdict_uses_the_daily_rule():
     assert g.analyze({"a": flat(10)}, DATES).verdict == "ok"
     assert g.analyze({"a": flat(2)}, DATES).verdict == trends.TOO_LITTLE_INTEREST
-    zero_heavy = [0.0] * 45 + [20.0] * 55  # median 20 but 45% zero days
+    zero_heavy = [20.0] * 55 + [0.0] * 45  # median 20 but 45% zero days (and a dead last fortnight)
     assert g.analyze({"a": zero_heavy}, DATES).verdict == trends.TOO_LITTLE_INTEREST
-    surge = [0.0] * 50 + [1.0] * 43 + [10.0] * 7
+    surge = [0.0] * 50 + [1.0] * 45 + [10.0] * 5   # 5 live days: still waking up (a live fortnight would be ok)
     assert g.analyze({"a": surge}, DATES).verdict == trends.QUIET_THEN_SURGE
     # the group (sum) can be usable while each term alone is not
     m = g.analyze({"a": flat(2), "b": flat(2)}, DATES)

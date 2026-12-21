@@ -95,6 +95,11 @@
      "note": "UNVERIFIED: SPEC proposal, owner reviews at G-OWN"
     },
     {
+     "symbol": "M",
+     "primary": true,
+     "note": "MemeCore (CoinGecko memecore), a Layer 1; owner 20-12-26: no coin unassigned"
+    },
+    {
      "symbol": "NEAR",
      "primary": true,
      "note": "primary from the SPEC per-coin table; PLAN section 5 lists it only as an extra (T113)"
@@ -254,6 +259,10 @@
     {
      "symbol": "PUMP",
      "primary": false
+    },
+    {
+     "symbol": "M",
+     "primary": false
     }
    ]
   },
@@ -316,6 +325,11 @@
     {
      "symbol": "PAXG",
      "primary": true
+    },
+    {
+     "symbol": "LINK",
+     "primary": false,
+     "note": "owner 20-12-26: fill to 3 tradeable coins; top-ranked CoinGecko RWA candidate in the universe"
     }
    ]
   },

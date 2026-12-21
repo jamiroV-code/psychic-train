@@ -263,12 +263,14 @@ def test_launcher_text_has_lf_endings_in_the_repo():
     assert b"\r" not in raw
 
 
-def test_launcher_dry_run_lists_the_gates_and_the_real_sources_json_permits_none(tmp_path):
+def test_launcher_dry_run_lists_the_gates_and_the_real_sources_json_permits_collect_only(tmp_path):
     from api.data.pair_trading import sources as pt_sources
 
     rows = pt_sources.load()
+    # Owner approved these terms on 20-12-26 for collection only (record owner-v4-terms-approval-20-12-26).
     for sid in ("binance-usdm-activity", "hyperliquid-activity", "dexscreener-pairs"):
-        assert pt_sources.permits(sid, "collect", rows) is False
+        assert pt_sources.permits(sid, "collect", rows) is True
+        assert pt_sources.permits(sid, "display", rows) is False
     if os.name == "nt":
         proc, _ = _run_launcher(tmp_path / "dry", gate_rc=3, dry_run=True)
         assert proc.returncode == 0, proc.stdout + proc.stderr

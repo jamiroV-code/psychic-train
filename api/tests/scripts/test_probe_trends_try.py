@@ -154,13 +154,13 @@ def test_identity_line_uses_the_coins_stored_volume():
 
 
 def test_zero_heavy_group_is_too_little_and_never_zero_filled():
-    vals = {"btw": [0] * 45 + [20] * 55}
+    vals = {"btw": [20] * 55 + [0] * 45}   # zeros last: no live fortnight either
     _, text, _ = _run([frame(["btw"], values=vals)], ["--try", "BTW=btw"])
     assert "verdict: too-little-interest" in text and "zero 45%" in text and "clean rising: no" in text
 
 
 def test_quiet_then_surge_reported():
-    vals = {"pearl ai": [0] * 50 + [1] * 43 + [10] * 7}
+    vals = {"pearl ai": [0] * 50 + [1] * 45 + [10] * 5}
     _, text, _ = _run([frame(["pearl ai"], values=vals)], ["--try", "PEARL=pearl ai"])
     assert f"verdict: {trends.QUIET_THEN_SURGE}" in text
 

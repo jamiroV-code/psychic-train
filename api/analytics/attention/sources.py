@@ -1026,7 +1026,15 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
     out: list[DiscoverySourceRow] = []
     members: dict[str, tuple] = {m: series(m, ser) for m, ser in EXCHANGE_SERIES.items()}
     fallback = series(FALLBACK_SERIES, FALLBACK_SERIES)
+    # Once a version with source_settings is live (v4+), a later source's row is its helper row (switch, terms, key,
+    # young and breadth states), promoted to "weighted" below; it is not also listed here.
+    live_settings = "source_settings" in cfg
+    helper_backed = set(_V4_ROW_TO_CATALOG.values()) if live_settings else set()
     for sid, w in cfg["source_weights"].items():
+        if sid in helper_backed and w > 0:
+            continue
+        if live_settings and w <= 0:   # owner 20-12-26: switched-off collectors (old Reddit, X) leave the v4 panel
+            continue
         if w <= 0:   # parked (T130): not fetched, not failing, not counted
             out.append(DiscoverySourceRow(id=sid, label=LABELS[sid], kind="weighted", weight=w, state="off",
                                           newest=None, history_days=0, coins_with_data=0, eligible_size=n,
@@ -1062,13 +1070,19 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
     out.append(_helper("universe", snap, "coins", "top-100 snapshot"))
     out.append(_narratives_row())
     v4_cfg = _load_v4_config_safe()
+    # The v3 weight column: the live weights while v3 is live, the last v3 history entry once v4+ is live.
+    v3_weights = cfg["source_weights"]
+    if live_settings:
+        v3_hist = [h for h in cfg.get("weights_history") or () if h.get("weights_version") == 3]
+        v3_weights = v3_hist[-1]["source_weights"] if v3_hist else {}
     if v4_cfg is not None:
         v4_weights = v4_cfg.get("source_weights") or {}
         for i, r in enumerate(out):
             if r.kind == "weighted":
                 w4 = v4_weights.get(r.id)
+                w3 = v3_weights.get(r.id)
                 out[i] = r.model_copy(update={
-                    "v3_weight": r.weight,
+                    "v3_weight": float(w3) if w3 is not None else None,
                     "v4_weight": float(w4) if w4 is not None else None,
                 })
     out.append(_p1a_helper_row("perp_oi", "attention_perp_oi", ("perp_oi_binance", "perp_oi_hyperliquid"), eligible, today, v4_cfg=v4_cfg, now=now))
@@ -1081,6 +1095,18 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
     out.append(_p1a_helper_row("farcaster", "attention_farcaster", ("farcaster",), eligible, today, v4_cfg=v4_cfg, now=now))
     out.append(_p1a_helper_row("tiktok_rotated", "attention_tiktok_rotated", ("tiktok_rotated",), eligible, today, v4_cfg=v4_cfg, now=now))
 
+    if live_settings:
+        for i, r in enumerate(out):
+            w = cfg["source_weights"].get(_V4_ROW_TO_CATALOG.get(r.id, r.id))
+            if r.kind == "helper" and r.id in _V4_ROW_TO_CATALOG and w is not None and w > 0:
+                w3 = v3_weights.get(_V4_ROW_TO_CATALOG[r.id])
+                out[i] = r.model_copy(update={"kind": "weighted", "weight": float(w),
+                                              "v3_weight": float(w3) if w3 is not None else None})
+
+    if live_settings:   # scored sources first, heaviest first; then the exchange breakdown and helper rows
+        order = {"weighted": 0, "exchange-member": 1, "fallback": 1}
+        out = sorted(out, key=lambda r: (order.get(r.kind, 2), -(r.weight or 0) if r.kind == "weighted" else 0))
+
     weighted = [r for r in out if r.kind == "weighted" and (r.weight or 0) > 0]
     live = [r for r in weighted if r.state == "ok"]
     agg_status = "ok" if weighted and len(live) == len(weighted) else ("warning" if live else "unavailable")
@@ -1090,7 +1116,7 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
         newest=max((r.newest for r in live if r.newest), default=None), sources=out,
         trends_keyword=_trends_keyword(eligible),
         trends_watch=[DiscoveryTrendsWatch(**w) for w in trends_runs.watch_list(today)],
-        collector=_collector_status(out, end, now),
+        collector=None if live_settings else _collector_status(out, end, now),
         chart_health=chart_health_for_status(
             agg_status,
             source="attention_discovery",

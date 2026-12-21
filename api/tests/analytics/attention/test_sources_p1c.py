@@ -25,10 +25,10 @@ def test_dex_volume_ctx_helper_row_is_off_while_switch_is_off(isolated_cache, tm
     resp = src.build_sources(TODAY)
     ids = [r.id for r in resp.sources]
     # Pin move (P2 step 2): append P2 keyed helper rows.
-    assert ids[-9:] == [
-        "perp_oi", "dex_activity", "telegram_channels", "news_gov", "dex_volume_ctx",
-        "github_dev_ev", "youtube_channels", "farcaster", "tiktok_rotated",
-    ]
+    # Pin move (v4 switch 20-12-26): rows are sorted, scored first; every P1/P2 row is still listed once.
+    assert {"perp_oi", "dex_activity", "telegram_channels", "news_gov", "dex_volume_ctx",
+            "github_dev_ev", "youtube_channels", "farcaster", "tiktok_rotated"} <= set(ids)
+    assert len(ids) == len(set(ids))
     row = next(r for r in resp.sources if r.id == "dex_volume_ctx")
     assert row.kind == "helper"
     assert row.weight is None

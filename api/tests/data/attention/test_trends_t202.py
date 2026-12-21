@@ -29,7 +29,7 @@ def test_rank_class_order_clean_usable_surge_little_other():
 def test_rank_key_surge_group_beats_too_little():
     d0 = date(2026, 1, 1)
     dates = [d0 + timedelta(days=i) for i in range(100)]
-    surge = g.analyze({"a": [0.0] * 50 + [1.0] * 43 + [10.0] * 7}, dates)
+    surge = g.analyze({"a": [0.0] * 50 + [1.0] * 45 + [10.0] * 5}, dates)
     little = g.analyze({"a": [0.0] * 100}, dates)
     assert surge.verdict == SURGE and little.verdict == LITTLE
     assert sorted([little, surge], key=g.rank_key) == [surge, little]

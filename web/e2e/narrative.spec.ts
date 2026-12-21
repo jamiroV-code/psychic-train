@@ -294,7 +294,7 @@ test.describe("narrative: Discovery", () => {
       await page.route("**/api/narrative/sources", (route) => route.fulfill({ json: sourcesBody() }));
       await open();
       await expect(page.getByTestId("discovery-row-ai")).toBeVisible();
-      await expect(page.getByTestId("sources-summary")).toContainText("Sources: 2 of 7 live, 35 of 100 weight, newest data 2026-10-17");
+      await expect(page.getByTestId("sources-summary")).toContainText("Sources: 2 of 7 live, 35 of 70 weight, newest data 2026-10-17");
       await expect(page.getByTestId("discovery-coverage")).toContainText(
         "54 of 100 top coins shown, 46 excluded: 19 no source data, 16 stablecoins, 7 tokenized funds / no market, 4 unassigned",
       );

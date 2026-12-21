@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from api.tests.analytics.attention.v3_config import v3_config
 from api.analytics.attention import discovery
 from api.data.attention.types import SourceSeries
 from api.models.discovery import DiscoveryCoin, DiscoverySource
@@ -20,7 +21,7 @@ def _no_network(monkeypatch):
 
 
 def _v4_cfg(**overrides) -> dict:
-    cfg = discovery.load_config()
+    cfg = v3_config()
     base = {
         **cfg,
         "weights_version": 4,
@@ -121,7 +122,7 @@ def test_not_applicable_source_makes_zero_ledger_requests_via_gather():
 
 
 def test_v3_coin_never_calls_the_applicability_or_breadth_callbacks_via_gather():
-    cfg = discovery.load_config()
+    cfg = v3_config()
     data = {(s, "BTC"): _ok_series(s) for s in discovery.series_names(cfg)}
 
     def boom(*args, **kwargs):

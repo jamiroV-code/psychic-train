@@ -126,10 +126,20 @@ describe("DiscoverySourcesPanel collector box", () => {
     expect(box).toHaveTextContent("Collector: Running");
   });
 
+  const xRow = { id: "xsearch", label: "X search", kind: "weighted", weight: 15, state: "off", newest: null,
+    history_days: 0, coins_with_data: 0, eligible_size: 50, note: "", reason: "" } as DiscoverySourcesResponse["sources"][number];
+
   it("renders unknown when an older API omits the collector object", async () => {
     const { collector: _omit, ...older } = resp;
-    render(<DiscoverySourcesPanel fetchSources={() => Promise.resolve(older)} />);
+    render(<DiscoverySourcesPanel fetchSources={() => Promise.resolve({ ...older, sources: [xRow] })} />);
     expect(await screen.findByTestId("collector-status-head")).toHaveTextContent("Collector: Status unknown (not reported by the API)");
+  });
+
+  it("leaves the box out once the API drops the X/Reddit collector (v4 switch)", async () => {
+    const { collector: _omit, ...v4 } = resp;
+    render(<DiscoverySourcesPanel fetchSources={() => Promise.resolve(v4)} />);
+    await screen.findByTestId("sources-summary");
+    expect(screen.queryByTestId("collector-status")).toBeNull();
   });
 });
 
@@ -171,5 +181,19 @@ describe("Stage 0 account and coverage evidence", () => {
     }] }} />);
     expect(screen.getByTestId("collector-status")).toHaveTextContent(
       "Capacity for 2026-11-01: 100 reads available, 240 needed; shortfall 140 reads; older backlog 280 reads");
+  });
+});
+
+describe("DiscoverySourcesPanel feeding lines (owner 20-12-26)", () => {
+  const row = (id: string, weight: number, state: string) => ({ id, label: id, kind: "weighted", weight, state,
+    newest: null, history_days: 0, coins_with_data: 0, eligible_size: 50, note: "", reason: "" }) as DiscoverySourcesResponse["sources"][number];
+  it("names the scored sources that feed the score and those that do not yet, with the real total", async () => {
+    const d: DiscoverySourcesResponse = { as_of: "2026-12-21", universe_size: 100, eligible_size: 50, live_sources: 1,
+      total_sources: 2, live_weight: 10, newest: null,
+      sources: [row("telegram", 16, "young"), row("exchange", 10, "ok"), { ...row("binance", 40, "ok"), kind: "exchange-member" }] };
+    render(<DiscoverySourcesPanel fetchSources={() => Promise.resolve(d)} />);
+    expect(await screen.findByTestId("sources-summary")).toHaveTextContent("10 of 26 weight");
+    expect(screen.getByTestId("sources-feeding")).toHaveTextContent("Feeding the score now: exchange 10.");
+    expect(screen.getByTestId("sources-not-feeding")).toHaveTextContent("Not feeding yet: telegram 16 (young).");
   });
 });

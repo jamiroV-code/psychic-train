@@ -283,15 +283,15 @@
       "key_required": false,
       "phase": "04",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-20",
         "scope": {
-          "collect": false,
+          "collect": true,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "owner-v4-terms-approval-20-12-26"
       },
       "stale_after_seconds": null
     },
@@ -329,15 +329,15 @@
       "key_required": false,
       "phase": "04",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-20",
         "scope": {
-          "collect": false,
+          "collect": true,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "owner-v4-terms-approval-20-12-26"
       },
       "stale_after_seconds": null
     },
@@ -352,15 +352,15 @@
       "key_required": false,
       "phase": "narrative-p1a",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-20",
         "scope": {
-          "collect": false,
+          "collect": true,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "owner-v4-terms-approval-20-12-26"
       },
       "stale_after_seconds": null
     },
@@ -509,15 +509,15 @@
       "key_required": true,
       "phase": "narrative-p2",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-20",
         "scope": {
-          "collect": false,
+          "collect": true,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "owner-v4-terms-approval-20-12-26"
       },
       "stale_after_seconds": null
     },
@@ -532,15 +532,15 @@
       "key_required": true,
       "phase": "narrative-p2",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-20",
         "scope": {
-          "collect": false,
+          "collect": true,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "owner-v4-terms-approval-20-12-26"
       },
       "stale_after_seconds": null
     },
@@ -555,15 +555,15 @@
       "key_required": true,
       "phase": "narrative-p2",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-20",
         "scope": {
-          "collect": false,
+          "collect": true,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "owner-v4-terms-approval-20-12-26"
       },
       "stale_after_seconds": null
     },
@@ -578,15 +578,15 @@
       "key_required": true,
       "phase": "narrative-p2",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-20",
         "scope": {
-          "collect": false,
+          "collect": true,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "owner-v4-terms-approval-20-12-26"
       },
       "stale_after_seconds": null
     },

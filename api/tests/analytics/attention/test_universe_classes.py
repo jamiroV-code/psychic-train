@@ -287,8 +287,8 @@ def test_discovery_end_to_end_on_fixture(snap, tmp_path, monkeypatch):
     counts = body["excluded_counts"]
     assert body["status"] == "ok" and body["universe_size"] == 100 and body["eligible_size"] == 74
     assert (counts["stablecoin"], counts["no-market"], counts["unassigned"], counts["wrapped-staked"],
-            counts["commodity-backed"]) == (16, 8, 1, 0, 2)
-    assert body["unassigned"] == ["M"] and set(counts) == set(uc.REASONS)
+            counts["commodity-backed"]) == (16, 8, 0, 0, 2)   # M placed in Layer 1 (owner 20-12-26)
+    assert body["unassigned"] == [] and set(counts) == set(uc.REASONS)
     assert body["shown_size"] + sum(counts.values()) == 100
     assert body["excluded"]["below_volume_floor"] == 0 and body["excluded"]["exclusion_list"] == 26
     shown = {c["symbol"]: c for n in body["categories"] for c in n["coins"]}

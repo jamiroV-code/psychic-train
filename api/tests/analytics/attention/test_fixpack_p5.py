@@ -8,7 +8,7 @@ import pytest
 
 from api.analytics.attention import basket as basket_mod, discovery as disc, score as score_mod
 from api.analytics.attention.basket import build_attention
-from api.data.attention import registry, store
+from api.data.attention import registry, source_catalog, store
 from api.tests.analytics.attention.conftest import SOURCES, TODAY, make_layout, put, put_refs, write_configs
 from api.tests.analytics.attention.test_discovery import END, gain, world
 
@@ -17,7 +17,7 @@ def test_shipped_files_use_registry_source_names():
     weights = json.loads(score_mod.WEIGHTS_PATH.read_text())
     cfg = json.loads(disc.CONFIG_PATH.read_text())
     assert set(weights) <= set(registry.FETCHERS)
-    assert set(cfg["source_weights"]) <= set(disc.WEIGHTED_SOURCES)
+    assert set(cfg["source_weights"]) <= set(source_catalog.KNOWN_SOURCES)   # v4 since 2026-12-20 names later sources
     assert set(registry.FETCHERS) == set(weights) | set(registry.EXCLUDED_SOURCES)
     assert not set(weights) & set(registry.EXCLUDED_SOURCES)
     assert weights["xsearch"] < weights["wikipedia"]

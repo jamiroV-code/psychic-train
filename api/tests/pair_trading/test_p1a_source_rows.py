@@ -13,7 +13,7 @@ def _no_network(monkeypatch):
     deny_network(monkeypatch)
 
 
-def test_new_source_rows_are_pending_until_the_owner_approves():
+def test_new_source_rows_are_approved_for_collect_only():
     rows = sources.load()
     expected = {
         "binance-usdm-activity": "fapi.binance.com",
@@ -24,12 +24,12 @@ def test_new_source_rows_are_pending_until_the_owner_approves():
         assert sid in rows, sid
         row = rows[sid]
         assert host in row.hosts, (sid, row.hosts)
-        assert row.approval["status"] == "pending", sid
-        assert sources.permits(sid, "collect", rows) is False
+        assert row.approval["status"] == "approved", sid   # owner terms decision 2026-12-20
+        assert sources.permits(sid, "collect", rows) is True
         assert sources.permits(sid, "display", rows) is False
     ds = rows["dexscreener-pairs"]
     assert ds.label == "DexScreener token pairs"
     assert ds.family == "activity"
     assert ds.key_required is False
     assert ds.phase == "narrative-p1a"
-    assert ds.approval["record_ref"] is None
+    assert ds.approval["record_ref"] == "owner-v4-terms-approval-20-12-26"

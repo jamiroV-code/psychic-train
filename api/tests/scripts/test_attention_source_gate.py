@@ -58,7 +58,10 @@ def test_off_by_default_exit_3_and_one_line(isolated_cache, capsys):
         assert len(out.strip().splitlines()) == 1
 
 
-def test_toggle_on_without_an_approved_terms_row_stays_off(isolated_cache, tmp_path):
+def test_toggle_on_without_an_approved_terms_row_stays_off(isolated_cache, tmp_path, monkeypatch):
+    p = _write_sources_file(tmp_path, {"binance-usdm-activity": ("pending", False),
+                                       "hyperliquid-activity": ("pending", False), "dexscreener-pairs": ("pending", False)})
+    monkeypatch.setenv("PAIR_TRADING_SOURCES_PATH", str(p))
     toggles = _write_toggles(tmp_path, {"attention_perp_oi": True, "attention_dex_activity": True})
     enabled_p, _ = social_gate.source_enabled("attention_perp_oi", toggles_path=toggles)
     enabled_d, _ = social_gate.source_enabled("attention_dex_activity", toggles_path=toggles)
@@ -66,10 +69,12 @@ def test_toggle_on_without_an_approved_terms_row_stays_off(isolated_cache, tmp_p
     assert enabled_d is False
 
 
-def test_the_real_committed_sources_json_leaves_all_three_rows_non_permitting_for_collect():
+def test_the_real_committed_sources_json_permits_collect_only_for_all_three_rows():
+    """Owner terms decision 2026-12-20 (v4 switch): collect only, nothing displayed or retained raw."""
     rows = sources.load()
     for sid in ("binance-usdm-activity", "hyperliquid-activity", "dexscreener-pairs"):
-        assert sources.permits(sid, "collect", rows) is False, sid
+        assert sources.permits(sid, "collect", rows) is True, sid
+        assert sources.permits(sid, "display", rows) is False, sid
 
 
 def test_toggle_on_with_all_rows_approved_exits_0(isolated_cache, tmp_path, monkeypatch, capsys):

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from api.tests.analytics.attention.v3_config import v3_config
 from api.analytics.attention import discovery
 from api.data.attention.types import SourceSeries
 from api.tests.network_guard import deny_network
@@ -28,7 +29,7 @@ def _v4_version_payload() -> dict:
 
 
 def test_switch_version_is_pure_and_moves_v3_into_weights_history():
-    v3 = discovery.load_config()
+    v3 = v3_config()
     v3_before = copy.deepcopy(v3)
     last_day = date(2026, 12, 20)
 
@@ -47,7 +48,7 @@ def test_switch_version_is_pure_and_moves_v3_into_weights_history():
 
 
 def test_switch_version_keeps_past_days_scored_identically():
-    v3 = discovery.load_config()
+    v3 = v3_config()
     last_day = date(2026, 12, 20)
     switched = discovery.switch_version(v3, _v4_version_payload(), last_day)
 
@@ -64,7 +65,7 @@ def test_switch_version_keeps_past_days_scored_identically():
 
 
 def test_switch_version_refuses_invalid_new_version_or_bad_last_day():
-    v3 = discovery.load_config()
+    v3 = v3_config()
     bad_ver = _v4_version_payload()
     bad_ver["weights_version"] = 3
     with pytest.raises(ValueError):

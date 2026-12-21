@@ -20,7 +20,8 @@ FORBIDDEN_CONFIG_WRITE_RE = re.compile(
 FORBIDDEN_IO_RE = re.compile(r"(\bCACHE_ROOT\b|\bos\.replace\(|\.to_parquet\()")
 FORBIDDEN_PRUNE_RE = re.compile(r"def\s+prune|trials\.jsonl.*unlink|unlink.*trials\.jsonl", re.IGNORECASE)
 
-DISCOVERY_JSON_SHA256 = "bc90ac1f6ce6a83e28d04f559c97822ef348f3820320487fc1d1afd78ed3c209"
+# Moved by the owner v4 switch (2026-12-20); the v3 bytes stay pinned on api/tests/fixtures/discovery_v3.json.
+DISCOVERY_JSON_SHA256 = "c0d346ed1ccde26a6c26caa0f1085012108c9d87897260ae963d80e46bfa3cd0"
 
 
 @pytest.fixture(autouse=True)
