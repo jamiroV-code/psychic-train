@@ -771,7 +771,7 @@ Amendments to this spec:
   application of D-39 and was approved by the owner on 14-12-26 (MF spec Q6 = A). When the lake goes live it ingests the archives
   first: **every archive-sourced row is written with `quality_flag = 'backfill'`** before the dataset's
   `first_live_mirror`, so read rule 4 makes it signal-usable at bar close + 60 s; archived `immutable_snapshot`
-  contexts serve outcome reads only.
+  contexts serve outcome reads only. `[SYNCED 21-12-26: built in PR #338 as .jsonl.gz files with cursors; see momentum spec 4.1 "MF-1a as built"]`
 - **A3-4 Rate budget.** One token bucket for MF adapters: 300 weight/min of Hyperliquid's 1,200/min/IP; halve for
   10 min on a 429. Forward fetches every 4 h in the order 4h bars → funding → 1h bars (≈ 16 min each at 300/min, all
   committed by ≈ :35 after the close; ≈ 65 weight/min average). Factor decisions run at 17:00 UTC on the 16:00 bar.
