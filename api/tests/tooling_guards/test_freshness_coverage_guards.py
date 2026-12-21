@@ -404,6 +404,8 @@ def test_negative_unapproved_cache_root_parents_and_db_connect_fail_guard(tmp_pa
 
 PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")
 LLM_CLIENT = "api/data/attention/llm_client.py"
+# Hand-run, read-only Step O spikes (spec r2.2 A10): one probe call per model, never imported by app code or tests.
+SPIKE_SCRIPTS = frozenset({"api/scripts/step_o_spikes.py"})
 LOADER_IMPORT_RE = re.compile(
     r"^\s*(?:from|import)\s+[\w.]*\b(?:narratives|narrative_config|trends_keywords|onboarding_resolver|web_queries)\b"
     r"|^\s*from\s+api\.[\w.]+\s+import\s+[^\n]*\b(?:narratives|narrative_config|trends_keywords|onboarding_resolver"
@@ -424,12 +426,24 @@ def find_provider_host_leaks(api_root: Path) -> list[str]:
         text = py.read_text(encoding="utf-8", errors="ignore")
         if "openrouter.ai" in text:
             out.append(f"{rel}: openrouter.ai")
-        if rel != LLM_CLIENT and any(h in text for h in PROVIDER_HOSTS):
+        if rel != LLM_CLIENT and rel not in SPIKE_SCRIPTS and any(h in text for h in PROVIDER_HOSTS):
             out.append(f"{rel}: provider host")
     for json_path in (api_root / "data").glob("*.json"):
         if "openrouter.ai" in json_path.read_text(encoding="utf-8", errors="ignore"):
             out.append(f"{_rel_posix(json_path, api_root.parent)}: openrouter.ai")
     return out
+
+
+def find_spike_imports(api_root: Path) -> list[str]:
+    """The spike scripts are run by hand only: no module (tests included) imports them."""
+    pat = re.compile(r"^\s*(?:from|import)\s+api\.scripts(?:\.|\s+import\s+)[^\n]*\bstep_o_spikes\b", re.M)
+    return [_rel_posix(py, api_root.parent) for py in walk_py(api_root)
+            if _rel_posix(py, api_root.parent) not in SPIKE_SCRIPTS
+            and pat.search(py.read_text(encoding="utf-8", errors="ignore"))]
+
+
+def test_step_o_spikes_are_never_imported():
+    assert find_spike_imports(API_DIR) == []
 
 
 def find_llm_subprocess_or_git(api_root: Path) -> list[str]:
