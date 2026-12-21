@@ -209,6 +209,7 @@ P2_SHARES = {
     "neynar": (30, 60, 60, "requests"),
     "monid": (45, 3600, 45, "requests"),
 }
+OI_CEX_SHARES = {"www.okx.com": (3, 2, 5)}   # narrative perp OI (Bybit/OKX), owner card 2026-12-21
 
 
 def test_committed_share_file_holds_the_owner_approved_rows():
@@ -222,12 +223,15 @@ def test_committed_share_file_holds_the_owner_approved_rows():
         **{h: v[:2] for h, v in P1A_SHARES.items()},                         # P1a rows are owner-approved additions
         **{h: v[:2] for h, v in P1B_SHARES.items()},                         # P1b rows are owner-approved additions
         **{h: v[:2] for h, v in P1C_SHARES.items()},                         # P1c rows are owner-approved additions
-        **{h: v[:2] for h, v in P2_SHARES.items()}}                          # P2 rows are owner-approved additions
+        **{h: v[:2] for h, v in P2_SHARES.items()},                          # P2 rows are owner-approved additions
+        **{h: v[:2] for h, v in OI_CEX_SHARES.items()}}                      # narrative perp OI, owner card 2026-12-21
     cg = rows["api.coingecko.com"].windows
     assert (cg[1].share, cg[1].calendar) == (9500, "utc-month")
     assert all(r.added_by == "02" for h, r in rows.items()
                if h not in PHASE05A_STATUS_HOSTS and h not in PHASE05B_SHARES and h not in P1A_SHARES
-               and h not in P1B_SHARES and h not in P1C_SHARES and h not in P2_SHARES)
+               and h not in P1B_SHARES and h not in P1C_SHARES and h not in P2_SHARES and h not in OI_CEX_SHARES)
+    assert all((rows[h].added_by, rows[h].unit, rows[h].windows[0].documented_limit, rows[h].approved_on)
+               == ("narrative-oi-cex", "requests", v[2], "2026-12-21") for h, v in OI_CEX_SHARES.items())
     assert all((rows[h].added_by, rows[h].unit, rows[h].windows[0].documented_limit, rows[h].approved_on)  # Phase 05b
                == ("05", "requests", v[2], "2026-12-09") for h, v in PHASE05B_SHARES.items())          # Phase 05b
     assert all((rows[h].added_by, rows[h].unit, rows[h].windows[0].documented_limit, rows[h].approved_on)

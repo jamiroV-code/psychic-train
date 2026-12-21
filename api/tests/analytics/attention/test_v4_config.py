@@ -63,7 +63,7 @@ def test_discovery_v4_loads_and_matches_b6():
     assert cfg["early_sources"] == EXPECTED_EARLY
     assert cfg["fallback_coverage_only"] is True
     assert discovery.source_impls(cfg)["github_dev"] == ("github_dev_ev",)
-    assert discovery.source_impls(cfg)["perp_oi"] == ("perp_oi_binance", "perp_oi_hyperliquid")
+    assert discovery.source_impls(cfg)["perp_oi"] == ("perp_oi_binance", "perp_oi_hyperliquid", "perp_oi_cex")
     assert discovery.source_impls(cfg)["telegram_channels"] == ("telegram_channels",)
     assert discovery.source_impls(cfg)["news_gov"] == ("news_gov",)
     assert discovery.source_impls(cfg)["dex_activity"] == ("dex_activity",)

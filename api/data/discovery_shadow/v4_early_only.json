@@ -221,7 +221,8 @@
     ],
     "perp_oi": [
       "perp_oi_binance",
-      "perp_oi_hyperliquid"
+      "perp_oi_hyperliquid",
+      "perp_oi_cex"
     ],
     "telegram_channels": "telegram_channels",
     "news_gov": "news_gov",

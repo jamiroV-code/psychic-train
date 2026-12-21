@@ -306,15 +306,38 @@
       "key_required": false,
       "phase": "04",
       "approval": {
-        "status": "pending",
-        "date": null,
+        "status": "approved",
+        "date": "2026-12-21",
         "scope": {
-          "collect": false,
+          "collect": true,
           "retain": false,
           "display": false,
           "retain_raw": false
         },
-        "record_ref": null
+        "record_ref": "owner-oi-terms-approval-21-12-26"
+      },
+      "stale_after_seconds": null
+    },
+    {
+      "id": "okx-activity",
+      "label": "OKX swap open interest",
+      "family": "activity",
+      "hosts": [
+        "www.okx.com"
+      ],
+      "docs_url": "https://www.okx.com/docs-v5/en/#trading-statistics-rest-api-get-contract-open-interest-history",
+      "key_required": false,
+      "phase": "04",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-21",
+        "scope": {
+          "collect": true,
+          "retain": false,
+          "display": false,
+          "retain_raw": false
+        },
+        "record_ref": "owner-oi-terms-approval-21-12-26"
       },
       "stale_after_seconds": null
     },

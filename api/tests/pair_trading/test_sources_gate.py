@@ -95,7 +95,8 @@ def test_real_file_rows_pending_except_probe_and_internal():
                                                "retain_raw": False}                                 # Phase 08
     assert approved == PROBE_IDS | {"attention-universe", "attention-narratives"} | {
         "binance-spot", "bybit-spot", "bitstamp-spot",                    # Phase 02 D1 (owner 2026-11-17)
-        "kraken-spot"}                                                     # Phase 02 D0 result, owner O-12 2026-11-20
+        "kraken-spot"} | {                                                 # Phase 02 D0 result, owner O-12 2026-11-20
+        "bybit-activity", "okx-activity"}                                  # narrative perp OI, owner card 2026-12-21
     for sid in PROBE_IDS:
         r = rows[sid]
         assert r.approval["date"] == "2026-11-17" and r.approval["record_ref"]

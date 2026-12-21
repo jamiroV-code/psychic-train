@@ -161,6 +161,9 @@ def _connect():
     if conn is None:
         conn = duckdb.connect()
         conn.execute("SET TimeZone='UTC'")
+        # Files here are rewritten in place (temp file + rename). DuckDB 1.5's external file cache can serve the
+        # bytes of an earlier version of such a file under load (TProtocolException: Invalid data, or stale rows).
+        conn.execute("SET enable_external_file_cache=false")
         _CONNECTIONS.connection = conn
     return conn
 

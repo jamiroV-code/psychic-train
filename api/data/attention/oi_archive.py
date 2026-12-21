@@ -1,8 +1,9 @@
 """Binance Vision USD-M metrics archive backfill for `perp_oi_binance` (P1c, C-1..C-6).
 
 One-time owner-run backfill filling chart history strictly before each coin's first
-live point (at most 365 days back). Every committed row has `backfilled=True` so
-`registry.clean_rows` excludes it from history gates (B5) and calibration (AC-7).
+live point (at most 365 days back). Every committed row has `backfilled=True`, so calibration (AC-7)
+excludes it; since owner decision A-OI-1 (21-12-26) it counts toward the perp_oi history gate and scoring
+(`registry.SCORING_ARCHIVE_METHODS`).
 """
 
 from __future__ import annotations
