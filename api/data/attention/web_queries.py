@@ -855,9 +855,22 @@ def _runtime_config():
         block["x_identity_enabled"] = False
         block["x_account_identities"] = {}
     try:
-        return validate(owner, placed_symbols() if getattr(base, "coins", None) else None)
+        # Owner file only, like `load()`: a coin placed on the PC (bot-approved) has no owner entry by design and
+        # gets one from the approved/overlay merge or the cashtag fallback in `load_runtime_merged`. Checking
+        # every placed coin here made one such coin stop every runtime reader (Reddit, X) on 21-12-26.
+        return validate(owner, None)
     except (QueriesError, OSError, ValueError, TypeError):
         raise QueriesError(LOCAL_CONFIG_ERROR) from None
+
+
+def _cashtag_fallback(q: Queries, placed) -> Queries:
+    """A placed coin with no owner, approved or overlay entry is matched by its cashtag only (`$SYM`), so no coin
+    is left out of the voice readers and no plain-word ticker can cause false matches."""
+    coins = dict(q.coins)
+    for sym in placed or ():
+        if sym not in coins and isinstance(sym, str) and SYMBOL_RE.fullmatch(sym):
+            coins[sym] = {"name": sym, "cashtag_only": True}
+    return Queries(q.config, q.subreddits, q.ambiguous, coins)
 
 
 def load_runtime_effective() -> Queries:
@@ -874,7 +887,7 @@ def load_runtime_merged(placed_symbols=None) -> Queries:
         missing = sorted(set(placed_symbols) - set(q.coins))
         if missing:
             raise QueriesError(f"coins: {len(missing)} placed coin(s) have no entry: {', '.join(missing[:5])}")
-    return q
+    return _cashtag_fallback(q, placed)
 
 # --- T223 O4: the resolver's overlay (bot-written, under the cache root). The owner file always wins. ---
 OVERLAY_NAME = "attention_queries_auto.json"
