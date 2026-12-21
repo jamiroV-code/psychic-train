@@ -35,7 +35,7 @@ EXPECTED_V4_WEIGHTS = {
     "farcaster": 4,
     "youtube_channels": 3,
     "tiktok_rotated": 2,
-    "reddit": 0,
+    "reddit": 6,   # Q6 B (owner 20-12-26): Reddit through Monid
     "xsearch": 0,
 }
 
@@ -55,7 +55,7 @@ def test_discovery_v4_loads_and_matches_b6():
     cfg = discovery.load_config(V4_PATH)
     assert cfg["weights_version"] == 4
     assert cfg["source_weights"] == EXPECTED_V4_WEIGHTS
-    assert sum(cfg["source_weights"].values()) == 94
+    assert sum(cfg["source_weights"].values()) == 100
     assert cfg["source_groups"] == {
         "search": ["trends", "wikipedia"],
         "video": ["youtube_channels", "tiktok_rotated"],

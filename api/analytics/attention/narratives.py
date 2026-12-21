@@ -121,10 +121,72 @@ class Memberships:
     unassigned: list[str] = field(default_factory=list)    # in-universe symbols with no entry, universe order
 
 
-def memberships(universe_symbols, min_coins: int, doc: dict | None = None) -> Memberships:
-    """Every membership counts toward `min_coins`: a coin in three narratives counts in each."""
+OTHER_ID = "other"
+OTHER_NAME = "Other (not yet classified)"
+AUTO_NOTE = "auto: CoinGecko category"
+
+
+def _category_narratives() -> dict[str, set[str]]:
+    """narrative id -> symbols CoinGecko lists in a category mapped to it (latest category snapshot; {} if none)."""
+    from api.data.attention import categories_store
+    snap = categories_store.read_latest() or {}
+    id_map = load_id_map()
+    out: dict[str, set[str]] = {}
+    for row in snap.get("categories") or []:
+        target = (id_map.get(row.get("id")) or {}).get("narrative") if isinstance(row, dict) else None
+        if target:
+            out.setdefault(target, set()).update(str(s).upper() for s in row.get("symbols") or [])
+    return out
+
+
+def auto_place(doc: dict, universe, min_coins: int, by_narrative: dict[str, set[str]] | None = None) -> dict:
+    """Owner rule 20-12-26: no in-universe coin is ever left out, and every narrative gets `min_coins` members.
+
+    1. An in-universe coin with no entry gets its CoinGecko-category narrative as primary (best-ranked category
+       match first), or the `other` narrative when no category maps.
+    2. A narrative with fewer than `min_coins` in-universe members is topped up with the best-ranked in-universe
+       coins CoinGecko lists in a mapped category, as secondary members (a coin may sit in several narratives).
+    Owner and approved entries are never changed; added entries carry the note `auto: CoinGecko category`."""
+    import copy
+
+    universe = list(universe)
+    cats = _category_narratives() if by_narrative is None else by_narrative
+    out = copy.deepcopy(doc)
+    by_id = {n["id"]: n for n in out["narratives"]}
+    listed = {c["symbol"] for n in out["narratives"] for c in n["coins"]}
+    for sym in universe:
+        if sym in listed or not SYMBOL_RE.fullmatch(sym):
+            continue
+        target = next((nid for nid in by_id if sym in cats.get(nid, ())), None)
+        if target is None:
+            if OTHER_ID not in by_id:
+                by_id[OTHER_ID] = {"id": OTHER_ID, "name": OTHER_NAME, "coins": []}
+                out["narratives"].append(by_id[OTHER_ID])
+            target = OTHER_ID
+        by_id[target]["coins"].append({"symbol": sym, "primary": True,
+                                       "note": AUTO_NOTE if target != OTHER_ID else "auto: no category yet"})
+        listed.add(sym)
+    for nid, n in by_id.items():
+        members = {c["symbol"] for c in n["coins"]}
+        present = sum(1 for s in universe if s in members)
+        for sym in universe:   # universe order is rank order
+            if present >= min_coins:
+                break
+            if sym in members or sym not in cats.get(nid, ()):
+                continue
+            n["coins"].append({"symbol": sym, "primary": False, "note": AUTO_NOTE})
+            members.add(sym)
+            present += 1
+    return out
+
+
+def memberships(universe_symbols, min_coins: int, doc: dict | None = None, *, auto: bool = False) -> Memberships:
+    """Every membership counts toward `min_coins`: a coin in three narratives counts in each. `auto` applies
+    `auto_place` first (the live call sites), so no in-universe coin is unassigned."""
     doc = doc if doc is not None else load_narratives()
     universe = list(universe_symbols)
+    if auto:
+        doc = auto_place(doc, universe, min_coins)
     inside = set(universe)
     names, visible, primary, hidden, listed = {}, {}, {}, [], set()
     for n in doc["narratives"]:

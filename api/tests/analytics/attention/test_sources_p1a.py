@@ -32,9 +32,9 @@ def test_two_helper_rows_are_added_after_the_existing_rows_with_state_off_while_
     resp = src.build_sources(TODAY)
     ids = [r.id for r in resp.sources]
     # Pin move (P1c step 9, P2 step 2): append dex_volume_ctx and P2 keyed rows.
-    assert ids[-9:] == [
+    assert ids[-10:] == [
         "perp_oi", "dex_activity", "telegram_channels", "news_gov", "dex_volume_ctx",
-        "github_dev_ev", "youtube_channels", "farcaster", "tiktok_rotated",
+        "github_dev_ev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid",
     ]
     for sid in ("perp_oi", "dex_activity"):
         r = row(resp, sid)
@@ -60,7 +60,7 @@ def test_rows_never_enter_live_or_total_sources_or_live_weight(live, monkeypatch
 
 def test_existing_rows_and_their_order_are_unchanged(live):
     ids = [r.id for r in src.build_sources(TODAY).sources]
-    assert ids[:-9] == [
+    assert ids[:-10] == [
         "wikipedia", "trends", "reddit", "xsearch", "exchange_activity", "github_dev", "defillama",
         "binance", "coinbase", "kraken", "hyperliquid", "coingecko", "universe", "narratives",
     ]

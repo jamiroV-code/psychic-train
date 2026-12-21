@@ -52,4 +52,21 @@ describe("NewCoinsPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.getByText("NEW")).toBeTruthy());
   });
+
+  it("shows the universe count, filter colours, rank, days in the universe and the Telegram state", async () => {
+    const base = fixture.coins[0];
+    render(<NewCoinsPanel fetchOnboarding={() => Promise.resolve({ ...fixture, universe_count: 87, coins: [
+      { ...base, symbol: "IN", state: "member", filter: "approved", rank: 42, days_in_universe: 5, telegram: "rated" },
+      { ...base, symbol: "OUT", filter: "rejected", filter_reason: "stablecoin", rank: 61, telegram: "pending" },
+    ] })} />);
+    await waitFor(() => expect(screen.getByTestId("universe-count").textContent).toBe("87 coins in the universe now"));
+    expect(screen.getByTestId("filter-IN").dataset.filter).toBe("approved");
+    expect(screen.getByTestId("filter-IN").className).toContain("emerald");
+    expect(screen.getByTestId("filter-OUT").textContent).toBe("Filtered out: stablecoin");
+    expect(screen.getByTestId("filter-OUT").className).toContain("red");
+    expect(screen.getByTestId("rank-IN").textContent).toBe("rank 42");
+    expect(screen.getByTestId("days-IN").textContent).toBe("in the universe for 5 days");
+    expect(screen.getByTestId("telegram-IN").textContent).toBe("Telegram: rated");
+    expect(screen.getByTestId("telegram-OUT").textContent).toBe("Telegram: pending");
+  });
 });

@@ -686,6 +686,12 @@ class OnboardingCoin(BaseModel):
     sources: dict[str, OnboardingSource]
     pending: list[dict] = []
     proposal: list[dict] = []
+    # Owner view 20-12-26: the universe filter outcome, rank, days in the universe and the Telegram review state.
+    filter: Literal["approved", "rejected", "not-in-snapshot"] = "not-in-snapshot"
+    filter_reason: str = ""
+    rank: int | None = None
+    days_in_universe: int | None = None
+    telegram: Literal["rated", "pending"] = "rated"
 
 
 class OnboardingResponse(BaseModel):
@@ -695,6 +701,7 @@ class OnboardingResponse(BaseModel):
     probation_days: int
     exit_band_rank: int
     exit_days: int
+    universe_count: int | None = None          # coins in the universe today (pass the filter)
     coins: list[OnboardingCoin] = []
 
 

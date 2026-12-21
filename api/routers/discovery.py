@@ -78,6 +78,13 @@ def get_discovery_price(symbol: str = Query(pattern=r"^[A-Za-z0-9]{1,24}$"), win
         day = ts.date()
         if day <= end and close is not None and math.isfinite(float(close)) and float(close) > 0:
             rows.append((day, float(close)))
+    if not any(d >= start for d, _ in rows):
+        # Coins the screener does not chart: the narrative close archive (`close_1d`, Binance Vision daily closes).
+        from api.data.attention import store as att_store
+        archived = sorted((d, float(c)) for d, c in att_store.read_points("close_1d", sym)
+                          if d <= end and c is not None and math.isfinite(float(c)) and float(c) > 0)
+        if any(d >= start for d, _ in archived):
+            rows = archived
     days = [DiscoveryPriceDay(date=d.isoformat(), close=c) for d, c in rows if d >= start]
     return DiscoveryPrice(symbol=sym, window=window, status="ok" if days else "no-data",
                           last_date=rows[-1][0].isoformat() if rows else None, days=days)

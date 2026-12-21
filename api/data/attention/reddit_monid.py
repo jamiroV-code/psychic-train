@@ -1,0 +1,253 @@
+"""Reddit voices through Monid's free Reddit tool for the v4 `reddit` source (SPEC Q6 B, owner 20-12-26).
+
+Once a day it reads the newest posts of 25 crypto subreddits, two pages each (50 Monid calls), through
+`monid_client` (`POST https://api.monid.ai/v1/run`). It never calls a Reddit host itself (PL-13, guard 12 narrow
+exemption). Posts created on the scored UTC day are matched to coins with the Reddit matching rules
+(`reddit_metrics`), and the value for a coin is the number of distinct hashed authors that mentioned it.
+
+Pages are kept in a day file until every page is read, so a pass stopped by Monid's hourly cap (45 an hour, shared
+with TikTok) resumes on the next pass; the coin values are written only once the sweep is complete, and then as a
+full cross-section (a coin no author mentioned gets 0, because the whole sweep was read). Author names are hashed at
+once with the shared voice salt and are never stored, logged or returned.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from collections.abc import Callable, Iterable
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import httpx
+
+from api.data.attention import (
+    coin_matcher,
+    monid_client,
+    reddit_items,
+    reddit_metrics,
+    source_halt,
+    store,
+    web_evidence,
+    web_queries,
+)
+from api.data.pair_trading import budget, sources as pt_sources
+
+STORE_NAME = "reddit_monid"
+SOURCE_ID = "monid"
+BUDGET_HOST = "monid"
+HALT_SOURCE = "monid"
+ENV_KEY = "NARRATIVE_MONID_KEY"
+METHOD = "monid-reddit-subreddits"
+PROVIDER = "monid"
+ENDPOINT = "/free/reddit/subreddit-posts"
+# Input and cursor field names: confirm with Monid `/v1/inspect` on the PC (one edit here fixes them).
+INPUT_SUBREDDIT = "subreddit"
+INPUT_SORT = "sort"
+INPUT_LIMIT = "limit"
+INPUT_CURSOR = "after"
+CURSOR_KEYS = ("after", "next", "cursor", "nextCursor", "next_cursor")
+PAGE_LIMIT = 100
+PAGES = 2
+SUBREDDIT_COUNT = 25
+DEFAULT_SUBREDDITS = (
+    "CryptoCurrency", "CryptoMarkets", "altcoin", "CryptoMoonShots", "SatoshiStreetBets", "defi",
+    "CryptoTechnology", "ethtrader", "ethereum", "solana", "Bitcoin", "binance", "BitcoinMarkets", "ethfinance",
+    "CryptoCurrencyTrading", "cardano", "dogecoin", "Ripple", "XRP", "Chainlink", "cosmosnetwork", "avax",
+    "SUI", "Polkadot", "litecoin", "algorand", "hyperliquid",
+)
+TIME_BUDGET_S = 900.0
+
+
+def subreddits(q_subs: Iterable[str] = ()) -> list[str]:
+    """The owner's list first, then the defaults, deduplicated case-insensitively, capped at 25."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for s in (*q_subs, *DEFAULT_SUBREDDITS):
+        name = str(s).strip()
+        if name and name.lower() not in seen:
+            seen.add(name.lower())
+            out.append(name)
+    return out[:SUBREDDIT_COUNT]
+
+
+def day_path(day: date) -> Path:
+    return store.store_path("reddit_monid_days", day.isoformat()).with_suffix(".json")
+
+
+def _load_day(day: date) -> dict:
+    p = day_path(day)
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"pages": {}, "posts": {}}
+    if not isinstance(doc, dict):
+        return {"pages": {}, "posts": {}}
+    doc.setdefault("pages", {})
+    doc.setdefault("posts", {})
+    return doc
+
+
+def _save_day(day: date, doc: dict) -> None:
+    p = day_path(day)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, sort_keys=True), encoding="utf-8")
+    tmp.replace(p)
+
+
+def _ts(raw: object) -> datetime | None:
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        try:
+            return datetime.fromtimestamp(float(raw), tz=timezone.utc)
+        except (ValueError, OverflowError, OSError):
+            return None
+    if isinstance(raw, str) and raw.strip():
+        try:
+            dt = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return None
+
+
+def _cursor(output: object) -> str | None:
+    if not isinstance(output, dict):
+        return None
+    for src in (output, output.get("data") if isinstance(output.get("data"), dict) else {}):
+        for k in CURSOR_KEYS:
+            v = src.get(k)
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+    return None
+
+
+def reduce_posts(output: object, day: date, coins: list[reddit_metrics.CoinTerms],
+                 hash_author: Callable[[str], str]) -> dict[str, dict]:
+    """Posts created on `day` (UTC) that mention a coin: {post id: {"a": author hash, "c": [coins]}}.
+
+    Raises ValueError("invalid-monid-shape") when the output holds no list of posts."""
+    out: dict[str, dict] = {}
+    for raw in monid_client.items(output):
+        item = raw.get("data") if isinstance(raw, dict) and isinstance(raw.get("data"), dict) else raw
+        if not isinstance(item, dict):
+            continue
+        created = _ts(item.get("created_utc") or item.get("created") or item.get("createdAt")
+                      or item.get("created_at"))
+        if created is None or created.date() != day:
+            continue
+        who = item.get("author")
+        if isinstance(who, dict):
+            who = who.get("name") or who.get("username")
+        who = str(who or "").strip()
+        if who.lower() in {"", "[deleted]", "[removed]", "automoderator"}:
+            continue
+        text = " ".join(str(item.get(k) or "") for k in ("title", "selftext", "body", "text"))
+        matched = reddit_metrics.matched_coins(text, coins)
+        if not matched:
+            continue
+        pid = str(item.get("id") or item.get("name") or item.get("permalink") or "").strip()
+        if not pid:
+            continue
+        out[pid] = {"a": hash_author(who), "c": list(matched)}
+    return out
+
+
+def voices(posts: dict[str, dict], symbols: Iterable[str]) -> dict[str, int]:
+    """Distinct author hashes per coin over the day's matched posts (0 for a coin nobody mentioned)."""
+    per: dict[str, set[str]] = {s: set() for s in symbols}
+    for row in posts.values():
+        for c in row.get("c", ()):
+            if c in per:
+                per[c].add(row.get("a"))
+    return {s: len(v) for s, v in per.items()}
+
+
+def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callable[[float], None] = time.sleep, *,
+        clock: Callable[[], float] | None = None, now: datetime | None = None,
+        queries: web_queries.Queries | None = None) -> str:
+    """Read the day's subreddit pages (resumable) and, once all are read, write yesterday's voices per coin."""
+    now_utc = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    clk = clock or time.time
+    syms = [s for s in dict.fromkeys(str(x).strip().upper() for x in symbols if str(x).strip())]
+    if not syms:
+        return "skipped no-universe"
+    if not pt_sources.permits(SOURCE_ID, "collect"):
+        return "skipped unapproved"
+    key = os.environ.get(ENV_KEY, "").strip()
+    if not key:
+        return "skipped key"
+    halted, hreason = source_halt.is_halted(HALT_SOURCE, now_utc)
+    if halted:
+        return f"halted {hreason or 'rate-limit'}"
+    salt = reddit_items.load_salt(create=True)
+    if not salt:
+        return "skipped no-salt"
+    hasher = coin_matcher.VoiceHasher(salt)
+    q = queries or web_queries.load_runtime_merged()
+    coins = reddit_metrics.coin_terms(q)
+
+    day = today - timedelta(days=1)
+    doc = _load_day(day)
+    if doc.get("committed"):
+        return "ok already-written"
+    subs = subreddits(q.subreddits)
+    deadline = clk() + TIME_BUDGET_S
+    calls = errors = 0
+    for sub in subs:
+        state = doc["pages"].setdefault(sub, {"read": 0, "cursor": None, "done": False})
+        while not state["done"] and state["read"] < PAGES:
+            if clk() >= deadline:
+                _save_day(day, doc)
+                return f"partial time calls={calls} errors={errors}"
+            grant = budget.acquire(BUDGET_HOST, 1, caller="reddit_monid", timeout_s=5.0, clock=clk, sleep=sleep)
+            if isinstance(grant, budget.Refused):
+                _save_day(day, doc)
+                return f"partial budget calls={calls} errors={errors}"
+            payload = {INPUT_SUBREDDIT: sub, INPUT_SORT: "new", INPUT_LIMIT: PAGE_LIMIT}
+            if state["cursor"]:
+                payload[INPUT_CURSOR] = state["cursor"]
+            res = monid_client.run(client, key, ENDPOINT, payload, sleep=sleep)
+            calls += 1
+            budget.report(BUDGET_HOST, used_weight_header=None, status=res.status or 200, clock=clk)
+            if res.kind == "key":
+                _save_day(day, doc)
+                return "skipped key"
+            if res.kind == "halt":
+                source_halt.halt(HALT_SOURCE, now_utc, reason=res.reason)
+                _save_day(day, doc)
+                return f"halted {res.reason}"
+            if res.kind != "ok":
+                errors += 1
+                state["done"] = True  # one failed page ends this subreddit for the day; it is counted below
+                state["failed"] = True
+                break
+            try:
+                doc["posts"].update(reduce_posts(res.output, day, coins, lambda a: hasher.hash_voice("reddit", a)))
+            except ValueError:
+                errors += 1
+                state["done"] = True
+                state["failed"] = True
+                break
+            state["read"] += 1
+            state["cursor"] = _cursor(res.output)
+            if not state["cursor"]:
+                state["done"] = True
+
+    failed = sum(1 for s in subs if doc["pages"].get(s, {}).get("failed"))
+    if failed * 2 > len(subs):
+        _save_day(day, doc)
+        return f"error sweep failed={failed} calls={calls}"
+    counts = voices(doc["posts"], syms)
+    extra_base = {"window_end_utc": now_utc.isoformat()}
+    written = 0
+    for sym, n in counts.items():
+        written += web_evidence.commit_points(STORE_NAME, sym, [(day, float(n), False, PROVIDER,
+                                                                 {**extra_base, "voices": n})],
+                                              now=now_utc, method=METHOD)
+    doc["committed"] = True
+    doc["posts"] = {}  # hashes are not kept once the day is written
+    _save_day(day, doc)
+    return f"ok subreddits={len(subs)} coins={sum(1 for n in counts.values() if n)} written={written} " \
+           f"calls={calls} failed={failed} errors={errors}"

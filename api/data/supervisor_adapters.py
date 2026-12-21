@@ -781,7 +781,7 @@ ATTENTION_OBSERVED_STORES: dict[str, tuple[str, ...]] = {
     "attention_github_dev": ("github_dev_ev",),
     "attention_youtube_channels": ("youtube_channels",),
     "attention_farcaster": ("farcaster",),
-    "attention_tiktok_rotated": ("tiktok_rotated",),
+    "attention_tiktok_rotated": ("tiktok_rotated", "reddit_monid"),
 }
 
 

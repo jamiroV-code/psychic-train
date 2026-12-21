@@ -52,15 +52,9 @@ def parse_creator_ids(payload: object, *, window_end_utc: datetime) -> list[str]
     Raises `ValueError("invalid-monid-shape")` when the payload is not a dict with an
     `items`/`videos`/`posts` list (a 200 with the wrong shape is a failure).
     """
-    if not isinstance(payload, dict):
-        raise ValueError("invalid-monid-shape")
-    items = None
-    for key in ("items", "videos", "posts"):
-        if key in payload:
-            items = payload[key]
-            break
-    if not isinstance(items, list):
-        raise ValueError("invalid-monid-shape")
+    from api.data.attention import monid_client
+
+    items = monid_client.items(payload)
 
     end_utc = window_end_utc.astimezone(timezone.utc)
     start_utc = end_utc - timedelta(seconds=WINDOW_SECONDS)

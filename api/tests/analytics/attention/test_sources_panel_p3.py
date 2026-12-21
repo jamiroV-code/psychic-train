@@ -55,7 +55,7 @@ def test_v3_rows_and_summary_unchanged_with_v4_weights_attached(live):
 
 def test_switched_off_and_key_present_is_bool_only(live, monkeypatch):
     secret = "ghp_SUPERSECRETVALUE_DO_NOT_LEAK_12345"
-    monkeypatch.setenv("GITHUB_TOKEN", secret)
+    monkeypatch.setenv("NARRATIVE_GITHUB_TOKEN", secret)
     monkeypatch.setattr(social_gate, "source_enabled", lambda sid: (False, "disabled by owner"))
     res = src.build_sources(TODAY)
     gh = _row(res, "github_dev_ev")
@@ -63,6 +63,7 @@ def test_switched_off_and_key_present_is_bool_only(live, monkeypatch):
     assert gh.reason == "switched_off"
     assert gh.switch_enabled is False
     assert gh.key_present is True
+    assert _row(res, "youtube_channels").key_present is None   # not in this process: unknown, not "missing"
     assert gh.v4_weight == 8
     dumped = json.dumps(res.model_dump())
     assert secret not in dumped

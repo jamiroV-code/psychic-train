@@ -171,6 +171,11 @@ export function DiscoveryTab({ fetchDiscovery = fetchDiscoveryDefault, fetchSour
       {data && data.status === "ok" && (
         <p data-testid="discovery-live-weight" className="basket-note">{`Live weight today: ${liveWeight(data)} of 100`}</p>
       )}
+      {data && data.status === "ok" && !selection && (
+        <p data-testid="discovery-chart-hint" className="basket-note">
+          Click a coin to see its attention score against its price, with flagged days marked.
+        </p>
+      )}
       {body}
       {selection && selection.kind === "category" && data?.categories.some((c) => c.id === selection.id && !c.ranked) && (
         <p data-testid="discovery-history-unranked" className="basket-note">

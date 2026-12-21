@@ -345,6 +345,7 @@ These are decided and bind this program. The owner's answers to the 17 open ques
 - **Q4 History gate**: from v4, a source counts in a window once it has 7 points plus the window's days (14 for the 7-day view, 37 for the 30-day view, 90 for the 90-day view); v3 keeps 90 everywhere.
 - **Q5 Rising threshold**: 35% for Telegram, news, Farcaster, YouTube and TikTok; 10% for the existing and market sources.
 - **Q6 Reddit**: skipped in v4 (weight 0, still readable for old versions). Arctic Shift stays out under D-32 and guard 12. Monid's 50 calls a day go to TikTok.
+  - **Owner reversal 20-12-26: Q6 B.** Reddit is in v4 at weight 6 (total 100) through Monid's free Reddit tool (`reddit_monid`: 25 subreddits x 2 pages = 50 calls a day; TikTok keeps its 45; one Monid key, budget and owner switch `attention_tiktok_rotated`). Authors are hashed with the voice salt; breadth floor 8. Guard 12 has the narrow PL-13 exemption, and a test pins that the module reaches only api.monid.ai. Arctic Shift stays out.
 - **Q7 Google Trends**: one approved keyword per coin (D-30); rotation over 2 days only beyond about 150 coins; never batched with an anchor.
 - **Q8 Labels**: numbers and numeric ranges only, for example "+12% (+5% to +20%)"; no named buckets (D-2).
 - **Q9 Calibration results**: a read-only table on /narrative plus one Telegram note per report, which is a diff table when weights are suggested.

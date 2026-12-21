@@ -1075,6 +1075,19 @@ def _run_tiktok_rotated(symbols, client, today, sleep) -> str:
         return f"unavailable {type(exc).__name__}"
 
 
+def _run_reddit_monid(symbols, client, today, sleep) -> str:
+    """v4 Reddit (Q6 B): subreddit voices through Monid; same owner switch and key as TikTok (one Monid budget)."""
+    from api.data.attention import reddit_monid
+    from api.scripts import social_gate
+    enabled, reason = social_gate.source_enabled("attention_tiktok_rotated")
+    if not enabled:
+        return f"skipped {reason}"
+    try:
+        return reddit_monid.run(symbols, client, today, sleep)
+    except Exception as exc:
+        return f"unavailable {type(exc).__name__}"
+
+
 def _run_shadow_signals(symbols, client, today, sleep) -> dict[str, list[dict]]:
     """P3: freeze all four v4 shadow profiles under signals_shadow/<profile>/. Store only; no network."""
     from api.analytics.attention import signal_snapshots
@@ -1100,14 +1113,15 @@ RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": 
            "close_archive": _run_close_archive, "perp_oi": _run_perp_oi, "dex_activity": _run_dex_activity,
            "telegram_channels": _run_telegram_channels, "news_gov": _run_news_gov,
            "github_dev": _run_github_dev, "youtube_channels": _run_youtube_channels,
-           "farcaster": _run_farcaster, "tiktok_rotated": _run_tiktok_rotated}
+           "farcaster": _run_farcaster, "tiktok_rotated": _run_tiktok_rotated,
+           "reddit_monid": _run_reddit_monid}
 # T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
 ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit",
                     "close_archive", "perp_oi", "dex_activity", "telegram_channels", "news_gov",
-                    "github_dev", "youtube_channels", "farcaster", "tiktok_rotated")
+                    "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid")
 NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit", "close_archive", "perp_oi", "dex_activity",
                       "telegram_channels", "news_gov",
-                      "github_dev", "youtube_channels", "farcaster", "tiktok_rotated")
+                      "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid")
 
 
 def _snapshot_signals(run, symbols, client, today, sleep) -> None:

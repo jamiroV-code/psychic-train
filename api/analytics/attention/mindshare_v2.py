@@ -286,7 +286,7 @@ def build_mindshare_v2(
 
     u = discovery.eligibility(v4_cfg, urows, today=today)
     eligible = u.eligible
-    nm = narratives.memberships(eligible, discovery.min_narrative_coins(v4_cfg), doc)
+    nm = narratives.memberships(eligible, discovery.min_narrative_coins(v4_cfg), doc, auto=True)
     # Include all 11 narratives from doc (visible + hidden) over eligible coins
     nar_coins: dict[str, set[str]] = {}
     nar_names: dict[str, str] = {}

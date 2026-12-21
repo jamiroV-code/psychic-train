@@ -621,6 +621,12 @@ export interface OnboardingCoin {
   sources: Record<"wikipedia" | "trends" | "reddit_x", OnboardingSource>;
   pending: { source: string; reason: string; evidence?: Record<string, unknown> }[];
   proposal: { narrative: string; category: string; as_of?: string | null }[];
+  /** Universe filter outcome, rank and Telegram review state (owner view 20-12-26); optional for older APIs. */
+  filter?: "approved" | "rejected" | "not-in-snapshot";
+  filter_reason?: string;
+  rank?: number | null;
+  days_in_universe?: number | null;
+  telegram?: "rated" | "pending";
 }
 
 export interface OnboardingResponse {
@@ -630,5 +636,6 @@ export interface OnboardingResponse {
   probation_days: number;
   exit_band_rank: number;
   exit_days: number;
+  universe_count?: number | null;
   coins: OnboardingCoin[];
 }
