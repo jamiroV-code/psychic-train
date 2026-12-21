@@ -615,12 +615,12 @@ uplink all fail, the owner's phone is still alerted by the provider when the pin
 
 | Item | Change |
 |---|---|
-| New **D-43** (draft) "Linux laptop is the production host" | The site and Steps 1–11 run on one always-on headless Linux laptop at home, Tailscale-only, under `deploy/systemd/` units; the Windows PC is a dev workstation. Live exec on that host runs `P3` and `P4*` with same-box isolation and Healthchecks.io off-host alerting (**Q1 = B**, 14-12-26); no second dedicated exec host. No cloud, no paid hosting, D-1 unchanged. |
+| New **D-43** (**approved 21-12-26** by the owner) "Linux laptop is the production host" | The site and Steps 1–11 run on one always-on headless Linux laptop at home, Tailscale-only, under `deploy/systemd/` units; the Windows PC is a dev workstation. Live exec on that host runs `P3` and `P4*` with same-box isolation and Healthchecks.io off-host alerting (**Q1 = B**, 14-12-26); no second dedicated exec host. No cloud, no paid hosting, D-1 unchanged. |
 | D-37 | Live checkout becomes `/opt/my_site` on the laptop, updated only by `mysite-sync-main`; the Windows path is retired at h8. |
 | D-28 | "the PC must fast-forward via `sync-main.ps1`" reads "the production host must fast-forward via its sync-main (PowerShell on Windows, the d5 port on Linux)". |
 | D-36 | Unchanged ("owner PC" now means the production host). |
 | D-42 item 4 / Step 11 Q2 | Amend: one co-hosted Linux production laptop (`justowling`) runs `P3` and `P4*` with `exec-isolated.slice`, separate `/var/lib/my_site_exec*` roots, and Healthchecks.io off-host alerting (**Q1 = B**, 14-12-26); no second dedicated exec host required `[STEP-11 SYNC]`. |
-| New **D-45** (draft) "External dead-man's-switch heartbeat" | An outbound-only heartbeat to an external monitoring service is allowed and required for the production host; it is not hosting and not an inbound path, D-1 and the hard stops are unchanged; the ping key is a bearer secret handled per e1 and j2; the exec units get no new network path for it (`Q7` dropped under **Q1 = B**, 14-12-26). |
+| New **D-45** (**approved 21-12-26** by the owner) "External dead-man's-switch heartbeat" | An outbound-only heartbeat to an external monitoring service is allowed and required for the production host; it is not hosting and not an inbound path, D-1 and the hard stops are unchanged; the ping key is a bearer secret handled per e1 and j2; the exec units get no new network path for it (`Q7` dropped under **Q1 = B**, 14-12-26). |
 | `deploy/README.md` | TL;DR and "PC does not have to be always on" rewritten for the laptop; a Linux section (units, env files, firewall, preflight, rollback). Hard-stop box unchanged. `[PLAN VERIFY: test_readme_pins_required_operator_facts]` |
 | `CLAUDE.md` / `AGENTS.md` | Their "Owner standing permissions" name `sync-main.ps1` and "the PC checkout"; the wording change needs the owner's diff check before merge (their own rule). |
 | `north-star.md` | Unchanged. |
@@ -870,3 +870,12 @@ write/`EROFS`/`ENOENT` checks for the agent unit.
 `step-12-portfolio-trade-tracking-spec.md` (draft r1) adds `<DataRoot>/state/portfolio/portfolio.sqlite3` (owned by
 `mysite`, written by `mysite-api`'s supervisor job) and the owner file `<DataRoot>/portfolio/accounts.json`; both go
 into the c4 directory table and the weekly backup (g2), since the venue serves only the latest 10,000 fills.
+
+## Owner approval 21-12-26
+
+D-43 and D-45 approved (decisions brief, option A). The owner's answer asked to confirm that Q1 = B (all live
+tranches on the laptop) was intended. Checked: Q1 was changed from A to B on 14-12-26, and r2.2 already carries it
+everywhere: the f4 table lets `host_role = cohosted_p3` arm `P3` and `P4*`; Step 11 Q1 is marked superseded; Step 11 b1
+item 7 and L14 gate `P4a` on the Linux host class and the Healthchecks.io checks, not on `dedicated_exec`. No change
+needed. The role name `cohosted_p3` predates Q1 = B and reads like "P3 only"; PLAN may rename it to `cohosted`
+`[PLAN VERIFY]`.
