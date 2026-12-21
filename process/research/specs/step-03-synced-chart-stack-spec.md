@@ -3,13 +3,13 @@ name: research:step-03-synced-chart-stack-spec
 description: "Step 3 SPEC of the quant-platform roadmap: the site-wide UTC epoch-ms bus (createEpochSync lifted from Pair Trading), a Lightweight Charts v5 N-pane synchronized stack fed by the Step 2 catalog, the /workbench research route, LayerChart per-layer imports and live props, island cursor bridging and route-scoped bundles, plus the requirements it locks on Step 2."
 keywords: step 3, charts, lightweight charts, v5, panes, addPane, setStretchFactor, createEpochSync, epoch bus, crosshair, as_of, readout strip, workbench, catalog client, decimation refetch, min-max, markers, chart markers, brush, layerchart, per-layer imports, live props, panel-sync, island chunks, route-scoped bundles, D-40
 date: 21-12-26
-revision: r1 (21-12-26) — first draft, written after Narrative P5 (#316) and Pair Trading (#331) merged, before Step 2 PLAN (owner decision 11, 21-12-26)
-status: DRAFT (not validated). No PLAN, no code. Depends on Step 2 (step-02-catalog-transforms-spec.md r3 + addendum S34), D-40 (approved 21-12-26). Step 4 builds on it.
+revision: r1.1 (21-12-26) — validation pass applied (1 HIGH: linear time axis over mixed and decimated points; 4 MEDIUM: ReadoutStrip moved not copied, FreshnessStrip without domain, island loader URLs, nav entry). r1: first draft after Narrative P5 (#316) and Pair Trading (#331) merged, before Step 2 PLAN (owner decision 11)
+status: VALIDATED-DRAFT (r1.1, lean single-pass validation 21-12-26). No PLAN, no code. Depends on Step 2 (step-02-catalog-transforms-spec.md r3 + addendum S34), D-40 (approved 21-12-26). Step 4 builds on it.
 ---
 
 # Step 3: Synchronized chart stack (charts frontend)
 
-**STATUS: DRAFT r1.** No PLAN, no code. Written now so the frontend contract locks Step 2's catalog API before Step 2
+**STATUS: VALIDATED-DRAFT r1.1.** No PLAN, no code. Written now so the frontend contract locks Step 2's catalog API before Step 2
 PLAN (owner decision 11, 21-12-26). Section (f) lists what Step 2 must provide; Step 2 carries them as addendum S34.
 
 ## Summary
@@ -88,7 +88,14 @@ per-pane price scales, pinned at PLAN]`. Limits follow Step 2: ≤ 8 panes, ≤ 
 - **Time.** Catalog `timestamps_ms` are converted once to the library's `UTCTimestamp` (seconds); a series whose cadence
   is below 1 s does not exist in the catalog. All axis and readout text is UTC with the suffix; the readout adds the
   device's local time for the cursor (PT 5.4).
-- **Mixed cadences on one time scale.** The library's time scale is the union of all series' times. Lines from slower
+- **Linear time axis (validation H-1).** The library spaces every distinct time point equally (logical index), so a
+  union of irregular times (gaps, weekly points, Min-Max points at their original timestamps) would bend the x axis.
+  The client therefore draws on a **regular draw grid**: step `g` = the smallest of each series' `native_step_ms` (not
+  decimated) or `bucket_ms / 2` (decimated), raised to at least `(to_ms − from_ms) / (4 · viewport_px)`; every drawn
+  point is snapped to its grid slot (a Min-Max pair becomes the bucket's two half-slots, in time order, so a wick
+  stays within one pixel of its true place), and empty slots are whitespace. The readout and markers use the
+  unsnapped arrays. `[SPIKE: whitespace grid of 16k slots keeps S3-G9]`
+- **Mixed cadences on one time scale.** The library's time scale is the union of all series' times (all on the grid). Lines from slower
   series are drawn with `LineType.WithSteps` by default (a value holds until the next observation; nothing is
   interpolated between observations). A point with `gap_flags[i] = true` is preceded by a whitespace item, so the line
   breaks at a gap and never bridges it.
@@ -115,8 +122,8 @@ per-pane price scales, pinned at PLAN]`. Limits follow Step 2: ≤ 8 panes, ≤ 
 **Crosshair and readout.**
 - Pointer moves set `cursorMs` on the bus with `source="pointer"` (at most once per frame). Every pane shows the same
   vertical line at that instant (`CrosshairMode.Magnet` on OHLC panes only `[SPIKE]`).
-- The readout strip (PT 6.1 contract, reused from `web/components/pair-trading/shared/` via a shared copy in
-  `web/components/quant/ReadoutStrip.tsx`) has one line per pane: per series, the **latest observation with
+- The readout strip (PT 6.1 contract: `web/components/pair-trading/shared/ReadoutStrip.tsx` moves to
+  `web/components/quant/ReadoutStrip.tsx`, the PT path re-exports it; no copy) has one line per pane: per series, the **latest observation with
   `timestamp ≤ cursorMs`** found by binary search on the series' own arrays (not the library's snapped point), its value
   with unit and its `as_of_dates` entry ("1d · 2026-12-20 · known 2026-12-21 06:10 UTC"). If that observation is older
   than 2 native steps, the line says how old it is. No React render per pointer move (textContent in rAF).
@@ -144,14 +151,16 @@ does (c).
 - New route `web/app/workbench/page.tsx`: a research workspace under D-40 (route rule: every route except `/backtest`,
   `/research/*` and `/workbench` is a monitoring page). It shows **data and verdict-free transforms only**: D-40 gives
   `/workbench` no label allowance and no backtest statistics; `test_perp_label_scope.py` gains no allowance for it.
-- Layout: `<FreshnessStrip domain="catalog" />` `[PLAN VERIFY: the strip's domain prop for a multi-domain page]`, a pane
+- Layout: `<FreshnessStrip />` without `domain` (the prop is optional; without it the strip shows global freshness,
+  which fits a page that mixes domains; checked on `main`), a pane
   list (add, remove, reorder, stretch), a series picker on `GET /api/catalog/series` (search by `q`, filter by domain,
   family, cadence, vintage class; shows freshness and vintage class), the stack, and the readout.
 - URL holds the state so a link reproduces the view: `panes` (compact JSON, base64url, ≤ 2 KB), `from`, `to`, `asof`
   (UTC ms). Over 2 KB the page says so and keeps the state in memory only; saved workspaces arrive in Step 4.
 - "As known on" control (PT AsofControl pattern): sets `asofMs`; mutable series then show `refused_mutable`.
 - Every series row shows its `vintage_class`, and `mutable_warning` series carry a visible "may be revised" tag.
-- Added to `web/e2e/route-inventory.ts` and to the nav rail under a "Research" group (one entry); D-40 header line on the
+- Added to `web/e2e/route-inventory.ts` and to the nav rail as one entry "Workbench" after "System" (`AppNav.tsx`
+  is a flat list today; no group is added); D-40 header line on the
   page: "Research workspace: data and transforms, no signals."
 
 ## (d) Existing islands: cursor bridge, live props, per-layer imports
@@ -167,18 +176,20 @@ does (c).
    with several islands then shares one cursor through the bus.
 4. **Route-scoped bundles (F5).** Split the `spread-chart` entry into one entry per route family (`regime`, `onchain`,
    `perp`, `narrative`, `pairs`, `screener-lines`), keeping `spread-chart.js` as a thin compatibility entry until every
-   wrapper points at its own entry `[PLAN VERIFY: island-loader.ts URL map]`. Shared code goes to hashed chunks.
+   wrapper points at its own entry (`web/lib/island-loader.ts` holds the URLs as constants: `ISLAND_URL`,
+   `PAIR_TRADING_URL`, `ISLAND_CSS`; it gains one constant per entry). Shared code goes to hashed chunks. CSS stays one
+   file (`cssCodeSplit: false`), so S3-G8 measures JavaScript only.
 
 ## (e) Files
 
 New: `web/lib/quant/{epoch-sync.ts, catalog-client.ts, stack/{request.ts, response.ts, readout.ts, markers.ts}}`,
-`web/components/quant/{EpochSyncProvider.tsx, SyncedStack.tsx, ReadoutStrip.tsx, BrushActions.tsx, SeriesPicker.tsx}`,
+`web/components/quant/{EpochSyncProvider.tsx, SyncedStack.tsx, ReadoutStrip.tsx (moved), BrushActions.tsx, SeriesPicker.tsx}`,
 `web/app/workbench/{page.tsx, workbench.css}`; tests `web/lib/quant/__tests__/{stack-request, stack-response,
 readout, catalog-client}.test.ts`, `web/components/quant/__tests__/synced-stack.test.tsx`,
 `web/e2e/{workbench.spec.ts, stack-sync.spec.ts}`, `web/lib/__tests__/layerchart-imports-guard.test.ts`.
 Modified: `web/package.json` + lockfile (`lightweight-charts` 5.x, exact pin), `web/islands/*.svelte` (imports, cursor
 bridge), `web/islands/entry.js` (live props, entries), `web/vite.islands.config.mjs` (entries), the four wrappers of F3,
-`web/lib/island-loader.ts`, PT `epoch-sync.ts`/`EpochSyncProvider.tsx` (re-exports), `web/e2e/route-inventory.ts`,
+`web/lib/island-loader.ts`, PT `epoch-sync.ts`/`EpochSyncProvider.tsx`/`ReadoutStrip.tsx` (re-exports), `web/e2e/route-inventory.ts`,
 `web/components/shell/AppNav.tsx` (one entry).
 Untouched: every `api/` file (Step 2 owns the API); `web/app/layout.tsx` (Step 4); every PT component except the two
 re-exports; `test_perp_label_scope.py`.
@@ -206,7 +217,7 @@ WebSockets or streaming; any trading or order UI; labels, scores, ranks or backt
 | Gate | Test | Pass condition |
 |---|---|---|
 | S3-G1 Bus | `epoch-sync.test.ts` on both import paths | Existing tests green unchanged; `brushMs` integer check; a listener never receives its own `source` echo loop (planted loop terminates after 1 flush). |
-| S3-G2 Request/response | `stack-request.test.ts`, `stack-response.test.ts` | Request matches Step 2's model (validated against the generated OpenAPI schema); ms→s conversion exact; whitespace inserted before every `gap_flags=true` point; null OHLC bar → whitespace; step lines on non-OHLC panes. |
+| S3-G2 Request/response | `stack-request.test.ts`, `stack-response.test.ts` | Request matches Step 2's model (validated against the generated OpenAPI schema); ms→s conversion exact; draw grid regular (x of a time is linear within 1 px at 1440 px on a fixture with gaps, weekly points and Min-Max pairs); whitespace inserted before every `gap_flags=true` point; null OHLC bar → whitespace; step lines on non-OHLC panes. |
 | S3-G3 Readout | `readout.test.ts` (property, 500 seeded cases) | For a cursor `c`, each series shows the max timestamp `≤ c` and its own `as_of_dates` entry; never a point after `c`; never a value between two observations. |
 | S3-G4 Sync E2E | `stack-sync.spec.ts` (fixture catalog: 15m OHLC + 1h funding + 1d on-chain + 1w macro, 6 panes) | One pointer move → the same x on every pane (±1 px at 1440 px); readout lines match the fixture; zoom in → one new request, `native_points` honoured; pan of one bucket → no request; 20 fast wheel steps → ≤ 2 requests answered, the last range wins. |
 | S3-G5 Live props | wrapper tests + E2E on `/regime`, `/perp`, `/narrative`, `/pairs/[a]/[b]` | After a data refresh, a user-zoomed island keeps its zoom; zero unmount calls on update. |
@@ -219,6 +230,7 @@ WebSockets or streaming; any trading or order UI; labels, scores, ranks or backt
 
 ## Open questions
 
-None for the owner. Design calls made here (owner rule "you decide"): Lightweight Charts mounted from React, not Svelte
+Owner questions S34-Q1..Q5 (shared with Step 4) are in the project brief
+`briefs/steps-3-4-open-decisions_21-12-26.md`; the spec follows each recommended option until answered. Design calls made here (owner rule "you decide"): Lightweight Charts mounted from React, not Svelte
 (framework-free library, Next splits it per route, no island build cost); step lines for every non-OHLC series (honest
-"value holds until the next observation"); `/workbench` in the rail under one "Research" group.
+"value holds until the next observation"); `/workbench` as one flat rail entry; a regular draw grid for a linear time axis.
