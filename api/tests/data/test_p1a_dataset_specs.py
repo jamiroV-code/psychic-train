@@ -81,6 +81,8 @@ def test_freshness_payload_adds_rows_only():
         "attention_dex_volume_ctx",
         "attention_github_dev", "attention_youtube_channels",
         "attention_farcaster", "attention_tiktok_rotated",
+        # Pin move (MF-1a, 21-12-26): archive-only Hyperliquid capture.
+        "lake_hl_perp_bars", "lake_hl_funding_all", "lake_hl_ctx_hourly",
     }
     assert dr.REGISTRY.get("perp_positioning").domain == "perp"
     assert dr.REGISTRY.get("attention_perp_oi").domain == "attention"
