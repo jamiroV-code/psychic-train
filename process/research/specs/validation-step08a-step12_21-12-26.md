@@ -11,6 +11,8 @@ specs' last check). Method: every existing repo path the specs cite must exist o
 files the spec creates; Step 12: 4 of 4, 8 new); every numeric fact on files that changed since was re-read; quota sums
 re-done with Groq limits verified 19-12-26 (10 RPM, 100 RPD, 8K TPM, 200K TPD per model, free plan).
 
+Applied on all 11 spec branches 21-12-26 (8A r1.3.1, Step 12 r1.1.1).
+
 ## Step 8A research agent r1.3
 
 | # | Sev | Finding | Fix (apply on the spec branch) |
@@ -32,9 +34,8 @@ files in `_atomic_write_bytes`.
 |---|---|---|---|
 | V1 | LOW | Line cite drift: `cache.py:233` (`_atomic_write_bytes`) is now `:268` | Update F9 |
 | V2 | LOW | Step 12 has no hand-run writer script today (collector unit + page upload). If PLAN adds one (e.g. a 1m candle catch-up CLI), it must call `cache.require_single_root()` (main #336) | Add a one-line `[PLAN VERIFY]` |
-| V3 | LOW | `api/routers/portfolio.py` must be registered in `PAGE_ROUTER_CONTRACTS` (freshness coverage guard); the yearly EUR export stays inside that router, not a separate utility router | State it in (f) |
 
-Held on main: `ChartStatus.tsx`, `FreshnessStrip.tsx`, `epoch-sync.ts`, `keymap.ts`, `quant-mode.ts`,
+Held on main: the `PAGE_ROUTER_CONTRACTS` row for `portfolio.py` is already in (f); `ChartStatus.tsx`, `FreshnessStrip.tsx`, `epoch-sync.ts`, `keymap.ts`, `quant-mode.ts`,
 `api/middleware/server_timing.py`, `PAGE_ROUTER_CONTRACTS`, LayerChart ^2.5 and Svelte 5 in `web/package.json`, P0
 SQLite pin 6 (12A raises it in the same change). New on main since r1.1 (no conflict): dataset `pair_trading_feeds`,
 `@axe-core/playwright` dev dependency. External facts (Hyperliquid info limits, ECB SDMX) were not re-probed; the
