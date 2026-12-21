@@ -878,14 +878,14 @@ class Runner:
         """True when an earlier part (same initial seed, lower batch letter) of `list_name` is still open."""
         prop = rec.get("proposal") or {}
         batch = str(prop.get("batch_id") or "")
-        if not prop.get("initial") or len(batch) < 2:
-            return False
+        if not prop.get("initial") or len(batch) < 2 or not batch[-1].isalpha():
+            return False                               # a one-part list (id ends in its date) has no earlier part
         stem, letter = batch[:-1], batch[-1]
         for other in st.all_records():
             op = other.get("proposal") or {}
             ob = str(op.get("batch_id") or "")
             if (other.get("id") != rec.get("id") and other.get("state") in st.OPEN and op.get("initial")
-                    and op.get("list") == list_name and ob[:-1] == stem and ob[-1:] < letter):
+                    and op.get("list") == list_name and ob[:-1] == stem and ob[-1:].isalpha() and ob[-1:] < letter):
                 return True
         return False
 

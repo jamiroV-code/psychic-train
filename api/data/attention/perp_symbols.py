@@ -122,11 +122,9 @@ def resolve(universe_sym: str, venue: str, listed: Iterable[str]) -> Resolved | 
     return res
 
 
-def perp_names(venue: str, today: date) -> frozenset[str] | None:
-    """Return canonical perp symbols from the newest fresh `ok` venue list dated <= `today`.
-
-    Returns None when the venue list is missing, failed, unreadable, or stale.
-    """
+def perp_markets(venue: str, today: date) -> dict[str, list[str]] | None:
+    """Canonical symbol -> the venue's own perp symbols (e.g. FLOKI -> ["1000FLOKI"]) from the newest fresh `ok`
+    venue list dated <= `today`. None when the venue list is missing, failed, unreadable, or stale."""
     vdir = cache.cache_root().joinpath(*tm.MARKETS_DIR, venue)
     if not vdir.is_dir():
         return None
@@ -154,13 +152,24 @@ def perp_names(venue: str, today: date) -> frozenset[str] | None:
     age = (today - as_of).days
     if age < 0 or age > tm.STALE_AFTER_DAYS:
         return None
-    out: set[str] = set()
+    out: dict[str, list[str]] = {}
     for row in doc.get("markets") or ():
         if isinstance(row, dict) and row.get("kind") == "perp":
             sym = str(row.get("symbol") or "").strip()
             if sym:
-                out.add(tm.canonical(sym))
-    return frozenset(out)
+                raws = out.setdefault(tm.canonical(sym), [])
+                if sym not in raws:
+                    raws.append(sym)
+    return out
+
+
+def perp_names(venue: str, today: date) -> frozenset[str] | None:
+    """Return canonical perp symbols from the newest fresh `ok` venue list dated <= `today`.
+
+    Returns None when the venue list is missing, failed, unreadable, or stale.
+    """
+    markets = perp_markets(venue, today)
+    return None if markets is None else frozenset(markets)
 
 
 def not_applicable(sym: str, today: date) -> bool | None:
