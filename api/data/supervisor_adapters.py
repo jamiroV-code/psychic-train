@@ -1558,6 +1558,13 @@ def gh_snapshot_sync(
     return {"synced": True, "reason": None, "merged": merged_count}
 
 
+def run_portfolio_hl(ctx: JobContext) -> DatasetRunResult:
+    """Step 12A: one bounded run of the owner's Hyperliquid account archive (public info API, address only)."""
+    from api.data.portfolio import hl_account
+
+    return hl_account.collect()
+
+
 def build_default_handlers() -> dict[str, Callable[[JobContext], DatasetRunResult]]:
     """Return handlers for every `DatasetSpec` in `api.data.dataset_registry.REGISTRY`."""
     return {
@@ -1576,4 +1583,5 @@ def build_default_handlers() -> dict[str, Callable[[JobContext], DatasetRunResul
         "onchain_growth": run_onchain_growth,
         "perp_positioning": run_perp_positioning,
         "direction_workbench": run_direction_workbench,
+        "portfolio_hl": run_portfolio_hl,
     }
