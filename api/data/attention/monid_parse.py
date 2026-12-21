@@ -67,14 +67,17 @@ def parse_creator_ids(payload: object, *, window_end_utc: datetime) -> list[str]
         raw_cid = (
             item.get("creator_id")
             or item.get("author_id")
-            or (author.get("id") if isinstance(author, dict) else None)
+            or (author.get("id") or author.get("handle") or author.get("username")
+                if isinstance(author, dict) else None)
+            or (author if isinstance(author, str) else None)
         )
         if raw_cid is None or isinstance(raw_cid, bool):
             continue
         cid = str(raw_cid).strip()
         if not cid:
             continue
-        ts = _parse_ts(item.get("create_time") or item.get("created_at") or item.get("timestamp"))
+        ts = _parse_ts(item.get("postedAt") or item.get("create_time") or item.get("created_at")
+                       or item.get("timestamp"))
         if ts is None or ts < start_utc or ts > end_utc:
             continue
         if cid not in seen:
