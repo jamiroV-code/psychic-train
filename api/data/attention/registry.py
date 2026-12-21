@@ -53,6 +53,7 @@ STORE_SPECS: tuple[StoreSpec, ...] = (
     StoreSpec("close_1d", known_lag_days=1, probe_exempt=True, evidence_required=True, kind="label"),
     StoreSpec("perp_oi_binance", probe_exempt=True, evidence_required=True, kind="market"),
     StoreSpec("perp_oi_hyperliquid", probe_exempt=True, evidence_required=True, kind="rolling"),
+    StoreSpec("perp_oi_cex", probe_exempt=True, evidence_required=True, kind="market"),
     StoreSpec("funding_binance", probe_exempt=True, evidence_required=True, kind="rolling"),
     StoreSpec("funding_hyperliquid", probe_exempt=True, evidence_required=True, kind="rolling"),
     StoreSpec("hl_volume_ctx", probe_exempt=True, evidence_required=True, kind="rolling"),

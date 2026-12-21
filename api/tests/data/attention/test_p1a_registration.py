@@ -34,7 +34,7 @@ def _no_network(monkeypatch):
 
 def test_perp_oi_stores_are_the_two_venue_stores():
     entry = source_catalog.by_id("perp_oi")
-    assert entry.stores == ("perp_oi_binance", "perp_oi_hyperliquid")
+    assert entry.stores == ("perp_oi_binance", "perp_oi_hyperliquid", "perp_oi_cex")
 
 
 def test_perp_oi_and_dex_activity_are_pc_side():

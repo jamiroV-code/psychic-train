@@ -1079,7 +1079,7 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
                     "v3_weight": float(w3) if w3 is not None else None,
                     "v4_weight": float(w4) if w4 is not None else None,
                 })
-    out.append(_p1a_helper_row("perp_oi", "attention_perp_oi", ("perp_oi_binance", "perp_oi_hyperliquid"), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("perp_oi", "attention_perp_oi", ("perp_oi_binance", "perp_oi_hyperliquid", "perp_oi_cex"), eligible, today, v4_cfg=v4_cfg, now=now))
     out.append(_p1a_helper_row("dex_activity", "attention_dex_activity", ("dex_activity",), eligible, today, v4_cfg=v4_cfg, now=now))
     out.append(_p1a_helper_row("telegram_channels", "attention_telegram_channels", ("telegram_channels",), eligible, today, v4_cfg=v4_cfg, now=now))
     out.append(_p1a_helper_row("news_gov", "attention_news_gov", ("news_gov",), eligible, today, v4_cfg=v4_cfg, now=now))
