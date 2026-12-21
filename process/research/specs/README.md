@@ -16,8 +16,8 @@ this folder mirrors them as of 14-12-26.
 | `validation-step08a-step12_21-12-26.md` | Validation of Step 8A and Step 12 against main 5f330572 (both PASS) | cross-step (all) |
 | `step-01-bitemporal-lakehouse-spec.md` | Step 1 lakehouse (+ addendum A3) | `claude/quant-step1-specs` |
 | `step-02-catalog-transforms-spec.md` | Step 2 catalog and transforms (+ MF-3, + S34 frontend contract from Steps 3-4) | `claude/quant-step2-catalog-spec` |
-| `step-03-synced-chart-stack-spec.md` | Step 3 synced chart stack: site-wide epoch bus, Lightweight Charts v5 N-pane stack, `/workbench`, island live props and per-route bundles (r1 draft, 21-12-26) | cross-step (all) |
-| `step-04-quant-mode-workspaces-spec.md` | Step 4 site-wide Quant Mode, site keymap and palette, transform dock (band-free monitoring subset, D-40), `/api/workspaces` (r1 draft, 21-12-26) | cross-step (all) |
+| `step-03-synced-chart-stack-spec.md` | Step 3 synced chart stack: site-wide epoch bus, Lightweight Charts v5 N-pane stack, `/workbench`, island live props and per-route bundles (r1.1 validated draft, 21-12-26) | cross-step (all) |
+| `step-04-quant-mode-workspaces-spec.md` | Step 4 site-wide Quant Mode, site keymap and palette, transform dock (band-free monitoring subset, D-40), `/api/workspaces` (r1.1 validated draft, 21-12-26) | cross-step (all) |
 | `step-05-backtest-engine-spec.md` | Step 5 backtest engine (+ MF-4) | `claude/quant-step5-backtest-spec` |
 | `step-06-validation-cpcv-dsr-spec.md` | Step 6 validation, CPCV, DSR (+ MF-5) | `claude/quant-step6-validation-spec` |
 | `step-07-ai-firewall-dsl-spec.md` | Step 7 AI firewall and DSL (+ MF-7a) | `claude/quant-step7-ai-firewall-spec` |
