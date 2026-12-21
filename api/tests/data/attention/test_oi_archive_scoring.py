@@ -31,6 +31,7 @@ def _commit(store_name: str, method: str, provider: str, *, backfilled: bool = T
     ("perp_oi_binance", "binance-oi-hist-1d", "binance"),
     ("perp_oi_cex", "bybit-oi-1d", "bybit"),
     ("perp_oi_cex", "okx-oi-1d", "okx"),
+    ("github_dev_ev", "github-graphql-28d", "github"),
 ])
 def test_exchange_oi_archive_days_pass_the_history_gate(isolated_cache, store_name, method, provider):
     _commit(store_name, method, provider)
@@ -39,9 +40,13 @@ def test_exchange_oi_archive_days_pass_the_history_gate(isolated_cache, store_na
     assert len(series.points) == len(DAYS)
 
 
-def test_calibration_still_skips_backfilled_oi_archive_days(isolated_cache):
-    _commit("perp_oi_binance", "binance-metrics-archive", "binance-vision")
-    ok, why = clean_days._input_is_clean("perp_oi_binance", "BTC", DAYS[10], evidence_cache={})
+@pytest.mark.parametrize("store_name,method,provider", [
+    ("perp_oi_binance", "binance-metrics-archive", "binance-vision"),
+    ("github_dev_ev", "github-graphql-28d", "github"),
+])
+def test_calibration_still_skips_backfilled_archive_days(isolated_cache, store_name, method, provider):
+    _commit(store_name, method, provider)
+    ok, why = clean_days._input_is_clean(store_name, "BTC", DAYS[10], evidence_cache={})
     assert (ok, why) == (False, "backfilled")
 
 
@@ -55,7 +60,9 @@ def test_other_backfilled_stores_are_unchanged(isolated_cache):
 
 
 def test_only_the_named_stores_and_methods_are_exempt():
-    assert set(registry.SCORING_ARCHIVE_METHODS) == {"perp_oi_binance", "perp_oi_cex"}
+    assert set(registry.SCORING_ARCHIVE_METHODS) == {"perp_oi_binance", "perp_oi_cex", "github_dev_ev"}
+    from api.data.attention import github_dev
+    assert registry.SCORING_ARCHIVE_METHODS["github_dev_ev"] == frozenset({github_dev.METHOD})
     from api.data.attention import oi_archive, perp_oi_cex
     assert oi_archive.METHOD in registry.SCORING_ARCHIVE_METHODS["perp_oi_binance"]
     assert {"bybit-oi-1d", "okx-oi-1d"} == set(registry.SCORING_ARCHIVE_METHODS[perp_oi_cex.STORE_NAME])

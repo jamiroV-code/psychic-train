@@ -156,12 +156,15 @@ def clean_rows(source: str, symbol: str) -> dict[date, web_evidence.EvidenceRow]
 SCORING_ARCHIVE_METHODS: dict[str, frozenset[str]] = {
     "perp_oi_binance": frozenset({"binance-metrics-archive", "binance-oi-hist-1d"}),
     "perp_oi_cex": frozenset({"bybit-oi-1d", "okx-oi-1d"}),
+    # A-GH-1 (owner card 21-12-26 "Yes, count GitHub"): a coin's first-run GitHub history is a rolling 28-day
+    # author count rebuilt from commit timestamps, the same number a live run on that day would have produced.
+    "github_dev_ev": frozenset({"github-graphql-28d"}),
 }
 
 
 def counts_for_scoring(source: str, row: web_evidence.EvidenceRow, lag: int) -> bool:
-    """True when the evidence row counts for the history gate and scoring: known at time, or an exchange OI
-    archive row of a perp_oi store (SCORING_ARCHIVE_METHODS)."""
+    """True when the evidence row counts for the history gate and scoring: known at time, or an archive row
+    of a named store and method (SCORING_ARCHIVE_METHODS: exchange OI, GitHub commit history)."""
     if not row.backfilled and row.collected_at.date() <= row.date + timedelta(days=lag):
         return True
     return row.method in SCORING_ARCHIVE_METHODS.get(source, frozenset())

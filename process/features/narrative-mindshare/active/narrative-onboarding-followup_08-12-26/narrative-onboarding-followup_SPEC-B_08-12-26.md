@@ -263,7 +263,7 @@ None. QB-1 to QB-6 were answered on 09-12-26 (all option A) and are recorded as 
 
 | Id | Requirement | Grounding | AC |
 |---|---|---|---|
-| FR-B1 | Rolling probation over the last 14 snapshots with the four conditions; idempotent per snapshot day | FL-1, OD-B2, GV-1 to GV-7 | AC-B1 |
+| FR-B1 | Rolling probation over the last 14 snapshots with the four conditions; idempotent per snapshot day. Amendment A-CAND-1 (21-12-26, owner: "a coin that get in top 100, from that first day on the system should classify it, start collecting data on it, so when it actually gets enough days to enter the universe it has enough data"): a coin enters the ledger as `watching` on its first day at rank <= `exit_band_rank` (120), not only at rank <= 100, so every candidate is classified, placed and collected live from that day; the join rule is unchanged and scoring, ranking and the page still show members only. The daily run takes universe and ledger first. TikTok (one Monid call per coin, 45 a day) keeps to rank 1-100 | FL-1, OD-B2, GV-1 to GV-7 | AC-B1 |
 | FR-B2 | Exit as today; dropped watching coins recorded | N4.2 | AC-B2 |
 | FR-B3 | Collector skips coins inactive for more than 24 hours; references untouched; digest line | Key Fact 9, OD-B10 | AC-B3 |
 | FR-B4 | Pair identity overlay merged under the committed registry on the default path | FL-7, OD-B7 | AC-B4 |

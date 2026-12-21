@@ -33,7 +33,8 @@ WIKI_ARTICLES_PATH = Path(__file__).resolve().parents[1] / "data" / "wiki_articl
 DEFAULT_SYMBOLS = ("BTC", "ETH")
 # Volume and Trends are opt-in (--sources): they reach ccxt/pytrends, and are not-probed until G.
 # T223: `ledger` follows `universe` (it reads today's snapshot) and never decides the exit code (see main()).
-DEFAULT_SOURCES = ("wikipedia", "coingecko", "universe", "ledger", "signals")
+# Universe and ledger first, so a coin that enters today is collected today (A-CAND-1).
+DEFAULT_SOURCES = ("universe", "ledger", "wikipedia", "coingecko", "signals")
 LEDGER_EVENTS = ("entered", "joined", "inactive", "returned", "dropped")
 # Consecutive rate-limited series after which the rest of a source is skipped (no more requests).
 CIRCUIT_BREAKER_AFTER = 5
@@ -1085,7 +1086,12 @@ def _run_tiktok_rotated(symbols, client, today, sleep) -> str:
     if not enabled:
         return f"skipped {reason}"
     try:
-        return tiktok_rotated.run(symbols, client, today, sleep, universe_counts=_universe_counts())
+        # One Monid call per coin (45 a day): candidates would stretch every coin's rotation, so TikTok keeps
+        # to rank 1-100 (A-CAND-1).
+        top = {str(r["symbol"]).upper() for r in _universe_rows()
+               if not (isinstance(r.get("rank"), int) and r["rank"] > coin_ledger.TOP)}
+        return tiktok_rotated.run([s for s in symbols if s in top] if top else symbols, client, today, sleep,
+                                  universe_counts=_universe_counts())
     except Exception as exc:
         return f"unavailable {type(exc).__name__}"
 
