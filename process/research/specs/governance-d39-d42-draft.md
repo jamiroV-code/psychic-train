@@ -414,6 +414,22 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Must not be weakened:** D-2, D-31, D-33, D-40, D-42; the exec air gap; no keys on the site host.
 - **Status:** approved 19-12-26 (owner review of Step 12 r1, "approve D-47 now"); r1.1 applies that review. PLAN only when the owner asks.
 
+## D-48 Data reliability layer and 0 USD repair agent (DRAFT, owner to approve; specified in `step-00-data-reliability-layer-spec.md` r3.1)
+
+- **Decision (draft):** software may quarantine bad batches before they are stored, fail over to a pre-verified second
+  source written to its own series (never mixed, never rebased), run deterministic self-repair (dependency-upgrade
+  probe, declarative field maps), send LLM diagnoses (Groq free, then Gemini free in the EEA), and later open Draft PRs
+  inside a fixed allow-list. It never merges, never edits owner files, guards, `llm_client.py`, execution or narrative
+  code, never replaces execution prices. `llm_client.py` gains the Gemini host only (narrative thread signs off: the
+  file lives in `api/data/attention/`). Cost 0 USD.
+- **Why:** owner, 19-12-26: feeds must heal themselves, data must be trustworthy, no supervision needed for repairs.
+- **Owner answers already given (19-12-26):** Draft PR only, owner merges; no GitHub token on the laptop for the
+  diagnosis phase, then only in an isolated publisher unit; Groq + Gemini, no SambaNova, no local model for now; first
+  second sources for Hyperliquid perps, FRED liquidity, Screener/PT spot.
+- **Must not be weakened:** D-2, D-31, D-38, D-41, D-42, D-46; Step 1's six lake columns and closed `quality_flag` set;
+  "no live provider calls from tests".
+- **Status:** draft. Its phase 0A (write-audit-publish) comes before Step 1 EXECUTE.
+
 ## Narrative sync log (14-12-26)
 
 Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de466750). Slice A = PR #289, merge commit 91eb1ed5 (pre-slice-A parent 5c391563). Slice B (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26) is planned, not built, so class 3 rows describe the plan and must be rechecked after it merges. Class: 1 resolved by slice A, 2 unchanged by slice A and still pending Pair Trading or slice B, 3 affected by slice B, 4 real conflict or needed spec change. Summary and recheck list: `quant-platform-step1_09-12-26/narrative-sync_14-12-26.md`. The status line is unchanged.
