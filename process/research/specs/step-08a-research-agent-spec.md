@@ -4,7 +4,7 @@ description: "Step 8A SPEC: the autonomous research agent on top of Steps 7 and 
 keywords: step 8a, research agent, autonomous discovery, controller, frozen referee, propose don't judge, bandit planner, thompson sampling, edge families, zone1_inspect, inspection recipes, n_eff, critic, nomination, zone 2 rationing, zone 2 budget, bonferroni, placebo, red team, motif memory, veto, playbook, llm_client, anthropic provider, batch api, groq, spend cap, usd budget, systemd timer, mysite-agent, d-46, d-41, d-38
 date: 15-12-26
 revision: r1.3 (18-12-26) — owner audit of r1.2 (PDF, 18-12-26) applied where it held, see Review log. r1.2 (16-12-26) — owner review r1.1 (3 CRITICAL, 4 HIGH, 1 MEDIUM) applied, see Review log. r1.1 (15-12-26) — independent review r1 (1 CRITICAL, 5 HIGH, 8 MEDIUM) applied, see Review log. r1 (15-12-26) first draft from the owner's research upload "Autonomous Quant AI Agent Design" (15-12-26) and owner direction "as cheap as possible, the only thing I pay for besides the server laptop, don't overdo it" (15-12-26).
-status: DRAFT r1.3 (owner audit 18-12-26 applied; D-46 approved 18-12-26). No PLAN, no code. Depends on Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2), 7 (r2.1), 8 (r2.1), D-40, D-41 and the new draft D-46. Lands after Step 8 merges; independent of Steps 9-11 and of Steps 3-4.
+status: VALIDATED-DRAFT r1.3.1 (validation 21-12-26 PASS); was DRAFT r1.3 (owner audit 18-12-26 applied; D-46 approved 18-12-26). No PLAN, no code. Depends on Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2), 7 (r2.1), 8 (r2.1), D-40, D-41 and the new draft D-46. Lands after Step 8 merges; independent of Steps 9-11 and of Steps 3-4.
 ---
 
 # Step 8A: autonomous research agent (controller on top of Steps 7 and 8)
@@ -119,7 +119,8 @@ Rules:
 - **R4.** Model output is data. It is parsed against strict schemas and never executed, evaluated, used as a path,
   URL, SQL or command (Step 8 item 5). No `eval`, `exec`, `subprocess`, shell or file tool exists in the agent.
 - **R5.** No route, supervisor job or worker job starts the agent; only its systemd timer does (and the owner, by
-  hand, `python -m api.research_agent run --once`).
+  hand, `python -m api.research_agent run --once`). The hand-run entry points (`run --once`, `resume`, `placebo`) call
+  `cache.require_single_root()` first (main #336, 21-12-26) and join the list in `test_cache_split_roots.py`.
 
 ## (b) The cycle state machine (`api/research_agent/cycle.py`)
 
@@ -474,9 +475,12 @@ in empty or cut JSON. The agent's Groq calls therefore send `reasoning_effort: "
 minute (F4) `[STEP-8 SYNC: Step 8's `max_tokens` 1,000 default has the same risk (its own PLAN VERIFY); raise it the
 same way]` `[PLAN VERIFY: reasoning tokens count in max_completion_tokens; strict json_schema on this model]`. The agent has its **own** daily quota
 `groq_calls_per_day` (default 10, at most 20), counted in its own state file; it never reads another service's
-counters. Groq limits are per account, so the fixed quotas must add up: agent ≤ 20 + Step 8 CLI ≤ 20 + the narrative
-bot's own daily cap ≤ the account's lowest per-model daily limit `[PLAN VERIFY: narrative's Groq cap on main and the
-account's free-plan limits page]`.
+counters. Groq limits are per account, so the fixed quotas must add up: agent ≤ 20 + Step 8 CLI ≤ 20 + Step 0 (data
+reliability, D-48) ≤ 30 + the narrative bot's own daily cap (≤ 30) ≤ 100 requests a day on `openai/gpt-oss-120b`
+(free plan, verified 19-12-26: 10 RPM, 100 RPD, 8K TPM, 200K TPD per model) `[PLAN VERIFY: narrative's Groq cap on
+main]`. The 8K tokens a minute are shared by every service on the account, so all Groq callers go through one
+per-model minute token bucket in `llm_client.py` (one state file under a file lock; every caller runs on the laptop),
+and a 429 honours `retry-after` and does not count as a failed attempt `[PLAN: llm_client.py]`.
 
 **Groq-only mode (`usd_cap_month: 0`).** The strategist and critic get a reduced brief (DSL card summary, ≤ 10
 evidence findings, no playbook body, only its 20 numbered rules), one proposal per call, `cycles_per_day` ≤ 2,
@@ -740,7 +744,7 @@ r1.2 → r1.3 (owner audit PDF, 18-12-26; each claim checked against `main`, the
 |---|---|---|---|
 | A1 | Groq: gpt-oss-120b reasoning can use up `max_tokens` 1,000 | Yes, changed | `reasoning_effort: low`, `include_reasoning: false`, `max_completion_tokens` 2,500, parse only on `finish_reason == stop` (g); `[STEP-8 SYNC]`. **Not taken:** `reasoning_format: parsed/hidden` (Groq's page says this model does not support it); "limits cut on 14-12-26" (the live page on 18-12-26 shows the same 10 RPM / 100 RPD / 8K TPM / 200K TPD this spec already used, labelled Developer-plan base limits, and no change note); Developer Plan as a requirement (the agent's ≤ 20 calls fit; it stays an owner option). Groq-only mode never sends a 13K prompt (it is capped at 9,000 characters). |
 | A2 | Anthropic 400 contract, text-block selection, batch reconciliation | Yes | Request contract and test (g); `batches.list` has no `custom_id`, so reconciliation waits for the batch to end and reads its results; only `succeeded` is billed (g). |
-| A3 | `agent_spend.json` locked to `0600` by `mkstemp` | No | On `main`, `cache._atomic_write_bytes` sets the temp file to `0644` before `os.replace` (cache.py:243), so the API can read it. AG-G5 asserts it. |
+| A3 | `agent_spend.json` locked to `0600` by `mkstemp` | No | On `main`, `cache._atomic_write_bytes` sets the temp file to `0644` before `os.replace` (cache.py:278 on `main` 5f330572), so the API can read it. AG-G5 asserts it. |
 | A4 | SQLite sidecar re-created `0640` for an instant | Yes | `SQLITE_FCNTL_PERSIST_WAL` on every connection, pre-created `0660` `-wal`/`-shm`, 3 retries; `tmpfiles.d` for the directory; spike list extended (i). |
 | A5 | Placebo keeps real intraday path; no Zone-2 placebo | Yes | Crypto `open[t] = close[t−1]`, wicks from `π(t)`; equities CO/OC demeaned and permuted; clamp `r > −0.95`; ≥ 3 candidates forced through `zone2_validate`; Zone-2 lookahead canary (l, AG-G6). |
 | A6 | AG-G6 positive control underpowered | Yes | Sharpe 0.22, 500-day Zone 2, PLAN checks power at the fixture's `N_eff` and lengthens to 730 days if needed. |
@@ -753,3 +757,7 @@ r1.2 → r1.3 (owner audit PDF, 18-12-26; each claim checked against `main`, the
 | B6 | Owner-adaptive Zone-2 choice | Yes, changed | Pre-committed rounds of 4, results hidden until a round ends, reason-coded accept/decline; residual between rounds measured in AG-G4. Quarterly batches not adopted: rounds give the same protection without a calendar wait. |
 | B7 | 180-day pacing; stop when `M` is used | Partly | Weekly allowances already spread both caps over `plan_horizon_weeks`, so the "cap gone by day 75" case cannot happen; added: the agent stops in a plan once its `M` slots are used (c). |
 | C1-C4 | Wednesday placebo critic; empty credit balance; `B = 100·M/α`; Debian spike | Yes | (g), (b), (f), (i). |
+
+r1.3 → r1.3.1 (validation against `main` 5f330572, 21-12-26; Gate PASS, 0 CRITICAL, 0 HIGH): V1 the Groq daily sum now includes
+Step 0 (data reliability, D-48); V2 a shared per-model minute bucket for the 8K TPM; V3 hand-run entry points call
+`cache.require_single_root()`; V4 cache.py line cite. Report: `validation-step08a-step12_21-12-26.md`.

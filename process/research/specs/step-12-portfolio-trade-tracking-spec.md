@@ -4,7 +4,7 @@ description: "Step 12 SPEC: /portfolio, the owner's own trade tracker. Every fil
 keywords: step 12, portfolio, trade tracking, trade journal, pnl, % pnl, return on notional, nav units, twr, mwr, xirr, drawdown, ulcer index, round trip, startPosition, closedPnl, funding, userFillsByTime, userFunding, userNonFundingLedgerUpdates, clearinghouseState, candleSnapshot, mae, mfe, edge ratio, maker share, fees, csv import, ecb exr, eur export, belgium, d-47, d-2, d-33, step 9, step 11, exec ledger, kill request
 date: 18-12-26
 revision: r1.1 (19-12-26) — owner review of r1 (2 CRITICAL, 3 HIGH, 4 MEDIUM) applied, see Review log; D-47 approved 19-12-26. r1 (18-12-26) — first draft from the owner's upload "Justowling Trade Tracking Cockpit" (18-12-26) and the owner's ask "spec this and add this in the quant upgrade, go deep, don't lower in quality, I need the best way to track all my trades, %pnl, etc in a clean/smooth UI".
-status: DRAFT r1.1 (owner review 19-12-26 applied; D-47 approved). No PLAN, no code. 12A and 12B depend on nothing in Steps 1-11; 12C depends on Steps 9-11. D-47 approved 19-12-26.
+status: VALIDATED-DRAFT r1.1.1 (validation 21-12-26 PASS); was DRAFT r1.1 (owner review 19-12-26 applied; D-47 approved). No PLAN, no code. 12A and 12B depend on nothing in Steps 1-11; 12C depends on Steps 9-11. D-47 approved 19-12-26.
 ---
 
 # Step 12: `/portfolio`, the owner's trade tracker
@@ -67,7 +67,7 @@ Order: (1) `main` @ `2133073` (fetched 18-12-26); (2) `process/context/*`, `api/
 | F6 | ECB SDMX `https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?format=csvdata` answered from the cloud 18-12-26 without a key; values are USD per 1 EUR on TARGET business days only. | EUR conversion for the export uses the last published rate on or before the day (section (i)). |
 | F7 | `main`: LayerChart 2.5 + Svelte 5 islands; `ChartStatus.tsx`, `FreshnessStrip.tsx`, Pair Trading `epoch-sync.ts`, `keymap.ts`, `quant-mode.ts`; `api/middleware/server_timing.py`; `test_freshness_coverage_guards.py` with `PAGE_ROUTER_CONTRACTS` and a verdict-word regex; tokens `--brand-paper #fffdf8`, dark `#1d1b18` in `globals.css`; routes have no `/portfolio`. | Reuse all of them (section (h)); new router row in `PAGE_ROUTER_CONTRACTS`. |
 | F8 | Narrative P0 `test_p0_guards.py` pins `len(SQLITE_CONNECT_ALLOWLIST) == 6`. | 12A adds one SQLite opener (`api/data/portfolio/store.py`) and raises the pin in the same change `[P0 GUARD]`; Steps 1, 6, 9, 10 bump it too, so PLAN uses the value on `main` at build time. |
-| F9 | `cache._atomic_write_bytes` (cache.py:233) writes via `mkstemp`, sets `0o644`, then `os.replace`. | JSON state files are readable by other site users; no extra mode handling. |
+| F9 | `cache._atomic_write_bytes` (cache.py:233; :268 on `main` 5f330572) writes via `mkstemp`, sets `0o644`, then `os.replace`. | JSON state files are readable by other site users; no extra mode handling. |
 | F10 | Step 11 already specifies flow-neutral NAV units (`equity_marks.units_micro`, `capital_flows`, `ΔU = CF / NAV_{t−}`). | One pure module, `api/analytics/portfolio/nav_units.py`, owned here; Step 11 PLAN may import it instead of a second copy `[STEP-9/11 SYNC: Step 9's import boundary must list this pure module]`. |
 
 ---
@@ -271,7 +271,8 @@ labelled; BTC's own fills show raw only). Decision-level shortfall needs 12C.
 All `GET`, account in the path (`{acct}` is an account label or `all-mainnet`, the rollup of section (a);
 `refresh` refuses the rollup), each answer with `chart_health` (new `PAGE_ROUTER_CONTRACTS` row
 `"portfolio.py": {"domains": ("portfolio",), …}`) and `Server-Timing`; Python computes everything, the browser only
-formats.
+formats. Any hand-run writer CLI PLAN adds (e.g. a 1m candle catch-up) calls `cache.require_single_root()` first and
+joins `test_cache_split_roots.py` (main #336) `[PLAN VERIFY]`.
 
 | Route | Query | Returns |
 |---|---|---|
@@ -503,3 +504,6 @@ r1 → r1.1 (19-12-26), owner review of r1 ("PASS WITH PATCHES"; D-47 approved).
 | M4 year-end balances and positions in USDC + EUR; non-USDC spot fee at fill price | Taken (section (i), PF-G5). |
 | M5 journal open trades from Positions; "+Xm after entry" | Taken. |
 | M6 whitelist neutral terms in Guard 5 | Taken with a correction: `BANNED_COPY_RE` on `main` bans "passive", so the page says maker / taker; the Pair Trading E2E word list (bans profit, loss, selling) is not reused; the guard pins a neutral-term whitelist. |
+
+r1.1 → r1.1.1 (validation against `main` 5f330572, 21-12-26; Gate PASS, 0 CRITICAL, 0 HIGH): F9 line cite; hand-run CLI rule
+(main #336) in (f). `PAGE_ROUTER_CONTRACTS` row was already in (f). Report: `validation-step08a-step12_21-12-26.md`.
