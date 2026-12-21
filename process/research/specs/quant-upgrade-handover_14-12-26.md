@@ -34,6 +34,7 @@ governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PL
 | Step | What | Spec (rev) | Depends on |
 |---|---|---|---|
 | 0 | Governance D-39..D-42 (+ D-44, D-45) | `governance-d39-d42-draft.md` (r3 + syncs) | owner approval of each D |
+| 0 (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-00-data-reliability-layer-spec.md` (r3.1, validated) | D-48; phase 0A before Step 1 |
 | 1 | Bitemporal lakehouse (DuckDB + DuckLake, ALFRED, deep OHLCV, research worker) + addendum A3 (momentum data) | `step-01-bitemporal-lakehouse-spec.md` (r5) | D-39 |
 | 2 | Series catalog + causal transforms (+ MF-3) | `step-02-catalog-transforms-spec.md` (r3) | Step 1, D-39 |
 | 3-4 | Frontend: Lightweight Charts N-pane stack, epoch sync, site-wide Quant Mode, workspaces, keyboard | **no spec yet; written only after the narrative and Pair Trading sections are done** (roadmap section 4 and Phase 1). Overlaps PT-UI-1 Quant Mode/keymap/epoch bus (Pair Trading handover) | Step 2; narrative and Pair Trading done |
@@ -158,3 +159,14 @@ r1.1 applies the review (whole-account equity with backward anchoring, perps-onl
 bucket/paging fixes, rollup, UI replay contract, 12C payload/idempotency). Not taken, with reasons in the spec's review
 log: RFC 8785 (house canonical JSON kept), ops Bind paths (mysite-api already has ReadWritePaths=/var/lib/my_site).
 No open owner item; PLAN only when j asks.
+
+## 10. Addendum 19-21-12-26: Step 0 (data reliability) and validations
+
+j asked (19-12-26) why feeds look switched off and for a self-healing data layer with an unsupervised repair agent on a
+Groq key, at 0 USD. Gemini Deep Research → `step-00-data-reliability-layer-spec.md` r1, owner audit (PASS WITH MAJOR
+PATCHES) → r2, spikes + inline validation → r3 (Gate PASS), decision renumbered D-48 (D-47 is Step 12) → r3.1. Owner
+answers Q1-Q4 are in the spec (j). Local model dropped by j. Open: D-48, the S1 reachability probe on the PC (the cloud
+container cannot reach providers; Bybit is limiting EEA access), narrative sign-off for the Gemini host, the step's
+name ("Step 0" clashes with governance). 21-12-26: Step 8A (r1.3.1) and Step 12 (r1.1.1) validated against `main`
+5f330572, both PASS (`validation-step08a-step12_21-12-26.md`). One-text list of every open decision for j:
+project file `briefs/big-upgrade-open-decisions_21-12-26.md`.
