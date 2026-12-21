@@ -49,3 +49,13 @@ def test_hand_run_writer_scripts_refuse_a_split(default_cache_root, monkeypatch,
     with pytest.raises(SystemExit) as caught:
         mod.main(argv)
     assert str(caught.value) == cache.SPLIT_ROOT_ERROR
+    assert caught.value.code != 2   # 2 means "no series is ok yet" for refresh_attention (deploy/README)
+
+
+def test_a_whitespace_only_root_counts_as_unset(default_cache_root, monkeypatch):
+    monkeypatch.setenv("SCREENER_DATA_ROOT", "   ")
+    monkeypatch.delenv("SCREENER_CACHE_ROOT", raising=False)
+    assert cache.split_roots() is False
+    monkeypatch.setenv("SCREENER_DATA_ROOT", "C:/data")
+    monkeypatch.setenv("SCREENER_CACHE_ROOT", "  ")
+    assert cache.split_roots() is True

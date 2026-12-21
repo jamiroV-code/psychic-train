@@ -95,7 +95,7 @@ def data_root() -> Path:
 SPLIT_ROOT_ERROR = (
     "REFUSING: SCREENER_DATA_ROOT is set but SCREENER_CACHE_ROOT is not, so stores that use cache.CACHE_ROOT "
     "would write inside the checkout while others read the data root. Set SCREENER_CACHE_ROOT="
-    "<SCREENER_DATA_ROOT>\\cache too (the deploy scripts set both)."
+    "the cache folder inside SCREENER_DATA_ROOT too (the deploy scripts set both)."
 )
 
 
@@ -103,12 +103,14 @@ def split_roots() -> bool:
     """True when a hand-run would split its writes: SCREENER_DATA_ROOT is set, SCREENER_CACHE_ROOT is not, and
     `CACHE_ROOT` (read at import, used by most stores) is still the checkout default (21-12-26: an OI backfill
     read the venue list from the data root and wrote three hours of archive into the checkout cache)."""
-    return (bool(os.environ.get("SCREENER_DATA_ROOT")) and not os.environ.get("SCREENER_CACHE_ROOT")
+    return (bool((os.environ.get("SCREENER_DATA_ROOT") or "").strip())
+            and not (os.environ.get("SCREENER_CACHE_ROOT") or "").strip()
             and _same_path(CACHE_ROOT, DEFAULT_CACHE_ROOT))
 
 
 def require_single_root() -> None:
-    """Exit with SPLIT_ROOT_ERROR (code 2) when `split_roots()`; hand-run writer scripts call this first."""
+    """Exit with SPLIT_ROOT_ERROR on stderr (exit code 1) when `split_roots()`; hand-run writer scripts call this
+    first, also for --dry-run, so the misconfiguration surfaces before any real run."""
     if split_roots():
         raise SystemExit(SPLIT_ROOT_ERROR)
 
