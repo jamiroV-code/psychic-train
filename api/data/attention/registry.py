@@ -149,6 +149,24 @@ def clean_rows(source: str, symbol: str) -> dict[date, web_evidence.EvidenceRow]
     }
 
 
+# Owner decision 21-12-26 ("Yes, count it (calibration excludes)"): open interest from the exchanges' own daily
+# archives is the venue's published number for that day, never revised, so its backfilled days count toward the
+# perp_oi history gate and scoring (no look-ahead). Only these stores and methods; calibration
+# (`calibration.clean_days`) and every other backfilled store keep excluding backfilled rows.
+SCORING_ARCHIVE_METHODS: dict[str, frozenset[str]] = {
+    "perp_oi_binance": frozenset({"binance-metrics-archive", "binance-oi-hist-1d"}),
+    "perp_oi_cex": frozenset({"bybit-oi-1d", "okx-oi-1d"}),
+}
+
+
+def counts_for_scoring(source: str, row: web_evidence.EvidenceRow, lag: int) -> bool:
+    """True when the evidence row counts for the history gate and scoring: known at time, or an exchange OI
+    archive row of a perp_oi store (SCORING_ARCHIVE_METHODS)."""
+    if not row.backfilled and row.collected_at.date() <= row.date + timedelta(days=lag):
+        return True
+    return row.method in SCORING_ARCHIVE_METHODS.get(source, frozenset())
+
+
 def strict_points(source: str, symbol: str, pts: list[tuple[date, float]]) -> tuple[list[tuple[date, float]], str | None]:
     """Strict evidence check for EVIDENCE_REQUIRED stores: missing/unreadable sidecar or missing row -> error."""
     if not pts:
@@ -165,7 +183,7 @@ def strict_points(source: str, symbol: str, pts: list[tuple[date, float]]) -> tu
         r = rows.get(d)
         if r is None:
             return [], f"missing evidence row for {d.isoformat()}"
-        if r.backfilled or r.collected_at.date() > d + timedelta(days=lag):
+        if not counts_for_scoring(source, r, lag):
             continue
         out.append((d, v))
     return out, None
