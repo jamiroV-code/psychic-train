@@ -21,7 +21,7 @@ FORBIDDEN_IO_RE = re.compile(r"(\bCACHE_ROOT\b|\bos\.replace\(|\.to_parquet\()")
 FORBIDDEN_PRUNE_RE = re.compile(r"def\s+prune|trials\.jsonl.*unlink|unlink.*trials\.jsonl", re.IGNORECASE)
 
 # Moved by the owner v4 switch (2026-12-20); the v3 bytes stay pinned on api/tests/fixtures/discovery_v3.json.
-DISCOVERY_JSON_SHA256 = "6904838444741e7dab17e3c2a2b45ec8d02f17170fa47d2d4eb2f4746d27041a"
+DISCOVERY_JSON_SHA256 = "3a03a6ab94fb2cd2e8ee35432ae2cc9051871877e8811b703cee2b3e4f23376e"   # perp_oi reads perp_oi_cex too (owner card 2026-12-21)
 
 
 @pytest.fixture(autouse=True)
