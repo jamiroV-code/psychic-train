@@ -1180,6 +1180,7 @@ def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
     parser.add_argument("--sources", help="comma list; default wikipedia,coingecko,universe,signals")
     parser.add_argument("--symbols", help="comma list; default wiki_articles.json")
     args = parser.parse_args(argv)
+    cache.require_single_root()
 
     names = [s.strip() for s in args.sources.split(",")] if args.sources else list(DEFAULT_SOURCES)
     unknown = [n for n in names if n not in RUNNERS]
