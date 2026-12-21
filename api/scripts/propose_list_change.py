@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    cache.require_single_root()
     resolved_root = cache.data_root().resolve()
     if resolved_root == REPO_ROOT or REPO_ROOT in resolved_root.parents:
         print("refused: data-root must be outside the repository")

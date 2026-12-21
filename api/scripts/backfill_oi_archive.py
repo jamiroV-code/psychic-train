@@ -22,6 +22,7 @@ import httpx
 if __package__ in (None, ""):  # direct invocation
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from api.data import cache  # noqa: E402
 from api.data.attention import oi_archive, universe_store  # noqa: E402
 
 
@@ -58,6 +59,7 @@ def main(
     parser.add_argument("--days", type=int, default=oi_archive.MAX_DAYS, help="days back to fill (max 365)")
     parser.add_argument("--dry-run", action="store_true", help="print planned archive counts; zero network calls")
     args = parser.parse_args(list(argv) if argv is not None else None)
+    cache.require_single_root()
 
     run_today = today or datetime.now(timezone.utc).date()
     run_now = now or datetime(run_today.year, run_today.month, run_today.day, 12, 0, tzinfo=timezone.utc)
