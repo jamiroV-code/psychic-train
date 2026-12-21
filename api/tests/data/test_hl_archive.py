@@ -216,8 +216,10 @@ def test_bars_meta_failure_is_unavailable_and_low_memory_defers(isolated_cache):
                                  bucket=free_bucket(), tickers=set(), memory=lambda: None)
     assert (s.status, s.reason) == ("unavailable", "network_error")
     fake = FakeHL()
-    s = bars(fake, memory=lambda: 512 * 1024**2)
+    s = bars(fake, memory=lambda: 400 * 1024**2)
     assert (s.status, s.reason) == ("warning", "low-memory-deferred") and not fake.calls
+    s = bars(fake, memory=lambda: 1100 * 1024**2)  # the owner PC's usual free memory must not defer
+    assert s.status == "current" and fake.calls
 
 
 def test_funding_forward_capture_pages_and_skips_delisted(isolated_cache):
