@@ -5,15 +5,15 @@ main `5f330572`, `claude/quant-step1-specs` (Step R r3.2, governance D-38..D-48)
 (337, filler parts 1-2, A-VEN-1 branch). Lean single-pass validation at the owner's request (no subagents).
 
 **Gate: CONDITIONAL.** Architecture, invariants, phases and acceptance criteria are sound and testable. Two
-conflicts with earlier owner decisions (V1, V2) must be resolved by the owner, and five corrections (V3-V7) go into
-r2.2 before PLAN of any phase. Phase O-0 spikes may start now: they are read-only and do not depend on V1-V7.
+conflicts with earlier owner decisions (V1, V2) are resolved by keeping the owner's 19-12-26 decisions (the owner
+can reopen them), and five corrections (V3-V7) go into r2.2 before PLAN of any phase. Phase O-0 spikes may start now: they are read-only and do not depend on V1-V7.
 
 ## Findings
 
 | # | Severity | Finding | Fix |
 |---|---|---|---|
-| V1 | Blocking (owner) | **Gemini.** OD-O8 = NOT NOW, and r2.1 syncs Step R d4 to disable Gemini. But the owner chose Gemini free for Step R on 19-12-26 (Q3, recorded in Step R r3.2 d4 and D-48). The OD-O8 answer was a reviewer recommendation and silently overrides that decision. | Keep Step R d4 as decided 19-12 (Gemini free as Step R's large-context reserve after the owner reads the AI Studio quota). OD-O8 means only "Step O does not depend on Gemini". Owner confirms. |
-| V2 | Blocking (owner) | **SambaNova.** r2.1 uses SambaNova free as overflow #3 (+40 RPD). Step R r3.2 d4 records "SambaNova: not used" (owner, 19-12-26, Q3). | Remove SambaNova from Step O (capacity is 343/day without it, 3.7x peak), or owner re-opens Q3. |
+| V1 | Conflict (resolved: 19-12 decision kept) | **Gemini.** OD-O8 = NOT NOW, and r2.1 syncs Step R d4 to disable Gemini. But the owner chose Gemini free for Step R on 19-12-26 (Q3, recorded in Step R r3.2 d4 and D-48). The OD-O8 answer was a reviewer recommendation and silently overrides that decision. | Keep Step R d4 as decided 19-12 (Gemini free as Step R's large-context reserve after the owner reads the AI Studio quota). OD-O8 means only "Step O does not depend on Gemini". Owner confirms. |
+| V2 | Conflict (resolved: 19-12 decision kept) | **SambaNova.** r2.1 uses SambaNova free as overflow #3 (+40 RPD). Step R r3.2 d4 records "SambaNova: not used" (owner, 19-12-26, Q3). | Remove SambaNova from Step O (capacity is 343/day without it, 3.7x peak), or owner re-opens Q3. |
 | V3 | Correction | `PROVIDER_HOSTS` in `llm_client.py` is `("api.cloudflare.com", "api.groq.com")`; the provider-host guard (D-PLAN-7) must gain each new host in the same PR. r2.1 lists new providers without the guard change. | Add to O-1 files: `PROVIDER_HOSTS` + guard test update, one host per approved provider. |
 | V4 | Correction | `defillama_map.json` does not exist. DefiLlama mapping is `api/data/attention/defillama.py` (matches `gecko_id` in the protocols and chains directories, cached). | Fix the baseline row and section 3.3. |
 | V5 | Correction | **mention_aliases bitemporality.** Mention scores are counted at collection time; a replay does not re-match text. The as-of record is provenance (which aliases produced a stored count), not a replay input. Switching `registry.strict_points` callers to `get_mapping_as_of` for aliases changes nothing and adds risk. | Keep `mention_aliases` bitemporal for provenance and the coverage table only; drop it from the scoring caller list. `pair_identity` and `dex_contracts` stay as written. |
@@ -41,6 +41,5 @@ r2.2 before PLAN of any phase. Phase O-0 spikes may start now: they are read-onl
 
 ## Next
 
-1. Owner answers V1 and V2.
-2. r2.2 applies V1-V7 (convert to Markdown at the same time so later edits are diffable).
-3. Phase O-0 spike script (`api/scripts/step_o_spikes.py`, read-only) can be written and run now.
+1. r2.2 applies V1-V7 (convert to Markdown at the same time so later edits are diffable).
+2. Phase O-0 spike script (`api/scripts/step_o_spikes.py`, read-only) can be written and run now.
