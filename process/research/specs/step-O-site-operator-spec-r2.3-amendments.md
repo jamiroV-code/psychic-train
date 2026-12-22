@@ -45,10 +45,32 @@ recheck of r2.1 + r2.2 against main `40987387` (W1-W14, `validation-step-O-r2.3_
 ## A2. Provider-host guard (V3)
 
 `llm_client.PROVIDER_HOSTS` is `("api.cloudflare.com", "api.groq.com")` and is pinned by the D-PLAN-7 guard. Step O
-adds no new host. Phase O-1 files list: no host change; the Cloudflare model swap (OD-O4) is a settings change in
-`api/data/llm_onboarding.json` plus the guard tests that pin model names. O-1 also needs: the settings validator raised
-(`daily_call_budget` accepts at most 100 today, the gateway needs 170 on Cloudflare alone), and the `groq` provider
-split into its three models (today one row, `gpt-oss-120b`, disabled).
+adds no new host.
+
+**Conditions of the narrative thread's sign-off on the O-1 change to `llm_client.py` (22-12-26):**
+
+1. The existing onboarding bot tests pass with no edits to their assertions, and the Cloudflare budget numbers stay as they
+   are (9,000 neurons a day).
+2. The per-model ledger is a separate budget key from the narrative Monid, YouTube and Neynar keys in
+   `budget_shares.json`.
+3. No network call at import time. The Gemini host is refused by default, with a test that guards it.
+
+PRs 343 and 344 merge before O-1 starts.
+
+**How O-1 meets condition 1.** `test_llm_onboarding_settings.py` pins the enabled providers in `llm_onboarding.json` to
+Qwen and gpt-oss on Cloudflare, so swapping in Gemma or enabling Groq there would change an assertion. Therefore:
+
+- `llm_onboarding.json` keeps its provider list. The gateway's models (Gemma, clef-2, the three Groq models) and the
+  provider chain per module go in a new settings file, `api/data/llm_gateway.json`. Step O modules use those chains.
+- OD-O4 (Gemma as primary) applies to Step O modules. Changing the existing bot's own primary model is a later, separate
+  change, agreed with the narrative thread.
+- Raising the validator's `daily_call_budget` limit (100 today; the gateway needs 170 on Cloudflare) is allowed: no test
+  asserts that limit. The bot's own budget of 20 calls a day stays.
+- The bot and the gateway spend the same Cloudflare quota, so they must count neurons in one shared counter, safe across
+  processes. Where it lives (today's `budget.json` or `llm_buckets.sqlite3`) is [PLAN VERIFY].
+
+New acceptance criterion **AC-O-29** (O-1): conditions 1 to 3 hold, and a simulated day with both the bot and the gateway
+running stays at or under 9,000 neurons in total.
 
 ## A3. DefiLlama mapping (V4)
 
