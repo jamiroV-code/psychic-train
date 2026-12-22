@@ -74,7 +74,7 @@ with a throwaway test before relying on it (the documented fallback applies if t
     snapshots/<dataset_id>/<YYYY>/<YYYY-MM-DD>.parquet   # write-once daily snapshot (+ .sha256.json)
     hl_universe/<YYYY>/<YYYY-MM-DD>.json.gz              # write-once raw metaAndAssetCtxs (+ .sha256.json)
   backups/lake/catalog-<YYYYMMDD>.sqlite3                # SQLite backup-API copies, newest 14 kept
-  state/experiments.sqlite3                               # research queue (section c)
+  state/research/experiments.sqlite3                      # research queue (section c)
 ```
 
 ### Extensions and attach (runtime never installs)
@@ -474,7 +474,7 @@ At most one writer at a time, enforced by the lock (M2), whichever process it is
   `MemoryMax=`, `0600 EnvironmentFile=`).
 - Registered as a `WorkerSpec` (`mysite_research_worker`, plain-English metadata, `serves_sections=("/system",)`,
   `enabled=False` by default), pausable through `system_toggles.json` like the other workers.
-- Queue `api/data/experiments_queue.py` over `<SCREENER_DATA_ROOT>/state/experiments.sqlite3`: WAL,
+- Queue `api/data/experiments_queue.py` over `<SCREENER_DATA_ROOT>/state/research/experiments.sqlite3`: WAL,
   `synchronous=NORMAL`, `busy_timeout=15000`, `BEGIN IMMEDIATE` for every write, 8 jittered retries (same as
   `supervisor_store`), one short-lived connection per operation, no read transaction held across compute. Tables:
   `jobs(job_id, kind, params_json, params_sha256, ingest_cutoff, status ∈ {queued, claimed, done, failed, cancelled},
@@ -805,3 +805,12 @@ wins.
 Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
 itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
 applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| Queue path | `experiments.sqlite3` lives in `state/research/` from the first build, as ops c4 and Step 8A (i) need. No later move. |
+| Openers | This step adds two SQLite openers (`experiments_queue.py`, `catalog_store.py`) and one DuckDB opener (`catalog_store.py`). See the opener table in the handover, section 6. |
