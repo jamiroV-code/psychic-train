@@ -2,14 +2,14 @@
 name: spec:step-o-site-operator-r2.3
 description: "Step O r2.3 = r2.1 (step-O-site-operator-spec-r2.1.pdf) plus these amendments. Where they differ, this file wins."
 date: 22-12-26
-status: DRAFT r2.3 (22-12-26 recheck W1-W12 applied; owner answers of 22-12-26 recorded; spikes S1 and S5 run; S2, S3, S7 and the S4 terms review are open and block the PLAN of the phases that use them)
+status: DRAFT r2.3 (22-12-26 recheck W1-W14 applied; owner answers of 22-12-26 recorded; spikes S1 and S5 run; S2, S3, S7 and the S4 terms review are open and block the PLAN of the phases that use them)
 ---
 
 # Step O r2.3: amendments to r2.1
 
 Read r2.1 first; this file replaces only the parts named below. Source of each change: the r2.1 validation
 (`validation-step-O-r2.1_21-12-26.md`, V1-V7), the code-grounded review from the owner's PC (C1-C5), and the 22-12-26
-recheck of r2.1 + r2.2 against main `40987387` (W1-W12, `validation-step-O-r2.3_22-12-26.md`). r2.3 replaces r2.2.
+recheck of r2.1 + r2.2 against main `40987387` (W1-W14, `validation-step-O-r2.3_22-12-26.md`). r2.3 replaces r2.2.
 
 ## A0. Owner answers of 22-12-26
 
@@ -120,6 +120,9 @@ named exception to the provider-host guard (D-PLAN-7): it sends one probe per mo
   missing from S1; Coinbase candles get `start` and `end`; a 200 answer that carries an error shows the venue's text.
 - New probe `SR` runs Step R's S1 (its six URLs) and checks that the body holds data.
 - S2 sends one synthetic class case per model; the 11-case replay runs at PLAN on recorded outputs.
+- S2 calls clef-2 through its own endpoint (`/ai/run/...` with typed questions; it has no chat endpoint or JSON schema).
+  So the OD-O4 shadow test needs a second request shape in `llm_client`. S2 and S3 allow 1,500 answer tokens, because
+  these models reason first and 300 could cut the answer off.
 - S5 matches on exact names only. The resolver in 3.3 matches on the official homepage (P856), so S5 is an indication of
   the hit rate, not the acceptance test; AC-O-4 is measured at PLAN.
 - S4 (terms) is a browser checklist for the owner. S6 is dropped (A1).
@@ -172,12 +175,18 @@ snapshots. Replace with:
 to reach 15 or 20 soon (about eight Tier-2 coins exist). They stay `card_only` until the count is reached. The count is
 never lowered, and phases O-3 and O-4 do not wait for them.
 
-## A15. Small corrections (W9-W12)
+## A15. Small corrections (W9-W14)
 
 - `coin_onboarding.json` modes are `shadow` and `enforce`. Read "promote to live" (7.3, O-2, AC-O-21) as `enforce`.
 - Kraken "has no sources.json row" (4.2) is wrong, see A13.
 - `maxCost: 0` is not sent on Monid calls today. It is O-0 work, after S7 confirms the field.
 - D-49 is still a proposal. The owner approves it before O-1 (9.2).
+
+- **Ranks 121-150 (OD-O7, W13).** The daily call fetches 120 coins (`MARKETS_ROWS`). O-0 raises it to 150 in the same
+  call; the ledger, scoring and Pair Trading readers must ignore ranks above 120, with a test for each.
+- **Class check in O-0 (W14).** Two model families are already enabled on Cloudflare (`qwen3.8-27b`, `gpt-oss-120b`), so
+  O-0 uses those and does not wait for the O-1 gateway. A two-model class check uses both of a coin's calls
+  (`per_coin_call_cap` is 2), so O-0 raises that cap to 4. The daily limit of 20 calls stays.
 
 ## A16. Spike results
 

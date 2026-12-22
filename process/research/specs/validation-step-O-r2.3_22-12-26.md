@@ -3,7 +3,7 @@
 Checked against main `40987387`, Step R r3.2 and the owner's answers of 22-12-26. One lean pass, no subagents. Fixes are in
 `step-O-site-operator-spec-r2.3-amendments.md`.
 
-**Gate: CONDITIONAL.** All 12 findings are fixed in the spec. Still open before PLAN: S2 and S3 (O-1), S7 (`maxCost`, O-0),
+**Gate: CONDITIONAL.** All 14 findings are fixed in the spec. Still open before PLAN: S2 and S3 (O-1), S7 (`maxCost`, O-0),
 S4 terms review (O-2). Building waits until Step R phase R1 is planned or underway (owner).
 
 | # | Severity | Finding | Fix |
@@ -20,6 +20,8 @@ S4 terms review (O-2). Building waits until Step R phase R1 is planned or underw
 | W10 | Medium | The A6 text forbade borrowing and allowed it on outage days. | A6 |
 | W11 | Low | The settings validator caps daily calls at 100; Groq has one disabled model row. | A2 |
 | W12 | Low | Mode name `enforce`; `maxCost` is not sent today; the spike script used a wrong coin id and missed four S1 checks. | A10, A15 |
+| W13 | High | OD-O7 needs ranks 121-150, but the site fetches only 120 coins. | A15 |
+| W14 | Medium | The two-model class check in O-0 relied on the O-1 gateway and used up a coin's whole call limit. | A15 |
 
 Checked and correct: the capacity sums (343 calls a day, each Groq model at or under 196K tokens), 76 coins in
 `identity.json`, the member and exit rules, `identity_min_corr` 0.2, the provider-host guard, and the DEX rule (10 %).

@@ -59,7 +59,11 @@ SR_PROBES = [
                  "operating_cash_balance?page%5Bsize%5D=1&sort=-record_date"),
     ("nyfed", "https://markets.newyorkfed.org/api/rp/reverserepo/propositions/search.json?startDate=2026-12-01"),
 ]
-CF_MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/cloudflare/clef-2"]
+CF_CHAT_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+CF_CLEF = "@cf/cloudflare/clef-2"   # decision model: /ai/run with typed questions, no chat endpoint, no JSON schema
+# Neurons per million tokens (in, out), Workers AI pricing page read 22-12-26; used when the header is missing.
+CF_RATES = {CF_CHAT_MODEL: (9_091, 27_273), CF_CLEF: (21_818, 0)}
+MAX_TOKENS = 1500   # these models reason before they answer; a small cap cuts the JSON off
 GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 CLASS_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["choice", "cited_evidence_ids"],
@@ -172,20 +176,22 @@ def s1(c: httpx.Client) -> list[str]:
     return out
 
 
-def _chat_body(model: str, schema_in_prompt: bool) -> dict:
-    body = {"model": model, "max_tokens": 300, "messages": [{"role": "user", "content": CLASS_PROMPT}]}
+def _chat_body(model: str) -> dict:
+    body = {"model": model, "max_tokens": MAX_TOKENS, "messages": [{"role": "user", "content": CLASS_PROMPT}]}
     body["response_format"] = {"type": "json_schema", "json_schema": {"name": "cls", "strict": True, "schema": CLASS_SCHEMA}}
     return body
 
 
-def _valid(text: str) -> str:
+def _valid(text: object) -> str:
     try:
-        doc = json.loads(text.strip())
+        doc = json.loads(text) if isinstance(text, str) else None
     except ValueError:
         return "invalid JSON"
+    if not isinstance(doc, dict):
+        return "no answer text"
     if set(doc) != {"choice", "cited_evidence_ids"} or doc["choice"] not in CLASS_SCHEMA["properties"]["choice"]["enum"]:
         return "schema mismatch"
-    if not set(doc["cited_evidence_ids"]) <= {"E1", "E2"}:
+    if not isinstance(doc["cited_evidence_ids"], list) or not set(map(str, doc["cited_evidence_ids"])) <= {"E1", "E2"}:
         return "invented evidence id"
     return f"valid ({doc['choice']})"
 
@@ -194,37 +200,74 @@ def s2(c: httpx.Client) -> list[str]:
     token, acct = os.environ.get("CLOUDFLARE_AI_TOKEN", ""), os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
     if not token or not acct:
         return ["skipped: CLOUDFLARE_AI_TOKEN or CLOUDFLARE_ACCOUNT_ID not set"]
-    out = ["| Model | HTTP | Answer | Neurons (header) |", "|---|---|---|---|"]
-    for m in CF_MODELS:
-        url = f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai/v1/chat/completions"
+    base, auth = f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai", {"Authorization": f"Bearer {token}"}
+    clef = {"model": "clef-2", "state": CLASS_PROMPT.split("Candidates:")[0],
+            "questions": {"class": {"type": "choice", "instructions": "Which class fits the coin?",
+                                    "criteria": {"stablecoin": "Pegged to a currency", "tokenized_fund": "A share in a fund",
+                                                 "investable": "A normal crypto asset"}}}}
+    out = ["| Model | HTTP | Answer | Finish | Tokens in/out | Neurons |", "|---|---|---|---|---|---|"]
+    for m, url, body in ((CF_CHAT_MODEL, f"{base}/v1/chat/completions", _chat_body(CF_CHAT_MODEL)),
+                         (CF_CLEF, f"{base}/run/{CF_CLEF}", clef)):
         try:
-            r = c.post(url, json=_chat_body(m, False), headers={"Authorization": f"Bearer {token}"})
-            ans = _valid(r.json()["choices"][0]["message"]["content"]) if r.status_code == 200 else "-"
-            out.append(f"| {m} | {r.status_code} | {ans} | {r.headers.get('cf-ai-neurons', '-')} |")
-        except (httpx.HTTPError, ValueError, KeyError, IndexError) as e:
-            out.append(f"| {m} | {type(e).__name__} | - | - |")
-    out.append("Full 11-case gold-set replay runs at PLAN with recorded outputs (one synthetic case here).")
+            r = c.post(url, json=body, headers=auth)
+            doc = r.json()
+        except (httpx.HTTPError, ValueError) as e:
+            out.append(f"| {m} | {type(e).__name__} | - | - | - | - |")
+            continue
+        finish, ans = "-", "-"
+        res = doc.get("result") if isinstance(doc.get("result"), dict) else doc
+        if r.status_code != 200:
+            ans = "error codes " + str([e.get("code") for e in doc.get("errors") or [] if isinstance(e, dict)])
+        elif m == CF_CLEF:
+            ans = json.dumps(res.get("answers"))[:200].replace("|", "/")
+        else:
+            finish, ans = _first_choice(res)
+        out.append(f"| {m} | {r.status_code} | {ans} | {finish} | {_tokens(res)} | {_neurons(m, r, res)} |")
+    out.append("One synthetic case per model; the 11-case gold-set replay runs at PLAN.")
     return out
+
+
+def _first_choice(doc: dict) -> tuple[str, str]:
+    try:
+        ch = doc["choices"][0]
+        return str(ch.get("finish_reason")), _valid(ch["message"].get("content"))
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return "-", "unexpected shape"
+
+
+def _tokens(doc: dict) -> str:
+    u = doc.get("usage") if isinstance(doc.get("usage"), dict) else {}
+    return f"{u.get('prompt_tokens', u.get('input_tokens', '-'))}/{u.get('completion_tokens', u.get('output_tokens', '-'))}"
+
+
+def _neurons(model: str, r: httpx.Response, doc: dict) -> str:
+    if r.headers.get("cf-ai-neurons"):
+        return f"{r.headers['cf-ai-neurons']} (header)"
+    try:
+        tin, tout = (float(x) for x in _tokens(doc).replace("/-", "/0").split("/"))
+    except ValueError:
+        return "-"
+    return f"{(tin * CF_RATES[model][0] + tout * CF_RATES[model][1]) / 1e6:.1f} (from rates)"
 
 
 def s3(c: httpx.Client) -> list[str]:
     key = os.environ.get("GROQ_API_KEY", "")
     if not key:
         return ["skipped: GROQ_API_KEY not set"]
-    out = ["| Model | HTTP | Answer | Limit req/day | Limit tokens/min | Prompt+completion tokens |", "|---|---|---|---|---|---|"]
+    out = ["| Model | HTTP | Answer | Finish | Limit req/day | Limit tokens/min | Tokens in/out |", "|---|---|---|---|---|---|---|"]
     for m in GROQ_MODELS:
-        body = _chat_body(m, False)
-        body["reasoning_effort"] = "low"
+        body = _chat_body(m) | {"reasoning_effort": "low"}
         try:
             r = c.post("https://api.groq.com/openai/v1/chat/completions", json=body,
                        headers={"Authorization": f"Bearer {key}"})
             doc = r.json()
-            ans = _valid(doc["choices"][0]["message"]["content"]) if r.status_code == 200 else "-"
-            u = doc.get("usage") or {}
-            out.append(f"| {m} | {r.status_code} | {ans} | {r.headers.get('x-ratelimit-limit-requests', '-')} | "
-                       f"{r.headers.get('x-ratelimit-limit-tokens', '-')} | {u.get('total_tokens', '-')} |")
-        except (httpx.HTTPError, ValueError, KeyError, IndexError) as e:
-            out.append(f"| {m} | {type(e).__name__} | - | - | - | - |")
+        except (httpx.HTTPError, ValueError) as e:
+            out.append(f"| {m} | {type(e).__name__} | - | - | - | - | - |")
+            continue
+        err = doc.get("error") if isinstance(doc.get("error"), dict) else {}
+        finish, ans = _first_choice(doc) if r.status_code == 200 else ("-", f"error {err.get('code') or err.get('type')}")
+        out.append(f"| {m} | {r.status_code} | {ans} | {finish} | {r.headers.get('x-ratelimit-limit-requests', '-')} | "
+                   f"{r.headers.get('x-ratelimit-limit-tokens', '-')} | {_tokens(doc)} |")
         time.sleep(7)  # stays under 10 requests/minute
     out.append("Check in the Groq console: daily token limit per model, zero-data-retention toggle, cached-token rule.")
     return out
@@ -281,13 +324,19 @@ MANUAL = ["S4: owner reads CoinGecko api_terms (caching/retention) and Gate Spot
 
 
 def main(argv: list[str]) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")   # Windows consoles default to cp1252; coin symbols are not all ASCII
     wanted = [a.upper() for a in argv] or list(PROBES)
     print("# Step O phase O-0 spikes\n")
     with _client() as c:
         for name in wanted:
             fn = PROBES.get(name)
             print(f"## {name}\n")
-            print("\n".join(fn(c) if fn else [f"unknown probe {name}"]) + "\n")
+            try:
+                lines = fn(c) if fn else [f"unknown probe {name}"]
+            except Exception as e:  # noqa: BLE001 - one probe never stops the rest; class only, never the message
+                lines = [f"probe failed: {type(e).__name__}"]
+            print("\n".join(lines) + "\n")
     print("## Owner and PLAN items\n\n" + "\n".join(f"- {m}" for m in MANUAL))
     return 0
 
