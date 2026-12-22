@@ -404,7 +404,7 @@ candidates by a statistic; the default order is `created_utc`. Responses carry `
 | D-41 `[ROADMAP CHECK §5.2–5.3, §8.3: whether iterative search fits the D-38 free-plan ceiling…]` | It does not (C2). Discovery uses Groq free (`openai/gpt-oss-120b`), already allowlisted; Cloudflare is refused for discovery (owner answer 2). |
 | D-41 `[ROADMAP CHECK §5.2, §8.3]` (PySR) | Optional `--group discovery` (`pysr` 2.7.x), separate owner CLI, offline pre-provisioned Julia, Zone 1, typed DSL mapping ((b)); install deferred (owner answer 3). |
 | D-41 `[ROADMAP CHECK §5.3]` (trial ledger) | Step 6 `experiments.sqlite3`; RW and prescreen accounting per (c). |
-| D-41 `[ROADMAP CHECK]` sub-budget size | Groq: ≤ 20 calls/day (≤ 40 if shared with narrative), ≤ 4K tokens/call, ≥ 60 s apart; zero Cloudflare neurons. |
+| D-41 `[ROADMAP CHECK]` sub-budget size | Groq: ≤ 18 calls/day on gpt-oss-120b plus a shared ≤ 10 overflow on qwen3.8-27b (Step O r2.2 A6, owner 22-12-26; was ≤ 20, ≤ 40 if shared with narrative), ≤ 4K tokens/call, ≥ 60 s apart; zero Cloudflare neurons. |
 | D-41 "Consequences: two provider-host homes" | One host home (`llm_client.py`); `llm_discovery_client.py` is the one added importer (owner answer 1). |
 | D-41 "Alternatives: paid provider (rejected: D-38)" | Unchanged; Groq free is not paid. D-41 records Groq as the discovery provider (amendment approved, owner answer 2). |
 | D-40 `[ROADMAP CHECK §4.3: route names and the workbench's scope]` | `/research` confirmed by roadmap §5.4 and this SPEC; `/workbench` stays tagged for Steps 3–4 (§4.3 is outside this SPEC's sources). |
