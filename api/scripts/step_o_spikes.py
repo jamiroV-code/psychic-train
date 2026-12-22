@@ -65,6 +65,8 @@ CF_CLEF = "@cf/cloudflare/clef-2"   # decision model: /ai/run with typed questio
 # Neurons per million tokens (in, out), Workers AI pricing page read 22-12-26; used when the header is missing.
 CF_RATES = {CF_CHAT_MODEL: (9_091, 27_273), CF_CLEF: (21_818, 0)}
 MAX_TOKENS = 1500   # these models reason before they answer; a small cap cuts the JSON off
+# With thinking on, gemma-4 used all 1,500 tokens on 22-12-26 and gave no usable JSON. Not tested live yet.
+CF_NO_THINKING = {"chat_template_kwargs": {"enable_thinking": False}}
 GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 CLASS_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["choice", "cited_evidence_ids"],
@@ -207,7 +209,7 @@ def s2(c: httpx.Client, models: tuple[str, ...] = (CF_CHAT_MODEL, CF_CLEF)) -> l
                                     "criteria": {"stablecoin": "Pegged to a currency", "tokenized_fund": "A share in a fund",
                                                  "investable": "A normal crypto asset"}}}}
     out = ["| Model | HTTP | Answer | Finish | Tokens in/out | Neurons |", "|---|---|---|---|---|---|"]
-    for m, url, body in ((CF_CHAT_MODEL, f"{base}/v1/chat/completions", _chat_body(CF_CHAT_MODEL)),
+    for m, url, body in ((CF_CHAT_MODEL, f"{base}/v1/chat/completions", _chat_body(CF_CHAT_MODEL) | CF_NO_THINKING),
                          (CF_CLEF, f"{base}/run/{CF_CLEF}", clef)):
         if m not in models:
             continue

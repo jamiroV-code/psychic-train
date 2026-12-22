@@ -2,7 +2,7 @@
 name: spec:step-o-site-operator-r2.3
 description: "Step O r2.3 = r2.1 (step-O-site-operator-spec-r2.1.pdf) plus these amendments. Where they differ, this file wins."
 date: 22-12-26
-status: DRAFT r2.3 (22-12-26 recheck W1-W14 applied; owner answers of 22-12-26 recorded; spikes S1, S5 and S7 run, S2 half run; S2 for Gemma, S3 and the S4 terms review are open and block the PLAN of the phases that use them)
+status: DRAFT r2.3 (22-12-26 recheck W1-W14 applied; owner answers of 22-12-26 recorded; spikes S1, S5 and S7 run, S2 and S3 run too: Groq passes, Gemma 4 fails so Qwen stays primary; the S4 terms review and S9 are open and block the PLAN of O-2)
 ---
 
 # Step O r2.3: amendments to r2.1
@@ -36,7 +36,7 @@ recheck of r2.1 + r2.2 against main `40987387` (W1-W14, `validation-step-O-r2.3_
 - **Gemini free stays Step R's reserve** exactly as Step R r3.2 d4 says (owner Q3, 19-12-26; D-48). OD-O8 = NOT NOW
   means only: Step O does not use or depend on Gemini. Remove every r2.1 change to Step R d4 about Gemini.
 - **SambaNova is not used** (owner Q3, 19-12-26). Remove it from section 2 (provider matrix, overflow rows) and from
-  S6. Step O capacity is the base 343 calls/day (3.7x the 92-call peak), with no overflow provider.
+  S6. Step O capacity is 295 calls/day without Gemma (3.2x the 92-call peak, A16), with no overflow provider.
 - **OpenRouter is not used either** (owner, 22-12-26). Remove the "Emergency Reserve #4" row from section 2.1. The guard
   on main already refuses `openrouter.ai` anywhere under `api/`.
 - The same removals apply everywhere r2.1 repeats them: `SAMBANOVA_API_KEY` in 1.3; "+40 calls/day" in 0.1 and 2.2;
@@ -67,7 +67,7 @@ Qwen and gpt-oss on Cloudflare, so swapping in Gemma or enabling Groq there woul
   provider chain per module go in a new settings file, `api/data/llm_gateway.json`. Step O modules use those chains.
 - OD-O4 (Gemma as primary) applies to Step O modules. Changing the existing bot's own primary model is a later, separate
   change, agreed with the narrative thread.
-- Raising the validator's `daily_call_budget` limit (100 today; the gateway needs 170 on Cloudflare) is allowed: no test
+- Raising the validator's `daily_call_budget` limit (100 today; the gateway needs 122 on Cloudflare, 170 with Gemma) is allowed: no test
   asserts that limit. The bot's own budget of 20 calls a day stays.
 - The bot and the gateway spend the same Cloudflare quota, so they must count neurons in one shared counter, safe across
   processes. Where it lives (today's `budget.json` or `llm_buckets.sqlite3`) is [PLAN VERIFY].
@@ -269,8 +269,23 @@ was 6.78 % off again. (PEARL failed there only because that version had the wron
 - **S7 (Monid):** `/free/tiktok/search` with `maxCost: 0` answered HTTP 200, cost 0 USD, status COMPLETED. The refusal of a
   paid route is not tested.
 - **S2, clef-2:** HTTP 200, right answer (stablecoin, 0.99), 223 tokens, 4.87 neurons, as the price list predicts.
-- **S2, Gemma 4:** no answer within the script's 25 seconds. That says nothing yet about its JSON quality. The script now
-  waits 240 seconds, like the site. Until it passes, `qwen3.8-27b` stays the primary model (OD-O4).
+- **S2, Gemma 4:** no answer within the script's 25 seconds.
 
-**Still open:** S2 for Gemma 4 and S3 (Groq). S3 was skipped because no Groq key was loaded on the PC, so the Groq
-limits in 2.2 are unconfirmed. S4 is the owner's terms review.
+A last run at 13:08:40 to 13:09:33 UTC (script commit `9e1c1cb2`, owner's stored keys, one try per model, 240 seconds):
+
+| Model | HTTP | Answer | Tokens in/out | Limits seen |
+|---|---|---|---|---|
+| Cloudflare gemma-4-26b-a4b-it | 200 | **fail:** cut off at the 1,500-token cap, no valid JSON | 97/1500 | 41.79 neurons |
+| Groq gpt-oss-120b | 200 | valid, right class | 224/70 | 100 requests a day, 8,000 tokens a minute |
+| Groq qwen3.8-27b | 200 | valid, right class | 121/271 | same |
+| Groq gpt-oss-20b | 200 | valid, right class | 224/60 | same |
+
+- **S3 passes** for strict JSON, requests a day and tokens a minute on all three. Not visible in the headers: 200K tokens a
+  day, 10 requests a minute, and whether cached tokens count. Those stay as documented; the ledger enforces them.
+- **OD-O4: S2 did not pass, so the switch to Gemma does not happen.** By the owner's rule Qwen (`qwen3.8-27b`) stays primary.
+  Capacity is then the fallback mix in 2.2: 32 Qwen + 90 gpt-oss-20b calls on Cloudflare + 173 on Groq = 295 a day, 3.2x
+  the 92-call peak. Use 295 instead of 343 in A1, 0.1 and 2.2, and 122 instead of 170 Cloudflare calls in A2.
+- **Gemma may be tried again at the O-1 PLAN** with thinking switched off (`chat_template_kwargs`, listed on Cloudflare's
+  model page; the effect is untested). It becomes primary only after it passes the 11-case replay.
+
+**Still open:** S4 (the owner's terms review) and S9 (perp open interest venues), both for O-2.

@@ -3,8 +3,8 @@
 Checked against main `40987387`, Step R r3.2 and the owner's answers of 22-12-26. One lean pass, no subagents. Fixes are in
 `step-O-site-operator-spec-r2.3-amendments.md`.
 
-**Gate: CONDITIONAL.** All 14 findings are fixed in the spec. Still open before PLAN: S2 for Gemma 4 and S3 for Groq (O-1),
-S4 terms review (O-2). Building waits until Step R phase R1 is planned or underway (owner).
+**Gate: CONDITIONAL.** All 14 findings are fixed in the spec. O-0 and O-1 have no open spike: Groq passed; Gemma 4
+failed, so Qwen stays primary (A16). Still open before the O-2 PLAN: S4 terms review and S9. Building waits until Step R phase R1 is planned or underway (owner).
 
 | # | Severity | Finding | Fix |
 |---|---|---|---|
@@ -23,5 +23,5 @@ S4 terms review (O-2). Building waits until Step R phase R1 is planned or underw
 | W13 | High | OD-O7 needs ranks 121-150, but the site fetches only 120 coins. | A15 |
 | W14 | Medium | The two-model class check in O-0 relied on the O-1 gateway and used up a coin's whole call limit. | A15 |
 
-Checked and correct: the capacity sums (343 calls a day, each Groq model at or under 196K tokens), 76 coins in
+Checked and correct: the capacity sums (343 calls a day with Gemma, 295 without, each Groq model at or under 196K tokens), 76 coins in
 `identity.json`, the member and exit rules, `identity_min_corr` 0.2, the provider-host guard, and the DEX rule (10 %).
