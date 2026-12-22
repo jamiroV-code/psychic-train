@@ -15,7 +15,7 @@ from api.tests.network_guard import deny_network
 SOURCE_KEYS = {"source", "change", "as_of", "members", "coverage_only"}
 COIN_KEYS = {
     "symbol", "change", "raw_change", "covered_weight", "rising_weight", "trigger",
-    "sources", "primary", "volume_24h", "thin_volume", "tradeability",
+    "sources", "primary", "volume_24h", "thin_volume", "tradeability", "listed_on",  # A-VEN-1
 }
 
 
