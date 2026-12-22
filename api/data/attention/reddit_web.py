@@ -52,7 +52,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import httpx
 
@@ -78,7 +78,14 @@ class _DropRedditRequestLine(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args if isinstance(record.args, tuple) else ()
-        return not any("reddit.com" in str(a) for a in args)
+        for arg in args:
+            try:
+                host = urlparse(str(arg)).hostname
+            except ValueError:
+                host = None
+            if host and (host == "reddit.com" or host.endswith(".reddit.com")):
+                return False
+        return True
 
 
 logging.getLogger("httpx").addFilter(_DropRedditRequestLine())

@@ -763,6 +763,16 @@ def test_planted_secret_url_query_never_reaches_a_log_record(q, caplog):
         assert "PLANTED" not in text and "cookie" not in text and "reddit.com" not in text, rec.name
 
 
+def test_reddit_log_filter_matches_the_parsed_hostname():
+    drop = rw._DropRedditRequestLine()
+
+    reddit = logging.LogRecord("httpx", logging.INFO, "", 0, "%s", ("https://www.reddit.com/r/x",), None)
+    lookalike = logging.LogRecord("httpx", logging.INFO, "", 0, "%s", ("https://www.reddit.com.evil.example/r/x",), None)
+
+    assert drop.filter(reddit) is False
+    assert drop.filter(lookalike) is True
+
+
 # --- boundary tests from the T211 mutation check ---
 
 def test_canary_success_stays_for_the_day_after_a_later_failure(q, attention_cache):
