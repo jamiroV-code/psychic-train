@@ -305,10 +305,13 @@ test("16. AC-10: bidirectional linked crosshair and readouts between Comparison 
   await page.mouse.move(box!.x + box!.width * 0.35, box!.y + box!.height / 2, { steps: 6 });
 
   await expect(readout).not.toContainText(`on ${facts.seed_today}`);
-  const hoveredFromPanel = /on (\d{4}-\d{2}-\d{2})/.exec((await readout.textContent()) ?? "")?.[1];
-  expect(body.grid_dates).toContain(hoveredFromPanel);
   await expect(compReadout).toHaveAttribute("data-hovering", "true");
-  await expect(compReadout).toContainText(hoveredFromPanel!);
+  // The last mouse steps may still be rendering, so each attempt reads the source date again.
+  await expect(async () => {
+    const hoveredFromPanel = /on (\d{4}-\d{2}-\d{2})/.exec((await readout.textContent()) ?? "")?.[1];
+    expect(body.grid_dates).toContain(hoveredFromPanel);
+    expect(await compReadout.textContent()).toContain(hoveredFromPanel!);
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByTestId("onchain-comparison-crosshair")).toHaveCount(1);
   await expect(page.getByTestId("onchain-panel-base-crosshair")).toHaveCount(1);
 
@@ -319,10 +322,12 @@ test("16. AC-10: bidirectional linked crosshair and readouts between Comparison 
   expect(cbox).not.toBeNull();
   await page.mouse.move(cbox!.x + cbox!.width * 0.45, cbox!.y + cbox!.height / 2, { steps: 6 });
   await expect(compReadout).toHaveAttribute("data-hovering", "true");
-  const hoveredFromComp = /(\d{4}-\d{2}-\d{2})/.exec((await compReadout.textContent()) ?? "")?.[1];
-  expect(body.grid_dates).toContain(hoveredFromComp);
-  await expect(page.getByTestId("onchain-panel-ethereum-readout")).toContainText(`on ${hoveredFromComp}`);
-  await expect(page.getByTestId("onchain-panel-base-readout")).toContainText(`on ${hoveredFromComp}`);
+  await expect(async () => {
+    const hoveredFromComp = /(\d{4}-\d{2}-\d{2})/.exec((await compReadout.textContent()) ?? "")?.[1];
+    expect(body.grid_dates).toContain(hoveredFromComp);
+    expect(await page.getByTestId("onchain-panel-ethereum-readout").textContent()).toContain(`on ${hoveredFromComp}`);
+    expect(await page.getByTestId("onchain-panel-base-readout").textContent()).toContain(`on ${hoveredFromComp}`);
+  }).toPass({ timeout: 15_000 });
 });
 
 test("17. AC-1: desktop 2-column subgrid aligns plot tops per row, ~220px plots, and uniform toolbar heights", async ({ page }) => {

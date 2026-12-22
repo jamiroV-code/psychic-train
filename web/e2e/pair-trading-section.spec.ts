@@ -223,7 +223,11 @@ test.describe("PT-UI-2a tabs", () => {
   test("Screen, Conditions, Headlines: links that keep every key, one /conditions request, only the open tab mounted",
     async ({ page }) => {
       const asked: string[] = [];
-      page.on("request", (r) => { if (/\/api\/pair-trading\/(conditions|headlines)(\?|$)/.test(r.url())) asked.push(r.url()); });
+      page.on("request", (r) => { if (/\/api\/pair-trading\/headlines(\?|$)/.test(r.url())) asked.push(r.url()); });
+      // Answers, not requests: in dev, StrictMode mounts twice and the first mount's request is aborted, which the
+      // browser sometimes still announces although it never reaches the API.
+      const answered: string[] = [];
+      page.on("response", (r) => { if (/\/api\/pair-trading\/conditions(\?|$)/.test(r.url())) answered.push(r.url()); });
       await openView(page, "/pair-trading?pt_tab=conditions");
       const tabs = page.getByTestId("pt-screen-tabs").locator("a");
       await expect(tabs).toHaveText(["Screen", "Pairs", "Co-movement", "Conditions", "Headlines", "Coverage"]);   // PT-UI-3
@@ -232,8 +236,8 @@ test.describe("PT-UI-2a tabs", () => {
       await expect(page.getByTestId("pt-conditions")).toBeVisible();
       await expect(page.getByTestId("pt-market-series")).toBeVisible();
       await expect(page.getByTestId("pt-coin-table")).toHaveCount(0);
-      expect(asked.filter((u) => u.includes("/conditions")).length).toBe(1);     // UI-47: bar and tab share it
-      expect(asked.filter((u) => u.includes("/headlines"))).toEqual([]);         // P2a-6: no lanes outside their tab
+      await expect.poll(() => answered.length).toBe(1);        // UI-47: bar and tab share it
+      expect(asked).toEqual([]);         // P2a-6: no lanes outside their tab
       const bar = await page.getByTestId("pt-context-bar").boundingBox();
       expect(bar?.height ?? 99).toBeLessThanOrEqual(60);       // at most two lines at 1280 px
       await expectContextBarFits(page);
