@@ -170,7 +170,7 @@ before sending; over the cap ⇒ route to Gemini (d4) or abstain.
 **Shared ledger.** One SQLite ledger inside `llm_client.py` enforces every row of every system on the account
 (per-model 60 s RPM/TPM and daily RPD/TPD); no system can use another's share, except the outage rule below. Under
 shortage the queue order is Step R L2 (P1) before Step O work (P2 to P5). Source: Step O r2.2 amendment A6
-(`briefs/step-O-site-operator-spec-r2.2-amendments.md` in the project files), approved by the owner 22-12-26.
+(now in `step-O-site-operator-spec-r2.3-amendments.md`, A6), approved by the owner 22-12-26.
 
 **Outage day.** Step R's reserved 18 on `gpt-oss-120b` plus the 8-call qwen reserve give 26 Groq calls; beyond that a
 P1 episode may borrow from Step O's Cloudflare Workers AI share (≤ 9,000 neurons/day; the distilled bundle fits the
@@ -182,7 +182,7 @@ episode waits for 00:00 UTC as `repairing (quota)`; L0, L1 and L1.5 keep running
 ### d5. Processes and privilege split (R4b)
 | Unit | Holds | Runs | Network |
 |---|---|---|---|
-| `mysite-repair-propose` (proposer, `api/data/repair/proposer.py`) | LLM keys via `llm_client.py` only | model calls on the distilled bundle | provider hosts only |
+| `mysite-operator-llm` (shared with Step O; runs the proposer, `api/data/repair/proposer.py`) | LLM keys via `llm_client.py` only | model calls on the distilled bundle | provider hosts only |
 | `mysite-repair-test` (runner, `api/scripts/repair_runner.py`) | no secrets | worktree, gates 1 to 4, distiller | `IPAddressDeny=any` |
 | shadow child (spawned by the runner) | empty environment | gate 6 live fetch of the patched adapter | outbound only to the adapter's registered host(s), via a per-run nftables set or systemd `IPAddressAllow` |
 | `mysite-repair-pr` (publisher) | GitHub token (Q2, R4b only) | reads the validated `.patch` + JSON report, pushes `repair/*`, opens a Draft PR via REST | `api.github.com` only |
@@ -258,13 +258,14 @@ diagnoses and PRs, SLO burn.
 to a verified second source on its own series, run L1.5 probes, send diagnoses, and (R4b) open Draft PRs inside the
 d6 allow-list. It never merges, never edits owner files, guards, `llm_client.py`, execution or narrative code, never
 mixes sources in a series, never replaces execution prices. `llm_client.py` gains the Gemini host only (F12: narrative
-thread signs off). Importer guard allows `api/data/repair/proposer.py` as the second added importer.
+thread signs off). `api/data/repair/proposer.py` joins `LLM_CLIENT_IMPORTERS`, the one shared importer list that O-1 creates.
 `test_llm_modules_no_subprocess_no_git` extended to `api/data/repair/**`. Must not be weakened: D-2, D-31, D-38, D-41,
 D-42, D-46, "no live provider calls from tests".
 
 **[OPS SYNC] ops spec r2.2:**
-- c4: add users `mysite-repair` (runner, shadow child) and `mysite-repair-pr` (publisher, R4b), no login shell, own
-  groups; the proposer runs as `mysite-repair` with the LLM env file only.
+- Users, units, env files and guard profiles for Steps O and R are one table in the ops spec, section (k). Users here:
+  `mysite-repair` (runner, shadow child) and `mysite-repair-pr` (publisher, R4b). The proposer runs inside
+  `mysite-operator-llm`; there is no `mysite-repair-propose` unit.
 - Units: `PrivateTmp=yes` everywhere (no host `/tmp`), worktrees under the unit's private tmp; research batch slice;
   `ProtectSystem=strict`, the c3 hardening set.
 - f2: no new listener (no local model).
@@ -367,3 +368,14 @@ R2 PLAN (done 22-12-26); D-48 approved 21-12-26; narrative sign-off on llm_clien
   Pandera scope and realistic R4 estimate (b4, h). Upgrades: L1.5 (d2), rejection memory (d7), R4a/R4b rollout (d9),
   incident corpus (d8). Checked against code: F5 partials are `warning` + `partial_*` with no sub-source detail;
   ops spec f2 forbids loopback listeners.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| Proposer unit | `mysite-repair-propose` is gone. Step O r2.1 1.3 had already merged it into `mysite-operator-llm`; this spec had not followed. |
+| Shared ledger | It is Step O's `llm_buckets.sqlite3`, built in O-1. Phase R4a uses it under the budget key `step_r` and adds only the Gemini host to `llm_client.py`. |
+| R4a on the Windows PC | The proposer runs in Step O's LLM task. Its launcher needs a named entry in `test_llm_keys_isolated_to_narrative_bot_only`; O-1 adds it, R4a does not. |
+| R1 PLAN | `step-r-r1-audit_PLAN_22-12-26.md`, branch `claude/project-thread-qzpjxr`; a copy is in the project files and in the spec zip. |
