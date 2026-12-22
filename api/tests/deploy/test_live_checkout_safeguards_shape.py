@@ -209,6 +209,8 @@ def test_staging_dir_is_ignored_and_selected_by_env():
     assert "process.env.NEXT_DIST_DIR" in (REPO_ROOT / "web" / "next.config.mjs").read_text(encoding="utf-8")
     # next build adds <distDir>/types to tsconfig; keep it committed so a PC build leaves the tree clean
     assert ".next-staging/types/**/*.ts" in (REPO_ROOT / "web" / "tsconfig.json").read_text(encoding="utf-8")
+    # Next 15.5 writes <distDir>/types into next-env.d.ts on every build, so that file must stay out of git
+    assert "web/next-env.d.ts" in (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
 
 
 def test_sync_triggers_only_on_matching_paths():
