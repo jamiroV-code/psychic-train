@@ -4,13 +4,13 @@ description: "Step 7 SPEC of the quant-platform roadmap: a physical 3-zone data 
 keywords: step 7, ai firewall, zone gateway, zone 1, zone 2, zone 3, holdout vault, single-use seal, shared seal, candidate_hash, experiments.sqlite3, schema v4, dsl, expression ast, causal operators, rob_z, pct_rank, ema, delta, ratio, kalman_resid, corr, if_regime, clip, daily_align, carry_within_calendar, release calendar, window grid, complexity cap, ast_canonical, leaf-grounded similarity, anti-homogenization, compiler, feature_pipeline, as_of_dag, backtestspec, polarity, causal canary, zone-2 validation, n_eff_source, prescreen, rank ic, dcor, ksg, onc, isolation guards
 date: 09-12-26
 revision: r2.1 (09-12-26) — validator r2 review (PASS WITH PATCHES; 0 CRITICAL, 1 HIGH, 2 MEDIUM) applied: diagonal point-in-time panels (`panel_dag`), complete `LEAF_CALENDARS`, shared-seal minimums; owner answers 6–7 recorded. r2 (09-12-26) — validator r1 review (PASS WITH PATCHES; 5 CRITICAL, 6 HIGH, 1 MEDIUM) applied and owner answers to open questions 1–5 recorded; review log at the end. r1 (09-12-26) first draft.
-status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-41 approval and Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2).
+status: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26). No PLAN, no code. Depends on D-41 (approved 21-12-26) and Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2).
 ---
 
 # Step 7: AI data firewall and causal expression DSL
 
-**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC).** No PLAN, no code. `[POST-MERGE SYNC]` tags are
-re-read on `main` after the Narrative and Pair Trading merges; `[STEP-n SYNC]` tags against that step's merged code;
+**STATUS: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26).** No PLAN, no code. Narrative and Pair Trading facts are
+synced to main 40987387 (22-12-26); `[STEP-n SYNC]` tags against that step's merged code;
 `[PLAN VERIFY]` items are checked on `main` during PLAN, all before EXECUTE.
 
 ## Summary
@@ -341,7 +341,7 @@ mode check types at parse time. Leaves must be lake series readable through the 
 Job kind `prescreen` in `mysite-research-worker`, **Zone 1 only** (the dispatcher refuses any other zone). Inputs: a
 target instrument and horizons `h ∈ {1, 7, 30}` days, and ≤ 200 candidate features (lake series ids as aligned
 leaves, and/or DSL ASTs that pass (b)). Domains: every lake domain readable through the gateway; Narrative and Pair
-Trading factors `[POST-MERGE SYNC]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): no lake domain for them; attention/universe_pit is forward-only from its first day and venue lists carry volume_24h, log S7-01]`.
+Trading factors are not candidates in the first release (no lake domain holds them) `[SYNCED 22-12-26]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): no lake domain for them; attention/universe_pit is forward-only from its first day and venue lists carry volume_24h, log S7-01]`.
 
 1. **Panel (diagonal, point-in-time).** Each feature's Zone-1 daily panel is `panel_dag(feature_dag, instants = [D +
    1d 00:00 UTC for D in Zone 1], as_of_fn = gateway.as_of, …)` (a raw series is a one-leaf DAG), so day `D` uses only
@@ -481,7 +481,7 @@ Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de4
 
 | ID | Where (section, line) | Class | Fact on main | Effect on this step |
 |---|---|---|---|---|
-| S7-01 | Prescreen domains, l.343-344 `Narrative and Pair Trading factors [POST-MERGE SYNC]` | 3 | No lake domain exists for Narrative or Pair Trading (Step 1 defers both, S1-08). Slice B's `universe_pit` is the first point-in-time Narrative-side data, forward only; venue lists carry `volume_24h` per day. | Until a later step ingests them, no Narrative or Pair Trading leaf exists, so the prescreen domain list stays 'lake domains only'. When ingested, `LEAF_CALENDARS` needs a family for them. Inline `[SLICE-B SYNC]` added. |
+| S7-01 | Prescreen domains, l.343-344 `Narrative and Pair Trading factors [SYNCED 22-12-26]` | 3 | No lake domain exists for Narrative or Pair Trading (Step 1 defers both, S1-08). Slice B's `universe_pit` is the first point-in-time Narrative-side data, forward only; venue lists carry `volume_24h` per day. | Until a later step ingests them, no Narrative or Pair Trading leaf exists, so the prescreen domain list stays 'lake domains only'. When ingested, `LEAF_CALENDARS` needs a family for them. Inline `[SLICE-B SYNC]` added. |
 | S7-02 | Facts C12, l.52 `llm_*.py` glob | 3 | Guard `find_llm_subprocess_or_git` (:437) globs `api/data/attention/llm_*.py` and matches the whole file text. Slice A added `llm_onboarding_clock.py`, `llm_onboarding_record.py`, `llm_onboarding_status.py`; slice B adds `llm_onboarding_gates.py`. Guard unchanged. | Step 7's own guard on `api/data/research/**` and `api/analytics/research/**` is independent and unaffected. Same wording rule applies (the three-letter version-control word, any case, even in comments). |
 | S7-03 | Strictly untouched list, l.418 `api/data/attention/llm_*.py` | 1 | Still the correct glob; Step 7 does not edit these files. | No change. |
 
@@ -543,3 +543,17 @@ r1.3 (18-12-26, owner audit) adds: `zone_plan.py validate` runs a pre-committed 
 results stay hidden until the round ends (keeps Bonferroni valid against adaptive choice); check 4's agent caller may
 enqueue `zone1_profile` too; confirm a later plan cannot validate on Zone-2 days an earlier plan used. The
 return-correlation mark in Step 8A, not this step's AST similarity gate, is what catches algebraic rewrites.
+
+## Post-merge sync log (22-12-26, main 40987387)
+
+Re-read after the Narrative and Pair Trading sections were merged. Where this log and an older sync log differ, this one
+wins.
+
+| Item | On main | Effect |
+|---|---|---|
+| Narrative and Pair Trading factors | No lake domain holds them | S7-01 closed: lake domains only in the first release |
+| `LEAF_CALENDARS` | MF-1a series are 1h, 4h and 1d exchange series | They follow the exchange-series rule once MF-1b registers them |
+
+Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
+itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
+applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.

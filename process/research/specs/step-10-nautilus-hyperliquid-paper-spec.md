@@ -4,12 +4,12 @@ description: "Step 10 SPEC of the quant-platform roadmap: NautilusHyperliquidGat
 keywords: step 10, nautilustrader, nautilus_trader 1.231.0, hyperliquid, venue gateway, agent wallet, api wallet, eip-712, testnet, shadow paper, soak, schedulecancel, dead man's switch, reduceonly stop, cloid, alo, ioc, rate limit, userratelimit, dpapi, key isolation, uv group execution, lgpl, fault injection
 date: 09-12-26
 revision: r2 (09-12-26) — validator r1 (3 CRITICAL, 5 HIGH, 3 MEDIUM) patched; Q1 = A confirmed with IOC downgrade; see "Review log"
-status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-42 approval and Step 9 r2 (VALIDATED-DRAFT, e6b69cb) plus the `[STEP-9 SYNC]` amendments listed here.
+status: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26). No PLAN, no code. Depends on D-42 (approved 21-12-26) and Step 9 r2 (VALIDATED-DRAFT, e6b69cb) plus the `[STEP-9 SYNC]` amendments listed here.
 ---
 
 # Step 10: NautilusTrader Hyperliquid gateway, testnet drills and shadow soak
 
-**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — validator r1 PASS WITH PATCHES; all 11 patches applied in r2. `[STEP-9 SYNC]` marks an amendment to Step 9 r2 that must land with or
+**STATUS: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26)** — validator r1 PASS WITH PATCHES; all 11 patches applied in r2. `[STEP-9 SYNC]` marks an amendment to Step 9 r2 that must land with or
 before Step 10; `[SPIKE]` marks a fact that the PLAN must prove on the pinned version before code; `[PLAN VERIFY]` marks a guard
 re-check at PLAN; `[STEP-11]` marks a hand-off. Nothing here places a mainnet order.
 
@@ -353,3 +353,17 @@ roadmap §6.1–§6.3, §8.2. External: [PyPI nautilus_trader](https://pypi.org/
 [Hyperliquid rate limits](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits);
 [Hyperliquid exchange endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint);
 `uv lock` spike (V1).
+
+## Post-merge sync log (22-12-26, main 40987387)
+
+Re-read after the Narrative and Pair Trading sections were merged. Where this log and an older sync log differ, this one
+wins.
+
+| Item | Decided | Effect |
+|---|---|---|
+| Spikes | Step zero of this step, on the pinned `nautilus_trader` and on testnet | The testnet deposit and agent key (owner) are needed for the soak, not for the PLAN or the build |
+| Main | No change on main touches this step | None |
+
+Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
+itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
+applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
