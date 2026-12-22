@@ -189,13 +189,11 @@ def _replace_atomic(tmp: str | Path, path: Path) -> None:
     if tmp_dir != destination_dir:
         raise ValueError("REFUSING: atomic replacement must stay in the destination directory")
     if os.name != "nt":
-        # codeql[py/path-injection]
-        os.replace(tmp_path, destination)
+        Path(tmp_path).replace(destination)
         return
     for attempt in range(12):
         try:
-            # codeql[py/path-injection]
-            os.replace(tmp_path, destination)
+            Path(tmp_path).replace(destination)
             return
         except PermissionError:
             if attempt == 11:

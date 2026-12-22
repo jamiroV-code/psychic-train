@@ -8,6 +8,7 @@ import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from pathlib import PosixPath
 
 import httpx
 import pytest
@@ -24,7 +25,7 @@ def test_windows_permission_error_retry_succeeds_and_caps_at_12(isolated_cache, 
     dst.write_bytes(b"old-bytes")
 
     attempts = {"n": 0}
-    real_replace = os.replace
+    real_replace = PosixPath.replace
 
     def flaky_replace(a, b):
         attempts["n"] += 1
@@ -33,7 +34,8 @@ def test_windows_permission_error_retry_succeeds_and_caps_at_12(isolated_cache, 
         return real_replace(a, b)
 
     monkeypatch.setattr(cache.os, "name", "nt")
-    monkeypatch.setattr(cache.os, "replace", flaky_replace)
+    monkeypatch.setattr(cache, "Path", PosixPath)
+    monkeypatch.setattr(PosixPath, "replace", flaky_replace)
     monkeypatch.setattr(cache.time, "sleep", lambda _s: None)
 
     cache._replace_atomic(src, dst)
@@ -49,7 +51,7 @@ def test_windows_permission_error_retry_succeeds_and_caps_at_12(isolated_cache, 
         attempts["n"] += 1
         raise PermissionError("permanently locked")
 
-    monkeypatch.setattr(cache.os, "replace", always_denied)
+    monkeypatch.setattr(PosixPath, "replace", always_denied)
     with pytest.raises(PermissionError):
         cache._replace_atomic(src2, dst)
     assert attempts["n"] == 12
