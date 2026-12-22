@@ -182,18 +182,12 @@ def _as_utc(df: pd.DataFrame, column: str = "timestamp") -> pd.DataFrame:
 
 def _replace_atomic(tmp: str | Path, path: Path) -> None:
     """Atomically replace `path` with `tmp`; on Windows retry briefly while a concurrent reader closes its handle."""
-    tmp_path = os.path.realpath(os.fspath(tmp))
-    destination = os.path.realpath(os.fspath(path))
-    tmp_dir = os.path.dirname(tmp_path)
-    destination_dir = os.path.dirname(destination)
-    if tmp_dir != destination_dir:
-        raise ValueError("REFUSING: atomic replacement must stay in the destination directory")
     if os.name != "nt":
-        Path(tmp_path).replace(destination)
+        os.replace(tmp, path)
         return
     for attempt in range(12):
         try:
-            Path(tmp_path).replace(destination)
+            os.replace(tmp, path)
             return
         except PermissionError:
             if attempt == 11:
