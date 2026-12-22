@@ -1,6 +1,6 @@
 ---
 name: handover:quant-platform-upgrade
-description: "Start here for the quant platform upgrade (Steps G, R, O, 1-12, ops, governance D-39..D-49, momentum factor): what it is, step order, where every file lives, decisions, open items, rules."
+description: "Start here for the quant platform upgrade (Steps G, R, O, 1-12, C, ops, governance D-39..D-50, momentum factor): what it is, step order, where every file lives, decisions, open items, rules."
 date: 14-12-26
 ---
 
@@ -43,6 +43,10 @@ EXECUTE tests-first > EVL > owner preview > merge.
 | 8 | **Laptop cutover** (ops) | | May move earlier, as soon as the laptop is there; at the latest here |
 | 9 | **Step 8A** | R4b, R5; O-4 | All of them run only on the laptop |
 | 10 | **Step 11**, then **12C** | | Needs Step 10's soak and the laptop |
+| 11 | **Step C** (repository cleanup) | | After Step 11 and 12C; C6 and C7 after ops h8. If Step 12 is still parked, 12C is parked with it and Step C may start |
+
+**Wave 0 comes before row 1.** It is the small early part of Step C that j approved on 22-12-26: shorten `current-state.md` and
+`MASTER-PLAN.md`, remove 106 unrelated screenshots. It is one PR of its own and builds nothing of the upgrade.
 
 Step G has no build of its own: each decision is recorded in `decisions.md` with the first PR of its step. Step 12A/12B
 fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE tests-first, EVL, owner preview, merge.
@@ -51,7 +55,7 @@ fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE test
 
 | Step | What | Spec (rev) | Depends on |
 |---|---|---|---|
-| G (governance) | Governance D-39..D-49 | `governance-d39-d42-draft.md` (r3 + syncs) | all approved |
+| G (governance) | Governance D-39..D-50 | `governance-d39-d42-draft.md` (r3 + syncs) | all approved |
 | R (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-R-data-reliability-layer-spec.md` (r3.5, validated; R1 PLAN validated) | D-48; phase R1 before Step 1 |
 | O (site operator) | Automatic coin onboarding and upkeep on free AI: phases O-0 to O-4 | Step O r2.1 + r2.3 amendments, branch `claude/project-thread-war057`, plus `step-O-audit-amendments_22-12-26.md` in this folder | O-0: R1; O-1: D-49 (approved 22-12-26), PRs #343 and #344 (both merged 22-12-26; Groq key and model checks done 22-12-26); O-2: O-1, the venue terms and probe S9 (open interest venues, run by an agent); O-3: O-2, R4a; O-4: laptop |
 | 1 | Bitemporal lakehouse (DuckDB + DuckLake, ALFRED, deep OHLCV, research worker) + addendum A3 (momentum data) | `step-01-bitemporal-lakehouse-spec.md` (r5) | D-39 |
@@ -68,6 +72,7 @@ fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE test
 | 11 | Micro-live rollout, TCA, decay monitors | `step-11-live-rollout-tca-decay-spec.md` (r2.1) | Steps 9, 10, D-42 |
 | 12 | `/portfolio` trade tracker: account archive by address, round trips, % PnL, NAV, journal, CSV import, EUR export (12A/12B); exec join (12C) | `step-12-portfolio-trade-tracking-spec.md` (r1.1.1, validated) | 12A/12B none; 12C Steps 9-11; D-47 approved |
 | ops | Single Linux laptop production host (D-43, D-45 heartbeat) | `ops-linux-laptop-server-spec.md` (r2.2) | the laptop; amends D-42 and Step 11 |
+| C (cleanup) | Retire what the upgrade left behind: dead code, unrelated files, long documents, the Windows deployment; then guards in CI | `step-C-repository-cleanup-spec.md` (r3.1, final; its PLAN and VALIDATE come later) | Step 11, 12C; C6 and C7 also ops h8; D-50 approved |
 | MF | Momentum factor, slices MF-0..MF-7 woven into Steps 1, 2, 5-9 | `momentum-factor_SPEC_14-12-26.md` (r1.2), sequencing in its section 14 | D-39, D-40, D-44 |
 
 ## 3. Where every file lives
@@ -123,13 +128,15 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
 | Mainnet sub-account, keys, leverage, and a signature per tranche | Step 11 | Step 11 |
 | Check Gemini's free limits and EEA terms | Step R reserve | nothing: it stays off |
 | Hyperliquid address, CSV venues | Step 12 | nothing until j trades again |
+| Switch on secret scanning, push protection and Dependabot alerts in the GitHub settings | Step C (C-Q5, approved 22-12-26) | nothing |
+| Approve the deletion list | Step C, end of phase C0 | every removal after it |
 
 ## 5. First actions once building starts (only after j's go)
 
 1. Step R phase R1: EXECUTE its validated PLAN (project file `plans/step-r-r1-audit_PLAN_22-12-26.md`;
    source: branch `claude/project-thread-qzpjxr`, `process/features/data-reliability/active/step-r-r1-audit_22-12-26/`; not on
-   main). Its PR also brings `current-state.md` and `MASTER-PLAN.md` on main up to date: both are behind (last stamp
-   19-12-26, `d0a125e0`).
+   main). Wave 0 of Step C goes first: its PR shortens `current-state.md` and `MASTER-PLAN.md`. R1's PR then
+   updates both and keeps them within the D-12 limits (8,000 and 19,000 bytes). It also adds Step C as the last row.
 2. After j approves it: Step 1 PLAN (with addendum A3 = MF-1b and the remaining MF-0 checks as step zero), written against main after R1.
 3. Beside Step 1: R2, R3, O-0 and MF-2a, each as its own small PR.
 
@@ -174,6 +181,10 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
 - Never push to `main`, never force-push; docs go on `claude/...` branches; merges only by PR with evidenced gates.
   CLAUDE.md or AGENTS.md changes need j's diff check.
 - Never touch j's live checkout `C:\Users\jamir\Documents\my_site`. Read-only probes go through Remote Control from TEMP.
+- **Retirement ledger** (j, 22-12-26, C-Q4): from the first build on, every PR that adds something temporary adds one row to
+  `process/context/retirement-ledger.md`, with a condition for its removal that one can check. The first PR that needs it creates
+  the file, with the columns and starting rows of Step C section (d).
+- **Removal** (D-50): nothing is removed without the four proofs and j's approved list. Step C section (b) lists what is never removed.
 - Keep token use low: short replies, few subagents.
 
 ## 8. Addendum 15-12-26: Step 8A research agent
@@ -263,7 +274,7 @@ Each changed spec ends with "Audit fixes (22-12-26)".
 | Step 12 "no second chart library" | Wording | Step 12: `/portfolio` only |
 | PR #344 called open | Real | Section 6, ops a2, Step O audit amendments |
 | R1 PLAN not findable | Real | Section 5; in the zip |
-| `current-state.md` behind | Real | Updated by R1's PR (section 5) |
+| `current-state.md` behind | Real | Wave 0 of Step C, then R1's PR (section 5) |
 | S4, S9, owner actions | Already covered | Section 4, Step O r2.3 A16 |
 | PR #339 timing | Already decided | Stays unmerged on purpose; count rule in section 6 |
 | Hyperliquid address, CSV formats | Already decided | Not needed until j trades again |
@@ -291,3 +302,14 @@ The same agent confirmed the first round and found two errors in the R1 PLAN and
 Found in the last pass over the set: on the laptop the API could not write its watchlist, equities, layout and marker files; the
 research worker could not see `research/`, where its results go; it could not write into job folders made by the API; and the
 publisher had no way to return a PR number. All are fixed in ops c4, d2 and (k), and Step 2.
+
+## 14. Addendum 22-12-26: Step C and D-50
+
+j approved all five open questions of Step C on 22-12-26 (18:06 UTC): D-50, one instruction file, the retirement ledger, the three
+GitHub settings and Wave 0. This is not a go for R1 or for any other build.
+
+- **New:** `step-C-repository-cleanup-spec.md`, D-50 in the governance draft, row 11 in section 2, two rules in section 7.
+- **One instruction file:** Step C phase C4 makes `AGENTS.md` the full file and `CLAUDE.md` a pointer to it. Until then both stay as they are.
+- **Backup gap found by Step C:** the weekly set in ops g2 left out the lake's Parquet files, `archive/` and `cache/attention/`. Fixed.
+- **Next.js update** (PR #345) is merged: main is `87df5dd6`. It changes only `web/` and one deploy shape test, so the checks against `6e68b9db` still hold for
+  the backend. Steps 3 and 4 read `web/package.json` again in their PLAN.
