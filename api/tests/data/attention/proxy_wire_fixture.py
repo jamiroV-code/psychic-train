@@ -51,6 +51,7 @@ def certificates(directory):
 
 def verified_context(root):
     context = ssl.create_default_context(cafile=str(root))
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     assert context.check_hostname and context.verify_mode == ssl.CERT_REQUIRED
     return context
 
