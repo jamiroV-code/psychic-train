@@ -9,7 +9,7 @@ audit amendments are here.
 |---|---|---|
 | `quant-upgrade-handover_14-12-26.md` | **Start here.** Handover: final build order, where every file lives, decisions, the owner's action list, standing rules | cross-step (all) |
 | `../quant-platform-roadmap.md` | The owner's research roadmap (09-12-26): source of the step order; Steps 3-4 come from its section 4 and Phase 1 | cross-step (all) |
-| `governance-d39-d42-draft.md` | Governance D-39..D-49: all approved (D-39..D-42, D-45, D-48 on 21-12-26), Pair Trading sync | cross-step (all) |
+| `governance-d39-d42-draft.md` | Governance D-39..D-50: all approved (D-39..D-42, D-45, D-48 on 21-12-26; D-49, D-50 on 22-12-26), Pair Trading sync | cross-step (all) |
 | `narrative-sync_14-12-26.md` | Narrative slice A/B sync summary across the step specs | cross-step (all) |
 | `momentum-factor_SPEC_14-12-26.md` | Momentum factor spec r1.2 (validated; Q2–Q9 decided; addenda in Steps 1, 2, 5, 6, 7, 8, 9) | `claude/momentum-factor-spec` + all |
 | `momentum-factor-research-source_14-12-26.md` | The owner's momentum research (source of the spec) | `claude/momentum-factor-spec` + all |
@@ -29,4 +29,5 @@ audit amendments are here.
 | `step-10-nautilus-hyperliquid-paper-spec.md` | Step 10 Nautilus / Hyperliquid paper trading | `claude/quant-step10-nautilus-hl-spec` |
 | `step-11-live-rollout-tca-decay-spec.md` | Step 11 live rollout, TCA, decay | `claude/quant-step11-live-tca-decay-spec` |
 | `step-12-portfolio-trade-tracking-spec.md` | Step 12 `/portfolio` trade tracker (D-47 approved; 12A/12B independent, 12C after Steps 9-11) | cross-step (all) |
+| `step-C-repository-cleanup-spec.md` | Step C repository cleanup, the last step (r3.1 final; D-50 approved 22-12-26). Its section (d) is the retirement ledger that every build PR adds to | cross-step (all) |
 | `ops-linux-laptop-server-spec.md` | Ops: Linux laptop server (claims D-43); r2.2 adds section (j), the external heartbeat (D-45 approved 21-12-26), which supersedes the Windows heartbeat drafts under `process/general-plans/active/external-heartbeat_10-12-26/` | `claude/ops-linux-laptop-server-spec` |
