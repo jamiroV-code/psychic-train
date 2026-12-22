@@ -29,8 +29,8 @@ date: 22-12-26
 
 | Part | State | Detail |
 |---|---|---|
-| Pair Trading | Complete, #317 to #331 merged and live. The owner's own test is still to come. | `process/features/pair-trading/pair-trading_CLOSEOUT_19-12-26.md` |
-| Narrative | v4 weights live since 20-12-26 (#333). #334 to #344 merged: Reddit and TikTok through Monid, Bybit and OKX open interest, coverage table, coins outside the tracked exchanges stay in with a tag. On 22-12-26 live weight was 39 of 100, from 5 of 13 sources; the others are new and still collecting. | `process/features/narrative-mindshare/narrative_CLOSEOUT_20-12-26.md` (state of 20-12) |
+| Pair Trading | Complete and live; last bundle #317, last fixes #331. The owner's own test is still to come. | `process/features/pair-trading/pair-trading_CLOSEOUT_19-12-26.md` |
+| Narrative | v4 weights live since 20-12-26 (#333). #334 to #337 and #341 to #344 merged: Reddit and TikTok through Monid, Bybit and OKX open interest, coverage table, coins outside the tracked exchanges stay in with a tag. On 22-12-26 live weight was 39 of 100, from 5 of 13 sources; the others are new and still collecting. | `process/features/narrative-mindshare/narrative_CLOSEOUT_20-12-26.md` (state of 20-12) |
 | Hyperliquid history | Raw archive since 21-12-26 (#338, #340): bars, funding, hourly contexts. Backfill done, except full funding history (later, MF-1b). | `api/data/hl_archive.py` |
 | Perp | Live. Model registry is empty, so it shows data and no signals. | `deploy/README.md` |
 | Homepage direction | Live. No model settings and no readings are installed. | D-34 |
@@ -38,7 +38,7 @@ date: 22-12-26
 
 ## Big upgrade (Steps R, O, 1 to 12, C)
 
-Specs only; **nothing is built, and nothing starts before the owner says go.** First build: Step R, phase R1. Only R1 has a PLAN; no other PLAN is written without the owner's approval. No owner decision is open.
+Specs only, except the Hyperliquid archive above, which was built early. **Nothing else starts before the owner says go.** First build: Step R, phase R1. Only R1 has a PLAN; no other PLAN is written without the owner's approval. No owner decision is open.
 
 Start at `process/research/specs/quant-upgrade-handover_14-12-26.md` on branch `claude/quant-step1-specs` (the same specs folder is on all spec branches). Step C (cleanup) is last; its Wave 0, which shortened this file, is the only part done early.
 
@@ -58,6 +58,7 @@ Start at `process/research/specs/quant-upgrade-handover_14-12-26.md` on branch `
 - GDELT sometimes refuses; it is then asked again after 1, 2, 4, 8, 16 and 24 hours. `/evidence` on the Pair page takes 3 to 6 seconds.
 - The site runs on plain http, so `crypto.subtle` and `navigator.clipboard` are missing in the browser: always give a fallback.
 - GitHub secret scanning, push protection and Dependabot alerts are on since 22-12-26. The first package alerts are not worked through yet: see the repository's Security tab.
+- The owner's PC may still hold a local branch that was never pushed, `claude/live-comparison-20261206` (2 commits, last seen 07-12-26). Ask the owner before any branch cleanup.
 - Owner probes from October (screener batches, equities, data-integration tooling) were never reported back: UNVERIFIED.
 - The X and Reddit collector is not live-ready: no live run and no firewall rule. See `process/general-plans/active/collector-identity-pool_02-11-26/`.
 
