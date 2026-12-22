@@ -4,12 +4,12 @@ description: "Step 11 SPEC of the quant-platform roadmap: a private Tailscale-on
 keywords: step 11, live, micro-live, mainnet, arm live, gate_report phase 2, linux, systemd, mysite-exec.service, environmentfile 0600, memorymax, socketbinddeny, tailscale only, no listener, exec feed, remote snapshot provider, signed heartbeat, watchdog, telegram, capital tranche, hard notional cap, capital_flows, userNonFundingLedgerUpdates, nav units, daily loss, drawdown, deposit, withdrawal, approve_rule_set, approved_for_paper, dossier, tca, implementation shortfall, markout, adverse selection, alo fill rate, funding drag, cusum, page-hinkley, sprt, alpha decay, driftsignal, meta-labeling, d-42
 date: 09-12-26
 revision: r2.1 (10-12-26) — validator r2 (1 CRITICAL, 1 HIGH, 1 MEDIUM) patched on top of r2; see "Review log"
-status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-42 approval, Step 9 r2 (VALIDATED-DRAFT, e6b69cb) and Step 10 r2 (VALIDATED-DRAFT, ae95f90) plus the sync amendments listed here.
+status: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26). No PLAN, no code. Depends on D-42 (approved 21-12-26), Step 9 r2 (VALIDATED-DRAFT, e6b69cb) and Step 10 r2 (VALIDATED-DRAFT, ae95f90) plus the sync amendments listed here.
 ---
 
 # Step 11: Linux exec host, micro-live rollout, live TCA and alpha-decay monitors
 
-**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — validator r1 and r2 PASS WITH PATCHES; all 11 patches applied (r2, r2.1); D-42 synced into `governance-d39-d42-draft.md` (`claude/quant-step1-specs` 13ee958). `[STEP-n SYNC]` marks an amendment to an earlier validated spec that must land with or before
+**STATUS: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26)** — validator r1 and r2 PASS WITH PATCHES; all 11 patches applied (r2, r2.1); D-42 synced into `governance-d39-d42-draft.md` (`claude/quant-step1-specs` 13ee958). `[STEP-n SYNC]` marks an amendment to an earlier validated spec that must land with or before
 Step 11; `[SPIKE]` marks a fact the PLAN must prove on the pinned versions before code; `[PLAN VERIFY]` marks a re-check
 on `main` at PLAN. This step is the first that can place a **mainnet** order; every such path is behind a signed owner
 command and the hard-coded capital ceilings in (b).
@@ -43,7 +43,7 @@ Step 8, Step 9 r2, Step 10 r2; (4) roadmap §1.3, §1.5, §6.3 and §7 only (the
 | Y1 | Roadmap §6.3: Stage 1 shadow, Stage 2 testnet, Stage 3 micro-live, Stage 4 scaling. | Step 10 r2 X1 runs testnet (Phase 1) before shadow (Phase 2). | Step 11 = **Phase 3** micro-live and **Phase 4** graduated scaling, after Step 10's Phases 1–2. |
 | Y2 | §7.6: TCA "automatically feed[s] your real empirical slippage back into Tier-1 and Tier-2 backtesters". | Request (c): reports never auto-mutate rule sets, Step 5 constants or the lake; Step 5 constants are code (`[STEP-5 SYNC]` needs a PR). | Reports carry a `calibration_suggestion` block only; a change to Step 5 is a reviewed PR. Nothing is fed back automatically. |
 | Y3 | §7.1: CUSUM/SPRT "automatically down-weighting decaying sleeves". | Request (d) and Step 9 r2: a drift signal drives **Tier 1** through `DriftSignal.active()`. | Breach ⇒ Tier 1 (portfolio aims × 0.5, no new risk) + urgent alert. Per-sleeve down-weighting is a non-goal. |
-| Y4 | §7.1 hypotheses are images missing from the upload. | — | `H0: θ = θ0` (validated daily Sharpe) vs `H1: θ = 0` `[ROADMAP CHECK §7.1 images]`. |
+| Y4 | §7.1 hypotheses are images missing from the upload. | — | `H0: θ = θ0` (validated daily Sharpe) vs `H1: θ = 0` (taken as given, 22-12-26: this is the standard decay test; the missing roadmap images add nothing the test needs). |
 | Y5 | §6.1 (via Step 10 X6): one subaccount per sleeve. | Hyperliquid $10 minimum order (Step 10 V3); Phase 3 equity ≤ $2,000 across three sleeves. | **One** isolated subaccount for all sleeves in Phases 3–4 (Step 9 nets per instrument). Per-sleeve subaccounts stay a non-goal. |
 | Y6 | Step 9 r2: exec reads `direction.snapshot()`, `confirmation_log.read()`, `read_health_snapshot()` and the lake in-process. | Step 1 N1/N5: data root never on a share; SQLite and `-wal`/`-shm` never copied while open. | Those reads stay on the PC inside `mysite-api` and leave it as one hashed JSON bundle over Tailscale HTTP (a4). No file share, no copied SQLite. `[STEP-9 SYNC]` |
 | Y7 | Step 9 r2: a required feed not `ok` for `> 300 s` ⇒ Tier 2. | With a remote host, a PC reboot would flatten every position. | PC unreachable is **control-plane loss**: Tier 1 at 120 s, Tier 2 at `limits.control_plane_max_outage` (default 6 h). A feed the PC reports as not `ok` keeps the 300 s Tier 2; the venue market stream (local) keeps 300 s. `[STEP-9 SYNC]` (Q3) |
@@ -545,3 +545,17 @@ Step 10's Hyperliquid and NautilusTrader sources; W6 computed in a local script 
 arrival_mid, intended_sz`) so `/portfolio` can show decision-level TCA for exec trades; the heartbeat stays size-free.
 It also proposes one shared pure NAV-units module (`api/analytics/portfolio/nav_units.py`) that this step may import.
 All tagged `[STEP-11 SYNC]` there.
+
+## Post-merge sync log (22-12-26, main 40987387)
+
+Re-read after the Narrative and Pair Trading sections were merged. Where this log and an older sync log differ, this one
+wins.
+
+| Item | Decided | Effect |
+|---|---|---|
+| Decay test hypotheses (Y4) | Taken as given | No open roadmap check |
+| Host | One laptop for all tranches (Ops Q1 = B) | The laptop cutover (ops h8) is finished before the first live tranche |
+
+Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
+itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
+applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
