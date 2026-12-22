@@ -3,7 +3,7 @@
 Checked against main `40987387`, Step R r3.2 and the owner's answers of 22-12-26. One lean pass, no subagents. Fixes are in
 `step-O-site-operator-spec-r2.3-amendments.md`.
 
-**Gate: CONDITIONAL.** All 14 findings are fixed in the spec. Still open before PLAN: S2 and S3 (O-1), S7 (`maxCost`, O-0),
+**Gate: CONDITIONAL.** All 14 findings are fixed in the spec. Still open before PLAN: S2 for Gemma 4 and S3 for Groq (O-1),
 S4 terms review (O-2). Building waits until Step R phase R1 is planned or underway (owner).
 
 | # | Severity | Finding | Fix |

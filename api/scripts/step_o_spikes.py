@@ -30,6 +30,7 @@ import httpx
 
 UA = "psychic-train-step-o-spikes/1.0 (+https://github.com/jamiroV-code/psychic-train)"
 TIMEOUT = 25.0
+LLM_TIMEOUT = 240.0   # same as request_timeout_seconds on main; gemma-4 passed 25 s on 22-12-26
 
 # S1 candidates (spec r2.1 4.2, all [SPIKE S1]): (venue, CoinGecko id, url). {start}/{end} are filled at run time.
 _OKX = "https://www.okx.com/api/v5/market/history-candles?bar=1H&limit=24&instId="
@@ -209,7 +210,7 @@ def s2(c: httpx.Client) -> list[str]:
     for m, url, body in ((CF_CHAT_MODEL, f"{base}/v1/chat/completions", _chat_body(CF_CHAT_MODEL)),
                          (CF_CLEF, f"{base}/run/{CF_CLEF}", clef)):
         try:
-            r = c.post(url, json=body, headers=auth)
+            r = c.post(url, json=body, headers=auth, timeout=LLM_TIMEOUT)
             doc = r.json()
         except (httpx.HTTPError, ValueError) as e:
             out.append(f"| {m} | {type(e).__name__} | - | - | - | - |")
@@ -259,7 +260,7 @@ def s3(c: httpx.Client) -> list[str]:
         body = _chat_body(m) | {"reasoning_effort": "low"}
         try:
             r = c.post("https://api.groq.com/openai/v1/chat/completions", json=body,
-                       headers={"Authorization": f"Bearer {key}"})
+                       headers={"Authorization": f"Bearer {key}"}, timeout=LLM_TIMEOUT)
             doc = r.json()
         except (httpx.HTTPError, ValueError) as e:
             out.append(f"| {m} | {type(e).__name__} | - | - | - | - | - |")

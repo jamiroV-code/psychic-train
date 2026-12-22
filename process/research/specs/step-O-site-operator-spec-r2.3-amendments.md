@@ -2,7 +2,7 @@
 name: spec:step-o-site-operator-r2.3
 description: "Step O r2.3 = r2.1 (step-O-site-operator-spec-r2.1.pdf) plus these amendments. Where they differ, this file wins."
 date: 22-12-26
-status: DRAFT r2.3 (22-12-26 recheck W1-W14 applied; owner answers of 22-12-26 recorded; spikes S1 and S5 run; S2, S3, S7 and the S4 terms review are open and block the PLAN of the phases that use them)
+status: DRAFT r2.3 (22-12-26 recheck W1-W14 applied; owner answers of 22-12-26 recorded; spikes S1, S5 and S7 run, S2 half run; S2 for Gemma, S3 and the S4 terms review are open and block the PLAN of the phases that use them)
 ---
 
 # Step O r2.3: amendments to r2.1
@@ -179,7 +179,7 @@ never lowered, and phases O-3 and O-4 do not wait for them.
 
 - `coin_onboarding.json` modes are `shadow` and `enforce`. Read "promote to live" (7.3, O-2, AC-O-21) as `enforce`.
 - Kraken "has no sources.json row" (4.2) is wrong, see A13.
-- `maxCost: 0` is not sent on Monid calls today. It is O-0 work, after S7 confirms the field.
+- `maxCost: 0` is not sent on Monid calls today. It is O-0 work; S7 confirmed that Monid accepts the field.
 - D-49 is still a proposal. The owner approves it before O-1 (9.2).
 
 - **Ranks 121-150 (OD-O7, W13).** The daily call fetches 120 coins (`MARKETS_ROWS`). O-0 raises it to 150 in the same
@@ -202,7 +202,7 @@ Exchange (350), Treasury (1), NY Fed (15). No geo-block seen that day; Bybit's a
 | OKX | PI | 24 | 0.14 % | pass |
 | OKX | LEO | 24 | 0.00 % | pass |
 | Kraken | WBT | 721 | 0.13 % | pass |
-| Kraken | M (`MUSD`) | 1 | - | fail: one candle only; whether `MUSD` is MemeCore is not checked |
+| Kraken | M (`MUSD`) | 1 | - | fail: one empty candle (time 0, price 0), so no usable market |
 | Coinbase | PEARL | 24 | 0.08 % | pass |
 | Gate | GT | 24 | 0.49 % | pass |
 | Gate | RAIN | 24 | 0.13 % | pass |
@@ -216,5 +216,14 @@ One reading per market. The verifier in 3.3 still runs its own checks before a m
 **S5 (Wikidata):** HTTP 200 with the repo URL as contact, which confirms A9. 149 crypto items have an English article;
 27 of 119 snapshot coins match on exact name. This is a rough lower figure, see A10; most coins may have no article.
 
-**Not run:** S2 (Cloudflare), S3 (Groq) and S7 (Monid). They need the stored keys, which were not loaded. OD-O4 (Gemma)
-and the Groq limits in 2.2 stay unconfirmed until then. S4 is the owner's terms review.
+A second run about a minute later (11:16:41 to 11:17:31 UTC, script commit `9276cc88`) gave the same S1 and SR picture; BDX
+was 6.78 % off again. (PEARL failed there only because that version had the wrong CoinGecko id.) It also ran:
+
+- **S7 (Monid):** `/free/tiktok/search` with `maxCost: 0` answered HTTP 200, cost 0 USD, status COMPLETED. The refusal of a
+  paid route is not tested.
+- **S2, clef-2:** HTTP 200, right answer (stablecoin, 0.99), 223 tokens, 4.87 neurons, as the price list predicts.
+- **S2, Gemma 4:** no answer within the script's 25 seconds. That says nothing yet about its JSON quality. The script now
+  waits 240 seconds, like the site. Until it passes, `qwen3.8-27b` stays the primary model (OD-O4).
+
+**Still open:** S2 for Gemma 4 and S3 (Groq). S3 was skipped because no Groq key was loaded on the PC, so the Groq
+limits in 2.2 are unconfirmed. S4 is the owner's terms review.
