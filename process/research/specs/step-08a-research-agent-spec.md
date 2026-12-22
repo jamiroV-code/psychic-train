@@ -387,7 +387,7 @@ fixed budget decided before any validation.
 | `critic` | Anthropic `claude-opus-5-5`, Batch, effort `high`, `max_tokens` 6,144 | a different model from the strategist |
 | `usd_cap_month` | 5.00 | 0 to 25 |
 | `usd_cap_day` | 0.50 | ≤ `usd_cap_month` / 5 |
-| `groq_calls_per_day` | 10 | ≤ 20: the agent's own quota (below) |
+| `groq_calls_per_day` | 10 | ≤ 12: the agent's own quota (below) |
 | `zone2_budget_per_plan` | 12 | 1 to 25 (section (f)) |
 | `zone2_round_size` | 4 | 1 to 6 (section (f)) |
 
@@ -473,13 +473,13 @@ in empty or cut JSON. The agent's Groq calls therefore send `reasoning_effort: "
 (`reasoning_format` is not supported on this model) and `max_completion_tokens: 2,500`, and parse only when
 `finish_reason == "stop"` (`length` ⇒ `output-truncated`). Prompt ≤ about 3,000 tokens + 2,500 stays under 8K tokens a
 minute (F4) (Step 8 uses the same settings since 22-12-26) `[PLAN VERIFY: reasoning tokens count in max_completion_tokens; strict json_schema on this model]`. The agent has its **own** daily quota
-`groq_calls_per_day` (default 10, at most 12; owner 22-12-26), counted in its own state file; it never reads another service's
-counters. Groq limits are per account, so the fixed quotas must add up: agent ≤ 12 + Step 8 ≤ 18 + Step R (data
+`groq_calls_per_day` (default 10, at most 12; owner 22-12-26), counted in the shared ledger under its own key `step8a`; it never spends another
+service's share. Groq limits are per account, so the fixed quotas must add up: agent ≤ 12 + Step 8 ≤ 18 + Step R (data
 reliability, D-48) ≤ 18 on `openai/gpt-oss-120b`, with Step 8/8A overflow ≤ 10 on `qwen/qwen3.8-27b`, enforced by
 one shared ledger in `llm_client.py` (Step O r2.2 A6, owner 22-12-26; total ≤ 195K tokens a day)
 (free plan, verified 19-12-26: 10 RPM, 100 RPD, 8K TPM, 200K TPD per model) `[PLAN VERIFY: narrative's Groq cap on
 main]`. The 8K tokens a minute are shared by every service on the account, so all Groq callers go through one
-per-model minute token bucket in `llm_client.py` (one state file under a file lock; every caller runs on the laptop),
+per-model minute bucket: Step O's `llm_buckets.sqlite3` (phase O-1; every caller runs on the laptop),
 and a 429 honours `retry-after` and does not count as a failed attempt `[PLAN: llm_client.py]`.
 
 **Groq-only mode (`usd_cap_month: 0`).** The strategist and critic get a reduced brief (DSL card summary, ≤ 10
@@ -511,12 +511,13 @@ Batch (section (b)).
 - **Units.** `mysite-research-agent.service` (`Type=oneshot`, `User=mysite-agent`, `Slice=research-batch.slice`,
   `Nice=10`, `MemoryMax=512M`, `RuntimeMaxSec=300`) and `mysite-research-agent.timer` (`OnCalendar=*-*-* *:00/30:00
   Europe/Brussels`, `Persistent=true`, as ops d2 requires for every timer). New Linux user `mysite-agent` in the ops
-  c4 users table, member of `mysite-research` only (it writes `experiments.sqlite3` as Step 8's proposer does).
+  c4 users table, member of `mysite-research` (it writes `experiments.sqlite3` as Step 8's proposer does) and
+  `mysite-llm` (the shared Groq ledger).
 - **Hardening.** The full ops Base set B (`NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`,
   `PrivateDevices`, `ProtectKernelTunables`, `ProtectControlGroups`, `LockPersonality`, `RestrictRealtime`,
   `InaccessiblePaths=/var/lib/my_site_exec /var/lib/my_site_exec_paper /var/lib/my_site_backup`), with one change:
   **`UMask=0007`** instead of `0027` (below). Data root by the ops nesting rule, as for the research worker:
-  `TemporaryFileSystem=/var/lib/my_site:ro` + `BindPaths=/var/lib/my_site/state/research`. Everything else in the
+  `TemporaryFileSystem=/var/lib/my_site:ro` + `BindPaths=/var/lib/my_site/state/research /var/lib/my_site/state/llm`. Everything else in the
   data root, the lake included, is simply absent. `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`. No glob in any
   path setting (systemd does not expand them).
 - **Keys.** `EnvironmentFile=/etc/my_site/agent.env` (root, 0600): `ANTHROPIC_API_KEY`, `GROQ_API_KEY`. PID 1 reads it
@@ -632,7 +633,9 @@ paths) `[STEP-8 SYNC]`; `api/data/trial_ledger.py`
 `zone1_inspect` and `zone1_profile`, the correlation mark with lineages, placebo and shadow panels);
 `api/analytics/research/dossier.py` (Zone-2 budget item; RW stores each member's marginal p; Zone-2 `B_z2`); `api/routers/research.py`
 (agent GET); `api/pyproject.toml` (`agent` group with `anthropic`); the supervisor job registry (digest);
-`api/tests/tooling_guards/test_p0_guards.py` untouched (8A adds no opener).
+`api/tests/tooling_guards/test_p0_guards.py` untouched (8A adds no opener); `test_tooling_isolation.py` (wheel list +
+`"research_agent"`), `api/pyproject.toml` (wheel packages) and `test_freshness_coverage_guards.py` (`"research_agent"` in both scan
+tuples), as Step 9 X1 does for `api/execution/`.
 
 **Guards** (each with a planted violation that fails red):
 1. Controller boundary: R1 import scan; an audit-hooked agent run with a mock transport records no lake path open
@@ -761,3 +764,15 @@ r1.2 → r1.3 (owner audit PDF, 18-12-26; each claim checked against `main`, the
 r1.3 → r1.3.1 (validation against `main` 5f330572, 21-12-26; Gate PASS, 0 CRITICAL, 0 HIGH): V1 the Groq daily sum now includes
 Step R (data reliability, D-48); V2 a shared per-model minute bucket for the 8K TPM; V3 hand-run entry points call
 `cache.require_single_root()`; V4 cache.py line cite. Report: `validation-step08a-step12_21-12-26.md`.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| New package `api/research_agent/` | Joins the wheel list and both guard scans (section (m)). Without that, `test_api_wheel_packages_unchanged` fails if it is packaged, and the storage guards never look at it. |
+| Groq minute bucket | One bucket for everyone: Step O's `llm_buckets.sqlite3`. This step builds no bucket of its own. `UsdBudget` (the Anthropic dollar meter) stays separate. |
+| Limit of `groq_calls_per_day` | 12 everywhere; the settings table still said 20. |
+| `llm_client.py` | This step edits it last, after O-1 and R4a, and adds only the `anthropic` kind. It adds no importer: the agent calls through `llm_discovery_client.py`. |
+| Anthropic models | `claude-sonnet-5-5` and `claude-opus-5-5` are settings, not decisions. `[PLAN VERIFY]`: the current model ids and prices, and whether the Batch and prompt-cache discounts add up. If prices differ, the worst-case month in (g) is worked out again; the 5 USD cap does not move. |

@@ -471,3 +471,12 @@ wins.
 Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
 itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
 applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| Openers | This step adds one SQLite opener, `api/execution/ledger.py`. |
+| Data root | `<SCREENER_DATA_ROOT>` of the exec units is `/var/lib/my_site_exec` (live) or `/var/lib/my_site_exec_paper` (Step 10), never the site's own data root (ops c4). |
