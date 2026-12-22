@@ -20,11 +20,11 @@ recheck of r2.1 + r2.2 against main `40987387` (W1-W14, `validation-step-O-r2.3_
   underway.
 - **D-48 split** (A6) approved; on an outage day Step R may borrow Step O's Cloudflare quota.
 - **Monid (replaces OD-O6 = NO):** the owner wants the free daily calls used, not left over ("more data is better",
-  22-12-26). The narrative thread is raising Monid use from about 84 to about 190 of the 200 free calls a day, with TikTok
-  checking every coin daily. Step O sets no Monid number of its own: the rotation and caps are those in the narrative
+  22-12-26). PR 344 (open on 22-12-26) sets: TikTok up to 100 calls a day (every coin at rank 1-100, daily), Reddit 90
+  (50 subreddits), at most 45 an hour and 190 of the free 200 a day in total. Step O sets no Monid number of its own: the rotation and caps are those in the narrative
   collectors on main. Read "<= 45 calls/day", "ranks 1-100" and "95/200" in r2.1 (0.3, 3.3, O-0, AC-O-5, OD-O6) that way.
-  AC-O-5 keeps: total within the free 200 a day, and `maxCost: 0` on every call. Step O adds no Monid calls.
-  [PLAN VERIFY] exact figures once that PR is merged.
+  AC-O-5 reads: at most 190 calls a day in total and `maxCost: 0` on every call. Step O adds no Monid calls: there is no
+  room left inside the 190. [PLAN VERIFY] these figures once PR 344 is merged.
 - **Gemini reserve** is wired for Step R only and stays off until the owner has checked the AI Studio free limits and
   the EEA terms.
 
@@ -185,7 +185,7 @@ never lowered, and phases O-3 and O-4 do not wait for them.
 
 - `coin_onboarding.json` modes are `shadow` and `enforce`. Read "promote to live" (7.3, O-2, AC-O-21) as `enforce`.
 - Kraken "has no sources.json row" (4.2) is wrong, see A13.
-- `maxCost: 0` is not sent on Monid calls today. It is O-0 work; S7 confirmed that Monid accepts the field.
+- `maxCost: 0` on Monid calls is added by PR 344, so it is no longer O-0 work once that is merged. S7 confirmed that Monid accepts the field.
 - D-49 is still a proposal. The owner approves it before O-1 (9.2).
 
 - **Ranks 121-150 (OD-O7, W13).** The daily call fetches 120 coins (`MARKETS_ROWS`). O-0 raises it to 150 in the same
