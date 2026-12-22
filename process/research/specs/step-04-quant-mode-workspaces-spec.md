@@ -163,8 +163,8 @@ from PT: the attribute is set, no layout rule applies).
   `_atomic_write_bytes`, one lock file for the folder).
 - Endpoints: `GET /api/workspaces` (list: id, name, route, revision, updated_at), `GET /api/workspaces/{id}`,
   `POST /api/workspaces` (create; server assigns `id` = 16 hex from `secrets.token_hex`), `POST /api/workspaces/{id}` (update;
-  body carries `expected_revision`; mismatch ⇒ 409 with the current document), `DELETE /api/workspaces/{id}`
-  (`expected_revision` too). Body ≤ 32 KiB (bounded read as `chart_markers`), ≤ 200 workspaces (else 409 `limit`).
+  body carries `expected_revision`; mismatch ⇒ 409 with the current document), `DELETE /api/workspaces/{id}?expected_revision=N`
+  (a query parameter, no body, as `chart_markers` does; the same 409). Body ≤ 32 KiB (bounded read as `chart_markers`), ≤ 200 workspaces (else 409 `limit`).
 - Document: `{id, name (1-64 chars), route ("/workbench" or a monitoring route), revision, created_at, updated_at,
   range: {preset: "7d"|"30d"|"90d"|"1y"|"5y"|"all"} | {from_ms, to_ms}, asof_ms | null,
   panes: [Step 3 PaneDef with transforms]}`.
@@ -242,5 +242,7 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Point | Fix |
 |---|---|
 | Update call | `PUT` became `POST /api/workspaces/{id}`. The API allows only GET, POST and DELETE from the browser, and `test_main_cors.py` asserts that PUT is refused. `api/main.py` and that test stay unchanged. |
-| `g` keys | Assigned for the five later routes in (b). `keymap-site.test.ts` checks that every inventory route has exactly one chord and that no chord repeats. |
+| `g` keys | Assigned for the five later routes in (b). `keymap-site.test.ts` checks that every route in the (b) table has exactly one chord, that no chord repeats, and that a new top-level page without a chord fails. Sub-pages have none by design: `/pairs/{a}/{b}`, `/pair-trading/pair`, `/pair-trading/timeline`. |
 | Rail height | 15 links of 44 px plus the logo and theme switch are about 790 px, more than a 768 px high window. `.app-rail` already has `overflow-y: auto`, so it scrolls. The layout spec adds one check at 1024 x 768: the last link and the theme switch can be reached by scrolling and by keyboard, and the active link is scrolled into view. `/system/operator` is linked from `/system`, not from the rail. |
+| Second audit: delete call | `expected_revision` is a query parameter. |
+| Second audit: data folder | `workspaces/` is in the ops c4 list, so the API can write it on the laptop. |

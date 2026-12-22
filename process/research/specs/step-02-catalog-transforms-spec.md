@@ -609,4 +609,5 @@ The owner had an agent audit the full set. Where this section and older text dif
 
 | Point | Fix |
 |---|---|
-| Job files | `job_blobs/` moves with the queue to `state/research/job_blobs/`. On the laptop the research worker can only see `state/research/`, so the old path `state/job_blobs/` would not exist for it. |
+| Job files | `job_blobs/` moves with the queue to `state/research/job_blobs/`. On the laptop the research worker's unit cannot see the old path `state/job_blobs/`. |
+| Second audit: folder mode | The API sets each new `job_blobs/<job_id>/` to `2770`, so the worker (another user on the laptop) can write `out.arrow` and delete the folder. |
