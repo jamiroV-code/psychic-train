@@ -367,3 +367,12 @@ wins.
 Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
 itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
 applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| Openers | This step adds 0 SQLite openers; it uses Step 9's `ledger.py`. |
+| Data root on the laptop | `/var/lib/my_site_exec_paper`. `testnet` and `shadow_paper` each get their own subfolder under it. Site data comes only over HTTP through Step 11's `RemoteSnapshotProvider` (ops c4). |
