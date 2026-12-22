@@ -1,12 +1,12 @@
-# Quant upgrade documents (synced 14-12-26)
+# Quant upgrade documents (synced 22-12-26, step plan final)
 
 Every quant step branch (`claude/quant-step*`), the ops branch and `claude/momentum-factor-spec` carry the **same full
 set** of documents in this folder, so any one branch has everything. The working copies live in the project files;
-this folder mirrors them as of 14-12-26.
+this folder mirrors them as of 22-12-26. Step O's spec is on branch `claude/project-thread-war057`.
 
 | Document | What it is | Step branch |
 |---|---|---|
-| `quant-upgrade-handover_14-12-26.md` | **Start here.** Handover: step order, where every file lives, decisions, open items, standing rules | cross-step (all) |
+| `quant-upgrade-handover_14-12-26.md` | **Start here.** Handover: final build order, where every file lives, decisions, the owner's action list, standing rules | cross-step (all) |
 | `../quant-platform-roadmap.md` | The owner's research roadmap (09-12-26): source of the step order; Steps 3-4 come from its section 4 and Phase 1 | cross-step (all) |
 | `governance-d39-d42-draft.md` | Governance D-39..D-48: all approved (D-39..D-42, D-45, D-48 on 21-12-26), Pair Trading sync | cross-step (all) |
 | `narrative-sync_14-12-26.md` | Narrative slice A/B sync summary across the step specs | cross-step (all) |

@@ -10,7 +10,7 @@ status: APPROVED 21-12-26 (owner decisions brief): D-39, D-40, D-41, D-42, D-45,
 # Governance draft: D-39 .. D-42
 
 **STATUS: APPROVED 21-12-26** — every decision in this file is approved by the owner (D-39 to D-42, D-45, D-48 on 21-12-26 with the syncs in each status line; D-44 on 14-12-26; D-46 on 18-12-26; D-47 on 19-12-26). Validator r2 PASS; owner decisions of 09-12-26 applied.
-Every `[POST-MERGE SYNC]` tag must be re-checked against main after the Narrative and Pair Trading merges.
+The former POST-MERGE SYNC tags were re-checked against main 40987387 on 22-12-26 and are closed.
 
 ## Summary
 
@@ -27,8 +27,7 @@ Step 1 implements nothing under them.
 `process/context/{decisions,north-star,architecture}.md` and `api/tests/tooling_guards/`; (3)
 `process/research/quant-platform-roadmap.md` §1.1–1.3, §1.5, §8.2 (received as an upload 09-12-26; not yet on `main`).
 
-**Markers.** `[POST-MERGE SYNC]`: depends on Narrative (narrative-onboarding-followup slice A) or Pair Trading work not
-yet merged; re-read `main` after those merges, never guess. `[ROADMAP CHECK]`: the roadmap sections read for this
+**Markers.** `[SYNCED 22-12-26]`: a Narrative or Pair Trading fact re-read on main 40987387. `[ROADMAP CHECK]`: the roadmap sections read for this
 draft do not settle the point; the owner or a later roadmap section must.
 
 ### Roadmap §1.5 corrections applied (higher-ranked source wins)
@@ -141,7 +140,7 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
   computed in Python and shown as data with units; it never adds a directional label, signal score, ranking or
   backtest statistic there. **D-2 stays in full force on every monitoring page:** `/`, `/screener`, `/equities`,
   `/regime`, `/bitcoin-context`, `/narrative`, `/pairs` (+`/pairs/[a]/[b]`), `/onchain`, `/perp`, `/pair-trading`
-  (+`/pair-trading/pair`, `/pair-trading/timeline`) and `/system` `[POST-MERGE SYNC: new sub-routes under /narrative or /pair-trading from the in-flight branches join this list]` `[SYNCED 14-12-26: slice A and slice B add no route or page; CONFLICT, the existing /pair-trading/timeline page is missing from this list, log G-01]`, apart from the label areas already approved (D-14, D-32, D-33 `/perp`, D-34
+  (+`/pair-trading/pair`, `/pair-trading/timeline`) and `/system` `[SYNCED 22-12-26]` `[SYNCED 14-12-26: slice A and slice B add no route or page; CONFLICT, the existing /pair-trading/timeline page is missing from this list, log G-01]`, apart from the label areas already approved (D-14, D-32, D-33 `/perp`, D-34
   `DirectionWorkbench.tsx`/`DirectionDial.tsx`). Nothing from the research routes feeds the D-33 Perp hand-over or the
   D-34 direction engine except through those flows' existing owner confirmation. Quant Mode collapses chrome visually
   but never unmounts `<FreshnessStrip />` or `<ChartStatus />`. `perp/registry.py`'s ban on unverified probability and
@@ -414,7 +413,7 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Must not be weakened:** D-2, D-31, D-33, D-40, D-42; the exec air gap; no keys on the site host.
 - **Status:** approved 19-12-26 (owner review of Step 12 r1, "approve D-47 now"); r1.1 applies that review. PLAN only when the owner asks.
 
-## D-48 Data reliability layer and 0 USD repair agent (APPROVED 21-12-26 by the owner; specified in `step-R-data-reliability-layer-spec.md` r3.1)
+## D-48 Data reliability layer and 0 USD repair agent (APPROVED 21-12-26 by the owner; specified in `step-R-data-reliability-layer-spec.md` r3.4)
 
 - **Decision:** software may quarantine bad batches before they are stored, fail over to a pre-verified second
   source written to its own series (never mixed, never rebased), run deterministic self-repair (dependency-upgrade
@@ -458,3 +457,13 @@ Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the 
 | G-05 | Guard suites unchanged (`test_freshness_coverage_guards.py` not in the slice B diff); `llm_onboarding_gates.py` is inside the `llm_*.py` glob; no new provider host in the guard file. Not executed here (`duckdb` missing). | Confirmed. No change to D-41 text. |
 | G-07 | `universe.py` (pair_trading) not in the slice B diff itself; discovery eligibility now applies overlay exclusions only when `use_ledger` is true (`analytics/attention/discovery.py`, review fix) and `pair_trading_seed/universe.py` loads `load_registry(overlay=False)`. | Confirmed with a nuance: with the ledger off, overlay classes do not exclude coins. D-44 wording needs no change. |
 
+## Post-merge sync log (22-12-26, main 40987387)
+
+Re-read after the Narrative and Pair Trading sections were merged. Where this log and an older sync log differ, this one
+wins.
+
+| Item | Effect |
+|---|---|
+| Page routes | The 14 page routes on main equal the D-40 list |
+| Decisions | D-39 to D-48 approved; each is recorded in `decisions.md` with the first PR of its step. The last decision recorded on main is D-38 |
+| D-49 (Step O) | Text in the Step O spec (r2.1 section 8.1 as changed by r2.3 A1); recorded with the PR of phase O-1 |
