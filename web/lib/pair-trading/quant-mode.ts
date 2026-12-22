@@ -7,7 +7,12 @@ export const QUANT_MODE_KEY = "pt.quantMode";
 export const QUANT_MODE_ATTR = "data-quant-mode";
 
 /** Runs at the top of the section layout, before the section paints: applies the stored choice. */
-export const QUANT_MODE_BOOT_SCRIPT = `(()=>{let q="false";try{if(localStorage.getItem(${JSON.stringify(QUANT_MODE_KEY)})==="true")q="true"}catch{}document.documentElement.setAttribute(${JSON.stringify(QUANT_MODE_ATTR)},q)})()`;
+export const QUANT_MODE_BOOT_SCRIPT = `(()=>{let q="false";try{if(localStorage.getItem(${escapeUnsafeJson(QUANT_MODE_KEY)})==="true")q="true"}catch{}document.documentElement.setAttribute(${escapeUnsafeJson(QUANT_MODE_ATTR)},q)})()`;
+
+function escapeUnsafeJson(value: string): string {
+  const chars: Record<string, string> = { "<": "\\u003C", ">": "\\u003E", "/": "\\u002F", "\\": "\\u005C", "\u2028": "\\u2028", "\u2029": "\\u2029" };
+  return JSON.stringify(value).replace(/[<>\\/\u2028\u2029]/g, (char) => chars[char] ?? char);
+}
 
 const listeners = new Set<() => void>();
 

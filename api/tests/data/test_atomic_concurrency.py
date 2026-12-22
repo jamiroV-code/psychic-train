@@ -18,8 +18,8 @@ from api.models.htf import HtfDataset, HtfSeries
 
 
 def test_windows_permission_error_retry_succeeds_and_caps_at_12(isolated_cache, monkeypatch, tmp_path):
-    src = tmp_path / "src.tmp"
-    dst = tmp_path / "dst.json"
+    src = isolated_cache / "src.tmp"
+    dst = isolated_cache / "dst.json"
     src.write_bytes(b"new-bytes")
     dst.write_bytes(b"old-bytes")
 
@@ -41,7 +41,7 @@ def test_windows_permission_error_retry_succeeds_and_caps_at_12(isolated_cache, 
     assert dst.read_bytes() == b"new-bytes"
 
     # Exhausting all 12 attempts raises PermissionError
-    src2 = tmp_path / "src2.tmp"
+    src2 = isolated_cache / "src2.tmp"
     src2.write_bytes(b"fail-bytes")
     attempts["n"] = 0
 
@@ -53,6 +53,15 @@ def test_windows_permission_error_retry_succeeds_and_caps_at_12(isolated_cache, 
     with pytest.raises(PermissionError):
         cache._replace_atomic(src2, dst)
     assert attempts["n"] == 12
+
+
+def test_atomic_replace_rejects_destination_outside_cache_root(isolated_cache, tmp_path):
+    src = isolated_cache / "src.tmp"
+    outside = tmp_path / "outside.json"
+    src.write_bytes(b"new")
+
+    with pytest.raises(ValueError, match="outside cache_root"):
+        cache._replace_atomic(src, outside)
 
 
 def test_sqlite_wal_busy_two_writer_contention(isolated_cache):
