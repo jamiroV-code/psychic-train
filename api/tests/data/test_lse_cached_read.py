@@ -58,6 +58,12 @@ def test_invalid_ticker_and_timeframe():
     assert (tf.status, tf.reason) == ("unavailable", "unsupported-timeframe")
 
 
+@pytest.mark.parametrize("symbol,timeframe", [("../outside", "1d"), ("AAPL", "../1d"), ("AAPL", "nested/1d")])
+def test_cache_paths_reject_traversal(symbol, timeframe):
+    with pytest.raises(ValueError, match="unsafe cache path component"):
+        lse_adapter.equity_parquet_path(symbol, timeframe)
+
+
 def test_cached_read_never_touches_network_or_key(monkeypatch):
     fx.seed("AAPL", END, 120)
     _no_network(monkeypatch)

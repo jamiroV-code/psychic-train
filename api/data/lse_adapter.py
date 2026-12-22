@@ -159,15 +159,15 @@ CACHE_DIR = "equities"
 def equity_cache_dir(symbol: str, root: str = CACHE_DIR) -> Path:
     # cache.CACHE_ROOT is read at call time so `isolated_cache` redirects it.
     # `root` lets the Hyperliquid fallback keep its own bars beside, never inside, the LSE ones.
-    return cache.CACHE_ROOT / root / symbol
+    return cache.safe_cache_path(cache.cache_root(), root, symbol)
 
 
 def equity_parquet_path(symbol: str, timeframe: str, root: str = CACHE_DIR) -> Path:
-    return equity_cache_dir(symbol, root) / f"{timeframe}.parquet"
+    return cache.safe_cache_path(cache.cache_root(), root, symbol, f"{timeframe}.parquet")
 
 
 def _sidecar_path(symbol: str, timeframe: str, root: str = CACHE_DIR) -> Path:
-    return equity_cache_dir(symbol, root) / f"{timeframe}.meta.json"
+    return cache.safe_cache_path(cache.cache_root(), root, symbol, f"{timeframe}.meta.json")
 
 
 def _write_cache(symbol: str, timeframe: str, df: pd.DataFrame, fetched_at: pd.Timestamp,

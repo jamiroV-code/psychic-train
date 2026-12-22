@@ -92,6 +92,17 @@ def _v2() -> pd.DataFrame:
 # --- helper level -----------------------------------------------------------
 
 
+@pytest.mark.parametrize("part", ["../outside", "nested/file", "nested\\file", "/absolute"])
+def test_safe_cache_path_rejects_traversal(isolated_cache, part):
+    with pytest.raises(ValueError, match="unsafe cache path component"):
+        cache.safe_cache_path(isolated_cache, "ohlcv", part)
+
+
+def test_safe_cache_path_accepts_valid_component(isolated_cache):
+    path = cache.safe_cache_path(isolated_cache, "ohlcv", "BTC", "1d.parquet")
+    assert path == isolated_cache / "ohlcv" / "BTC" / "1d.parquet"
+
+
 def test_helper_round_trip(isolated_cache):
     path = isolated_cache / "sub" / "f.parquet"
     path.parent.mkdir(parents=True)

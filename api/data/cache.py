@@ -126,6 +126,22 @@ def cache_root() -> Path:
         return data_root() / "cache"
     return CACHE_ROOT
 
+
+def safe_cache_path(root: Path, *parts: str | Path) -> Path:
+    """Build a cache path only from single components contained by `root`."""
+    base = root.resolve(strict=False)
+    components: list[str] = []
+    for part in parts:
+        text = os.fspath(part)
+        if (not text or text in (".", "..") or "\x00" in text
+                or "/" in text or "\\" in text or Path(text).is_absolute()):
+            raise ValueError("unsafe cache path component")
+        components.append(text)
+    target = base.joinpath(*components)
+    if not target.resolve(strict=False).is_relative_to(base):
+        raise ValueError("cache path outside root")
+    return target
+
 OHLCV_COLUMNS = ["timestamp", "open", "high", "low", "close", "volume", "source"]
 
 # --------------------------------------------------------------------------
@@ -249,7 +265,7 @@ def bootstrap_cache_dirs() -> None:
 
 
 def ohlcv_path(symbol: str, timeframe: Timeframe) -> Path:
-    return cache_root() / "ohlcv" / symbol.upper() / f"{timeframe}.parquet"
+    return safe_cache_path(cache_root(), "ohlcv", symbol.upper(), f"{timeframe}.parquet")
 
 
 def read_ohlcv(symbol: str, timeframe: Timeframe) -> pd.DataFrame:
@@ -257,15 +273,15 @@ def read_ohlcv(symbol: str, timeframe: Timeframe) -> pd.DataFrame:
     path = ohlcv_path(symbol, timeframe)
     if not path.exists():
         return pd.DataFrame(columns=OHLCV_COLUMNS)
-    df = _connect().sql(
-        f"SELECT * FROM read_parquet('{path.as_posix()}') ORDER BY timestamp"
+    df = _connect().execute(
+        "SELECT * FROM read_parquet(?) ORDER BY timestamp", [path.as_posix()]
     ).df()
     return _as_utc(df)
 
 
 def ohlcv_meta_path(symbol: str, timeframe: Timeframe) -> Path:
     """`fetched_at` sidecar for one (symbol, timeframe) (T32 / S1, B1)."""
-    return cache_root() / "ohlcv" / symbol.upper() / f"{timeframe}.meta.json"
+    return safe_cache_path(cache_root(), "ohlcv", symbol.upper(), f"{timeframe}.meta.json")
 
 
 def _atomic_write_bytes(data: bytes, path: Path) -> None:
@@ -761,7 +777,7 @@ class OnchainMergeResult:
 
 
 def onchain_series_path(source: str, chain_id: str, metric: str) -> Path:
-    return cache_root() / "onchain" / source / chain_id / f"{metric}.parquet"
+    return safe_cache_path(cache_root(), "onchain", source, chain_id, f"{metric}.parquet")
 
 
 def _empty_onchain_frame() -> pd.DataFrame:
@@ -773,7 +789,9 @@ def read_onchain_series(source: str, chain_id: str, metric: str) -> pd.DataFrame
     path = onchain_series_path(source, chain_id, metric)
     if not path.exists():
         return _empty_onchain_frame()
-    df = _connect().sql(f"SELECT * FROM read_parquet('{path.as_posix()}') ORDER BY date").df()
+    df = _connect().execute(
+        "SELECT * FROM read_parquet(?) ORDER BY date", [path.as_posix()]
+    ).df()
     return df[ONCHAIN_COLUMNS].astype(_ONCHAIN_DTYPES).reset_index(drop=True)
 
 

@@ -91,13 +91,23 @@ def _mtime(p) -> int:
 def _bar_marks(intervals: tuple[str, ...]) -> list[int]:
     """The write time of the newest partition file per series folder (the collector writes there)."""
     top = cache.cache_root() / "pair_trading" / "bars"
+    top_resolved = top.resolve(strict=False)
     marks: list[int] = []
     folders = [str(top)]
     for _ in range(3):                                       # coin / source / market
         folders = [e.path for f in folders for e in _scan(f) if e.is_dir()]
     for base in {bar_store._base(i) for i in intervals}:
+        try:
+            cache.safe_cache_path(top_resolved, base)
+        except ValueError:
+            continue
         for f in folders:
-            d = os.path.join(f, base)
+            candidate = Path(f).resolve(strict=False)
+            if not candidate.is_relative_to(top_resolved):
+                continue
+            d = (candidate / base).resolve(strict=False)
+            if not d.is_relative_to(top_resolved):
+                continue
             names = [e.name for e in _scan(d) if e.name.endswith(".parquet")]
             if names:
                 marks.append(_mtime(Path(d, max(names))))
