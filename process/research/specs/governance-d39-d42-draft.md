@@ -60,7 +60,7 @@ draft do not settle the point; the owner or a later roadmap section must.
   lake connection and the only DuckLake `ATTACH`); `SQLITE_CONNECT_ALLOWLIST` += `api/data/catalog_store.py`
   (catalog bootstrap `journal_mode=WAL`, daily `wal_checkpoint(PASSIVE)` and online backup via the SQLite backup
   API, each only while the writer lock is held and every DuckDB lake connection in that process is closed) and
-  += `api/data/experiments_queue.py` (the only connection to `<SCREENER_DATA_ROOT>/state/experiments.sqlite3`; a
+  += `api/data/experiments_queue.py` (the only connection to `<SCREENER_DATA_ROOT>/state/research/experiments.sqlite3`; a
   separate named entry, approved by the owner 09-12-26).
 - **Date:** DD-MM-26. **Reason:** research is valid only on data as it was knowable at the time (roadmap §1.1).
   Today FRED is cached latest-vintage only (keyless `fredgraph.csv`, overwrite per refresh), sub-daily OHLCV is trimmed
@@ -467,3 +467,13 @@ wins.
 | Page routes | The 14 page routes on main equal the D-40 list |
 | Decisions | D-39 to D-49 approved; each is recorded in `decisions.md` with the first PR of its step. The last decision recorded on main is D-38 |
 | D-49 (Step O) | **APPROVED 22-12-26 by the owner** (decision card). Text in the Step O spec (r2.1 section 8.1 as changed by r2.3 A1); recorded with the PR of phase O-1 |
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| D-39 | Path of the queue file corrected to `state/research/` (Step 1). |
+| Importers of `llm_client.py` (D-41, D-46, D-48, D-49) | One shared list, `LLM_CLIENT_IMPORTERS` in `test_freshness_coverage_guards.py`, created by Step O phase O-1. Each later step adds only its own line. |
+| New top-level packages | `api/execution/` (Step 9), `api/site_operator/` (Step O) and `api/research_agent/` (Step 8A) each join the wheel list and both guard scans in the PR that creates them. |

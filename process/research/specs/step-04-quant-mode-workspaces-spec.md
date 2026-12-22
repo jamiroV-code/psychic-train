@@ -101,7 +101,8 @@ from PT: the attribute is set, no layout rule applies).
 | `shift+ArrowUp` / `shift+ArrowDown` | Move the focused pane up / down | `/workbench` |
 | Dock keys (c) | Transforms | where the op is allowed |
 
-  `/portfolio` (Step 12, monitoring) gets `g` chord `g l` when it ships (ledger), added then.
+  Routes that ship later get their chord in the PR that adds the route: `/portfolio` `g l`, `/backtest` `g k`,
+  `/research` `g d`, `/research/momentum` `g m`, `/system/operator` `g u`. None collides with a site or PT chord.
 - **Palette** (`web/components/quant/Palette.tsx`, generalised from PT's): groups Route (all inventory routes), Series
   (`GET /api/catalog/series?q=`, debounced 150 ms, max 20; choosing one opens it on `/workbench`), Workspace
   (`GET /api/workspaces`), plus groups a section registers while mounted (PT: coins, views, journal entries). WAI-ARIA
@@ -161,8 +162,8 @@ from PT: the attribute is set, no layout rule applies).
   `api/data/workspaces.py` (read/write under `<SCREENER_DATA_ROOT>/workspaces/{id}.json`, atomic write with the existing
   `_atomic_write_bytes`, one lock file for the folder).
 - Endpoints: `GET /api/workspaces` (list: id, name, route, revision, updated_at), `GET /api/workspaces/{id}`,
-  `POST /api/workspaces` (create; server assigns `id` = 16 hex from `secrets.token_hex`), `PUT /api/workspaces/{id}`
-  (body carries `expected_revision`; mismatch ⇒ 409 with the current document), `DELETE /api/workspaces/{id}`
+  `POST /api/workspaces` (create; server assigns `id` = 16 hex from `secrets.token_hex`), `POST /api/workspaces/{id}` (update;
+  body carries `expected_revision`; mismatch ⇒ 409 with the current document), `DELETE /api/workspaces/{id}`
   (`expected_revision` too). Body ≤ 32 KiB (bounded read as `chart_markers`), ≤ 200 workspaces (else 409 `limit`).
 - Document: `{id, name (1-64 chars), route ("/workbench" or a monitoring route), revision, created_at, updated_at,
   range: {preset: "7d"|"30d"|"90d"|"1y"|"5y"|"all"} | {from_ms, to_ms}, asof_ms | null,
@@ -233,3 +234,13 @@ is tab-only; Q4 `/workbench` is one rail entry after "System"; Q5 no Quant Mode 
 is open for the owner. Design calls made here: `?quant=` is tab-only; site `g` chords avoid PT's `s`, `p`, `t`; Fisher
 intervals are drawn as two lines (an estimate's interval, not a threshold zone); `*_rank` series are not dock targets on
 monitoring pages.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| Update call | `PUT` became `POST /api/workspaces/{id}`. The API allows only GET, POST and DELETE from the browser, and `test_main_cors.py` asserts that PUT is refused. `api/main.py` and that test stay unchanged. |
+| `g` keys | Assigned for the five later routes in (b). `keymap-site.test.ts` checks that every inventory route has exactly one chord and that no chord repeats. |
+| Rail height | 15 links of 44 px plus the logo and theme switch are about 790 px, more than a 768 px high window. `.app-rail` already has `overflow-y: auto`, so it scrolls. The layout spec adds one check at 1024 x 768: the last link and the theme switch can be reached by scrolling and by keyboard, and the active link is scrolled into view. `/system/operator` is linked from `/system`, not from the rail. |
