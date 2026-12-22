@@ -71,8 +71,10 @@ class DiscoveryCoin(BaseModel):
     primary: bool = False  # this category is the coin's primary narrative
     volume_24h: float | None = None   # snapshot 24h volume (USD); never excludes
     thin_volume: bool = False         # volume under universe_rules.thin_volume_label_below_usd: a label only
-    tradeability: Literal["tradeable", "unverified"] = "unverified"   # unverified = tradeability unknown: no fresh
-    # venue list has the coin and not every tracked list is loaded (never excludes)
+    tradeability: Literal["tradeable", "unverified", "not_listed"] = "unverified"   # unverified = tradeability unknown:
+    # no fresh venue list has the coin and not every tracked list is loaded; not_listed = every tracked list is fresh
+    # and none lists it (A-VEN-1: a tag, never excludes)
+    listed_on: list[str] = []         # tracked venues (Binance, Bybit, Hyperliquid) whose fresh list has the coin
     not_applicable: list[str] = []
     applicable_weight: float | None = None
     context: DiscoveryCoinContext | None = None

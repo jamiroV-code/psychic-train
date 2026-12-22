@@ -928,6 +928,7 @@ def build_discovery(window: int, *, today: date, probe_path: Path | None = None,
                               rising_weight=c.rising, trigger=c.trigger, sources=c.sources,
                               primary=nm.primary.get(s) == nid,
                               volume_24h=u.volume[s], thin_volume=u.thin[s], tradeability=u.tradeability[s],
+                              listed_on=u.listed_on.get(s, []),
                               not_applicable=c.not_applicable,
                               applicable_weight=(c.applicable_weight if c.not_applicable else None))
                 for s, c in used]

@@ -95,21 +95,22 @@ def test_failed_venue_list_is_unknown_coin_stays_in():
     u = shipped(rows, partial)
     assert u.eligible == ["BTC", "ETH"] and u.tradeability == {"BTC": "tradeable", "ETH": "unverified"}
     assert tm.tradeability("ETH", partial, 5e7).status == "unknown"
-    # every tracked list loaded and fresh and none has it: not-tradeable (no listed market); 1 of 4 checked coins
-    # stays within MAX_NO_MARKET_SHARE (round 2)
+    # every tracked list loaded and fresh and none has it: A-VEN-1 keeps it IN, tagged not_listed
     more = rows + [{"symbol": s, "volume_24h": 5e7} for s in ("SOL", "XRP")]
     u = shipped(more, venues(binance={"BTC": 1e9, "SOL": 1e8}, bybit={}, hyperliquid={"XRP": 1e8}))
-    assert u.eligible == ["BTC", "SOL", "XRP"] and u.out["ETH"] == ("not-tradeable", tm.NO_MARKET)
+    assert u.eligible == ["BTC", "ETH", "SOL", "XRP"] and u.out == {} and u.tradeability["ETH"] == "not_listed"
+    assert u.listed_on["BTC"] == ["Binance"] and u.listed_on["ETH"] == [] and u.listed_on["XRP"] == ["Hyperliquid"]
     # nothing loaded at all: nothing is cut, every coin unverified
     assert shipped(rows, venues()).tradeability == {"BTC": "unverified", "ETH": "unverified"}
 
 
 def test_zero_volume_coin_is_not_tradeable_with_detail():
-    rows = [{"symbol": "BTC", "volume_24h": 5e7}, {"symbol": "JAAA", "volume_24h": 0},
+    rows = [{"symbol": "BTC", "volume_24h": 5e7}, {"symbol": "ZVC", "volume_24h": 0},
             {"symbol": "NULL", "volume_24h": None}]
     u = shipped(rows, venues())
-    assert u.out == {"JAAA": ("not-tradeable", "zero 24h volume")}
-    assert u.eligible == ["BTC", "NULL"] and u.tradeability == {"BTC": "unverified", "NULL": "unverified"}
+    assert u.out == {}                                     # A-VEN-1: zero volume is a tag, never a cut
+    assert u.eligible == ["BTC", "ZVC", "NULL"]
+    assert u.tradeability == {"BTC": "unverified", "ZVC": "not_listed", "NULL": "unverified"}
 
 
 def test_class_reason_wins_over_zero_volume():
@@ -122,7 +123,7 @@ def test_force_include_beats_not_tradeable():
     c = disc.load_config()
     c["universe_rules"] = {**c["universe_rules"], "force_include": ["JAAA"]}
     u = disc.eligibility(c, [{"symbol": "JAAA", "volume_24h": 0}], venues(binance={}, hyperliquid={}))
-    assert u.eligible == ["JAAA"] and u.tradeability == {"JAAA": "unverified"}
+    assert u.eligible == ["JAAA"] and u.tradeability == {"JAAA": "not_listed"}
 
 
 def test_exchange_tokens_with_a_market_stay_in():
@@ -224,16 +225,17 @@ def test_excluded_counts_sum_to_universe_minus_shown(isolated_cache, tmp_path, m
     gain("A"), gain("B"), gain("HID")
     res = disc.build_discovery(30, today=TODAY)
     assert res.excluded_counts == {"stablecoin": 1, "wrapped-staked": 1, "commodity-backed": 0, "no-market": 1,
-                                   "not-tradeable-config": 1, "not-tradeable": 1, "unassigned": 0,
+                                   "not-tradeable-config": 1, "not-tradeable": 0, "unassigned": 0,
                                    # owner 20-12-26: NOCAT is auto-placed in `other` (1 coin < 2, so hidden)
-                                   "hidden-narrative": 2, "no-source-data": 1, "watching": 0, "inactive": 0,
+                                   # A-VEN-1: Z (zero volume) stays IN; it has no source data yet
+                                   "hidden-narrative": 2, "no-source-data": 2, "watching": 0, "inactive": 0,
                                    "unclassified": 0}
     assert res.shown_size == 2 and res.universe_size == 10
     assert res.shown_size + sum(res.excluded_counts.values()) == res.universe_size
     assert {c.symbol: c.reason for c in res.excluded_coins}["HID"] == "hidden-narrative"
-    assert res.excluded.model_dump() == {"exclusion_list": 5, "below_volume_floor": 0, "no_category": 2,
-                                         "no_source_data": 1}
-    assert {c.symbol: (c.reason, c.detail) for c in res.excluded_coins}["Z"] == ("not-tradeable", "zero 24h volume")
+    assert res.excluded.model_dump() == {"exclusion_list": 4, "below_volume_floor": 0, "no_category": 2,
+                                         "no_source_data": 2}
+    assert {c.symbol: c.reason for c in res.excluded_coins}["Z"] == "no-source-data"
     assert res.shown_size + sum(res.excluded.model_dump().values()) == res.universe_size
 
 
@@ -325,10 +327,11 @@ def test_discovery_on_fixture_with_zero_volume_fund_and_failed_venue_file(snap, 
         gain(s)
     res = disc.build_discovery(30, today=TODAY)
     out = {c.symbol: (c.reason, c.detail) for c in res.excluded_coins}
-    assert out["JAAA"] == ("not-tradeable", "zero 24h volume") and res.excluded_counts["not-tradeable"] == 1
-    assert res.universe_size == 100 and res.eligible_size == 74 and res.excluded_counts["no-market"] == 7
+    # JAAA is a tokenized fund in the shipped classes since A-VEN-1 (owner 21-12-26)
+    assert out["JAAA"] == ("no-market", "tokenized fund") and res.excluded_counts["not-tradeable"] == 0
+    assert res.universe_size == 100 and res.eligible_size == 74 and res.excluded_counts["no-market"] == 8
     assert res.shown_size + sum(res.excluded_counts.values()) == res.universe_size
-    assert res.excluded.exclusion_list == 16 + 7 + 1 + 2
+    assert res.excluded.exclusion_list == 16 + 8 + 2
     shown = {c.symbol: c for n in res.categories for c in n.coins}
     assert {"LEO", "CRO", "GT"} <= set(shown)
     assert {s: shown[s].tradeability for s in ("LEO", "PEPE", "SHIB", "BTC")} == {
@@ -342,13 +345,13 @@ def test_discovery_on_fixture_with_zero_volume_fund_and_failed_venue_file(snap, 
 def test_no_market_safety_share_flags_data_suspect_and_keeps_coins():
     """Round 2: more than MAX_NO_MARKET_SHARE of the venue-checked coins at once = a data fault: the market rule
     excludes none, the universe is flagged, the zero-volume rule still applies."""
-    rows = [{"symbol": "BTC", "volume_24h": 5e8}, {"symbol": "JAAA", "volume_24h": 0}] + [
+    rows = [{"symbol": "BTC", "volume_24h": 5e8}, {"symbol": "ZVC", "volume_24h": 0}] + [
         {"symbol": f"C{i}", "volume_24h": 5e7} for i in range(4)]
     u = shipped(rows, venues(binance={"BTC": 1e9}, bybit={}, hyperliquid={"BTC": 1e9}))
     assert u.data_suspect is True
-    assert u.out == {"JAAA": ("not-tradeable", "zero 24h volume")}
-    assert u.eligible == ["BTC", "C0", "C1", "C2", "C3"]
-    assert u.tradeability == {"BTC": "tradeable", **{f"C{i}": "unverified" for i in range(4)}}
+    assert u.out == {}
+    assert u.eligible == ["BTC", "ZVC", "C0", "C1", "C2", "C3"]
+    assert u.tradeability == {"BTC": "tradeable", "ZVC": "unverified", **{f"C{i}": "unverified" for i in range(4)}}
 
 
 def test_no_market_at_the_safety_share_still_excludes():
@@ -357,14 +360,14 @@ def test_no_market_at_the_safety_share_still_excludes():
     listed = {f"T{i}": 1e7 for i in range(n - int(n * tm.MAX_NO_MARKET_SHARE))}   # exactly the share is missing
     u = shipped(rows, venues(binance=listed, bybit={}, hyperliquid={}))
     assert u.data_suspect is False
-    assert sorted(s for s, (r, _) in u.out.items() if r == "not-tradeable") == ["T6", "T7"]
+    assert u.out == {} and sorted(s for s, v in u.tradeability.items() if v == "not_listed") == ["T6", "T7"]
 
 
 def test_safety_share_counts_only_coins_that_reach_the_venue_check():
     """Stablecoins and config exclusions are not in the denominator nor the numerator."""
     rows = [{"symbol": s, "volume_24h": 5e7} for s in ("USDT", "USDC", "DAI", "BTC", "ETH", "SOL", "XRP", "GONE")]
     u = shipped(rows, venues(binance={"BTC": 1, "ETH": 1, "SOL": 1}, bybit={}, hyperliquid={"XRP": 1}))
-    assert u.data_suspect is False and u.out["GONE"] == ("not-tradeable", tm.NO_MARKET)
+    assert u.data_suspect is False and "GONE" not in u.out and u.tradeability["GONE"] == "not_listed"
 
 
 def test_discovery_payload_carries_the_data_suspect_flag(isolated_cache, tmp_path, monkeypatch):
@@ -441,7 +444,7 @@ def test_ledger_exclusions_do_not_skew_data_suspect():
     listed = venues(binance={f"B{i}": 1e8 for i in range(4)}, bybit={}, hyperliquid={})
     led = {"coins": {f"w{i}": entry("watching", count=1) for i in range(6)}}
     u = uc.build(rows, rules(), listed, ledger=led, mode="enforce")
-    assert u.data_suspect is False and u.out["Z"] == ("not-tradeable", tm.NO_MARKET)
+    assert u.data_suspect is False and "Z" not in u.out and u.tradeability["Z"] == "not_listed"
     assert uc.build(rows, rules(), listed).data_suspect is True     # today's count, ledger not applied
 
 
@@ -608,7 +611,7 @@ def test_enforce_discovery_eligible_equals_normal_members_not_proven_untradeable
     }}
     rules = {"classes": {}, "not_tradeable": {}, "force_include": ["FRC"]}
     u = uc.build(rows, rules, venues(binance={"OKC": 1e8, "WTC": 1e8, "INC": 1e8}), ledger=led, mode="enforce")
-    assert u.eligible == ["OKC", "FRC"]
+    assert u.eligible == ["OKC", "NTC", "FRC"] and u.tradeability["NTC"] == "not_listed"   # A-VEN-1: a tag
 
 
 def test_coins_missing_from_the_ledger_stay_in_under_enforce():

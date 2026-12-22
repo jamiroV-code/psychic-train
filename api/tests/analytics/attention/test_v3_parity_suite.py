@@ -45,6 +45,7 @@ COIN_KEYS = {
     "volume_24h",
     "thin_volume",
     "tradeability",
+    "listed_on",
 }
 
 

@@ -59,7 +59,9 @@ export interface DiscoveryCoin {
   /** Low 24h volume: a label only, the coin stays in. */
   thin_volume?: boolean;
   /** "unverified" = tradeability unknown (no fresh Binance or Hyperliquid list has the coin); never excludes. */
-  tradeability?: "tradeable" | "unverified";
+  tradeability?: "tradeable" | "unverified" | "not_listed";
+  /** Tracked venues (Binance, Bybit, Hyperliquid) whose fresh list has the coin. */
+  listed_on?: string[];
   /** Read-only context facts (FR-23); never scored. */
   context?: DiscoveryCoinContext | null;
   /** Read-only context metrics (FR-24); never scored. */

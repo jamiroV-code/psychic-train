@@ -1,6 +1,6 @@
 """Venue lists for Discovery tradeability (T189): read-only over stored files, no network.
 
-Owner rule (26-10-26, Slice B OD-B6): a coin the owner cannot trade has NO TRADING MARKET and is excluded.
+Owner rule (26-10-26, Slice B OD-B6) superseded 21-12-26 (A-VEN-1): a coin with NO TRADING MARKET here stays in, tagged.
 Tracked venues are Binance, Bybit and Hyperliquid, spot or perpetual. Per symbol:
 - `tradeable`: a loaded, fresh venue list has it with 24h volume above zero (or listed, volume not stored);
 - `not_tradeable` (detail ZERO_VOLUME): its snapshot 24h volume is exactly 0 and no fresh list shows volume;
@@ -179,6 +179,13 @@ def load_venues(today: date | None = None, symbols=None) -> dict[str, VenueList]
             got = _hyperliquid_perps(today, symbols) if venue == "hyperliquid" else VenueList(venue, "missing")
         out[venue] = got
     return out
+
+
+def listed_on(symbol: str, venues: dict[str, VenueList]) -> list[str]:
+    """Display names of the fresh tracked venue lists that list `symbol` (any volume), in TRACKED_VENUES order."""
+    s = canonical(symbol)
+    return [VENUE_NAMES.get(n, n) for n in TRACKED_VENUES
+            if (v := venues.get(n)) is not None and v.state == "ok" and s in v.volumes]
 
 
 def tradeability(symbol: str, venues: dict[str, VenueList], volume_24h: float | None = None) -> Verdict:

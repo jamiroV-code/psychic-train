@@ -59,7 +59,7 @@ LABELS = {
     "binance": "Binance volume", "coinbase": "Coinbase volume", "kraken": "Kraken volume",
     "hyperliquid": "Hyperliquid volume", FALLBACK_SERIES: "CoinGecko (volume fallback)",
     "universe": "Top-100 universe", "narratives": "Narratives file",
-    "perp_oi": "Perp open interest (Binance, Hyperliquid)",
+    "perp_oi": "Perp open interest (Binance, Bybit, OKX, Hyperliquid)",
     "dex_activity": "DEX activity (DexScreener)",
     "telegram_channels": "Telegram channels (public preview)",
     "news_gov": "News, newsletters, forums and Hacker News",
