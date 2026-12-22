@@ -4,15 +4,15 @@ description: "Step 1 SPEC of the quant-platform roadmap: canonical bitemporal la
 keywords: step 1, lakehouse, bitemporal, ducklake, duckdb, parquet, sqlite wal, alfred, fred vintages, ohlcv retention, gap-kept, first_seen_audit, snapshots, hyperliquid universe, isDelisted, survivorship, research worker, experiments.sqlite3, ntfs, causal canary, lookahead
 date: 09-12-26
 revision: r5 (09-12-26) — addendum A2: in-process lake gate so Step 2's catalog `READ_ONLY` reads in `mysite-api` never overlap maintenance's Python `sqlite3` window (M7, G8). r4: addendum A1: sixth lake dataset `lake_perp_mirror` (b5, G6b), so every lake write stays in Step 1 (Step 5 Q2 = A). r3: owner decisions 1–6 after validator r2 PASS
-status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-39 approval (governance-d39-d42-draft.md).
+status: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26). No PLAN, no code. Depends on D-39 (approved 21-12-26) (governance-d39-d42-draft.md).
 ---
 
 # Step 1: Canonical bitemporal lakehouse
 
-**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — validator r2 PASS (0 CRITICAL, 0 HIGH); owner decisions
+**STATUS: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26)** — validator r2 PASS (0 CRITICAL, 0 HIGH); owner decisions
 1–6 applied (09-12-26). Addendum A1 (r4) adds `lake_perp_mirror` (b5, gate G6b); addendum A2 (r5) adds the
-in-process lake gate (M7) for Step 2's catalog reads. Neither re-checks an earlier gate nor weakens an invariant. Every `[POST-MERGE SYNC]` tag must be re-checked against main after the Narrative and Pair
-Trading merges, before PLAN.
+in-process lake gate (M7) for Step 2's catalog reads. Neither re-checks an earlier gate nor weakens an invariant. The former POST-MERGE SYNC tags were re-checked against main 40987387 on 22-12-26, after the
+Narrative and Pair Trading merges, and are closed.
 
 ## Summary
 
@@ -33,8 +33,8 @@ north-star,architecture}.md`, `api/tests/tooling_guards/test_freshness_coverage_
 `defillama_adapter.py`, `hyperliquid_narrative_adapter.py`, `perp/hl_snapshot.py`, `direction_store.py`,
 `web/lib/types/freshness.ts`).
 
-**Markers:** `[POST-MERGE SYNC]` = Narrative (narrative-onboarding-followup slice A) or Pair Trading detail that may
-still change; re-read `main` after those merges, never guess. `[SPIKE]` = an external-tool behaviour PLAN must prove
+**Markers:** `[SYNCED 22-12-26]` = Narrative (narrative-onboarding-followup slice A) or Pair Trading detail re-read on
+`main` 40987387; see the last sync log. `[SPIKE]` = an external-tool behaviour PLAN must prove
 with a throwaway test before relying on it (the documented fallback applies if the spike fails).
 
 ---
@@ -45,7 +45,7 @@ with a throwaway test before relying on it (the documented fallback applies if t
 |---|---|---|
 | F1 | FRED is fetched keyless from `fredgraph.csv` (latest vintage) and cached overwrite-per-refresh in `cache/liquidity/{id}.parquet`; `run_fred_liquidity` fetches WALCL, WDTGAL, WTREGEN, RRPONTSYD, DTWEXBGS; `fred_adapter.record_first_seen` writes `first_seen_audit` as `fred_<id>`. | Vintages need the keyed FRED API (`api_key` required). The keyless path stays as is. |
 | F2 | `cache.write_ohlcv` dedupes `keep="last"` and trims to `freshness.RETAIN_BARS` = 200 for 15m/1h/4h; `ccxt_adapter._fetch_one` replaces sub-daily history on a non-contiguous tail (`gap-replaced`), keeps daily (`gap-kept`); `1w` is derived from `1d`; fallback providers are cached as `<TICKER>@<provider>`. | Deep bars must be captured outside the UI cache, which must not change. |
-| F3 | `bar_store.py`: one series per `(coin_or_reference_id, source_id, market)`, completed bars on a fixed UTC grid only, a source gap stays a gap, never filled from another source; partitions day (1m) / month (15m) / year (1h) / single file (1d); `RETENTION` prunes 1m 31d, 15m 90d, 1h 730d; own UTC-pinned per-call DuckDB connection. | Step 1 mirrors these grid/gap rules for the lake and leaves `bar_store.py` untouched `[POST-MERGE SYNC: Pair Trading finalization]`. |
+| F3 | `bar_store.py`: one series per `(coin_or_reference_id, source_id, market)`, completed bars on a fixed UTC grid only, a source gap stays a gap, never filled from another source; partitions day (1m) / month (15m) / year (1h) / single file (1d); `RETENTION` prunes 1m 31d, 15m 90d, 1h 730d; own UTC-pinned per-call DuckDB connection. | Step 1 mirrors these grid/gap rules for the lake and leaves `bar_store.py` untouched `[SYNCED 22-12-26]`. |
 | F4 | `first_seen_audit` = `(dataset_id, observation_key, first_seen_utc, last_revised_utc, revision_count, value_hash)`; written only via `staging_quarantine.record_first_seen_revisions` (callers: FRED, HTF). It keeps the hash, not the value. | `first_seen_audit` is the revision *index*; lake and archive hold the *values*. Schema unchanged. |
 | F5 | `etf_flows_adapter` overwrite-merges `cache/etf_flows/btc_spot.parquet` (via legacy `cache.CACHE_ROOT`; path from `cache_path()`), run inside the `liqtide` handler. `defillama_adapter` overwrites `cache/liquidity/stablecoin_supply.parquet`. `cache.merge_onchain_series` keeps one `previous_value`, revises only inside 14 days, counts older drift without storing it. | Daily immutable snapshots capture day-to-day revisions; on-chain drift older than 14 days stays a known gap. |
 | F6 | `hyperliquid_narrative_adapter.parse_tickers` and `pair_trading_identity_probe._hyperliquid` skip `isDelisted: true`; `cache.write_exchange_market_snapshot` archives active names only; `perp/hl_snapshot.py` stores BTC/ETH contexts only `[SYNCED 14-12-26: slice A left these four unchanged on main 5d4b4b7e; probe skip at pair_trading_identity_probe.py:284, parse_tickers skip at hyperliquid_narrative_adapter.py:94; log S1-02]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): probe() gains keyword-only acquire_timeout_s (pair_trading_identity_probe.py:447); the isDelisted skip is kept, now at :286 (was :284); parse_tickers :94, cache.write_exchange_market_snapshot and perp/hl_snapshot.py untouched; log S1-04]`. | No store keeps delisted contracts today: survivorship bias (roadmap §1.1). |
@@ -151,7 +151,7 @@ it comes only from `catalog_store.normalize_instrument(raw, source_id)`:
 | ccxt unified symbol (`BASE/QUOTE:SETTLE`) | Never stored; resolved to the venue's native name first. | `BTC/USDC:USDC` → `BTC` |
 | FRED series id | Verbatim. | `WALCL` |
 | Perp store symbol (`perp.paths.SYMBOLS`) | Verbatim (already the Hyperliquid universe name and the Binance/Bybit base coin). | `BTC`, `ETH` |
-| Pair Trading ids | `[POST-MERGE SYNC]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): ids are CoinGecko ids; identity.load_registry(rows=None, *, overlay=True) merges the approved pair_identity.json overlay (skipped when PAIR_TRADING_IDENTITY_PATH is set); registry_stamp() returns (str(path), (mtime_ns, size) or None, overlay (mtime_ns, size) or None); log S1-05]` (not ingested in Step 1). Sync 14-12-26: Timetable v2's research export (download only; `pair-trading-timetable-v2_10-12-26` frozen spec 4.6 and 5.6, Slice 7) writes this table's mapping into its `manifest.json`: a bar's `event_ts_utc` is its open (`ts_open_utc`); an event's `event_ts_utc` is its `known_at`, with `effective_at` as a value column; `knowledge_ts_utc`, `quality_flag` and `source_version` are left to the ingest run (W4–W6). A change to the canonical columns, the `quality_flag` set or W4–W6 must update that spec. | — |
+| Pair Trading ids | `[SYNCED 22-12-26]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): ids are CoinGecko ids; identity.load_registry(rows=None, *, overlay=True) merges the approved pair_identity.json overlay (skipped when PAIR_TRADING_IDENTITY_PATH is set); registry_stamp() returns (str(path), (mtime_ns, size) or None, overlay (mtime_ns, size) or None); log S1-05]` (not ingested in Step 1). Sync 14-12-26: Timetable v2's research export (download only; `pair-trading-timetable-v2_10-12-26` frozen spec 4.6 and 5.6, Slice 7) writes this table's mapping into its `manifest.json`: a bar's `event_ts_utc` is its open (`ts_open_utc`); an event's `event_ts_utc` is its `known_at`, with `effective_at` as a value column; `knowledge_ts_utc`, `quality_flag` and `source_version` are left to the ingest run (W4–W6). A change to the canonical columns, the `quality_flag` set or W4–W6 must update that spec. | — |
 
 An unresolvable instrument is skipped and logged in `ingest_runs.meta_json`, never guessed. This makes
 `ohlcv:hyperliquid-perp:<name>:…` and `universe:hyperliquid-perp:<name>:…` join on the same token. Examples:
@@ -229,14 +229,14 @@ time through `cache.cache_root()` / adapter path functions. All are `vintage_cla
 | `legacy_onchain` | `cache/onchain/*/*/*.parquet` | Extra columns `first_seen_utc`, `revised`, `previous_value`. |
 | `legacy_etf_flows` | `etf_flows_adapter.cache_path()` | |
 | `legacy_narrative` | `cache/narrative/*/*.parquet` | `[SYNCED 14-12-26: layout unchanged by slice A, log S1-06]` `[SYNCED 14-12-26, owner decision: scope is the per-category series `cache/narrative/<source>/<category_id>.parquet` only; `coingecko_trending.parquet` and the `exchange/markets/<date>.json` archive are out of this view; the slice A feeds under `cache/attention/` (spot volume, Wikipedia) get a later `legacy_attention` view, not created in Step 1; log S1-07]` |
-| `legacy_pair_trading_bars` | `cache/pair_trading/bars/` | **Deferred, not created in Step 1** `[POST-MERGE SYNC: Pair Trading finalization may change partitions, columns and source ids]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): bar_store partitions unchanged; DIFFERS from the tag's assumption: identity._merge_overlay also appends verified market rows to an existing committed coin, not only new coins (class 4, no effect while deferred, log S1-19)]`. |
+| `legacy_pair_trading_bars` | `cache/pair_trading/bars/` | **Deferred, not created in Step 1** `[SYNCED 22-12-26]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): bar_store partitions unchanged; DIFFERS from the tag's assumption: identity._merge_overlay also appends verified market rows to an existing committed coin, not only new coins (class 4, no effect while deferred, log S1-19)]`. |
 
 Rollback: nothing under `cache/` is moved, renamed, rewritten or opened for write. Turning the lake off, or deleting
 `lake/`, leaves every endpoint byte-identical (gate G11).
 
 ### On/off switch
 
-No new config file. All six lake datasets and the research worker ship with `enabled=False`,
+No new config file. All lake datasets and the research worker ship with `enabled=False`,
 `disabled_reason="research lake off until D-39 approval"` in `dataset_registry.py`. The owner turns them on through the
 existing `<SCREENER_DATA_ROOT>/state/system_toggles.json` (or `SCREENER_DISABLED_SYSTEMS`), which
 `resolve_system_states` already merges. Turned-off systems are never scheduled, tripped or paged and show as
@@ -246,11 +246,10 @@ existing `<SCREENER_DATA_ROOT>/state/system_toggles.json` (or `SCREENER_DISABLED
 
 ## (b) Retention and ingestion upgrades
 
-All new collection runs as FreshnessSupervisor datasets on the PC (D-36), under one new domain **`research_lake`**
-added to `VALID_DOMAINS` in `dataset_registry.py` (one line), `serves_sections=("/system",)`. The web types already
-accept any domain key (F11), so no `web/` file changes; whether `/system` lists the new domain without a UI change is
-`[SPIKE: render /system with the domain turned off and on; if it needs a UI change, that change moves to a later
-step and G12 keeps "zero web changes"]`. No monitoring page's freshness strip reads `research_lake`. Handlers live in
+All new collection runs as FreshnessSupervisor datasets on the PC (D-36), under the domain **`research_lake`**, which
+is already in `VALID_DOMAINS` on main (added by MF-1a, PR #338), `serves_sections=("/system",)`. The web types already
+accept any domain key (F11), so no `web/` file changes; `/system` already lists the domain live
+without a UI change (MF-1a runs on the PC since 21-12-26), so the former spike is closed. No monitoring page's freshness strip reads `research_lake`. Handlers live in
 `supervisor_adapters.py` and are added to `build_default_handlers()` `[SYNCED 14-12-26: slice A edited run_attention_discovery (supervisor_adapters.py:532-594); build_default_handlers now :1376, log S1-09]`.
 
 | Dataset id | Class | Recovery | Calendar / TTL | Upstream | Provider call |
@@ -337,7 +336,7 @@ billions in the lake).
   - Survivorship note: the backfill covers the configured instruments at run time (watchlist + benchmarks + pairs
     universe extras), not historically delisted coins; that limitation is recorded in the run metadata.
 - **Alignment with `bar_store.py`:** same UTC grid check, completed bars only, one source per series, gaps stay gaps,
-  idempotent per W2. Pair Trading's deep series and pruning are **not** mirrored in Step 1 `[POST-MERGE SYNC]`.
+  idempotent per W2. Pair Trading's deep series and pruning are **not** mirrored in Step 1 `[SYNCED 22-12-26]`.
 - **Untouched:** `ccxt_adapter.py`, `cache.write_ohlcv`, `freshness.RETAIN_BARS`, `TAIL_LIMIT`, the `gap-replaced` /
   `gap-kept` notes, the refresh worker.
 
@@ -593,7 +592,7 @@ New:
 `api/scripts/lake_soak.py` (manual, not collected by pytest).
 
 Modified:
-`api/data/dataset_registry.py` (`VALID_DOMAINS` += `research_lake`; six `DatasetSpec`s and one `WorkerSpec`, all
+`api/data/dataset_registry.py` (`VALID_DOMAINS` already has `research_lake`; six new `DatasetSpec`s and one `WorkerSpec`, all
 `enabled=False`) `[SYNCED 14-12-26: dataset_registry.py unchanged by slice A; VALID_DOMAINS still 11 domains at :18-30, log S1-12]`; `api/data/supervisor_adapters.py` (six handlers + `build_default_handlers`
 entries) `[SYNCED 14-12-26: slice A edited run_attention_discovery; build_default_handlers now :1376, log S1-13]`; `api/tests/tooling_guards/test_freshness_coverage_guards.py` (D-39 allowlist entries and
 the new lake guard only) `[SYNCED 14-12-26: guard file unchanged by slice A; allowlists at :162 and :171, log S1-14]`; `deploy/start-api.ps1` (load `FRED_API_KEY`); `deploy/README.md`,
@@ -627,8 +626,9 @@ D-39..D-42 before owner approval.
 
 ### Prerequisite (roadmap §1.1, before EXECUTE)
 
-Clean baseline on `main`: the nine residual pytest failures and the Windows `bash` PATH guard failure named in
-`current-state.md` are fixed or recorded as a saved baseline (D-28 gate).
+Clean baseline on `main`: the full api and web suites pass on the exact start commit with all three CI checks green
+(`api — pytest (1/2)`, `(2/2)`, `web — vitest, tsc, island build`), or a remaining failure is recorded as a saved baseline
+(D-28 gate). The nine older failures no longer exist (22-12-26). Step R phase R1 is merged first (`audit_batch`).
 
 ### Hard Exit Gate (all must pass; numbers are measured)
 
@@ -645,8 +645,8 @@ Clean baseline on `main`: the nine residual pytest failures and the Windows `bas
 | G7 Isolation | `test_research_worker.py` (fast) + static guard; `lake_soak.py` (manual) | Static: worker and queue modules reference no `supervisor.sqlite3`, `SupervisorStore`, `direction_store`, `history.sqlite3`, network module or `INSTALL` (fails red on a planted reference). Fast CI burst (≤ 15 s, fixed seed): writer + worker processes, 0 failed commits, 0 reader errors, 0 surfaced `database is locked`, every queued `lake_probe` done exactly once, lease takeover after a killed worker (fake clock). The 120 s–10 min contention run is `lake_soak.py`, run by hand (and by the M6 spike), not by `pytest api/`. |
 | G8 NTFS | `test_catalog_store.py` (Windows marker on the PC; injected `PermissionError` on Linux CI) | A file held open by a reader is not deleted by cleanup, no exception escapes, it is deleted on the next run after release; maintenance never opens the catalog with Python `sqlite3` while a DuckDB lake connection is open in-process (asserted by instrumentation), **including under 8 concurrent `READ_ONLY` reader threads looping through `catalog_store` during maintenance: zero overlap recorded, readers during the window either wait or get `LakeBusy`, a reader held open past 30 s makes maintenance skip with `maintenance_readers_busy` (M7)**; `wal_checkpoint` is `PASSIVE`; the writer lock is released by process death (child process killed ⇒ next writer acquires immediately). |
 | G9 Canary | `test_causal_canary.py` | All assertions in (d) pass with max diff exactly `0.0`; N1–N5 each fail red as specified; never skipped; ≤ 60 s. |
-| G10 Guards | full `api/tests/tooling_guards/` + `pnpm --filter web test -- freshness-coverage-guard` | All green; the only diff in `test_freshness_coverage_guards.py` is the D-39 allowlist entries and the new lake guard; `LEGACY_*` allowlists unchanged; `VALID_DOMAINS` gains exactly `research_lake`; web guard file unchanged. |
-| G11 Rollback | `test_lake_rollback.py` | With every lake system turned off (default), and again with `lake/` deleted: JSON responses of every page router in `PAGE_ROUTER_CONTRACTS` (seeded E2E cache) are byte-identical to a pre-Step-1 baseline; `/api/freshness/summary` differs only by the `research_lake` domain entry, whose datasets report the existing turned-off state (`turned_off_manual`, not degraded, not overdue, no alert); no lake, archive or queue file is created. |
+| G10 Guards | full `api/tests/tooling_guards/` + `pnpm --filter web test -- freshness-coverage-guard` | All green; the only diff in `test_freshness_coverage_guards.py` is the D-39 allowlist entries and the new lake guard; `LEGACY_*` allowlists unchanged; `VALID_DOMAINS` is unchanged (`research_lake` is already there); web guard file unchanged. |
+| G11 Rollback | `test_lake_rollback.py` | With every lake system turned off (default), and again with `lake/` deleted: JSON responses of every page router in `PAGE_ROUTER_CONTRACTS` (seeded E2E cache) are byte-identical to a pre-Step-1 baseline; `/api/freshness/summary` differs only inside the existing `research_lake` domain entry, by this step's new datasets, which report the existing turned-off state (`turned_off_manual`, not degraded, not overdue, no alert); no lake or queue file and no new archive file is created (the MF-1a archives under `archive/lake_hl_*` keep running and are not touched). |
 | G12 No page change | Playwright `freshness-all-pages.spec.ts` + `system-status.spec.ts`, Vitest | Same pass counts as the pre-Step-1 baseline; zero changed files under `web/`. |
 | G13 Live soak (PC, owner-observed) | 72 h with the lake systems on | `mysite-watch-api` restarts of `mysite-api`: 0 attributable to lake jobs; `supervisor_heartbeat` max gap < 60 s; lake job p95 duration < 30 s (maintenance < 5 min); lake size growth within budget. |
 
@@ -675,16 +675,16 @@ Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de4
 
 | ID | Where (section, line) | Class | Fact on main | Effect on this step |
 |---|---|---|---|---|
-| S1-01 | Facts F3, l.48 `[POST-MERGE SYNC: Pair Trading finalization]` | 2 | Nothing under `api/data/pair_trading/**` changed between pre-slice-A (5c391563) and main. `bar_store.py`: `RETENTION` :49-50 (1m 31d, 15m 90d, 1h 730d, 1d none), partition key `_key` :123 (day / month / year / `all`), root `cache_root()/pair_trading/bars/<coin_id>/<source_id>/<market>/<interval>` (:109-120). Slice B does not edit `bar_store.py`. | Tag stays until Pair Trading finalization. Mirror rules (grid, gap, one source per series) still match the code; Step 1 keeps `bar_store.py` untouched. |
+| S1-01 | Facts F3, l.48 `[SYNCED 22-12-26]` | 2 | Nothing under `api/data/pair_trading/**` changed between pre-slice-A (5c391563) and main. `bar_store.py`: `RETENTION` :49-50 (1m 31d, 15m 90d, 1h 730d, 1d none), partition key `_key` :123 (day / month / year / `all`), root `cache_root()/pair_trading/bars/<coin_id>/<source_id>/<market>/<interval>` (:109-120). Slice B does not edit `bar_store.py`. | Tag stays until Pair Trading finalization. Mirror rules (grid, gap, one source per series) still match the code; Step 1 keeps `bar_store.py` untouched. |
 | S1-02 | Facts F6, l.51 (inline tag replaced) | 1 | Slice A left these unchanged: `hyperliquid_narrative_adapter.py` (`isDelisted is True` skip at :94), `cache.write_exchange_market_snapshot` (cache.py:619, active names only, path `cache/narrative/exchange/markets/<date>.json`), `perp/hl_snapshot.py`, and the probe's `_hyperliquid` (`pair_trading_identity_probe.py:284`, `isDelisted` skip). `perp.paths.SYMBOLS = ("BTC", "ETH")` (paths.py:14). | Survivorship claim holds: no store keeps delisted contracts, so b4 (`lake_hl_universe`) is still the only one. No change to Step 1. |
 | S1-03 | Section b4 untouched list, l.390-391 (inline tag replaced) | 1 | Same four files as S1-02 plus `pair_trading/identity.py`: none edited by slice A or by anything merged since (only the Pair Trading timeline router, seed script and web, PRs #291 and #292). | Step 1 only reads or does not call them; the 'untouched' list stays true. |
 | S1-04 | Facts F6 and l.390-391 untouched list | 3 | Slice B changes `identity.py` (`load_registry(rows=None, *, overlay=True)` merges approved `pair_identity.json`; new `registry_stamp()`), `pair_trading_identity_probe.probe()` (keyword-only `acquire_timeout_s`, rules and the `isDelisted` skip untouched), `cache._atomic_to_parquet(schema=None)` (keyword-only, default unchanged), `tradeable_markets.TRACKED_VENUES` (+bybit). | No Step 1 code change expected: defaults keep behaviour. Recheck after slice B merges: probe still skips `isDelisted` (G6 fixture), `load_registry()` default signature still callable without arguments, G6 `parse_tickers` fixture result unchanged. Inline tag `[SLICE-B SYNC]`. |
 | S1-05 | Instrument table, l.154 `Pair Trading ids` | 3 | Pair Trading ids are CoinGecko ids (`identity.json` key; bar_store `coin_id`). Slice B adds approved overlay rows keyed by CoinGecko id (`pair_identity.json`, registry-shaped markets rows with method, evidence, checked_at) merged by `identity.load_registry(overlay=True)`; committed rows win. The `hyperliquid-perp` source row stays `pending` (sources.json: collect/retain/display false) and slice B keeps it pending (OD-B14); only `binance-spot` and `bybit-spot` are approved bar sources. | Still not ingested in Step 1. When ingested later the mapping coin id to Hyperliquid name must go through `normalize_instrument`, not through the identity registry (no approved `hyperliquid-perp` rows). If a lake row ever records an identity-derived mapping it must store `registry_stamp()` (committed plus overlay mtime and size) or a hash, because the registry now changes without a PR. Pair Trading finalization tag stays. |
 | S1-06 | Views table, l.231 `legacy_narrative` (inline tag replaced) | 1 | Slice A did not touch `cache.py`. Layout unchanged: `cache/narrative/<source>/<category_id>.parquet` (columns date, raw_value, normalized_value, source_status; `cache.narrative_series_path` :535; sources pytrends, pytrends-blended, reddit, coingecko-narrative per supervisor_adapters.py:456) and `cache/narrative/exchange/<category_id>.parquet` (`EXCHANGE_SERIES_COLUMNS`, date, volume_share, volume_status, ...). | The glob `cache/narrative/*/*.parquet` still matches those two families. See S1-07 for what it misses. |
 | S1-07 | Views table, l.231 `legacy_narrative` | 4 | The glob misses `cache/narrative/coingecko_trending.parquet` (`cache.trending_snapshot_path`, depth 1, overwritten snapshot) and the JSON archive `cache/narrative/exchange/markets/<date>.json`. Every slice A feed lives outside `cache/narrative/`: spot volume in `cache/attention/{exchange_volume,coinbase_volume,kraken_volume}/<SYM>.parquet` (Binance store is named `exchange_volume`; `store.store_path` store.py:20-21), Wikipedia in `cache/attention/wikipedia/<SYM>.parquet`, venue status in `cache/attention/_status/spot_volume_last_run.json` (overwritten each run) and `spot_volume_facts_<venue>.json` (per day). | NEEDED SPEC CHANGE: state that `legacy_narrative` covers only `cache/narrative/*/*.parquet` plus the single trending file, and either add a `legacy_attention` view over `cache/attention/<store>/*.parquet` (columns date, value; one row per completed UTC day) or list it explicitly as out of scope. The slice A status JSON files are overwritten and must not be mirrored as series. |
-| S1-08 | Section b3 feed table, l.364 `Upgraded Narrative feeds` (three cells) | 4 | Slice A feeds on main: spot volume (3 venues, daily, quote USD, completed UTC days only, first observation wins, `store.write_series` mode `first`, so each stored day is already immutable), Wikipedia pageviews (same store, first-wins), venue status (JSON, overwrite, schema 1, not history), Wikimedia gate (`wikipedia.GATE`, 0.5 s spacing, hourly cap 300, no storage). Only Google Trends uses `replace-series` (the whole series is replaced per pull). Written by `spot_volume_refresh` and `refresh_attention`, read by Discovery. Slice B adds `attention/markets/<venue>/<date>.json` venue lists and `attention/universe_pit/<day>.parquet`, both first-write-wins. | NEEDED SPEC CHANGE: the three `[POST-MERGE SYNC]` cells cannot be filled as a snapshot feed because spot volume and Wikipedia are already append-only. Decide: (a) mirror them through a read-only view/mirror like `lake_ohlcv_mirror` (series e.g. `attention:binance-spot:<SYM>:1d:quote_volume_usd`), (b) snapshot only the replace-series Trends store, or (c) defer all of it. Recommended: (c) for Step 1 plus a single `[SLICE-B SYNC]` line, then (a) in a later step once slice B's PIT record exists. |
+| S1-08 | Section b3 feed table, l.364 `Upgraded Narrative feeds` (three cells) | 4 | Slice A feeds on main: spot volume (3 venues, daily, quote USD, completed UTC days only, first observation wins, `store.write_series` mode `first`, so each stored day is already immutable), Wikipedia pageviews (same store, first-wins), venue status (JSON, overwrite, schema 1, not history), Wikimedia gate (`wikipedia.GATE`, 0.5 s spacing, hourly cap 300, no storage). Only Google Trends uses `replace-series` (the whole series is replaced per pull). Written by `spot_volume_refresh` and `refresh_attention`, read by Discovery. Slice B adds `attention/markets/<venue>/<date>.json` venue lists and `attention/universe_pit/<day>.parquet`, both first-write-wins. | NEEDED SPEC CHANGE: the three `[SYNCED 22-12-26]` cells cannot be filled as a snapshot feed because spot volume and Wikipedia are already append-only. Decide: (a) mirror them through a read-only view/mirror like `lake_ohlcv_mirror` (series e.g. `attention:binance-spot:<SYM>:1d:quote_volume_usd`), (b) snapshot only the replace-series Trends store, or (c) defer all of it. Recommended: (c) for Step 1 plus a single `[SLICE-B SYNC]` line, then (a) in a later step once slice B's PIT record exists. |
 | S1-09 | Section b2/b4, l.254 handlers tag (inline tag replaced) | 1 | Slice A edited `supervisor_adapters.py` (39 insertions, 23 deletions): `run_attention_discovery` now :532-594 (venue_client.make_client, `venue_status.VenueReport`, `write_status`, fixed five-branch result using `skip_breaker`, `next_attempt_utc`, `reason`). `build_default_handlers` moved from :1360 to :1376; the `attention_discovery` entry is :1390. Sleeps are no longer capped at 0.25 s, so the handler now holds one of the 4 supervisor workers for the full paced run (Kraken 1.2 s per coin). | Adding six `research_lake` handlers is still a plain dict addition in `build_default_handlers`; rebase the line anchors only. Handler duration must assume one worker is often busy with `attention_discovery`. |
-| S1-10 | Section b2, l.341 Pair Trading deep series not mirrored | 2 | Unchanged on main (S1-01). The collector keeps pruning via `RETENTION`. | Tag stays until Pair Trading finalization. |
+| S1-10 | Section b2, l.341 Pair Trading deep series not mirrored | 2 | Unchanged on main (S1-01). The collector keeps pruning via `RETENTION`. | Closed 22-12-26: unchanged on main after Pair Trading finished. |
 | S1-11 | Section b5, l.398 perp coin list (inline tag replaced) | 1 | `perp.paths.SYMBOLS = ("BTC", "ETH")` at paths.py:14 on main; neither slice touches `api/data/perp/**`. | The rule 'the coin list follows SYMBOLS' stands, no change. |
 | S1-12 | Files touched, l.599 `dataset_registry.py` (inline tag replaced) | 1 | `dataset_registry.py` unchanged by slice A and since. `VALID_DOMAINS` :18-30 still the 11 domains (no `research_lake`). `narrative_proxies` :373, `attention_discovery` :388, `pair_trading_collector` :449. | Edit stays one added domain plus the new specs. |
 | S1-13 | Files touched, l.600 `supervisor_adapters.py` (inline tag replaced) | 1 | See S1-09. | Same as S1-09. |
@@ -730,7 +730,7 @@ Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the 
 | 11 | `internal_gaps_json` path (HIGH) | `DatasetRunResult.internal_gaps`, `freshness_supervisor.py:54, 1021` | Existing field used; authoritative gaps in `lake.series_gaps`. |
 | 12 | Tie-break, canary runtime (MEDIUM) | Read rules, (d) | Strict monotonic knowledge (W4); 7 disk-backed cutoffs, 25 base-lake instants. |
 | 13 | Lock design (MEDIUM) | M2 | Pure OS lock, no stale timer. |
-| 14 | Missing `[POST-MERGE SYNC]`, on-chain enumeration (MEDIUM) | F6, G6, views, b3 | Tags added; canonical walk + missing-file rule; D-40 route tags. |
+| 14 | Missing `[SYNCED 22-12-26]`, on-chain enumeration (MEDIUM) | F6, G6, views, b3 | Tags added; canonical walk + missing-file rule; D-40 route tags. |
 | 15 | G4 arithmetic, G7 runtime (MEDIUM) | (e) | `288 − k`; fast burst + manual soak script. |
 | 16 | D-41 roadmap check (MEDIUM) | governance draft | `[ROADMAP CHECK §5.2–5.3, §8.3]` on provider cap, PySR, trial ledger. |
 | 17 | Instrument normalization (MEDIUM) | `ccxt_adapter.resolve_market_symbol`, `<TICKER>@<provider>` keys, HL `universe[i].name` | `normalize_instrument` table and stricter regex; G6. |
@@ -780,7 +780,28 @@ Amendments to this spec:
 - **A3-5 Storage budget.** Estimated ≈ 0.9 GB/year forward and ≈ 0.8 GB once; the budget is raised from ≤ 1 GB/year
   to **≤ 2 GB/year plus ≤ 1 GB one-off**; the 5 GB maintenance warning is unchanged. Measured by MF AC-MF-7.
 - **A3-6 Memory.** Each MF ingest job ≤ 150 MB RSS, one MF job at a time, deferred (`low-memory-deferred`) below
-  1.5 GB available RAM (the owner PC has 8 GB).
+  512 MB available RAM (lowered from 1.5 GB in PR #340: the owner's 8 GB PC usually has 1.1 to 1.5 GB free).
 - **A3-7 `8h` interval.** `8h` joins the `series_id` regex, the registry's `interval` set and `bar_step`, for
   `funding:binance-usdm:<SYM>:8h:rate`: `event_ts_utc` = period open, `exchange_close` knowledge = period close + 60 s.
 - Gates: MF spec AC-MF-2..AC-MF-7 and AC-MF-35 join this step's Hard Exit Gate for the A3 datasets.
+
+## Post-merge sync log (22-12-26, main 40987387)
+
+Re-read after the Narrative and Pair Trading sections were merged. Where this log and an older sync log differ, this one
+wins.
+
+| Item | On main | Effect on this step |
+|---|---|---|
+| Domain and MF datasets | `research_lake` is in `VALID_DOMAINS`; `lake_hl_perp_bars`, `lake_hl_funding_all`, `lake_hl_ctx_hourly` run since 21-12-26 (`api/data/hl_archive.py`, PRs #338, #340); `build_default_handlers` is at `supervisor_adapters.py:1603` | The domain is no longer added here; (b), G10, G11 changed. The three datasets keep their ids and gain lake ingest (MF-1b); the full funding backfill is part of MF-1b |
+| DuckDB file cache | `cache._connect` and `bar_store._connect` set `enable_external_file_cache=false` (files rewritten in place could serve old bytes) | `catalog_store` sets the same on every connection that reads legacy views; one test rewrites a file in place and reads the new value |
+| One data root | `cache.require_single_root()` (`cache.py:111`) | Every hand-run writer calls it first, also for `--dry-run`: `lake_backfill_ohlcv.py`, `lake_soak.py`, the `research_worker` CLIs; each joins `test_cache_split_roots.py` |
+| Write audit | Step R phase R1 adds `audit_batch` | `append_batch` calls it before W2; EXECUTE starts after R1 is merged |
+| Guard pins | SQLite openers pinned at 6, DuckDB at 2 (`test_p0_guards.py`) | The PLAN raises both pins in the same change, counted from main after R1 |
+| CI | pytest runs `-n auto --dist worksteal` in two shards | "Exactly one install step" means one step definition in the matrix job; tests that measure time or start processes (G7, G9) carry a `timing` marker and run in their own `-n 0` pytest step, deselected from the parallel run (worksteal ignores `xdist_group`) |
+| Pair Trading | `bar_store` retention, partitions and `perp.paths.SYMBOLS` unchanged | S1-01, S1-10 closed; `legacy_pair_trading_bars` stays out of Step 1 |
+| Narrative stores | Many more stores under `cache/attention/` (open interest, DEX, news, Telegram, GitHub, YouTube, Farcaster, TikTok, Reddit) | Unchanged owner decision of 14-12-26: a later `legacy_attention` view, not Step 1 |
+| Sources | `sources.json` still lists `hyperliquid-perp`, `binance-usdm`, `bybit-linear` bars as pending | That file governs what Pair Trading shows. Research capture of Hyperliquid and Binance USD-M is approved by D-39 and momentum Q6, Q7, so nothing here waits for it |
+
+Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
+itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
+applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
