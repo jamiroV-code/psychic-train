@@ -197,7 +197,7 @@ def _valid(text: object) -> str:
     return f"valid ({doc['choice']})"
 
 
-def s2(c: httpx.Client) -> list[str]:
+def s2(c: httpx.Client, models: tuple[str, ...] = (CF_CHAT_MODEL, CF_CLEF)) -> list[str]:
     token, acct = os.environ.get("CLOUDFLARE_AI_TOKEN", ""), os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
     if not token or not acct:
         return ["skipped: CLOUDFLARE_AI_TOKEN or CLOUDFLARE_ACCOUNT_ID not set"]
@@ -209,6 +209,8 @@ def s2(c: httpx.Client) -> list[str]:
     out = ["| Model | HTTP | Answer | Finish | Tokens in/out | Neurons |", "|---|---|---|---|---|---|"]
     for m, url, body in ((CF_CHAT_MODEL, f"{base}/v1/chat/completions", _chat_body(CF_CHAT_MODEL)),
                          (CF_CLEF, f"{base}/run/{CF_CLEF}", clef)):
+        if m not in models:
+            continue
         try:
             r = c.post(url, json=body, headers=auth, timeout=LLM_TIMEOUT)
             doc = r.json()
@@ -318,7 +320,7 @@ def s7(c: httpx.Client) -> list[str]:
     return [f"HTTP {r.status_code}; fields: {cost or 'none reported'}. Paid-route refusal is not probed (it could spend)."]
 
 
-PROBES = {"SR": sr, "S1": s1, "S2": s2, "S3": s3, "S5": s5, "S7": s7}
+PROBES = {"SR": sr, "S1": s1, "S2": s2, "S2G": lambda c: s2(c, (CF_CHAT_MODEL,)), "S3": s3, "S5": s5, "S7": s7}
 MANUAL = ["S4: owner reads CoinGecko api_terms (caching/retention) and Gate Spot API v4 terms in the browser.",
           "AI Studio: owner reads the Gemini free quota for Step R (decision 19-12-26).",
           "S8: provider-exhaustion drill is an offline test at PLAN, not a live probe."]
@@ -327,7 +329,7 @@ MANUAL = ["S4: owner reads CoinGecko api_terms (caching/retention) and Gate Spot
 def main(argv: list[str]) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")   # Windows consoles default to cp1252; coin symbols are not all ASCII
-    wanted = [a.upper() for a in argv] or list(PROBES)
+    wanted = [a.upper() for a in argv] or [p for p in PROBES if p != "S2G"]   # S2G = S2 for Gemma only
     print("# Step O phase O-0 spikes\n")
     with _client() as c:
         for name in wanted:
