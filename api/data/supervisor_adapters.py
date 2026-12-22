@@ -773,7 +773,7 @@ def sync_narrative_bot_heartbeat(store: SupervisorStore, now_mono: float | None 
 
 # Attention sources run by the PC refresh task (observe-only, no supervisor handler): dataset -> stores it writes.
 ATTENTION_OBSERVED_STORES: dict[str, tuple[str, ...]] = {
-    "attention_perp_oi": ("perp_oi_binance", "perp_oi_hyperliquid"),
+    "attention_perp_oi": ("perp_oi_binance", "perp_oi_hyperliquid", "perp_oi_cex"),
     "attention_dex_activity": ("dex_activity",),
     "attention_telegram_channels": ("telegram_channels",),
     "attention_news_gov": ("news_gov",),
@@ -1558,6 +1558,44 @@ def gh_snapshot_sync(
     return {"synced": True, "reason": None, "merged": merged_count}
 
 
+def _hl_archive_result(summary: Any) -> DatasetRunResult:
+    """Map an MF-1a archive run (`hl_archive.RunSummary`) to the supervisor's result."""
+    if summary.failures or summary.rejected:
+        logger.warning(
+            "hl_archive run: status=%s reason=%s failures=%s rejected=%s",
+            summary.status, summary.reason, summary.failures[:10], summary.rejected[:10],
+        )
+    return DatasetRunResult(
+        status=summary.status,
+        reason=summary.reason,
+        last_bar_utc=summary.last_bar_utc,
+        expiry_utc=summary.expiry_utc,
+        next_attempt_utc=summary.next_attempt_utc,
+        error_code="network_error" if summary.status == "unavailable" else None,
+        updated=bool(summary.records),
+        # A 429 pause or a memory/lock deferral is our own pacing, not a provider fault.
+        skip_breaker=summary.reason in ("rate_limited", "low-memory-deferred", "heavy_job_busy"),
+    )
+
+
+def run_lake_hl_perp_bars(ctx: JobContext) -> DatasetRunResult:
+    from api.data import hl_perp_bars_adapter
+
+    return _hl_archive_result(hl_perp_bars_adapter.run(ctx.now_utc))
+
+
+def run_lake_hl_funding_all(ctx: JobContext) -> DatasetRunResult:
+    from api.data import hl_funding_all_adapter
+
+    return _hl_archive_result(hl_funding_all_adapter.run(ctx.now_utc))
+
+
+def run_lake_hl_ctx_hourly(ctx: JobContext) -> DatasetRunResult:
+    from api.data import hl_ctx_hourly_adapter
+
+    return _hl_archive_result(hl_ctx_hourly_adapter.run(ctx.now_utc))
+
+
 def run_portfolio_hl(ctx: JobContext) -> DatasetRunResult:
     """Step 12A: one bounded run of the owner's Hyperliquid account archive (public info API, address only)."""
     from api.data.portfolio import hl_account
@@ -1583,5 +1621,8 @@ def build_default_handlers() -> dict[str, Callable[[JobContext], DatasetRunResul
         "onchain_growth": run_onchain_growth,
         "perp_positioning": run_perp_positioning,
         "direction_workbench": run_direction_workbench,
+        "lake_hl_perp_bars": run_lake_hl_perp_bars,
+        "lake_hl_funding_all": run_lake_hl_funding_all,
+        "lake_hl_ctx_hourly": run_lake_hl_ctx_hourly,
         "portfolio_hl": run_portfolio_hl,
     }

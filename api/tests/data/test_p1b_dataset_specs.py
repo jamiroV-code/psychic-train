@@ -18,7 +18,7 @@ EXISTING_WITH_P1A = frozenset({
     "btc_1d", "defillama_stablecoins", "direction_workbench",
     "equities_bars", "eth_1d", "fred_liquidity", "htf_evidence", "liqtide",
     "narrative_proxies", "onchain_growth", "pair_trading_collector", "pair_trading_feeds",
-    "pair_trading_supply_archive", "pairs_cointegration", "perp_positioning", "portfolio_hl",
+    "pair_trading_supply_archive", "pairs_cointegration", "perp_positioning",
     "regime_composite", "screener_ohlcv",
 })
 
@@ -89,4 +89,8 @@ def test_existing_dataset_rows_are_literally_unchanged():
     assert ids == EXISTING_WITH_P1A | {
         "attention_telegram_channels", "attention_news_gov", "attention_dex_volume_ctx",
         "attention_github_dev", "attention_youtube_channels", "attention_farcaster", "attention_tiktok_rotated",
+        # Pin move (MF-1a, 21-12-26): archive-only Hyperliquid capture.
+        "lake_hl_perp_bars", "lake_hl_funding_all", "lake_hl_ctx_hourly",
+        # Pin move (Step 12A, 21-12-26): the owner's Hyperliquid account archive.
+        "portfolio_hl",
     }

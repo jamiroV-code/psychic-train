@@ -366,3 +366,40 @@ def test_render_refuses_disallowed_kind():
     rec = st.create("channel-list", "tg-20261215", now=NOW, mode="live", proposal=p)
     with pytest.raises(ValueError, match="xk"):
         tg.render(rec, _dummy_runner())
+
+
+def _send(prop: dict) -> dict:
+    rec = st.create("channel-list", prop["batch_id"], now=NOW, mode="live", proposal=prop)
+    st.transition(rec, "sent", actor="system", reason="delivered", now=NOW, telegram={**rec["telegram"], "message_id": 101})
+    return rec
+
+
+def test_a_later_youtube_part_approved_first_waits_for_the_canary_part_then_applies():
+    """21-12-26: the owner approved part b 11 s before part a; b (no canaries) must not fail, it applies after a."""
+    parts = voice_lists.initial_batch("youtube_channels", today=date(2026, 12, 21))
+    assert len(parts) >= 2
+    rec_a, rec_b = _send(parts[0]), _send(parts[1])
+    api = _FakeApi()
+    runner = _dummy_runner(datetime(2026, 12, 21, 9, 23, tzinfo=timezone.utc), "live", api)
+    tg.handle_update(_cb_update(tg.callback_data("a", rec_b["id"], rec_b["telegram"]["nonce"]), cq_id="b"), _ctx(runner, api))
+    rec_b = st.load(rec_b["id"])
+    assert rec_b["state"] == "approved"
+    assert rec_b["apply"]["result"] == "waiting"
+    assert not voice_lists.read_list("youtube_channels").get("entries")
+    tg.handle_update(_cb_update(tg.callback_data("a", rec_a["id"], rec_a["telegram"]["nonce"]), cq_id="a"), _ctx(runner, api))
+    assert st.load(rec_a["id"])["state"] == "applied"
+    runner.apply_safely(st.load(rec_b["id"]))   # what the sweep does with an approved record
+    assert st.load(rec_b["id"])["state"] == "applied"
+    entries = voice_lists.read_list("youtube_channels")["entries"]
+    assert len(entries) == sum(len(p["add"]) for p in parts[:2])
+
+
+def test_a_later_part_with_no_open_earlier_part_still_fails_on_canaries():
+    parts = voice_lists.initial_batch("youtube_channels", today=date(2026, 12, 21))
+    rec_b = _send(parts[1])
+    api = _FakeApi()
+    runner = _dummy_runner(datetime(2026, 12, 21, 9, 23, tzinfo=timezone.utc), "live", api)
+    tg.handle_update(_cb_update(tg.callback_data("a", rec_b["id"], rec_b["telegram"]["nonce"])), _ctx(runner, api))
+    rec_b = st.load(rec_b["id"])
+    assert rec_b["state"] == "failed"
+    assert "canar" in rec_b["apply"]["error"]
