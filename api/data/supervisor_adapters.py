@@ -1560,6 +1560,10 @@ def gh_snapshot_sync(
 
 def _hl_archive_result(summary: Any) -> DatasetRunResult:
     """Map an MF-1a archive run (`hl_archive.RunSummary`) to the supervisor's result."""
+    logger.info(
+        "hl_archive run: status=%s reason=%s requests=%s weight=%s records=%s more_pending=%s",
+        summary.status, summary.reason, summary.requests, summary.weight, summary.records, summary.more_pending,
+    )
     if summary.failures or summary.rejected:
         logger.warning(
             "hl_archive run: status=%s reason=%s failures=%s rejected=%s",
