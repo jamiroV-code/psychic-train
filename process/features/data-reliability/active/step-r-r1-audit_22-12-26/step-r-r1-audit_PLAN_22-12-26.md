@@ -147,6 +147,10 @@ fixed. Post-phase testing follows `process/context/tests/all-tests.md` (context 
 VALIDATE writes the contract below with `Gate: PASS`; the owner says ENTER EXECUTE MODE for this plan. Branch:
 `claude/step-r-r1-audit` from `main`. Opus for EXECUTE (model policy).
 
+- Wave 0 of Step C (branch `claude/project-thread-4naemf`, approved by the owner 22-12-26) is merged first. It shortens `process/context/current-state.md`
+  and `process/MASTER-PLAN.md`. This phase's PR then updates both, adds Step C as the last row of the big upgrade, and keeps them within the D-12
+  limits: 8,000 and 19,000 bytes (check with `wc -c`).
+
 ## Resume and Execution Handoff
 
 1. Selected plan file: `process/features/data-reliability/active/step-r-r1-audit_22-12-26/step-r-r1-audit_PLAN_22-12-26.md`
