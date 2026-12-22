@@ -42,7 +42,7 @@ from api.analytics.attention import narratives
 from api.analytics.attention.universe import load_universe_rows
 from api.analytics.chart_health import chart_health_for_status
 from api.data import cache
-from api.data.attention import (collector_heartbeat, pc_pace, registry, store, trends_keywords, trends_runs,
+from api.data.attention import (collector_heartbeat, pc_pace, perp_symbols, registry, store, trends_keywords, trends_runs,
                                 universe_store, web_queries, x_pool)
 from api.data.attention import pc_adapter as pa
 from api.data.attention.types import MIN_HISTORY_DAYS
@@ -930,6 +930,9 @@ def _p1a_helper_row(
 
     cov_ok = comp_ok if comp_ok is not None else len(ok_coins)
     cov_elig = comp_elig if comp_elig is not None else len(eligible)
+    if sid == "perp_oi" and (comp_elig is None or comp_elig >= len(eligible)):
+        # A-VEN-1: a coin with no perp market cannot have OI; it is not a gap in this source's coverage.
+        cov_elig -= sum(1 for s in eligible if s not in ok_coins and perp_symbols.not_applicable(s, today) is True)
 
     if comp_elig == 0 and len(eligible) > 0:
         state, reason, note = "not-applicable", "not_applicable", "no applicable coins"
