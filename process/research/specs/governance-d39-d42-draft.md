@@ -9,7 +9,7 @@ status: APPROVED 21-12-26 (owner decisions brief): D-39, D-40, D-41, D-42, D-45,
 
 # Governance draft: D-39 .. D-42
 
-**STATUS: APPROVED 21-12-26** — every decision in this file is approved by the owner (D-39 to D-42, D-45, D-48 on 21-12-26 with the syncs in each status line; D-44 on 14-12-26; D-46 on 18-12-26; D-47 on 19-12-26; D-49, Step O, on 22-12-26, text in the Step O spec). Validator r2 PASS; owner decisions of 09-12-26 applied.
+**STATUS: APPROVED 21-12-26** — every decision in this file is approved by the owner (D-39 to D-42, D-45, D-48 on 21-12-26 with the syncs in each status line; D-44 on 14-12-26; D-46 on 18-12-26; D-47 on 19-12-26; D-49, Step O, on 22-12-26, text in the Step O spec; D-50, Step C, on 22-12-26, at the end of the decisions below). Validator r2 PASS; owner decisions of 09-12-26 applied.
 The former POST-MERGE SYNC tags were re-checked against main 40987387 on 22-12-26 and are closed.
 
 ## Summary
@@ -434,6 +434,26 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
   share on outage days. (2) The Gemini host is added to `llm_client.py` for Step R only, disabled until the owner has
   checked the AI Studio free limits and EEA terms. (3) The R1 PLAN is written before Step 1 PLAN.
 
+## D-50 What may be removed, and how (APPROVED 22-12-26 by the owner; specified in `step-C-repository-cleanup-spec.md` r3.1)
+
+> **Decision:** Nothing on the protected list is removed, and no protected record is changed. Removal needs the four proofs and an approved
+> deletion list. Every temporary item gets a row in the retirement ledger with a condition one can check. Git history is not
+> rewritten; branches that hold unique work are tagged before removal. Allowlist pins and checks may get stricter, not looser,
+> without an owner decision. CI may use Ruff (`F401` and `F841` only), Knip and gitleaks. This changes the note in `ci.yml` that the
+> repository has no linter, for these checks only.
+
+- **Protected list, four proofs, ledger:** sections (b), (c) and (d) of the Step C spec.
+- **Amends D-12:** the ceiling "`CLAUDE.md` 16,000" becomes "`AGENTS.md` 12,000 and `CLAUDE.md` 1,000". The total of 56,000 stays.
+- **Amends D-8:** both entry sets start with `AGENTS.md`, loaded through `CLAUDE.md` by one `@` import. The block that had to be
+  identical in both files then exists once. D-8 rejected `@` imports because they pulled in extra documents; this one brings only the
+  instruction text itself.
+- **When the amendments take effect:** with the Step C PR that rewrites the two files (phase C4), after the owner's diff check. Until then the
+  present ceilings and the identical block apply.
+- **Must not be weakened:** D-28 and D-37 (changed by the ops spec, not here), D-35, D-39 (no trial, vintage or archive row is removed).
+- **Why:** the owner wants a clean repository after the upgrade without losing failed trials, history or emergency code.
+- **Status:** **APPROVED 22-12-26 by the owner** (C-Q2 to C-Q6, option A each). Recorded in `decisions.md` with the first build PR that adds a
+  ledger row, at the latest with Step C phase C0.
+
 ## Narrative sync log (14-12-26)
 
 Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de466750). Slice A = PR #289, merge commit 91eb1ed5 (pre-slice-A parent 5c391563). Slice B (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26) is planned, not built, so class 3 rows describe the plan and must be rechecked after it merges. Class: 1 resolved by slice A, 2 unchanged by slice A and still pending Pair Trading or slice B, 3 affected by slice B, 4 real conflict or needed spec change. Summary and recheck list: `quant-platform-step1_09-12-26/narrative-sync_14-12-26.md`. The status line is unchanged.
@@ -465,7 +485,7 @@ wins.
 | Item | Effect |
 |---|---|
 | Page routes | The 14 page routes on main equal the D-40 list |
-| Decisions | D-39 to D-49 approved; each is recorded in `decisions.md` with the first PR of its step. The last decision recorded on main is D-38 |
+| Decisions | D-39 to D-50 approved; each is recorded in `decisions.md` with the first PR of its step. The last decision recorded on main is D-38 |
 | D-49 (Step O) | **APPROVED 22-12-26 by the owner** (decision card). Text in the Step O spec (r2.1 section 8.1 as changed by r2.3 A1); recorded with the PR of phase O-1 |
 
 ## Audit fixes (22-12-26, checked against main 6e68b9db)

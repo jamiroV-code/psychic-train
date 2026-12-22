@@ -814,3 +814,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 |---|---|
 | Queue path | `experiments.sqlite3` lives in `state/research/` from the first build, as ops c4 and Step 8A (i) need. No later move. |
 | Openers | This step adds two SQLite openers (`experiments_queue.py`, `catalog_store.py`) and one DuckDB opener (`catalog_store.py`). See the opener table in the handover, section 6. |
+| `disabled_reason` text (Step C, T4) | D-39 is approved, so "until D-39 approval" is wrong. The PLAN writes `"research lake off until the owner turns it on"`. The switch itself does not change. |
