@@ -43,6 +43,8 @@ web/.next-previous/
 web/.next-failed/
 web/node_modules/
 web/tsconfig.tsbuildinfo
+# Rewritten by every next build with the build folder in it; tracked, it would block the live sync.
+web/next-env.d.ts
 
 # Playwright E2E (see web/playwright.config.ts)
 web/test-results/
