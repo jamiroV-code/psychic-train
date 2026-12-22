@@ -4,13 +4,13 @@ description: "Step 8 SPEC of the quant-platform roadmap: an owner-triggered, sho
 keywords: step 8, ai discovery, llm_discovery_client, discover_propose, proposer process, network boundary, research worker, d-41, d-38, cloudflare free plan, neurons, groq, tpm, openrouter, dpapi, import-llmkeys, budget, hypothesis to ast, mechanism statement, falsification criteria, candidate_ast, polarity, target legs, campaign contract, series_meta_snapshot, initiator llm_agent, pysr, run_pysr, julia, juliacall, juliapkg offline, --group discovery, symbolic regression, romano-wolf, stepdown, circular block bootstrap, fwer, n_eff, prescreen_runs, promotion dossier, sensitivity audit, dossier decisions, approve_zone3, approved_for_paper, schema v5, /research router, research page, freshness strip, chart status, label scope
 date: 09-12-26
 revision: r2.1 (10-12-26) — validator r2 PASS; two MEDIUM cleanups (per-draw zero-variance guard, headline-cell sensitivity replays) and D-41 governance sync applied. r2 (09-12-26) — validator r1 review (PASS WITH PATCHES; 4 CRITICAL, 4 HIGH, 2 MEDIUM) applied and owner answers 1–4 recorded; review log at the end. r1 (09-12-26) first draft.
-status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-40 and D-41 approval and Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2), 7 (r2.1).
+status: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26). No PLAN, no code. Depends on D-40 and D-41 (approved 21-12-26) and Steps 1 (r5), 2 (r3), 5 (r3), 6 (r2.2), 7 (r2.1).
 ---
 
 # Step 8: AI discovery, multiple-testing accounting, promotion dossiers and `/research`
 
-**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC).** No PLAN, no code. `[POST-MERGE SYNC]` tags are
-re-read on `main` after the Narrative and Pair Trading merges; `[STEP-n SYNC]` tags against that step's merged code;
+**STATUS: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26).** No PLAN, no code. Narrative and Pair Trading facts are
+synced to main 40987387 (22-12-26); `[STEP-n SYNC]` tags against that step's merged code;
 `[PLAN VERIFY]` items are checked during PLAN.
 
 ## Summary
@@ -73,7 +73,7 @@ r2.1 (`962d3079`); (4) roadmap §5.2, §5.3, §5.4, §8.3 only.
 | F9 | `api/pyproject.toml`: `requires-python >= 3.12`; groups `dev`, `xreader` (never installed by default or in CI); CI runs `uv sync --project api`; PC syncs use `uv sync --project api --frozen --group xreader`. | `discovery` follows the `xreader` precedent; deferred install (owner answer 3). |
 | F10 | Step 1: `jobs(…, result_json, error_code)`; `series_registry(…, display_name, …)`. Step 6: the worker writes `jobs.result_json` after the trial row. Step 7: `prescreen_runs` stores run metadata and `result_sha256`; the leaders and scores are the job's `result_json`. | `Zone1LedgerView` joins on `job_id` and checks the hash ((a)). |
 | F11 | Step 7 r2.1: `ZoneGateway` and `_ZONE_TOKEN`; zone jobs; `candidate_hash`; Zone-2 contract (`n_eff_source = 'zone1_plan'`); DSL types (`ratio`, `kalman_resid`, `if_regime` ⇒ `generic`; `clip` keeps its input type; `generic` roots refused), caps, leaf-grounded similarity (params ignored, `> 0.70` rejected, no override), `dsl_rejections`; `prescreen_runs`; check 1 "Step 8 adds exactly one". | Step 8 builds on these; changes are the `[STEP-7 SYNC]` items C8–C10. |
-| F12 | Groq rate limits (retrieved 09-12-26): `openai/gpt-oss-120b` 30 RPM, 1K RPD, 8K TPM, 200K TPD. | Per-call and daily caps sit below them `[PLAN VERIFY: the account's own limits page]`. |
+| F12 | Groq free plan (checked 19-12-26, replaces the 09-12-26 figures): `openai/gpt-oss-120b` 10 RPM, 100 RPD, 8K TPM, 200K TPD, per account. | Per-call and daily caps sit below them `[PLAN VERIFY: the account's own limits page]`. |
 
 ---
 
@@ -113,22 +113,26 @@ r2.1 (`962d3079`); (4) roadmap §5.2, §5.3, §5.4, §8.3 only.
   - `providers`: kind `openai` with host `api.groq.com` only. A `cloudflare` provider is refused
     (`cloudflare-headroom`, C2), and `openrouter.ai` anywhere fails validation (the existing guard also scans
     `api/data/*.json`);
-  - `daily_call_budget`: default 20, ≤ 40;
+  - `daily_call_budget`: default 18, ≤ 18 on `openai/gpt-oss-120b` (D-48 amendment, owner 22-12-26); overflow on
+    `qwen/qwen3.8-27b` at most 10 a day, shared with Step 8A;
   - `per_coin_call_cap`: calls per proposer run, default 3;
-  - `min_seconds_between_calls`: default 60, ≥ 30;
+  - `min_seconds_between_calls`: default 60, ≥ 60;
   - `prompt_char_cap`: default **9,000**;
-  - `max_tokens`: default **1,000**;
+  - `max_completion_tokens`: default **2,500**, sent with `reasoning_effort: "low"` and `include_reasoning: false`
+    (this model always reasons, inside the completion limit); an answer is parsed only on `finish_reason == "stop"`;
   - `proposals_per_call`: ≤ 2;
   - `daily_neuron_cap` is fixed internally at 9,999. Groq costs 0 neurons, and a lower cap would always be refused
     because of the 1,600 default reserve (F2).
 - **Per-call and per-minute bound.** The client's prompt bound is 3 chars/token, so 9,000 chars ≈ 3,000 tokens. Plus
-  `max_tokens` 1,000, a call is at most about 4K tokens. Even an immediate schema retry would stay at or under 8K TPM,
-  and `_pace()` already spaces every send, the retry included, by ≥ 30–60 s (F2). Daily: `20 × 4K = 80K` tokens under
-  the 200K TPD; RPM and RPD are far below their limits.
-  `[PLAN VERIFY: gpt-oss-120b on Groq returns a complete answer of 2 proposals within max_tokens 1,000; a truncated
-  answer is `truncated`, still counted as a call]`
-- **Shared Groq account.** If narrative ever enables Groq, the discovery validator requires
-  `discovery.daily_call_budget + narrative.daily_call_budget ≤ 40` (≤ 160K tokens at 4K each).
+  `max_completion_tokens` 2,500, a call is at most about 5.5K tokens, under 8K TPM. Two such calls in one minute would
+  not fit, so `_pace()` spaces every send, the schema retry included, by ≥ 60 s, and the shared per-model minute bucket
+  in `llm_client.py` (Step O A6) refuses a send that would cross 8K. Daily: 18 calls and a token share of 63K on
+  gpt-oss-120b, whichever is reached first (Step O 2.2: Step R 90K, Step 8 63K, Step 8A 42K, total ≤ 195K of 200K).
+  `[PLAN VERIFY: gpt-oss-120b on Groq returns a complete answer of 2 proposals within 2,500 completion tokens; a
+  truncated answer is `truncated`, still counted as a call; fallback: 1 proposal per call]`
+- **Shared Groq account.** One ledger in `llm_client.py` enforces every system's share. Narrative onboarding and Step O
+  never use `openai/gpt-oss-120b`; the validator refuses a `daily_call_budget` above 18. This replaces the older
+  "discovery + narrative ≤ 40" rule. Until Step O phase O-1 has built the ledger, Step 8's own PLAN builds it.
 - **Budget state:** `Budget(path=<SCREENER_DATA_ROOT>/research/state/discovery_budget.json)`, outside the checkout
   (overlay-location test extended). Narrative's `budget.json` is never opened. `item_key` = the proposer run id, so
   `per_coin_call_cap` bounds the calls of one run.
@@ -404,13 +408,13 @@ candidates by a statistic; the default order is `created_utc`. Responses carry `
 | D-41 `[ROADMAP CHECK §5.2–5.3, §8.3: whether iterative search fits the D-38 free-plan ceiling…]` | It does not (C2). Discovery uses Groq free (`openai/gpt-oss-120b`), already allowlisted; Cloudflare is refused for discovery (owner answer 2). |
 | D-41 `[ROADMAP CHECK §5.2, §8.3]` (PySR) | Optional `--group discovery` (`pysr` 2.7.x), separate owner CLI, offline pre-provisioned Julia, Zone 1, typed DSL mapping ((b)); install deferred (owner answer 3). |
 | D-41 `[ROADMAP CHECK §5.3]` (trial ledger) | Step 6 `experiments.sqlite3`; RW and prescreen accounting per (c). |
-| D-41 `[ROADMAP CHECK]` sub-budget size | Groq: ≤ 18 calls/day on gpt-oss-120b plus a shared ≤ 10 overflow on qwen3.8-27b (Step O r2.2 A6, owner 22-12-26; was ≤ 20, ≤ 40 if shared with narrative), ≤ 4K tokens/call, ≥ 60 s apart; zero Cloudflare neurons. |
+| D-41 `[ROADMAP CHECK]` sub-budget size | Groq: ≤ 18 calls/day on gpt-oss-120b plus a shared ≤ 10 overflow on qwen3.8-27b (Step O r2.2 A6, owner 22-12-26; was ≤ 20, ≤ 40 if shared with narrative), ≤ 5.5K tokens/call and ≤ 63K tokens/day, ≥ 60 s apart; zero Cloudflare neurons. |
 | D-41 "Consequences: two provider-host homes" | One host home (`llm_client.py`); `llm_discovery_client.py` is the one added importer (owner answer 1). |
 | D-41 "Alternatives: paid provider (rejected: D-38)" | Unchanged; Groq free is not paid. D-41 records Groq as the discovery provider (amendment approved, owner answer 2). |
-| D-40 `[ROADMAP CHECK §4.3: route names and the workbench's scope]` | `/research` confirmed by roadmap §5.4 and this SPEC; `/workbench` stays tagged for Steps 3–4 (§4.3 is outside this SPEC's sources). |
-| D-40 `[ROADMAP CHECK §3, §4.3: final transform list]` | For research routes: Step 2 r3's feature-op registry plus Step 7's C1 additions. The Quant Mode subset stays tagged for Step 4. |
+| D-40 `[ROADMAP CHECK §4.3: route names and the workbench's scope]` | `/research` confirmed by roadmap §5.4 and this SPEC; `/workbench` is defined by the Step 3 spec (resolved 21-12-26). |
+| D-40 `[ROADMAP CHECK §3, §4.3: final transform list]` | For research routes: Step 2 r3's feature-op registry plus Step 7's C1 additions. The Quant Mode subset is defined by the Step 4 spec (resolved 21-12-26). |
 | D-40 label allowance for `/backtest`, `/research` | Not needed; Steps 6 and 8 take none. |
-| D-42 `[ROADMAP CHECK]` (§6 venues, sleeves, limits) | Out of scope (Steps 9–11); stays tagged. |
+| D-42 `[ROADMAP CHECK]` (§6 venues, sleeves, limits) | Out of scope here; resolved by the Step 9 to 11 specs. |
 
 D-41 is recorded in `decisions.md` before Step 7 EXECUTE (Step 7 owner answer 5), with this table applied. D-40 must
 be approved before Step 8 EXECUTE, because `/research` relies on it.
@@ -507,7 +511,7 @@ writers and datasets; the worker's service registration and lifecycle; `directio
 | Gate | Test | Pass condition |
 |---|---|---|
 | S8-G1 Process boundary | `test_research_discovery.py` | Guard 1 green with planted violations red. |
-| S8-G2 Discovery client | `test_llm_discovery_client.py` (`deny_network` + `httpx.MockTransport`) | No real socket in any test; bad file ⇒ `off`; a `cloudflare` provider or `openrouter.ai` ⇒ invalid; `daily_neuron_cap` internally 9,999 and 50 mock Groq calls spend 0 neurons with no `neuron-cap` refusal; the 21st call of a day ⇒ `budget-exhausted` before send; the 4th call of one run ⇒ `item-cap`; a schema-failure retry is sent ≥ `min_seconds_between_calls` after the first send (fake clock); a built request never exceeds 9,000 prompt chars + 1,000 `max_tokens`; shared-account rule enforced when narrative enables Groq; errors carry fixed codes and `redact()` removes planted key values; narrative's `budget.json` is never opened (audit hook); guard 2 green. A Pester or PowerShell test shows `Import-LlmKeys -Names @('groq_api_key')` sets only `GROQ_API_KEY` and the call without `-Names` is unchanged. |
+| S8-G2 Discovery client | `test_llm_discovery_client.py` (`deny_network` + `httpx.MockTransport`) | No real socket in any test; bad file ⇒ `off`; a `cloudflare` provider or `openrouter.ai` ⇒ invalid; `daily_neuron_cap` internally 9,999 and 50 mock Groq calls spend 0 neurons with no `neuron-cap` refusal; the 19th call of a day ⇒ `budget-exhausted` before send; the 4th call of one run ⇒ `item-cap`; a schema-failure retry is sent ≥ `min_seconds_between_calls` after the first send (fake clock); a built request never exceeds 9,000 prompt chars + 1,000 `max_tokens`; shared-account rule enforced when narrative enables Groq; errors carry fixed codes and `redact()` removes planted key values; narrative's `budget.json` is never opened (audit hook); guard 2 green. A Pester or PowerShell test shows `Import-LlmKeys -Names @('groq_api_key')` sets only `GROQ_API_KEY` and the call without `-Names` is unchanged. |
 | S8-G3 Protocol | `test_proposer_protocol.py` | Context ≤ `prompt_char_cap` and deterministic (same ledger ⇒ same `context_sha256`); planted Zone-2/3 canaries absent; a tampered `prescreen` `result_json` is skipped with `ledger-integrity`; `dsl.parse` runs from the plan snapshot with no lake import (guard); each rule (schema, `series-not-in-plan`, grammar, caps, calendar, `mechanism-inconsistent`, legs, `campaign-mismatch`, similarity incl. within one run) rejects with its code and one `dsl_rejections` row (`initiator = 'llm_agent'`); an accepted proposal has its `proposals` row before its job; the trial's `initiator` comes from the job column even when parameters claim otherwise. |
 | S8-G4 PySR | `test_pysr_mapping.py` (default CI, pure Python, no Julia) and `test_pysr_live.py` (PC gate, `--group discovery`) | Default CI: a missing manifest or offline variable ⇒ `julia-not-provisioned` before any `juliacall` import; conversion of 30 hand-written PySR expression trees yields the expected typed ASTs (generic roots wrapped in `rob_z(·, 90)`, ≤ 7 nodes, ≤ 3 params, polarity `momentum`, single leg); a basket campaign ⇒ `pysr-single-leg`; off-grid ⇒ rejected; `--round-to-grid` ⇒ separate flagged candidate; `pysr_runs` row before any enqueue; converted ASTs pass the Step 1 canary. Live: same seed ⇒ identical Pareto front; every converted AST evaluated by Step 2 ops equals PySR's prediction within 1e-9 before the root wrap (NaN positions identical); the run opens no socket (OS-level check on the PC); `import api.main` and the worker load no `juliacall`. |
 | S8-G5 Romano–Wolf | `test_romano_wolf.py` | 1,000 seeded families of `N = 20` under the global null (pairwise correlation 0.5, AR(1) 0.2, `T = 750`): empirical FWER at `α = 0.05` in `[0.03, 0.07]`; 3 planted effects (SR 0.15/day) each rejected in ≥ 80% of families; adjusted p-values monotone; equal to a slow reference within 1e-12 on 5 fixtures; same seed ⇒ identical; a family containing a constant-return column, a column ruined on day 1, and a sparse column (10 active days of 750) whose bootstrap draws include all-zero samples gives finite p-values for every member (those draws at `t = 0.0`); `incomplete-family` when `n_unknown / N_raw > 0.10`; a 1-member Zone-2 family reports `n_family = 1`; `N = 500, T = 2,000, B = 2,000` ≤ 2 min, ≤ 1 GB. |
@@ -603,6 +607,21 @@ placebo ledger; every Groq call of the agent stays within this step's client cap
 
 r1.3 (18-12-26, owner audit) adds: `B_z2 = max(10,000, ceil(100·M/α))` (24,000 at `M = 12`) and the Zone-2 block
 capped at 10. gpt-oss-120b on Groq always reasons, and its reasoning very likely counts inside the completion limit,
-so this step's `max_tokens` 1,000 default risks empty or cut JSON (already a PLAN VERIFY here). Step 8A sends
+so this step's former `max_tokens` 1,000 default risked empty or cut JSON (fixed 22-12-26 in (a)). Step 8A sends
 `reasoning_effort: low`, `include_reasoning: false`, `max_completion_tokens` 2,500 and parses only on
-`finish_reason == stop`; this step's PLAN should do the same.
+`finish_reason == stop`; this step does the same since 22-12-26.
+
+## Post-merge sync log (22-12-26, main 40987387)
+
+Re-read after the Narrative and Pair Trading sections were merged. Where this log and an older sync log differ, this one
+wins.
+
+| Item | On main or decided | Effect |
+|---|---|---|
+| Groq split | D-48 amendment, owner 22-12-26 | Section (a), F12, S8-G2 and the D-41 table now say 18 calls, 63K tokens, 2,500 completion tokens, 60 s apart |
+| Narrative Groq provider | Still disabled; Cloudflare cap still 9,000 neurons | C2 and F3 stand; discovery stays on Groq |
+| One data root | `cache.require_single_root()` | `discover_propose.py`, `run_pysr.py` and `zone_plan.py` call it first |
+
+Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
+itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
+applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
