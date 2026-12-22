@@ -42,7 +42,7 @@ here are `[UNVERIFIED]` and are covered by a spike (section i).
 | F2 | Automatic pauses: provider breaker (3 failures, 15 min, one half-open probe), budget lock to quota reset, upstream inheritance, collector proxy quarantine | `circuit_breaker.py`, `supervisor_adapters.py`, `route_source.py` | L0 exists; Step R keeps it |
 | F3 | Schema-drift and unit-mismatch quarantine never clears by itself | `staging_quarantine.py` | Trigger for L1.5 / L2 |
 | F4 | Screener OHLCV already falls back Hyperliquid, then gate, mexc, kucoin, recording the provider | `ccxt_adapter.py:110,698` | Becomes the first user of `sources` (c1); no parallel mechanism |
-| F5 | Live on 19-12-26: L2BEAT partial since 13 Dec, `narrative_proxies` partial since 11 Dec, `attention_discovery` never fully green, GDELT parameter refusal fixed by hand (#320) | live summary | Three of four are partial: `status="warning"` with a `partial_*` reason and no per-source detail (`supervisor_adapters.py:113,197,263,292,495`). Triggers must be per sub-source (d1) |
+| F5 | Live on 19-12-26: L2BEAT partial since 13 Dec, `narrative_proxies` partial since 11 Dec, `attention_discovery` never fully green, GDELT parameter refusal fixed by hand (#320) | live summary | Three of four are partial: `status="warning"` with a `partial_*` reason and no per-source detail (`supervisor_adapters.py:113,197,263,292,495,607`). Triggers must be per sub-source (d1) |
 | F6 | Step 1 `quality_flag` is a closed set and G1 freezes the six lake columns | Step 1 spec | No new lake flags; verification and failover live in supervisor tables |
 | F7 | Step 9 F5 interlock maps supervisor states to `ok / stale / unreachable / quarantined`; Tier 2 after 300 s | Step 9 spec | Step R adds no execution logic; secondary prices are never execution inputs |
 | F8 | One provider-host home `llm_client.py`; one allowed extra importer; LLM modules may not use subprocess or git | governance D-41, guards | Proposer and runner are separate (d5); D-48 |
@@ -74,7 +74,7 @@ Every check below names the classes it applies to; an unlisted class is never ch
 | Scope of a unit shift | as above | All tickers of one provider shift together ⇒ parser/unit bug, eligible for L1.5/L2. One ticker shifts ⇒ likely split or redenomination ⇒ L3 escalation, never an adapter patch |
 | Stuck | `price_level` crypto | Last bar timestamp not advancing for 2 TTLs, or venue A flat while the verified second venue moved > 15 bps over the same window. Zero-volume identical bars alone never trigger (illiquid tail coins on weekends) |
 | Stuck | `stock_macro`, `rate_bounded` macro | Off; staleness only |
-| Jump | `price_level` | |1h log return| > 8 rolling MADs is held: `ok` if a second source confirms within tolerance, quarantined if it disagrees, published with an `unverified-extreme` note if none exists |
+| Jump | `price_level` | \|1h log return\| > 8 rolling MADs is held: `ok` if a second source confirms within tolerance, quarantined if it disagrees, published with an `unverified-extreme` note if none exists |
 | Feed-specific | named feeds | ALFRED returns every requested vintage column (max 12 per call); TGA (millions) vs RRP (dollars) declared units |
 
 ### b4. Implementation choice
@@ -152,8 +152,8 @@ L1 failover (c2) for that sub-source starts at the same threshold.
    days is listed for pruning in the next Draft PR.
 3. Only if both fail does L2 run.
 
-### d3. Context distiller (deterministic, in the runner)
-The model never sees whole files or raw payloads. The runner sends: the AST-extracted failing function and its
+### d3. Context distiller (deterministic, in the supervisor job of d5)
+The model never sees whole files or raw payloads. The job sends: the AST-extracted failing function and its
 imports (≤ 1K tokens), a structural skeleton of the failing payload (keys, types, two truncated sample rows, ≤ 400
 tokens), the old skeleton from the golden fixture, the traceback tail, the Pandera contract for the class. Hard cap
 per Groq call: input + max output < 5,500 tokens, estimated with `llm_client`'s conservative 3 chars per token (F12)
@@ -183,9 +183,14 @@ episode waits for 00:00 UTC as `repairing (quota)`; L0, L1 and L1.5 keep running
 | Unit | Holds | Runs | Network |
 |---|---|---|---|
 | `mysite-operator-llm` (shared with Step O; runs the proposer, `api/data/repair/proposer.py`) | LLM keys via `llm_client.py` only | model calls on the distilled bundle | provider hosts only |
-| `mysite-repair-test` (runner, `api/scripts/repair_runner.py`) | no secrets | worktree, gates 1 to 4, distiller | `IPAddressDeny=any` |
+| `mysite-repair-test` (runner, `api/scripts/repair_runner.py`) | no secrets | worktree, gates 1 to 4 | `PrivateNetwork=yes` |
 | shadow child (spawned by the runner) | empty environment | gate 6 live fetch of the patched adapter | outbound only to the adapter's registered host(s), via a per-run nftables set or systemd `IPAddressAllow` |
 | `mysite-repair-pr` (publisher) | GitHub token (Q2, R4b only) | reads the validated `.patch` + JSON report, pushes `repair/*`, opens a Draft PR via REST | `api.github.com` only |
+
+**Who writes what.** A supervisor job in `mysite-api` finds the episode, runs the distiller (no network, no model) and writes the
+request file; the LLM unit, the test unit and the publisher each answer with a result file; the same job reads the results,
+moves the episode on, and is the only writer of `repair_episodes`. Folders: ops section (k). On Windows (R4a) the same
+files are used between the API and the LLM task.
 
 The publisher never imports or runs adapter code. The proposer never runs code. LLM-patched code never runs where a
 secret is.
@@ -379,3 +384,6 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Shared ledger | It is Step O's `llm_buckets.sqlite3`, built in O-1. Phase R4a uses it under the budget key `step_r` and adds only the Gemini host to `llm_client.py`. |
 | R4a on the Windows PC | The proposer runs in Step O's LLM task. Its launcher needs a named entry in `test_llm_keys_isolated_to_narrative_bot_only`; O-1 adds it, R4a does not. |
 | R1 PLAN | `step-r-r1-audit_PLAN_22-12-26.md`, branch `claude/project-thread-qzpjxr`; a copy is in the project files and in the spec zip. |
+| Second audit: sub-source storage (R1) | `dataset_state` has no detail column. R1 stores sub-sources in a new table, `dataset_subsources`. R1 fills `reason` and `last_bar_utc`; the `error_code` and `detail_hash` that d1 needs go into its `detail_json` in R4a, without a schema change. |
+| Second audit: sixth partial path | `run_onchain_growth` (`supervisor_adapters.py:607`, `partial_chain_failure`) was missing from F5 and the R1 PLAN. It is the L2BEAT case. |
+| Second audit: repair results | d5 now says which process writes `repair_episodes`; the distiller runs in the supervisor job, before the LLM call, not in the test unit. |
