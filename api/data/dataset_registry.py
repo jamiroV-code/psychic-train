@@ -28,6 +28,7 @@ VALID_DOMAINS: frozenset[str] = frozenset({
     "attention",
     "pair_trading",
     "research_lake",
+    "portfolio",
 })
 
 RecoveryMode = Literal["backfillable", "forward_only", "derived", "observe_only"]
@@ -719,6 +720,21 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         display_name="Hyperliquid Hourly Market Context Archive",
         report_group="Research Archive (Hyperliquid)",
         serves_sections=("/system",),
+    ),
+    DatasetSpec(
+        dataset_id="portfolio_hl",
+        domain="portfolio",
+        provider="hyperliquid_info",
+        recovery_mode="forward_only",
+        calendar_profile="crypto_24x7",
+        freshness_ttl_seconds=300,
+        stale_after_seconds=1800,
+        proactive_lead_seconds=0,
+        priority=3,
+        handler_id="portfolio_hl",
+        display_name="Own Hyperliquid Account Archive",
+        report_group="Portfolio",
+        serves_sections=("/portfolio",),
     ),
 )
 

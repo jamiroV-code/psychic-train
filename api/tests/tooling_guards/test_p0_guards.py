@@ -143,7 +143,7 @@ def test_no_p0_test_opens_a_socket_or_imports_a_provider_client_unmocked():
 def test_frozen_allowlists_did_not_grow():
     assert len(fc_guards.LEGACY_CACHE_ROOT_ALLOWLIST) == 51
     assert len(fc_guards.LEGACY_PARENTS_ALLOWLIST) == 22
-    assert len(fc_guards.SQLITE_CONNECT_ALLOWLIST) == 6
+    assert len(fc_guards.SQLITE_CONNECT_ALLOWLIST) == 7  # +1 Step 12A portfolio/store.py
     assert len(fc_guards.DUCKDB_CONNECT_ALLOWLIST) == 2
 
 

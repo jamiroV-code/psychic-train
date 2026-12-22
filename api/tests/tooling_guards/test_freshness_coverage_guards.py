@@ -165,6 +165,7 @@ SQLITE_CONNECT_ALLOWLIST: frozenset[str] = frozenset({
     "api/data/direction_store.py",
     "api/data/htf_checkpoint.py",
     "api/data/htf_store.py",
+    "api/data/portfolio/store.py",
     "api/data/supervisor_store.py",
     "api/scripts/refresh_htf.py",
 })

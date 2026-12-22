@@ -91,4 +91,6 @@ def test_existing_dataset_rows_are_literally_unchanged():
         "attention_github_dev", "attention_youtube_channels", "attention_farcaster", "attention_tiktok_rotated",
         # Pin move (MF-1a, 21-12-26): archive-only Hyperliquid capture.
         "lake_hl_perp_bars", "lake_hl_funding_all", "lake_hl_ctx_hourly",
+        # Pin move (Step 12A, 21-12-26): the owner's Hyperliquid account archive.
+        "portfolio_hl",
     }

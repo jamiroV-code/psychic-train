@@ -1600,6 +1600,13 @@ def run_lake_hl_ctx_hourly(ctx: JobContext) -> DatasetRunResult:
     return _hl_archive_result(hl_ctx_hourly_adapter.run(ctx.now_utc))
 
 
+def run_portfolio_hl(ctx: JobContext) -> DatasetRunResult:
+    """Step 12A: one bounded run of the owner's Hyperliquid account archive (public info API, address only)."""
+    from api.data.portfolio import hl_account
+
+    return hl_account.collect()
+
+
 def build_default_handlers() -> dict[str, Callable[[JobContext], DatasetRunResult]]:
     """Return handlers for every `DatasetSpec` in `api.data.dataset_registry.REGISTRY`."""
     return {
@@ -1621,4 +1628,5 @@ def build_default_handlers() -> dict[str, Callable[[JobContext], DatasetRunResul
         "lake_hl_perp_bars": run_lake_hl_perp_bars,
         "lake_hl_funding_all": run_lake_hl_funding_all,
         "lake_hl_ctx_hourly": run_lake_hl_ctx_hourly,
+        "portfolio_hl": run_portfolio_hl,
     }
