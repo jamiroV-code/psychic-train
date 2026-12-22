@@ -3,7 +3,7 @@
 Checked against main `40987387`, Step R r3.2 and the owner's answers of 22-12-26. One lean pass, no subagents. Fixes are in
 `step-O-site-operator-spec-r2.3-amendments.md`.
 
-**Gate: CONDITIONAL.** All 14 findings are fixed in the spec. O-0 and O-1 have no open spike: Groq passed; Gemma 4
+**Gate: PASS for O-0 and O-1, CONDITIONAL for O-2 (and the phases after it).** All 14 findings are fixed in the spec. O-0 and O-1 have no open spike: Groq passed; Gemma 4
 failed, so Qwen stays primary (A16). Still open before the O-2 PLAN: S4 terms review and S9. Building waits until Step R phase R1 is planned or underway (owner).
 
 | # | Severity | Finding | Fix |

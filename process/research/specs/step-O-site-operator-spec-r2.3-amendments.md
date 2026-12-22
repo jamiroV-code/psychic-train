@@ -284,7 +284,8 @@ A last run at 13:08:40 to 13:09:33 UTC (script commit `9e1c1cb2`, owner's stored
   day, 10 requests a minute, and whether cached tokens count. Those stay as documented; the ledger enforces them.
 - **OD-O4: S2 did not pass, so the switch to Gemma does not happen.** By the owner's rule Qwen (`qwen3.8-27b`) stays primary.
   Capacity is then the fallback mix in 2.2: 32 Qwen + 90 gpt-oss-20b calls on Cloudflare + 173 on Groq = 295 a day, 3.2x
-  the 92-call peak. Use 295 instead of 343 in A1, 0.1 and 2.2, and 122 instead of 170 Cloudflare calls in A2.
+  the 92-call peak. Read 343 in r2.1 (0.1, 2.2) as 295. Two-model checks
+  use Qwen and gpt-oss; every "gemma-4" task in r2.1 runs on Qwen, with gpt-oss as fallback.
 - **Gemma may be tried again at the O-1 PLAN** with thinking switched off (`chat_template_kwargs`, listed on Cloudflare's
   model page; the effect is untested). It becomes primary only after it passes the 11-case replay.
 
