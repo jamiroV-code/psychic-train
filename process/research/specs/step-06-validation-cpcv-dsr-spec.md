@@ -36,7 +36,7 @@ branch `claude/quant-step2-catalog-spec`); (4) roadmap §2.2, §2.3, §5.3, §8.
 
 | # | Lower source says | Higher source says | Spec follows |
 |---|---|---|---|
-| C1 | Ledger at `<SCREENER_DATA_ROOT>/experiments/trials.sqlite3` (§5.3). | Request and Step 1: extend `experiments.sqlite3` (`<SCREENER_DATA_ROOT>/state/`, WAL, its own `SQLITE_CONNECT_ALLOWLIST` entry). | New tables in `experiments.sqlite3`; no new database file. `experiments_queue.py` (D-39's named `SQLITE_CONNECT_ALLOWLIST` entry, added by Step 1) stays the **sole opener**; `trial_ledger.py` never calls `sqlite3.connect` (AST guard). The allowlist is unchanged. |
+| C1 | Ledger at `<SCREENER_DATA_ROOT>/experiments/trials.sqlite3` (§5.3). | Request and Step 1: extend `experiments.sqlite3` (`<SCREENER_DATA_ROOT>/state/research/`, WAL, its own `SQLITE_CONNECT_ALLOWLIST` entry). | New tables in `experiments.sqlite3`; no new database file. `experiments_queue.py` (D-39's named `SQLITE_CONNECT_ALLOWLIST` entry, added by Step 1) stays the **sole opener**; `trial_ledger.py` never calls `sqlite3.connect` (AST guard). The allowlist is unchanged. |
 | C2 | Macro liquidity state: tightening `< 45`, neutral 45–55, expanding `> 55` (§2.2). | `/regime` composite on `main` is the **mean of expanding z-scores** (`liquidity_composite.py:93-103`), not a 0–100 score. | Thresholds in z units: `< −0.5` / `[−0.5, 0.5]` / `> 0.5` (owner-confirmed O1, 09-12-26), recorded per report. |
 | C3 | `/regime` composite as a mask. | `build_reduced_composite` reads latest-vintage FRED and caches directly (`mutable_warning` per Step 1). | Masks are rebuilt from lake reads (ALFRED, snapshots) with the composite's own pure helpers; parity-tested (H11). Components without causal history are absent, never zero (the composite's own rule). |
 | C4 | skfolio provides `deflated_sharpe_ratio` and CPCV (§2.4, §8.3). | skfolio docs: `CombinatorialPurgedCV(n_folds, n_test_folds, purged_size, embargo_size)` uses one uniform purge size; no DSR function is documented. purgedcv 1.0.6 (MIT, Python ≥ 3.11) takes per-observation `prediction_times` / `evaluation_times`. | **purgedcv** supplies the splitters (CPCV, walk-forward, CSCV). **skfolio is not adopted** (O2): its solver stack is heavy for one helper. Marchenko–Pastur denoising, ONC (`scipy.cluster.vq.kmeans2` + NumPy silhouette), PSR/DSR and PBO are short in-house NumPy/SciPy code with golden tests. No scikit-learn. |
@@ -45,7 +45,7 @@ branch `claude/quant-step2-catalog-spec`); (4) roadmap §2.2, §2.3, §5.3, §8.
 | C7 | Quant Mode `T` shortcut. | No site-wide Quant Mode or global shortcut registry exists on `main`. Sync 14-12-26: PT-UI-1 merged to `main` 14-12-26 (PR #295, review fixes PR #296), so `/pair-trading` has a section-scoped Quant Mode and a keymap registry (`web/lib/pair-trading/keymap.ts`: `g s`, `g p`, `g t`, `x`, `q`, `?`, Ctrl/Cmd+K, `l` and `s` on a focused coin row; later `1` to `4`, `j`, `e`, `/`). `T` is free there, and Step 4 lifts that registry site-wide (governance D-40, Pair Trading sync note). | `T` is wired only through Step 4's registry when merged `[STEP-4 SYNC]`; otherwise Step 6 ships no global shortcut. |
 | C8 | Step 1 matrix: `mysite-api` HTTP routes open `experiments.sqlite3` "none". | Request (d): the page polls and cancels jobs. | Amendment `[STEP-1 SYNC]` (same shape as Step 2's A2): through `experiments_queue.py` only, `mysite-api` may insert and read jobs, set `cancel_requested_utc`, **append `campaigns` rows**, and read `trials` / `validation_reports`. It **never** writes `trials` or `validation_reports` (worker only). It also reads lake **metadata** (`series_registry`, newest committed `run_seq`) for spec validation, never observations `[STEP-2 SYNC]`. |
 | C9 | Step 5: "no parameter grid or sweep API (needs the Step 6 trial ledger)". | — | Step 6 adds a bounded sweep (≤ 50 variants per request), every variant one trial. |
-| C10 | Schema version `1 → 2` for the ledger. | Step 2 r2 (3cad22b) takes `experiments.sqlite3` `1 → 2`, additive: a `job_files` metadata table, blobs as files under `state/job_blobs/`. | Step 6 migrates `2 → 3`, additive; numbering confirmed against Step 2 r2, re-checked on merge `[STEP-2 SYNC]`. |
+| C10 | Schema version `1 → 2` for the ledger. | Step 2 r2 (3cad22b) takes `experiments.sqlite3` `1 → 2`, additive: a `job_files` metadata table, blobs as files under `state/research/job_blobs/`. | Step 6 migrates `2 → 3`, additive; numbering confirmed against Step 2 r2, re-checked on merge `[STEP-2 SYNC]`. |
 | C11 | `scipy` must not load in `mysite-api`. | `main` locks `statsmodels>=0.14` (which needs SciPy), imported by `api/analytics/cointegration/`. | The import ban covers only the research packages (H13); SciPy stays allowed. |
 
 ## Facts on `main` that shape Step 6
@@ -526,9 +526,18 @@ wins.
 | Item | On main | Effect |
 |---|---|---|
 | CI | xdist, two shards | The timing gate H18 uses the `timing` marker and the `-n 0` step from Step 1 |
-| Guard pins | `test_p0_guards.py` pins the SQLite opener count | The PLAN raises it by its one opener, counted from main at that time |
+| Guard pins | `test_p0_guards.py` pins the SQLite opener count | No change: `experiments_queue.py` from Step 1 stays the only opener, so this step adds none |
 | Web | `@axe-core/playwright` is installed | The `/backtest` page can use it for its accessibility check; no new dependency |
 
 Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
 itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
 applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| Openers | This step adds 0 SQLite openers. The sync log said one; that was wrong and is corrected above. |
+| Nav | `/backtest` gets the chord `g k` (Step 4). |

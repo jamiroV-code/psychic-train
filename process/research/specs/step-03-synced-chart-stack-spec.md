@@ -237,3 +237,11 @@ is tab-only; Q4 `/workbench` is one rail entry after "System"; Q5 no Quant Mode 
 is open for the owner. Design calls made here (owner rule "you decide"): Lightweight Charts mounted from React, not Svelte
 (framework-free library, Next splits it per route, no island build cost); step lines for every non-OHLC series (honest
 "value holds until the next observation"); `/workbench` as one flat rail entry; a regular draw grid for a linear time axis.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| Rail | `/workbench` is one of five new rail links (10 today, 15 at the end). The rules for the rail and the `g` keys are in Step 4, "Audit fixes". |

@@ -48,7 +48,7 @@ Order: (1) `main` @ `2133073` (fetched 18-12-26); (2) `process/context/*`, `api/
 | U2 | A signed push of a full ledger projection (sizes, positions) from `mysite-exec` to the PC (`POST /api/system/exec/view`). | Step 11 a5 keeps the heartbeat free of sizes, leverage and levels; the PC never reads the exec ledger. | 12A needs nothing from the exec host: positions and fills are public venue data for the address. 12C adds a small signed **annotation** post (no ledger mirror), allowed by D-47 (section (j)). |
 | U3 | Join exec orders to fills by `cloid`. | Hyperliquid's info docs (read 18-12-26) list no `cloid` in the fill schema; fills carry `oid`. | Join by `oid`, which the exec records from the order response `[STEP-10 SYNC]`. |
 | U4 | MAE/MFE from Step 11's 1-minute `market_sample`. | Step 11's `market_sample` is hourly (Step 11 l.396) and exists only for exec trades. Probed 18-12-26: `candleSnapshot` serves only the latest 5,000 candles per interval (1m ≈ 3.5 days, 15m ≈ 52 days). | The collector archives 1-minute candles for every coin with a fill or open position while they are still served (section (c)); older trades fall back to the finest interval still available, and the resolution is shown. |
-| U5 | Lightweight Charts v5 + LayerChart v2. | `web/package.json` on `main` has LayerChart 2.5 (Svelte islands) and no `lightweight-charts`. | LayerChart islands only, like Pair Trading; no second chart library (section (h)). |
+| U5 | Lightweight Charts v5 + LayerChart v2. | `web/package.json` on `main` has LayerChart 2.5 (Svelte islands) and no `lightweight-charts`. | LayerChart islands only on `/portfolio`, like Pair Trading; no second chart library on this page (section (h)). |
 | U6 | Mode folders `dry_run`, `testnet`, `shadow_paper`, `live`. | Only real accounts exist before Steps 10-11. | 12A tracks accounts listed by the owner (mainnet, optionally testnet); paper and shadow fills arrive with 12C. Modes never mix in one total. |
 | U7 | Hamilton largest-remainder netting across HTF/MTF/LTF sleeves. | Sleeves exist only in exec trades (Step 9). | Kept for 12C, computed from the exec's own allocation record, never re-derived on the PC `[STEP-9 SYNC]`. |
 | U8 | Belgian tax regime details (rates, codes, case law). | D-2; not verifiable here; the owner needs facts for an accountant, not a classification. | Export carries data only (separate gross PnL, fees, funding, flows, ECB rate); no rates, codes or regime in the product (section (i)). |
@@ -66,7 +66,7 @@ Order: (1) `main` @ `2133073` (fetched 18-12-26); (2) `process/context/*`, `api/
 | F5 | `candleSnapshot` (probed 18-12-26): only the latest 5,000 candles per interval (1m 3.47 days, 15m 52.1 days). | 1-minute archive job, at least every 24 h (section (c)). |
 | F6 | ECB SDMX `https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?format=csvdata` answered from the cloud 18-12-26 without a key; values are USD per 1 EUR on TARGET business days only. | EUR conversion for the export uses the last published rate on or before the day (section (i)). |
 | F7 | `main`: LayerChart 2.5 + Svelte 5 islands; `ChartStatus.tsx`, `FreshnessStrip.tsx`, Pair Trading `epoch-sync.ts`, `keymap.ts`, `quant-mode.ts`; `api/middleware/server_timing.py`; `test_freshness_coverage_guards.py` with `PAGE_ROUTER_CONTRACTS` and a verdict-word regex; tokens `--brand-paper #fffdf8`, dark `#1d1b18` in `globals.css`; routes have no `/portfolio`. | Reuse all of them (section (h)); new router row in `PAGE_ROUTER_CONTRACTS`. |
-| F8 | Narrative P0 `test_p0_guards.py` pins `len(SQLITE_CONNECT_ALLOWLIST) == 6`. | 12A adds one SQLite opener (`api/data/portfolio/store.py`) and raises the pin in the same change `[P0 GUARD]`; Steps 1, 6, 9, 10 bump it too, so PLAN uses the value on `main` at build time. |
+| F8 | Narrative P0 `test_p0_guards.py` pins `len(SQLITE_CONNECT_ALLOWLIST) == 6`. | 12A adds one SQLite opener (`api/data/portfolio/store.py`) and raises the pin in the same change `[P0 GUARD]`; Steps 1, 9 and O-1 bump it too, so PLAN uses the value on `main` at build time. |
 | F9 | `cache._atomic_write_bytes` (cache.py:233; :268 on `main` 5f330572) writes via `mkstemp`, sets `0o644`, then `os.replace`. | JSON state files are readable by other site users; no extra mode handling. |
 | F10 | Step 11 already specifies flow-neutral NAV units (`equity_marks.units_micro`, `capital_flows`, `ΔU = CF / NAV_{t−}`). | One pure module, `api/analytics/portfolio/nav_units.py`, owned here; Step 11 PLAN may import it instead of a second copy `[STEP-9/11 SYNC: Step 9's import boundary must list this pure module]`. |
 
@@ -324,7 +324,7 @@ masked; a new browser session starts unmasked.
 | **Trades** | Server-paged round-trip table: entry time, coin, side, size, entry/exit, holding time, net $, % (unit switch), fees, funding, maker share, tags, status (`open`, `closed`, `incomplete`); expandable to fills; filters; CSV of the current view. **Inspector drawer** (420 px; bottom sheet ≤ 85 dvh on mobile): the **replay** (below), cost breakdown, three % PnL, R, excursions with interval used, journal editor, links (Pair Trading timeline `[entry − 48 h, exit + 48 h]` for that coin when it is in the Pair Trading universe, `/perp` context for BTC; `/workbench` `[entry − 24 h, exit + 24 h]` only once that route exists, D-40 / Steps 3-4). |
 | **Analytics** | Distribution of trade % (histogram + median/mean), expectancy and win rate by split (coin, side, hour, weekday, holding time, leverage, tag), MAE vs final PnL and MFE vs capture scatters, streaks, costs over time (fees, funding, slippage proxy, markouts), every block with its `n` badge. |
 
-**Replay contract** (LayerChart islands, no second chart library): two panes with one synced X axis through the Pair
+**Replay contract** (LayerChart islands, no second chart library on `/portfolio`): two panes with one synced X axis through the Pair
 Trading epoch bus (`epoch-sync.ts`); pane 1 price as candles over `[entry − 1 h, exit + 1 h]` (finest archived
 interval, ≤ 2,000 bars, interval shown) with fill markers sized by fill size (hidden size under the mask), entry and
 exit lines, the planned stop and target, and MAE / MFE / ETD marks; pane 2 open position size (or % of peak under the
@@ -507,3 +507,13 @@ r1 → r1.1 (19-12-26), owner review of r1 ("PASS WITH PATCHES"; D-47 approved).
 
 r1.1 → r1.1.1 (validation against `main` 5f330572, 21-12-26; Gate PASS, 0 CRITICAL, 0 HIGH): F9 line cite; hand-run CLI rule
 (main #336) in (f). `PAGE_ROUTER_CONTRACTS` row was already in (f). Report: `validation-step08a-step12_21-12-26.md`.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| Chart library | The rule "no second chart library" covers `/portfolio` only. Step 3 brings Lightweight Charts to `/workbench` by dynamic import; the two do not conflict. |
+| PR #339 and the guard count | #339 stays unmerged until the owner trades again. Whoever merges second (Step 1, O-1, Step 9 or #339) takes the count on main and adds its own openers. |
+| Nav | `/portfolio` has the chord `g l` (Step 4). |

@@ -247,7 +247,7 @@ stalls that trip `mysite-watch-api`. They run only in the worker:
    bytes and `params_sha256` = SHA-256 of op, `version`, params and `input_sha256`. Nothing is written to disk yet.
 3. **Dedup including in-flight, then write.** In one `BEGIN IMMEDIATE`, an existing `queued`, `claimed` or `done` job
    with that `params_sha256` is returned and no file is written (a `failed` job may be retried once per hour). Only
-   when a new job row is actually inserted does the API write `<SCREENER_DATA_ROOT>/state/job_blobs/<job_id>/in.arrow`
+   when a new job row is actually inserted does the API write `<SCREENER_DATA_ROOT>/state/research/job_blobs/<job_id>/in.arrow`
    (write-once, `cache._atomic_write_bytes`); the row stays `pending_input` (new `jobs.status` value, schema v2) until the file is written and its
    `sha256` re-checked, then becomes `queued` in a second short transaction. If the write fails or the insert loses a
    race (unique `params_sha256` among non-failed jobs), the row is rolled back or marked `failed` and the folder is
@@ -266,7 +266,7 @@ stalls that trip `mysite-watch-api`. They run only in the worker:
 
 This amends Step 1's process matrix (recorded in Step 1 r5's `mysite-api` row): the catalog router enqueues and reads
 jobs through `experiments_queue.py` (already the named D-39 allowlist entry; no allowlist change) and writes only
-`state/job_blobs/<job_id>/in.arrow`.
+`state/research/job_blobs/<job_id>/in.arrow`.
 
 ---
 
@@ -466,7 +466,7 @@ write paths and Step 1 datasets; `api/data/perp/**`, `api/data/pair_trading/**`;
 Any `web/` change, chart engine, pane sync, Quant Mode, saved workspaces, keyboard flows (Steps 3–4); backtests,
 labels, CV, DSR, PBO, trial ledger, Step 5 ops themselves (registered at Step 5 PLAN); AI discovery; execution; any lake
 write, new dataset, provider call or collection; refactoring existing page analytics onto the library; result caches
-outside `experiments.sqlite3` + `state/job_blobs/`; indexing `direction`, `equities`, `pairs`, `attention`; transforms
+outside `experiments.sqlite3` + `state/research/job_blobs/`; indexing `direction`, `equities`, `pairs`, `attention`; transforms
 on bound inputs; WebSockets or streaming; auth or any public endpoint.
 
 ### Hard Exit Gate (all must pass; numbers are measured)
@@ -496,7 +496,7 @@ on bound inputs; WebSockets or streaming; auth or any public endpoint.
 | # | Question | Decision | Applied in |
 |---|---|---|---|
 | 1 | ruptures and Python 3.14 | Pin with the marker `ruptures==1.1.10 ; python_full_version < '3.14'`; the lock stays universal. | (c) pins |
-| 2 | Amendment A2 | Approved with review patch 7: diagnostics only in the worker, blobs as atomic files under `state/job_blobs/`, fail fast when the worker is off or stale. | (a) A2, Step 1 r5 matrix |
+| 2 | Amendment A2 | Approved with review patch 7: diagnostics only in the worker, blobs as atomic files under `state/research/job_blobs/`, fail fast when the worker is off or stale. | (a) A2, Step 1 r5 matrix |
 | 3 | Domain coverage | `equities`, `pairs`, `attention` and historical `direction` balances deferred to a later step. | (a) inventory |
 | 4 | Regime heatmap | `causal=False` worker diagnostic: forward returns must never enter `feature_pipeline`. | (b) diagnostics |
 | 5 | Default display mode | `as_of_mode="latest"` stays the default for browsing; any causal replay or backtest call must pass `as_of_ms` and `ingest_cutoff` (`feature_pipeline` and `as_of_transformed` require both). | (a) Reading, (b) |
@@ -539,7 +539,7 @@ Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the 
 | 4 | Direction source, dataset ids (HIGH) | `direction_sources.build_catalogue` (current observations only); `dataset_registry.py` | Direction removed and deferred. The ten dataset ids were checked on `main` and all exist (line numbers in F10), so they are cited rather than tagged; narrative and pair-trading ones keep `[SYNCED 22-12-26]`. |
 | 5 | `robust_z` flat fallback erases breakouts (HIGH) | F1 vs robust scales | `0.0` only when `|x_t − med| ≤ 1e-12`; else sample-std fallback with reason, else null; S2-G9 negative test. |
 | 6 | `as_of_transformed` in the data layer (HIGH) | layering, canary schema | Moved to `transforms/pipeline.py` with its own `CAUSAL_READERS`; canary merges per module; flattened `(event_ts_utc, output_field, value, quality_flag)` schema; `catalog_store` imports no analytics (S2-G10). |
-| 7 | 8 MiB BLOBs, offline worker, in-flight dedup (HIGH) | A2 | Files under `state/job_blobs/` via `cache._atomic_write_bytes`, `job_files` metadata only; liveness check; dedup over `queued`/`claimed`/`done`; UUID4 validation; S2-G11. |
+| 7 | 8 MiB BLOBs, offline worker, in-flight dedup (HIGH) | A2 | Files under `state/research/job_blobs/` via `cache._atomic_write_bytes`, `job_files` metadata only; liveness check; dedup over `queued`/`claimed`/`done`; UUID4 validation; S2-G11. |
 | 8 | `availability`, extras decimation, bucket `as_of_dates` (HIGH) | (a) | Per-series `availability` with validation; `extras.aligned` sampled at the chosen indices; `as_of_dates` rule (running max; bucket max; original point); S2-G4–G6. |
 | 9 | Six math/gap defects (HIGH) | (b) tables | `vol_*` output `σ = √max(0, ·)`, `w ≥ 2` for YZ, bar validity; CCF gap-free lag rows, `p = 0`, flat; Kalman `R`/`S_t` guards; KSG jitter + strict ball, `k = 5`; PELT σ̂ without cross-gap differences; drawdown `budget-exceeded`. |
 | 10 | Two transform registries (MEDIUM) | Step 5 r3 (`3c3cee94`) | `[STEP-5 SYNC]`: one canonical registry; Step 5 ops register as `feature` ops at Step 5 PLAN; lazy Polars import keeps Step 5 G1 green (F11). |
@@ -602,3 +602,11 @@ wins.
 Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
 itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
 applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| Job files | `job_blobs/` moves with the queue to `state/research/job_blobs/`. On the laptop the research worker can only see `state/research/`, so the old path `state/job_blobs/` would not exist for it. |
