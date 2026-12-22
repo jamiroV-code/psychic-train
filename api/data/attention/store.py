@@ -34,7 +34,7 @@ def read_points(source: str, symbol: str) -> list[tuple[date, float]]:
     if not path.exists():
         return []
     try:
-        df = pd.read_parquet(path)
+        df = pd.read_parquet(path)  # codeql[py/path-injection] - path is confined by safe_cache_path
         return [(pd.Timestamp(d).date(), float(v)) for d, v in zip(df["date"], df["value"])]
     except Exception as exc:  # unreadable file: callers report `unavailable`, never a 500
         raise StoreReadError(f"unreadable store file {path.name}") from exc
@@ -102,7 +102,7 @@ def read_pull_archive(source: str, pull_date: date) -> dict[str, list[tuple[date
     path = pull_archive_path(source, pull_date)
     if not path.exists():
         return {}
-    df = pd.read_parquet(path)
+    df = pd.read_parquet(path)  # codeql[py/path-injection] - path is confined by safe_cache_path
     out: dict[str, list[tuple[date, float]]] = {}
     for sym, d, v in zip(df["symbol"], df["date"], df["value"]):
         out.setdefault(str(sym), []).append((pd.Timestamp(d).date(), float(v)))

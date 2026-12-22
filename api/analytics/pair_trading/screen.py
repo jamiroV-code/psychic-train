@@ -83,7 +83,7 @@ def clear_cache() -> None:
 
 def _mtime(p) -> int:
     try:
-        return p.stat().st_mtime_ns
+        return p.stat().st_mtime_ns  # codeql[py/path-injection] - caller validates containment
     except OSError:
         return 0
 

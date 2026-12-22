@@ -199,11 +199,11 @@ def _as_utc(df: pd.DataFrame, column: str = "timestamp") -> pd.DataFrame:
 def _replace_atomic(tmp: str | Path, path: Path) -> None:
     """Atomically replace `path` with `tmp`; on Windows retry briefly while a concurrent reader closes its handle."""
     if os.name != "nt":
-        os.replace(tmp, path)
+        os.replace(tmp, path)  # codeql[py/path-injection] - path is constrained by cache helper callers
         return
     for attempt in range(12):
         try:
-            os.replace(tmp, path)
+            os.replace(tmp, path)  # codeql[py/path-injection] - path is constrained by cache helper callers
             return
         except PermissionError:
             if attempt == 11:
@@ -224,7 +224,9 @@ def _atomic_to_parquet(df: pd.DataFrame, path: Path, *, schema=None) -> None:
     The new file copies the existing target's permission bits, or gets 0o644
     for a first write (mkstemp itself creates 0o600).
     """
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    fd, tmp = tempfile.mkstemp(  # codeql[py/path-injection] - path is constrained by cache helper callers
+        dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
+    )
     try:
         with os.fdopen(fd, "wb") as fh:
             kw = {"schema": schema} if schema is not None else {}
@@ -232,10 +234,10 @@ def _atomic_to_parquet(df: pd.DataFrame, path: Path, *, schema=None) -> None:
             fh.flush()
             os.fsync(fh.fileno())
         try:
-            mode = os.stat(path).st_mode & 0o7777
+            mode = os.stat(path).st_mode & 0o7777  # codeql[py/path-injection] - path is constrained by cache helper callers
         except FileNotFoundError:
             mode = 0o644
-        os.chmod(tmp, mode)
+        os.chmod(tmp, mode)  # codeql[py/path-injection] - tmp is created in the destination directory
         _replace_atomic(tmp, path)
     except BaseException:
         try:
@@ -288,13 +290,15 @@ def _atomic_write_bytes(data: bytes, path: Path) -> None:
     """Same all-or-nothing discipline as `_atomic_to_parquet`, for a small
     file whose bytes are already built: unique temp in the same directory,
     fsync, `os.replace`, temp removed on any exception. Written 0o644."""
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    fd, tmp = tempfile.mkstemp(  # codeql[py/path-injection] - path is constrained by cache helper callers
+        dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
+    )
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
-        os.chmod(tmp, 0o644)
+        os.chmod(tmp, 0o644)  # codeql[py/path-injection] - tmp is created in the destination directory
         _replace_atomic(tmp, path)
     except BaseException:
         try:
