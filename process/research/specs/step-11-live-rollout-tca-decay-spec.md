@@ -66,7 +66,7 @@ Step 8, Step 9 r2, Step 10 r2; (4) roadmap §1.3, §1.5, §6.3 and §7 only (the
 ### a1. Host and network boundary
 
 - The exec host runs only `mysite-exec`, `mysite-exec-watch`, `mysite-exec-tca.timer`, `tailscaled` and the OS. No
-  API, web, collector, research worker or lake on it. Data root `/var/lib/my_site` holds only `state/` (ledger, inbox,
+  API, web, collector, research worker or lake on it. Data root `/var/lib/my_site_exec` holds only `state/` (ledger, inbox,
   heartbeat, reports, daily ledger snapshots).
 - **Inbound:** nothing. No process binds an IP socket (`SocketBindDeny=any` in every exec unit; AST guard in a3). Owner
   access is Tailscale SSH only. Tailscale ACL (owner-side, documented in `deploy/README.md`): `tag:mysite-exec` may
@@ -87,13 +87,14 @@ Step 8, Step 9 r2, Step 10 r2; (4) roadmap §1.3, §1.5, §6.3 and §7 only (the
 |---|---|---|---|
 | `User=` / `Group=` | `mysite-exec` (+ `SupplementaryGroups=mysite-exec-hb`) | `mysite-exec-watch` (+ `SupplementaryGroups=mysite-exec-hb`) | `mysite-exec` |
 | `EnvironmentFile=` | `/etc/my_site/exec.env` (**no `-`**: missing file ⇒ unit fails); `root:root 0600`; holds `HL_MAINNET_AGENT_KEY`, `HL_MAINNET_CONTROL_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | `/etc/my_site/exec-watch.env` (no `-`, `root:root 0600`): `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and the public `EXEC_ACCOUNT_ADDRESS` | none |
-| `Environment=` | `SCREENER_DATA_ROOT=/var/lib/my_site`, `EXEC_FEED_BASE_URL=http://100.x.y.z:8000` (placeholder, like the existing units), `PYTHONDONTWRITEBYTECODE=1` | `SCREENER_DATA_ROOT=…` | `SCREENER_DATA_ROOT=…` |
+| `Environment=` | `SCREENER_DATA_ROOT=/var/lib/my_site_exec`, `EXEC_FEED_BASE_URL=http://100.x.y.z:8000` (placeholder, like the existing units), `PYTHONDONTWRITEBYTECODE=1` | `SCREENER_DATA_ROOT=/var/lib/my_site_exec` | `SCREENER_DATA_ROOT=/var/lib/my_site_exec` |
 | `ExecStart=` | `/opt/my_site/api/.venv/bin/python -m api.execution.main --mode live --host-class linux` | `… -m api.execution.watch` | `… -m api.execution.tca --daily` |
 | Restart | `Restart=on-failure`, `RestartSec=15`, `RestartPreventExitStatus=3 4 5` (second instance, unexpected key env, config/preflight failure), `StartLimitIntervalSec=600`, `StartLimitBurst=5` | `Restart=always`, `RestartSec=5` | `Type=oneshot`, no `Restart=`; timer `OnCalendar=*-*-* 01:20:00 UTC`, `Persistent=true` |
 | Stop | `KillSignal=SIGTERM`, `TimeoutStopSec=60` (Step 9 clean disarm: cancel working orders, clear schedule) | default | default |
 | Memory | `MemoryMax=1G` `[SPIKE: set to max(1 GiB, 2 × p99 RSS of the Phase 2 shadow process)]`, `TasksMax=256` | `MemoryMax=256M` | `MemoryMax=512M` |
 | Hardening (all three) | `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `PrivateDevices=yes`, `ProtectProc=invisible`, `ProcSubset=pid`, `CapabilityBoundingSet=` (empty), `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6`, `SocketBindDeny=any`, `LockPersonality=yes`, `RestrictRealtime=yes`, `SystemCallArchitectures=native`, `UMask=0077` | same | same + `RestrictAddressFamilies=AF_UNIX`, `IPAddressDeny=any` (no network at all) |
-| Writable / read-only | `ReadWritePaths=/var/lib/my_site/state`, `ReadOnlyPaths=/var/lib/my_site/state/watch_hb` | `ReadWritePaths=/var/lib/my_site/state/watch_hb`, `ReadOnlyPaths=/var/lib/my_site/state/hb` (nothing else under `state/` is mounted writable) | `ReadWritePaths=/var/lib/my_site/state/exec_reports` |
+| Writable / read-only | `ReadWritePaths=/var/lib/my_site_exec/state`, `ReadOnlyPaths=/var/lib/my_site_exec/state/watch_hb` | `ReadWritePaths=/var/lib/my_site_exec/state/watch_hb`, `ReadOnlyPaths=/var/lib/my_site_exec/state/hb` (nothing else under `state/` is mounted writable) | `ReadWritePaths=/var/lib/my_site_exec/state/exec_reports` |
+| Hidden | `InaccessiblePaths=/var/lib/my_site` | same | same |
 | `[Install]` | `WantedBy=multi-user.target`; `After=`/`Wants=network-online.target tailscaled.service` | same | timer `WantedBy=timers.target` |
 
 The venv is built by the owner's deploy step (`uv sync --project api --frozen --group execution`); units never run
@@ -124,15 +125,16 @@ Scans every file in `deploy/systemd/`; a file that matches no profile below fail
 | Profile | File | Required | Forbidden |
 |---|---|---|---|
 | Legacy | `mysite-{api,web,collector}.service` | `[Unit]`, `[Service]`, `[Install]` | (common only) |
-| EXEC | `mysite-exec.service` | `[Unit]`/`[Service]`/`[Install]`; `User=mysite-exec`; `SupplementaryGroups=mysite-exec-hb`; `EnvironmentFile=/etc/my_site/exec.env` (no `-`); `Restart=on-failure`; `RestartSec=15`; `RestartPreventExitStatus=3 4 5`; H; `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6`; `ReadWritePaths=/var/lib/my_site/state`; `ReadOnlyPaths=/var/lib/my_site/state/watch_hb`; `ExecStart=/opt/my_site/api/.venv/bin/python -m api.execution.main --mode live`; `EXEC_FEED_BASE_URL` matching `http://100.` or `.ts.net` | `exec-watch.env` |
-| WATCH | `mysite-exec-watch.service` | `[Unit]`/`[Service]`/`[Install]`; `User=mysite-exec-watch`; `SupplementaryGroups=mysite-exec-hb`; `EnvironmentFile=/etc/my_site/exec-watch.env` (no `-`); `Restart=always`; `RestartSec=5`; H; `ReadWritePaths=/var/lib/my_site/state/watch_hb`; `ReadOnlyPaths=/var/lib/my_site/state/hb`; `ExecStart=… -m api.execution.watch` | `exec.env`; `EXEC_FEED_BASE_URL`; `ReadWritePaths=/var/lib/my_site/state` |
-| TCA | `mysite-exec-tca.service` | `[Unit]`/`[Service]`; `Type=oneshot`; `User=mysite-exec`; H; `RestrictAddressFamilies=AF_UNIX`; `IPAddressDeny=any`; `ReadWritePaths=/var/lib/my_site/state/exec_reports`; `ExecStart=… -m api.execution.tca --daily` | any `EnvironmentFile=`; `Restart=`; `EXEC_FEED_BASE_URL`; `[Install]` |
+| EXEC | `mysite-exec.service` | `[Unit]`/`[Service]`/`[Install]`; `User=mysite-exec`; `SupplementaryGroups=mysite-exec-hb`; `EnvironmentFile=/etc/my_site/exec.env` (no `-`); `Restart=on-failure`; `RestartSec=15`; `RestartPreventExitStatus=3 4 5`; H; `RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6`; `ReadWritePaths=/var/lib/my_site_exec/state`; `ReadOnlyPaths=/var/lib/my_site_exec/state/watch_hb`; `ExecStart=/opt/my_site/api/.venv/bin/python -m api.execution.main --mode live`; `EXEC_FEED_BASE_URL` matching `http://100.` or `.ts.net` | `exec-watch.env` |
+| WATCH | `mysite-exec-watch.service` | `[Unit]`/`[Service]`/`[Install]`; `User=mysite-exec-watch`; `SupplementaryGroups=mysite-exec-hb`; `EnvironmentFile=/etc/my_site/exec-watch.env` (no `-`); `Restart=always`; `RestartSec=5`; H; `ReadWritePaths=/var/lib/my_site_exec/state/watch_hb`; `ReadOnlyPaths=/var/lib/my_site_exec/state/hb`; `ExecStart=… -m api.execution.watch` | `exec.env`; `EXEC_FEED_BASE_URL`; `ReadWritePaths=/var/lib/my_site_exec/state` |
+| TCA | `mysite-exec-tca.service` | `[Unit]`/`[Service]`; `Type=oneshot`; `User=mysite-exec`; H; `RestrictAddressFamilies=AF_UNIX`; `IPAddressDeny=any`; `ReadWritePaths=/var/lib/my_site_exec/state/exec_reports`; `ExecStart=… -m api.execution.tca --daily` | any `EnvironmentFile=`; `Restart=`; `EXEC_FEED_BASE_URL`; `[Install]` |
 | TIMER | `mysite-exec-tca.timer` | `[Unit]`, `[Timer]`, `[Install]`; `OnCalendar=*-*-* 01:20:00 UTC`; `Persistent=true`; `Unit=mysite-exec-tca.service`; `WantedBy=timers.target` | `[Service]`; `ExecStart=`; `EnvironmentFile=` |
 
 `exec.env` is named only by EXEC and `exec-watch.env` only by WATCH. No tracked file matches `*.env` (`.gitignore`
 already lists `.env`) `[PLAN VERIFY]`. Planted violations each fail red: a `0.0.0.0` bind,
 `EnvironmentFile=-/etc/my_site/exec.env`, a missing `MemoryMax=`, `Environment=HL_MAINNET_AGENT_KEY=x`, the word
-`funnel`, `ReadWritePaths=/var/lib/my_site/state` in WATCH, `Restart=` in TCA, `[Service]` in TIMER, an unknown
+`funnel`, `ReadWritePaths=/var/lib/my_site_exec/state` in WATCH, `SCREENER_DATA_ROOT=/var/lib/my_site` or
+`ReadWritePaths=/var/lib/my_site/state` in any exec unit, a missing `InaccessiblePaths=/var/lib/my_site`, `Restart=` in TCA, `[Service]` in TIMER, an unknown
 `mysite-foo.service`.
 
 ### a4. Topology: the PC publishes, the exec host pulls
@@ -168,7 +170,7 @@ New PC-side module `api/data/exec_feed.py` (imports `direction`, `confirmation_l
   process polls `GET /api/system/exec/inbox` every 1 s and ingests each file with Step 9's atomic, idempotent rules
   (`UNIQUE inbox_request_id / inbox_sha256`; unsigned content accepted only for `action == "kill"`). It then posts a
   signed ack; `api/data/exec_link.py` verifies it and deletes the acked files. A lost ack only re-delivers a file that
-  the `UNIQUE` keys reject. A local inbox `/var/lib/my_site/state/exec_inbox/` is also polled (owner fallback over
+  the `UNIQUE` keys reject. A local inbox `/var/lib/my_site_exec/state/exec_inbox/` is also polled (owner fallback over
   Tailscale SSH when the PC is down); same rules.
 - **Exec host key:** Ed25519, created by `owner_cli host-keygen` on the Linux host at `state/exec_host_key` (`0600`
   `mysite-exec`, unencrypted, signs heartbeats and acks only, never commands). Its public key is pinned on the PC at
@@ -559,3 +561,12 @@ wins.
 Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
 itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
 applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| Data root | (a1), (a2), (a3) and (a5) now use `/var/lib/my_site_exec`, as ops c4 decided. The exec units cannot see the site's data root (`InaccessiblePaths=/var/lib/my_site`). |
+| "The PC" | Since Ops Q1 = B, "PC" in (a4) and (a5) means the site side (`mysite-api`), which runs on the same laptop and is reached over its tailnet address. |
