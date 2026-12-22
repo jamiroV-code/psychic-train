@@ -773,7 +773,7 @@ def sync_narrative_bot_heartbeat(store: SupervisorStore, now_mono: float | None 
 
 # Attention sources run by the PC refresh task (observe-only, no supervisor handler): dataset -> stores it writes.
 ATTENTION_OBSERVED_STORES: dict[str, tuple[str, ...]] = {
-    "attention_perp_oi": ("perp_oi_binance", "perp_oi_hyperliquid"),
+    "attention_perp_oi": ("perp_oi_binance", "perp_oi_hyperliquid", "perp_oi_cex"),
     "attention_dex_activity": ("dex_activity",),
     "attention_telegram_channels": ("telegram_channels",),
     "attention_news_gov": ("news_gov",),

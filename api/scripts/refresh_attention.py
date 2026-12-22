@@ -979,9 +979,21 @@ def _run_perp_oi(symbols, client, today, sleep) -> str:
     if not enabled:
         return f"skipped {reason}"
     try:
-        return perp_oi.run(symbols, client, today, sleep, universe_counts=_universe_counts())
+        line = perp_oi.run(symbols, client, today, sleep, universe_counts=_universe_counts())
     except Exception as exc:
         return f"unavailable {type(exc).__name__}"
+    # Bybit / OKX open interest for coins Binance does not list (owner approval 21-12-26); never breaks the line.
+    try:
+        from api.data.attention import perp_oi_cex
+        cex_client = client if client is not None else httpx.Client(follow_redirects=True, timeout=20.0)
+        try:
+            cex = perp_oi_cex.run(symbols, cex_client, today, sleep, universe_counts=_universe_counts())
+        finally:
+            if client is None:
+                cex_client.close()
+    except Exception as exc:  # noqa: BLE001 - one fixed token, no detail
+        cex = f"unavailable {type(exc).__name__}"
+    return f"{line} | cex {cex}"
 
 
 def _run_dex_activity(symbols, client, today, sleep) -> str:

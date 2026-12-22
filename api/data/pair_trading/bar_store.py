@@ -70,6 +70,7 @@ def _connect() -> duckdb.DuckDBPyConnection:
     cached connection per thread: closing that one would break every later read on the thread (go-live 06-12-26)."""
     conn = duckdb.connect()
     conn.execute("SET TimeZone='UTC'")
+    conn.execute("SET enable_external_file_cache=false")
     return conn
 
 
