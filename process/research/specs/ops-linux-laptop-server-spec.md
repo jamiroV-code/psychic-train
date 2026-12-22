@@ -106,7 +106,7 @@ Under **Q1 = B (14-12-26)**, one physical Linux laptop (`justowling`) runs the s
 | `mysite-pair-archive` (daily 12:00 local) | `mysite-pair-archive.service` + `.timer` | oneshot, `OnCalendar=*-*-* 12:00:00 Europe/Brussels`, `Persistent=true` | prod-core | `[SYNCED 22-12-26]` |
 | `mysite-narrative-bot` (at logon, 3 restarts) | `mysite-narrative-bot.service` | simple, `Restart=on-failure` | prod-core | `[SYNCED 22-12-26]` |
 | `mysite-attention-refresh` (daily 07:40 local) | `mysite-attention-refresh.service` + `.timer` | oneshot, `OnCalendar=*-*-* 07:40:00 Europe/Brussels`, `Persistent=true` | prod-core | `[SYNCED 22-12-26]` (calibration is a Sunday step inside this task, not a unit of its own) |
-| `mysite-attention-voices` (00:30 and 04:30 UTC; hourly 00:30 to 05:30 UTC once PR #344 merges; `deploy/run-attention-voices.ps1`) | `mysite-attention-voices.service` + `.timer` | oneshot, `OnCalendar=` in UTC copied from the registrar on main at PLAN, `Persistent=true`, `flock` on `attention-voices.lock` | prod-core | `[SYNCED 22-12-26]` new task |
+| `mysite-attention-voices` (hourly 00:30 to 05:30 UTC; `deploy/run-attention-voices.ps1`) | `mysite-attention-voices.service` + `.timer` | oneshot, `OnCalendar=` in UTC copied from the registrar on main at PLAN, `Persistent=true`, `flock` on `attention-voices.lock` | prod-core | `[SYNCED 22-12-26]` new task |
 | `mysite-collector` (paused `turned_off_manual`) | `mysite-collector.service` | simple; **installed disabled** | prod-core | stays off (D-36 switch) |
 | `mysite-collector-doctor` (daily, offline) | `mysite-collector-doctor.service` + `.timer` | oneshot; installed disabled with the collector | prod-core | |
 | Windows Firewall rule `mysite-collector-browser-block` | nftables `meta skuid` rule for the harvest browser's user | only if the collector is ever enabled | — | `[SPIKE]` |
@@ -258,6 +258,8 @@ instead of in-process reads `[STEP-10 SYNC]`.
 | `mysite-backup` | `mysite`, `mysite-research` | weekly backup (reads, writes only the backup staging root) |
 | `mysite-exec`, `mysite-exec-watch`, group `mysite-exec-hb` | Step 11 a2 | Step 11 units |
 | `mysite-exec-paper` | `mysite-exec-paper` | Step 10 paper exec |
+| `mysite-operator-llm`, `mysite-repair`, `mysite-repair-pr`, groups `mysite-llm`, `mysite-operator` | section (k) | Steps O and R |
+| `mysite-agent` | `mysite-research`, `mysite-llm` | Step 8A |
 
 **Directories** (created by the owner's install step; a path a unit needs that the install step did not create is a
 startup failure, never a silent `mkdir` by a more privileged user):
@@ -268,7 +270,7 @@ startup failure, never a silent `mkdir` by a more privileged user):
 | `/var/lib/my_site/{cache,direction,htf,htf-budget,quarantine,llm_onboarding,attention,logs,archive,research}` | `mysite:mysite 2750` | Prod-owned; setgid so new files stay group `mysite` for the watch and backup readers. The exact top-level list is enumerated from every `data_root() / …` call site `[PLAN VERIFY]`; a preflight check fails on a missing one. |
 | `/var/lib/my_site/state` | `mysite:mysite 2751` | **Not** `root:root`: SQLite creates `-wal` / `-shm` beside `supervisor.sqlite3`, so the owner of the database must be able to create files in this directory. Other users only traverse into their own subdirectories. Residual: `mysite` could rename those subdirectories; it cannot read or write inside them. |
 | `/var/lib/my_site/state/sync` | `mysite-deploy:mysite-deploy 0750` | sync-main progress files, back-off state and its `flock` file. |
-| `/var/lib/my_site/state/research` | `mysite:mysite-research 2770` | `experiments.sqlite3` (+ `-wal`/`-shm`): the API enqueues (Step 2), the worker claims and writes results; both must write the WAL. Moves the queue from `state/experiments.sqlite3` to `state/research/experiments.sqlite3` `[STEP-1 SYNC]`. |
+| `/var/lib/my_site/state/research` | `mysite:mysite-research 2770` | `experiments.sqlite3` (+ `-wal`/`-shm`): the API enqueues (Step 2), the worker claims and writes results; both must write the WAL. `job_blobs/` (Step 2) is here too. Step 1 creates the queue here from the start. |
 | `/var/lib/my_site/lake` | `mysite:mysite-research 2750` | API supervisor jobs are the only lake writer (Step 1 M2); the worker reads through the group. |
 | `/var/lib/my_site/lake/tmp/research-worker` | `mysite-research:mysite-research 0750` | Worker DuckDB `temp_directory` and `TMPDIR`. |
 | `/var/lib/my_site_exec`, `/var/lib/my_site_exec_paper` | `root:root 0751`, subdirectories per Step 11 a2 (owner `mysite-exec` / `mysite-exec-paper`, heartbeat dirs `0750 …:mysite-exec-hb`) | |
@@ -451,6 +453,7 @@ A guard checks the polkit rules file against this table (i3).
 | `discovery.env` | `GROQ_API_KEY` (D-41 discovery budget) | `discover_propose` CLI only | — | `[STEP-8 SYNC]` |
 | `exec-paper.env` | Step 10 testnet agent/control keys | `mysite-exec-paper` only | `hl-testnet-agent.dat` | `[STEP-10 SYNC]` |
 | `heartbeat.env` | `HEARTBEAT_PING_KEY` (bearer secret for the external dead-man's-switch) | systemd `EnvironmentFile=` for `mysite-watch-api`, `mysite-power-watch`, `mysite-boot-report` only | none (new) | `[STEP-11 SYNC]` (j) |
+| `operator-llm.env`, `operator-apply.env`, `repair-pr.env`, `agent.env` | section (k) and Step 8A (i) | Steps O, R, 8A | re-entered by hand | `[STEP-O SYNC]` `[STEP-R SYNC]` |
 | `exec.env`, `exec-watch.env` | Step 11 a2 | Step 11 units | DPAPI `-Mainnet` | `P3` only on this host |
 
 The isolation rules of `operating-instructions.md` / `deploy/README.md` carry over 1:1: the web never sees a secret;
@@ -608,7 +611,7 @@ uplink all fail, the owner's phone is still alerted by the provider when the pin
 | **h2 Burn-in on a copy** | Copy a snapshot of the data (online backups + robocopy) to the laptop; run A7 with every prod unit on the copy and **Telegram tokens absent** (no duplicate alerts, no `409` from two bot pollers). | A7 passes; full backend and web tests green on the laptop (X9). |
 | **h3 Secrets** | Re-enter each key into its e1 file from the owner's source; nothing copied from `*.dat`. | `host_preflight.py` env-file checks pass. |
 | **h4 Stop the PC (zero-write window)** | No `sync-main.ps1` or archive run in progress; disable every `mysite-*` task and `my_site sync-main`; stop leftover `uvicorn`/`python`/`node`; ports 8000/3000 free; no `.lock`/`.lock.takeover`/`.takeover` under `perp/` and `cache/pair_trading/`. | `Get-ScheduledTask mysite-*` all `Disabled`; no listener. |
-| **h5 Export and transfer** | Every SQLite DB via `sqlite3 <db> ".backup '<dst>'"` + `PRAGMA integrity_check`; every other file tree to a staging folder with timestamps; SHA-256 manifest on the PC; `rsync -a` over Tailscale; `sha256sum -c` on the laptop; integrity check again. Ownership and modes set **per directory exactly as c4** (no blanket `chown -R`; `state/experiments.sqlite3` moves to `state/research/` if Step 1 already created it). Read checks with the app's own readers: the direction hash chain; the confirmations chain (`LogState == ok`); **Pair Trading** `cache/pair_trading/`: every bar partition opens, `_summary.json` and `_budget/` parse, the collector heartbeat parses, row counts per pair equal the PC's export `[SYNCED 22-12-26]`; **Narrative** `llm_onboarding/approved/*.json`, the onboarding `ledger.json` and the bot's budget file parse and match the PC's hashes `[SYNCED 22-12-26]`. | 0 manifest mismatches; every check `ok`. |
+| **h5 Export and transfer** | Every SQLite DB via `sqlite3 <db> ".backup '<dst>'"` + `PRAGMA integrity_check`; every other file tree to a staging folder with timestamps; SHA-256 manifest on the PC; `rsync -a` over Tailscale; `sha256sum -c` on the laptop; integrity check again. Ownership and modes set **per directory exactly as c4** (no blanket `chown -R`). Read checks with the app's own readers: the direction hash chain; the confirmations chain (`LogState == ok`); **Pair Trading** `cache/pair_trading/`: every bar partition opens, `_summary.json` and `_budget/` parse, the collector heartbeat parses, row counts per pair equal the PC's export `[SYNCED 22-12-26]`; **Narrative** `llm_onboarding/approved/*.json`, the onboarding `ledger.json` and the bot's budget file parse and match the PC's hashes `[SYNCED 22-12-26]`. | 0 manifest mismatches; every check `ok`. |
 | **h6 Identity and build** | Rename the PC in Tailscale first, then the laptop to `justowling` (no `-1` suffix); move the old address `100.112.66.11` to the laptop (f1, Q5); render units with the address; `SCREENER_CORS_ORIGINS=http://<ip>:3000`; production web build with the baked API URL. | `tailscale status` shows `justowling` once and `tailscale ip -4` shows `100.112.66.11` (or the fallback in f1). |
 | **h7 Staged start** | Start api → `/api/health` ok, `/api/system/status` all datasets known, supervisor heartbeat fresh, zero quarantines, `/api/direction` history intact, `/api/perp/handover` as before; start web → every route from the PC and from the owner's phone over Tailscale; then enable pair collector, archive, narrative bot, attention refresh, attention voices, watch, sync-main, power watch, backup (restore drill once). From a non-Tailscale LAN device, ports 22/3000/8000 refuse. | X1–X8 pass. |
 | **h8 Hold and fall back** | Windows `DataRoot` and private folders stay untouched as a cold copy for **14 days**; Windows tasks stay disabled. **Rollback** within 48 h on a blocking hardware, NIC or permission fault: `systemctl stop 'mysite-*'` on the laptop, give the Tailscale name/address back, re-enable the Windows tasks with `deploy\register-tasks.ps1` and the pair/narrative/attention registrars. The supervisor backfills the gap. Any owner decision written on the laptop during those hours (direction, approvals, confirmations) is copied back by hand before the PC restarts, never overwritten. | Owner signs off after 14 days; D-37/D-28 text switches (i1). |
@@ -656,7 +659,7 @@ Heartbeat guards are in j6 and run with the others.
 
 | Guard | Rule |
 |---|---|
-| `test_systemd_units_guard.py` (Step 11, extended) | Every file in `deploy/systemd/` matches exactly one profile. New PROD profile: `User=` one of `mysite`, `mysite-deploy`, `mysite-watch`, `mysite-power`, `mysite-backup` as d2 assigns, `Slice=prod-core.slice` (backup: research-batch), the B set, a `MemoryMax=`, `ExecStart=` not `uv run`, `EnvironmentFile=` under `/etc/my_site/`; api/web bind only `100.x.y.z`; every non-listening unit has `SocketBindDeny=any`. BATCH: `Slice=research-batch.slice`, `IPAddressDeny=any` for the worker. PAPER: Step 10 mode flags, `exec-paper.env`, Step 11 H set. Retired names (`mysite-htf-refresh`, `mysite-perp-collector`, `mysite-route-feeder`) and any unknown name fail. |
+| `test_systemd_units_guard.py` (Step 11, extended) | Every file in `deploy/systemd/` matches exactly one profile. New PROD profile: `User=` one of `mysite`, `mysite-deploy`, `mysite-watch`, `mysite-power`, `mysite-backup` as d2 assigns, `Slice=prod-core.slice` (backup: research-batch), the B set, a `MemoryMax=`, `ExecStart=` not `uv run`, `EnvironmentFile=` under `/etc/my_site/`; api/web bind only `100.x.y.z`; every non-listening unit has `SocketBindDeny=any`. BATCH: `Slice=research-batch.slice`, `IPAddressDeny=any` for the worker. PAPER: Step 10 mode flags, `exec-paper.env`, Step 11 H set. OPERATOR, REPAIR-TEST, REPAIR-PR: section (k). AGENT: Step 8A (i). Retired names (`mysite-htf-refresh`, `mysite-perp-collector`, `mysite-route-feeder`) and any unknown name fail. |
 | `test_linux_host_files_guard.py` | `deploy/linux/*` LF-only ASCII; `nftables.conf` has no `flush ruleset`, has `policy drop`, opens only 3000/8000 on `tailscale0`; no exposure words (`PUBLIC_EXPOSURE_WORDS`), no `0.0.0.0`; `unattended-upgrades` drop-in has `Automatic-Reboot "false"`; no secret-looking assignments. |
 | `test_linux_sync_main.py` | d5 behaviours 1–8 against a temp repo and a fake `systemctl`. |
 | `test_linux_polkit_rules.py` | The polkit rules file grants exactly the d8 table: no rule names `mysite`, `mysite-research`, `mysite-backup` or an exec user; only `mysite-power` gets `power-off` and any verb on `mysite-exec*`; `mysite-deploy` and `mysite-watch` lists contain no `mysite-exec`. |
@@ -846,6 +849,38 @@ follow-up RESEARCH (project copies) for new tasks. External:
 battery ageing figures, laptop prices, Namur–Tokyo RTT) is taken from the owner's research document and marked as an
 estimate.
 
+## (k) Steps O and R: users, units, keys and guards (22-12-26)
+
+This is the one place that defines them. Step O r2.1 1.3 and Step R d5 describe what the parts do; names, users and
+paths come from here. The units start with Step O phase O-4 and Step R phase R4b. If the cutover (h8) comes earlier, the
+Windows tasks of O-0 to O-3 and R4a move over as `mysite-operator-llm` and `mysite-narrative-bot`.
+
+| Unit | User (groups) | Env file | Writable | Other | Memory |
+|---|---|---|---|---|---|
+| `mysite-operator-llm.service` + `mysite-operator.timer` (oneshot) | `mysite-operator-llm` (`mysite-llm`, `mysite-operator`) | `operator-llm.env`: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, `GROQ_API_KEY`; `GEMINI_API_KEY` only once the owner switches Gemini on for Step R | `BindPaths=/var/lib/my_site/state/llm /var/lib/my_site/state/operator` | `TemporaryFileSystem=/var/lib/my_site:ro`; network: the LLM hosts only, enforced by `PROVIDER_HOSTS` | `MemoryMax=512M` |
+| `mysite-operator-apply.service` (long running; from O-4 it takes the place of `mysite-narrative-bot`) | `mysite` (`mysite`, `mysite-operator`) | `operator-apply.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `NARRATIVE_GITHUB_TOKEN` (read-only) and, if the O-2 PLAN needs it, its own copy of the CoinGecko demo key; no LLM key | `/var/lib/my_site/llm_onboarding /var/lib/my_site/state/operator` + the coin ledger's folder `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=1G` |
+| `mysite-repair-test.service` (oneshot, R4b) | `mysite-repair` (`mysite-operator`) | none | its `PrivateTmp` only | `PrivateNetwork=yes`; `TemporaryFileSystem=/var/lib/my_site:ro` + `BindReadOnlyPaths=/var/lib/my_site/state/operator`; the shadow child is a separate transient unit, network limited to the adapter's hosts (Step R d5) | `MemoryMax=2G`, `Slice=research-batch.slice` |
+| `mysite-repair-pr.service` (oneshot, R4b) | `mysite-repair-pr` (`mysite-operator`) | `repair-pr.env`: the GitHub token | its `PrivateTmp` only | `TemporaryFileSystem=/var/lib/my_site:ro` + `BindReadOnlyPaths=/var/lib/my_site/state/operator`; runs no adapter code | `MemoryMax=256M` |
+
+- **Base set B** (d2) applies to all four, with `UMask=0007` for the units that write `state/llm` or `state/operator`.
+- **One Telegram reader.** Telegram gives updates to one reader per bot token, so `mysite-narrative-bot` and
+  `mysite-operator-apply` never run together (`Conflicts=`).
+- **Directories:**
+
+| Path | Owner:group, mode | Holds |
+|---|---|---|
+| `/var/lib/my_site/state/llm` | `mysite:mysite-llm 2770` | `llm_buckets.sqlite3` with `-wal` and `-shm`, created in advance as `0660`. Writers: narrative bot, `mysite-operator-llm`, `mysite-agent`, Step 8's proposer. Same persistent-WAL rule as `state/research` |
+| `/var/lib/my_site/state/operator` | `mysite:mysite-operator 2770` | `requests/` (written by apply) and `results/` (written by the LLM unit and the test unit's collector). Group `mysite-operator`: `mysite`, `mysite-operator-llm`, `mysite-repair`, `mysite-repair-pr` |
+
+- `mysite-narrative-bot` keeps its own row in d2 until O-4 and gains `/var/lib/my_site/state/llm` as a writable path from
+  O-1.
+- Results of `mysite-repair-test` leave through systemd's `StandardOutput=file:` into `state/operator/results/`, opened by
+  PID 1, so the test process itself needs no write path `[SPIKE: Debian 13]`.
+- **Guards** (`test_systemd_units_guard.py`): profile OPERATOR (the two operator units: exact user, env file and paths of
+  the table; `operator-llm.env` never named by apply, and `TELEGRAM_`/GitHub files never named by the LLM unit), REPAIR-TEST
+  (no `EnvironmentFile=`, `PrivateNetwork=yes`), REPAIR-PR (`repair-pr.env` only). A unit named `mysite-repair-propose`
+  fails as unknown. `host_preflight.py` checks the users, groups and the two directories.
+
 ## Note: Step 8A (15-12-26)
 
 `step-08a-research-agent-spec.md` (draft r1.1) section (i) adds, if D-46 is approved: user `mysite-agent` (group
@@ -902,3 +937,14 @@ wins.
 Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
 itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
 applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| Steps O and R | New section (k): one table for their users, units, env files, directories and guard profiles. c4, e1 and i3 point to it. |
+| Queue path | Step 1 now creates `state/research/experiments.sqlite3` itself and Step 2 puts `job_blobs/` beside it; nothing moves at the cutover. |
+| Step 11 roots | Step 11 a1 to a5 now use the c4 exec roots, so the guard and the units agree. |
+| Voices task | PR #344 is merged: hourly 00:30 to 05:30 UTC. |
