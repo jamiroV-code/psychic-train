@@ -11,6 +11,7 @@ The key is passed in by the caller, sent only in the header, and never logged or
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -42,7 +43,25 @@ def _headers(key: str) -> dict[str, str]:
     return {"User-Agent": USER_AGENT, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
 
 
+def _not_found(resp: httpx.Response) -> RunResult | None:
+    """Monid answers a finished run with no results as HTTP 404 "Nothing was found for this input" (status
+    COMPLETED, cost 0; PC probe 22-12-26). That is an empty result, not an error."""
+    if resp.status_code != 404:
+        return None
+    doc = _body(resp)
+    if doc is None:
+        return None
+    state = str(doc.get("status") or "").upper()
+    text = json.dumps(doc).lower()
+    if state in DONE or "nothing was found" in text or "not_found" in text:
+        return RunResult("ok", output=[], status=404, reason="not-found")
+    return None
+
+
 def _classify(resp: httpx.Response) -> RunResult | None:
+    empty = _not_found(resp)
+    if empty is not None:
+        return empty
     code = resp.status_code
     if code == 401:
         return RunResult("key", status=code, reason="http-401")
@@ -61,11 +80,22 @@ def _body(resp: httpx.Response) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def _error_detail(doc: dict) -> str:
+    """Monid's own short error text for a failed run (kept in logs; never holds the key, which is header-only)."""
+    for k in ("error", "errorMessage", "message", "statusMessage", "reason"):
+        v = doc.get(k)
+        if isinstance(v, dict):
+            v = v.get("message") or v.get("code")
+        if isinstance(v, str) and v.strip():
+            return ":" + " ".join(v.split())[:120]
+    return ""
+
+
 def _output(doc: dict) -> RunResult | None:
     """A finished run's output, a failed run's error, or None while it still runs."""
     state = str(doc.get("status") or "").upper()
     if state in FAILED:
-        return RunResult("error", reason=f"run-{state.lower()}")
+        return RunResult("error", reason=f"run-{state.lower()}{_error_detail(doc)}")
     if "output" in doc and (state in DONE or not state):
         return RunResult("ok", output=doc["output"])
     return None
@@ -76,7 +106,7 @@ def run(client: httpx.Client, key: str, endpoint: str, payload: dict, *,
     """One run of `endpoint` with `payload` as its input; polls an accepted (202) run up to MAX_POLLS times."""
     try:
         resp = client.post(f"{BASE_URL}{RUN_PATH}", headers=_headers(key), timeout=REQUEST_TIMEOUT_S,
-                           json={"provider": provider, "endpoint": endpoint, "input": payload})
+                           json={"provider": provider, "endpoint": endpoint, "input": payload, "maxCost": 0})
     except httpx.HTTPError as exc:
         return RunResult("error", reason=type(exc).__name__)
     bad = _classify(resp)

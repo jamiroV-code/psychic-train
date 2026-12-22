@@ -1,7 +1,7 @@
 """Reddit voices through Monid's free Reddit tool for the v4 `reddit` source (SPEC Q6 B, owner 20-12-26).
 
-Once a day it reads 25 crypto subreddits with two free reads each (50 Monid calls): the 25 newest posts and the
-top 25 of the past day (Monid's free tool has no cursor and returns at most 25 posts a call), through
+Once a day it reads 50 subreddits (owner 22-12-26): the general crypto subreddits, then the coins' own. Each read
+gives the 25 newest posts; the first 40 also read the top 25 of the past day (90 Monid calls) (Monid's free tool has no cursor and returns at most 25 posts a call), through
 `monid_client` (`POST https://api.monid.ai/v1/run`). It never calls a Reddit host itself (PL-13, guard 12 narrow
 exemption). Posts created on the scored UTC day are matched to coins with the Reddit matching rules
 (`reddit_metrics`), and the value for a coin is the number of distinct hashed authors that mentioned it.
@@ -54,21 +54,40 @@ PAGE_LIMIT = 25
 # One free read per view: the newest posts, then the top posts of the past day.
 VIEWS: tuple[dict, ...] = ({INPUT_SORT: "new"}, {INPUT_SORT: "top", INPUT_WINDOW: "yesterday"})
 PAGES = len(VIEWS)
-SUBREDDIT_COUNT = 25
+SUBREDDIT_COUNT = 50
+# Owner 22-12-26 (card "Yes, up to 50 subreddits"; "use the free daily quota to the full"): the coins' own
+# subreddits join the sweep. Monid's free tier is 200 calls a day shared with TikTok (~99 a night), and the night job
+# runs hourly, so the first TOP_PAGE_COUNT subreddits read both views and the rest the newest posts only:
+# 40 x 2 + 10 x 1 = 90 calls a night.
+TOP_PAGE_COUNT = 40
 DEFAULT_SUBREDDITS = (
     "CryptoCurrency", "CryptoMarkets", "altcoin", "CryptoMoonShots", "SatoshiStreetBets", "defi",
     "CryptoTechnology", "ethtrader", "ethereum", "solana", "Bitcoin", "binance", "BitcoinMarkets", "ethfinance",
     "CryptoCurrencyTrading", "cardano", "dogecoin", "Ripple", "XRP", "Chainlink", "cosmosnetwork", "avax",
     "SUI", "Polkadot", "litecoin", "algorand", "hyperliquid",
 )
+# The coins' own communities (newest posts only).
+COIN_SUBREDDITS = (
+    "Hedera", "Stellar", "Tronix", "TONCoin", "nearprotocol", "Aptos", "Arbitrum", "Monero", "EthereumClassic",
+    "BitcoinCash", "SHIBArmy", "Uniswap", "Aave", "Crypto_com", "KaspaCurrency", "RenderToken", "filecoin",
+    "dfinity", "Vechain", "0xPolygon", "worldcoin", "injective", "bittensor_",
+)
+
+
+def views_for(index: int) -> tuple[dict, ...]:
+    """Both views for the first TOP_PAGE_COUNT subreddits of the sweep, the newest posts only after that."""
+    return VIEWS if index < TOP_PAGE_COUNT else VIEWS[:1]
+
+
 TIME_BUDGET_S = 900.0
 
 
 def subreddits(q_subs: Iterable[str] = ()) -> list[str]:
-    """The owner's list first, then the defaults, deduplicated case-insensitively, capped at 25."""
+    """The owner's list first, then the general defaults, then the coin subreddits; deduplicated
+    case-insensitively, capped at SUBREDDIT_COUNT."""
     out: list[str] = []
     seen: set[str] = set()
-    for s in (*q_subs, *DEFAULT_SUBREDDITS):
+    for s in (*q_subs, *DEFAULT_SUBREDDITS, *COIN_SUBREDDITS):
         name = str(s).strip()
         if name and name.lower() not in seen:
             seen.add(name.lower())
@@ -148,6 +167,26 @@ def reduce_posts(output: object, day: date, coins: list[reddit_metrics.CoinTerms
     return out
 
 
+def _page_failed(state: dict, reason: str) -> None:
+    """One failed page ends this subreddit for the day. After the first page was read the subreddit is partial
+    (its newest posts count); with no page read it is failed. The reason is kept for the run line."""
+    state["done"] = True
+    state["reason"] = reason
+    state["partial" if state.get("read", 0) > 0 else "failed"] = True
+
+
+def _reason_counts(states: Iterable[dict]) -> str:
+    """` reasons=a:2,b:1` over the failed or partial subreddits, or "" when none failed."""
+    tally: dict[str, int] = {}
+    for st in states:
+        r = st.get("reason")
+        if r:
+            tally[r] = tally.get(r, 0) + 1
+    if not tally:
+        return ""
+    return " reasons=" + ",".join(f"{k.replace(' ', '_')}:{v}" for k, v in sorted(tally.items()))
+
+
 def voices(posts: dict[str, dict], symbols: Iterable[str]) -> dict[str, int]:
     """Distinct author hashes per coin over the day's matched posts (0 for a coin nobody mentioned)."""
     per: dict[str, set[str]] = {s: set() for s in symbols}
@@ -189,9 +228,10 @@ def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callab
     subs = subreddits(q.subreddits)
     deadline = clk() + TIME_BUDGET_S
     calls = errors = 0
-    for sub in subs:
+    for i, sub in enumerate(subs):
         state = doc["pages"].setdefault(sub, {"read": 0, "done": False})
-        while not state["done"] and state["read"] < PAGES:
+        views = views_for(i)
+        while not state["done"] and state["read"] < len(views):
             if clk() >= deadline:
                 _save_day(day, doc)
                 return f"partial time calls={calls} errors={errors}"
@@ -199,7 +239,7 @@ def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callab
             if isinstance(grant, budget.Refused):
                 _save_day(day, doc)
                 return f"partial budget calls={calls} errors={errors}"
-            payload = {INPUT_SUBREDDIT: sub, INPUT_LIMIT: PAGE_LIMIT, **VIEWS[state["read"]]}
+            payload = {INPUT_SUBREDDIT: sub, INPUT_LIMIT: PAGE_LIMIT, **views[state["read"]]}
             res = monid_client.run(client, key, ENDPOINT, payload, sleep=sleep)
             calls += 1
             budget.report(BUDGET_HOST, used_weight_header=None, status=res.status or 200, clock=clk)
@@ -211,25 +251,25 @@ def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callab
                 _save_day(day, doc)
                 return f"halted {res.reason}"
             if res.kind != "ok":
+                _page_failed(state, res.reason or f"http-{res.status}")
                 errors += 1
-                state["done"] = True  # one failed page ends this subreddit for the day; it is counted below
-                state["failed"] = True
                 break
             try:
                 doc["posts"].update(reduce_posts(res.output, day, coins, lambda a: hasher.hash_voice("reddit", a)))
-            except ValueError:
+            except ValueError as exc:
+                _page_failed(state, str(exc))
                 errors += 1
-                state["done"] = True
-                state["failed"] = True
                 break
             state["read"] += 1
-            if state["read"] >= PAGES:
+            if state["read"] >= len(views):
                 state["done"] = True
 
     failed = sum(1 for s in subs if doc["pages"].get(s, {}).get("failed"))
+    partial = sum(1 for s in subs if doc["pages"].get(s, {}).get("partial"))
+    reasons = _reason_counts(doc["pages"].get(s, {}) for s in subs)
     if failed * 2 > len(subs):
         _save_day(day, doc)
-        return f"error sweep failed={failed} calls={calls}"
+        return f"error sweep failed={failed} calls={calls}{reasons}"
     counts = voices(doc["posts"], syms)
     extra_base = {"window_end_utc": now_utc.isoformat()}
     written = 0
@@ -241,4 +281,4 @@ def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callab
     doc["posts"] = {}  # hashes are not kept once the day is written
     _save_day(day, doc)
     return f"ok subreddits={len(subs)} coins={sum(1 for n in counts.values() if n)} written={written} " \
-           f"calls={calls} failed={failed} errors={errors}"
+           f"calls={calls} failed={failed} partial={partial} errors={errors}{reasons}"

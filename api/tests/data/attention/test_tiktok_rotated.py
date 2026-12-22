@@ -25,11 +25,14 @@ def _no_network(monkeypatch):
 def test_step9_monid_parse_shape_check_and_deterministic_rotation():
     from api.data.attention import monid_parse
 
-    # S-2: MAX_CALLS_PER_DAY=45 so N=90 gives a 2-day cycle and every coin lands in exactly one slot.
-    assert monid_parse.MAX_CALLS_PER_DAY == 45
+    # Owner 22-12-26: MAX_CALLS_PER_DAY=100, so the rank 1-100 list is read every day.
+    assert monid_parse.MAX_CALLS_PER_DAY == 100
+    syms = [f"COIN{i:03d}" for i in range(99)]
+    assert monid_parse.slot_symbols(syms, date(2026, 12, 16)) == sorted(syms)
+    # S-2: with a cap of 45, N=90 gives a 2-day cycle and every coin lands in exactly one slot.
     syms = [f"COIN{i:03d}" for i in range(90)]
-    d1 = monid_parse.slot_symbols(syms, date(2026, 12, 16))
-    d2 = monid_parse.slot_symbols(syms, date(2026, 12, 17))
+    d1 = monid_parse.slot_symbols(syms, date(2026, 12, 16), max_per_day=45)
+    d2 = monid_parse.slot_symbols(syms, date(2026, 12, 17), max_per_day=45)
     assert len(d1) == 45 and len(d2) == 45
     assert set(d1).isdisjoint(set(d2))
     assert set(d1) | set(d2) == set(syms)

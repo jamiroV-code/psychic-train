@@ -23,13 +23,14 @@ def _read() -> str:
     return REG.read_text(encoding="utf-8")
 
 
-def test_one_task_with_two_utc_triggers():
+def test_one_task_with_six_hourly_utc_triggers():
+    """Owner 22-12-26 ("use the free daily quota to the full"): hourly passes 00:30Z to 05:30Z."""
     raw = REG.read_bytes()
     assert b"\r\n" not in raw
     text = raw.decode("utf-8")
     assert "$taskName = 'mysite-attention-voices'" in text
-    assert "T00:30:00Z" in text
-    assert "T04:30:00Z" in text
+    assert "$hours = @('00:30', '01:30', '02:30', '03:30', '04:30', '05:30')" in text
+    assert '$t.StartBoundary = "${utcDate}T${h}:00Z"' in text
     assert "[DateTime]::UtcNow.Date.AddDays(1).ToString('yyyy-MM-dd')" in text
     assert "https://" not in text.lower()
     for banned in ("merge", "stash", "rebase", "authorization", "bearer", "credential", "password"):
@@ -44,9 +45,8 @@ def test_one_task_with_two_utc_triggers():
         )
         assert proc.returncode == 0, proc.stderr
         boundaries = re.findall(r"StartBoundary\s*=\s*(\S+Z)", proc.stdout)
-        assert len(boundaries) == 2
-        assert boundaries[0].endswith("T00:30:00Z")
-        assert boundaries[1].endswith("T04:30:00Z")
+        assert len(boundaries) == 6
+        assert [b[-9:] for b in boundaries] == [f"T0{h}:30:00Z" for h in range(6)]
 
 
 def test_same_principal_settings_and_wrapper_as_the_refresh_task():

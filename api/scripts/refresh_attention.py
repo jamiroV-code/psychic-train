@@ -1086,8 +1086,8 @@ def _run_tiktok_rotated(symbols, client, today, sleep) -> str:
     if not enabled:
         return f"skipped {reason}"
     try:
-        # One Monid call per coin (45 a day): candidates would stretch every coin's rotation, so TikTok keeps
-        # to rank 1-100 (A-CAND-1).
+        # One Monid call per coin (up to 100 a day, so every coin daily): candidates would push it past the free
+        # quota, so TikTok keeps to rank 1-100 (A-CAND-1).
         top = {str(r["symbol"]).upper() for r in _universe_rows()
                if not (isinstance(r.get("rank"), int) and r["rank"] > coin_ledger.TOP)}
         return tiktok_rotated.run([s for s in symbols if s in top] if top else symbols, client, today, sleep,
@@ -1139,10 +1139,10 @@ RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": 
 # T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
 ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit",
                     "close_archive", "perp_oi", "dex_activity", "telegram_channels", "news_gov",
-                    "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid")
+                    "github_dev", "youtube_channels", "farcaster", "reddit_monid", "tiktok_rotated")
 NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit", "close_archive", "perp_oi", "dex_activity",
                       "telegram_channels", "news_gov",
-                      "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid")
+                      "github_dev", "youtube_channels", "farcaster", "reddit_monid", "tiktok_rotated")
 
 
 def _snapshot_signals(run, symbols, client, today, sleep) -> None:

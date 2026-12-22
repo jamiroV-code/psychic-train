@@ -89,6 +89,9 @@ def run(
 
     table = coin_aliases.load_alias_table()
     yesterday = today - timedelta(days=1)
+    prev = voice_commit.read_completeness(STORE_NAME, yesterday)
+    if prev and prev.get("day_written") is True:   # the retry pass: the day is already complete, read nothing
+        return "ok day=done written=0"
     deadline = clk() + TIME_BUDGET_S
     reached = 0
     canary_reached = 0

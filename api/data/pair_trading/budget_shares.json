@@ -415,7 +415,7 @@
       "windows": [
         {
           "documented_limit": 200,
-          "share": 200,
+          "share": 190,
           "window": "utc-day"
         }
       ],

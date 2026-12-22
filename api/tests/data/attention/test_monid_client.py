@@ -66,3 +66,26 @@ def test_items_finds_lists_and_rejects_other_shapes():
     assert monid_client.items({"data": {"children": [2]}}) == [2]
     with pytest.raises(ValueError, match="shape"):
         monid_client.items({"x": 1})
+
+
+def test_completed_404_nothing_found_is_an_empty_result_and_max_cost_is_zero():
+    """PC probe 22-12-26: a run with no results answers 404 "Nothing was found for this input", COMPLETED, cost 0."""
+    import json as _json
+    bodies = []
+
+    def handler(req):
+        bodies.append(_json.loads(req.content))
+        return httpx.Response(404, json={"status": "COMPLETED", "resultCount": 0,
+                                         "error": {"code": "not_found", "message": "Nothing was found for this input"}})
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as c:
+        res = monid_client.run(c, "k", "/free/reddit/subreddit-posts", {"subreddit": "SUI"}, sleep=lambda _s: None)
+    assert (res.kind, res.output, res.reason) == ("ok", [], "not-found")
+    assert monid_client.items(res.output) == []
+    assert bodies[0]["maxCost"] == 0
+
+
+def test_plain_404_is_still_an_error():
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(404, text="no"))) as c:
+        res = monid_client.run(c, "k", "/x", {}, sleep=lambda _s: None)
+    assert res.kind == "error" and res.reason == "http-404"
