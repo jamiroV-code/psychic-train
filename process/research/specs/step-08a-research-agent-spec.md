@@ -9,7 +9,7 @@ status: VALIDATED-DRAFT r1.3.1 (validation 21-12-26 PASS); was DRAFT r1.3 (owner
 
 # Step 8A: autonomous research agent (controller on top of Steps 7 and 8)
 
-**STATUS: DRAFT r1.3 (owner audit 18-12-26 applied; D-46 approved 18-12-26).** No PLAN, no code. Tags: `[STEP-n SYNC]` = must match that step's merged code;
+**STATUS: VALIDATED-DRAFT r1.3.1 (validation 21-12-26 PASS; D-46 approved 18-12-26).** No PLAN, no code. Tags: `[STEP-n SYNC]` = must match that step's merged code;
 `[PLAN VERIFY]` = a fact PLAN confirms before relying on it; `[OWNER]` = an owner decision this spec needs;
 `[OPS SYNC]` = an addition to `ops-linux-laptop-server-spec.md`.
 
@@ -472,8 +472,7 @@ reasoning page 18-12-26) and its reasoning is very likely billed inside the comp
 in empty or cut JSON. The agent's Groq calls therefore send `reasoning_effort: "low"`, `include_reasoning: false`
 (`reasoning_format` is not supported on this model) and `max_completion_tokens: 2,500`, and parse only when
 `finish_reason == "stop"` (`length` ⇒ `output-truncated`). Prompt ≤ about 3,000 tokens + 2,500 stays under 8K tokens a
-minute (F4) `[STEP-8 SYNC: Step 8's `max_tokens` 1,000 default has the same risk (its own PLAN VERIFY); raise it the
-same way]` `[PLAN VERIFY: reasoning tokens count in max_completion_tokens; strict json_schema on this model]`. The agent has its **own** daily quota
+minute (F4) (Step 8 uses the same settings since 22-12-26) `[PLAN VERIFY: reasoning tokens count in max_completion_tokens; strict json_schema on this model]`. The agent has its **own** daily quota
 `groq_calls_per_day` (default 10, at most 12; owner 22-12-26), counted in its own state file; it never reads another service's
 counters. Groq limits are per account, so the fixed quotas must add up: agent ≤ 12 + Step 8 ≤ 18 + Step R (data
 reliability, D-48) ≤ 18 on `openai/gpt-oss-120b`, with Step 8/8A overflow ≤ 10 on `qwen/qwen3.8-27b`, enforced by

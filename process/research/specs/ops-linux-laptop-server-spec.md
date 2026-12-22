@@ -1,20 +1,19 @@
 ---
 name: research:ops-linux-laptop-server-spec
-description: "Ops SPEC: move the justowling production stack from the owner's Windows PC to a 24/7 headless Debian 13 business laptop on mains power (battery capped at 45-55 % as a built-in DC UPS), reachable only over Tailscale. Covers the host role and topology against D-42 and Step 11, hardware requirements and purchase acceptance tests, the OS and power baseline, the systemd unit set with cgroup v2 slices (prod-core, research-batch, exec-isolated), per-service 0600 secrets, the nftables + Tailscale boundary, Linux ports of sync-main and watch-api, storage and backups, the zero-data-loss Windows-to-Linux cutover with a 48 h rollback, the [STEP-n SYNC] and [POST-MERGE SYNC] amendments, and the hard exit gate."
+description: "Ops SPEC: move the justowling production stack from the owner's Windows PC to a 24/7 headless Debian 13 business laptop on mains power (battery capped at 45-55 % as a built-in DC UPS), reachable only over Tailscale. Covers the host role and topology against D-42 and Step 11, hardware requirements and purchase acceptance tests, the OS and power baseline, the systemd unit set with cgroup v2 slices (prod-core, research-batch, exec-isolated), per-service 0600 secrets, the nftables + Tailscale boundary, Linux ports of sync-main and watch-api, storage and backups, the zero-data-loss Windows-to-Linux cutover with a 48 h rollback, the [STEP-n SYNC] and [SYNCED 22-12-26] amendments, and the hard exit gate."
 keywords: linux, laptop, server, 24/7, headless, debian 13, trixie, ubuntu 24.04, systemd, cgroup v2, slice, memorymax, tlp, charge threshold, battery, dc ups, power-watch, ac power on, ac recovery, rj45, nvme, tbw, ext4, noatime, tailscale, nftables, magicdns, environmentfile 0600, systemd-creds, unattended-upgrades, chrony, sync-main, watch-api, live checkout, d-37, d-42, step 11, exec host, host_role, migration, cutover, sqlite backup, sha256 manifest, rollback
 date: 10-12-26
 revision: r2.2 (14-12-26, adds section (j) external heartbeat); previously r2.1 (10-12-26) — owner review r2 (1 CRITICAL, 1 HIGH, 1 MEDIUM) patched on top of r2; see "Review log"
-status: VALIDATED-DRAFT (PENDING SPIKES AND POST-MERGE SYNC). No PLAN, no code. Q1 = B (one Linux laptop runs P3 and P4* co-hosted with same-box isolation, amending D-42 and Step 11, 14-12-26); Q2–Q6 decided 10/14-12-26.
+status: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26; spikes run on the real laptop). No PLAN, no code. Q1 = B (one Linux laptop runs P3 and P4* co-hosted with same-box isolation, amending D-42 and Step 11, 14-12-26); Q2–Q6 decided 10/14-12-26.
 ---
 
 # Ops: 24/7 Linux laptop server for the site and the quant platform
 
-**STATUS: VALIDATED-DRAFT (PENDING SPIKES AND POST-MERGE SYNC)** — owner reviews r1 and r2 PASS WITH PATCHES; all 12 patches applied (r2, r2.1); Q1–Q5 decided. Spec only: requirements, contracts and acceptance
+**STATUS: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26; spikes run on the real laptop)** — owner reviews r1 and r2 PASS WITH PATCHES; all 12 patches applied (r2, r2.1); Q1–Q5 decided. Spec only: requirements, contracts and acceptance
 gates; no implementation plan, no production code. Tags: `[STEP-n SYNC]` an amendment to an earlier quant spec that
-must land with or before the step that needs it; `[POST-MERGE SYNC]` depends on the Narrative or Pair Trading work
-still being merged and must be re-read against `main` after those merges; `[SPIKE]` a fact the PLAN must prove on the
+must land with or before the step that needs it; Narrative and Pair Trading rows are synced to main 40987387 (22-12-26); `[SPIKE]` a fact the PLAN must prove on the
 real laptop or pinned versions before code; `[PLAN VERIFY]` re-check on `main` at PLAN; `[OWNER]` an owner action or
-purchase that no agent performs; `[INNOVATE]` an approach choice deliberately left open.
+purchase that no agent performs; the former INNOVATE choices were settled 22-12-26.
 
 ## Summary
 
@@ -56,7 +55,7 @@ disagrees with a higher source, the higher source wins and the row below says so
 | K9 | OpenSSH on `tailscale0:22` with keys only. | Step 11 a1: owner access to the exec host is Tailscale SSH only. | Tailscale SSH on this host too; no `sshd` listener (f2). Local console + HDMI is the break-glass path. |
 | K10 | Exec feed between "API" and "exec" is a Tailscale HTTP pull. | Step 11 a4: `feed_client.py` accepts only `100.64.0.0/10` or `*.ts.net`. On a shared host the exec pulls from the laptop's own tailnet address. | Allowed unchanged; the self-pull path is a `[SPIKE]` (loopback routing of the own 100.x address under the nftables table, f3). |
 | K11 | Ubuntu 26.04 mounts `/tmp` as a RAM `tmpfs`. | Not stated in Canonical's 26.04 release notes (checked 10-12-26). | Unverified; irrelevant on Debian 13. Every DuckDB/Polars temp path is explicit anyway (d3). |
-| K12 | Groq key belongs to the narrative env. | `deploy/_common.ps1` loads an **optional** `groq_api_key` for the narrative bot; D-41 draft gives discovery its own Groq budget through `llm_client.py`. | Narrative env may hold an optional Groq key `[POST-MERGE SYNC]`; the discovery CLI gets a separate env file `[STEP-8 SYNC]` (e1). |
+| K12 | Groq key belongs to the narrative env. | `deploy/_common.ps1` loads an **optional** `groq_api_key` for the narrative bot; D-41 draft gives discovery its own Groq budget through `llm_client.py`. | Narrative env may hold an optional Groq key `[SYNCED 22-12-26]`; the discovery CLI gets a separate env file `[STEP-8 SYNC]` (e1). |
 | K13 | Existing units are ready to copy. | `deploy/systemd/mysite-{api,web,collector}.service` have **no `User=`** (they would run as root), use `uv run` (writes caches), bind `100.x.y.z` with no wait for the Tailscale address, and the web unit has no writable `.next/cache`. | The three units are hardened in place (d4) `[STEP-11 SYNC: Y9 and "strictly untouched" lifted for this spec]`; `test_deploy_config_shape.py`'s existing assertions stay true. |
 | K14 | Several POSIX defaults "just work". | `refresh_htf.py` and `supervisor_store.migrate_legacy_etf_budget()` resolve the ETF budget ledger under `LOCALAPPDATA` or **`~/.local/share/my_site/htf-budget`**; with `ProtectHome=yes` and a system user that path is wrong or unreadable, and the README says never reset that ledger. | No store may resolve under `$HOME` on the server: a new guard and an explicit data-root path for the budget ledger (g1, i3). |
 | K16 | Every service writes under one `SCREENER_DATA_ROOT`; co-hosted exec shares it. | Step 11 a2 gives `mysite-exec` `ReadWritePaths=/var/lib/my_site/state` and a local `state/exec_inbox/`, while the API keeps its own `state/exec_inbox/` and `state/exec_heartbeat.json` there: on one host the paths collide and exec could write prod databases. | Separate roots `/var/lib/my_site_exec` and `/var/lib/my_site_exec_paper`; exec talks to the API only over HTTP (c4) `[STEP-10/11 SYNC]`. |
@@ -103,10 +102,11 @@ Under **Q1 = B (14-12-26)**, one physical Linux laptop (`justowling`) runs the s
 | `mysite-web` (`start-web.ps1`, `next start`) | `mysite-web.service` | simple | prod-core | |
 | `mysite-watch-api` (`watch-api.ps1` every 2 min) | `mysite-watch-api.service` + `.timer` | oneshot, `OnUnitActiveSec=2min` | prod-core | |
 | `my_site sync-main` (`sync-main.ps1` every 15 min) | `mysite-sync-main.service` + `.timer` | oneshot, `OnUnitActiveSec=15min` | prod-core | |
-| `mysite-pair-collector` (`deploy/pair-trading/start-pair-collector.ps1`) | `mysite-pair-collector.service` | simple | prod-core | `[POST-MERGE SYNC]` |
-| `mysite-pair-archive` (daily 12:00 local) | `mysite-pair-archive.service` + `.timer` | oneshot, `OnCalendar=*-*-* 12:00:00 Europe/Brussels`, `Persistent=true` | prod-core | `[POST-MERGE SYNC]` |
-| `mysite-narrative-bot` (at logon, 3 restarts) | `mysite-narrative-bot.service` | simple, `Restart=on-failure` | prod-core | `[POST-MERGE SYNC]` |
-| `mysite-attention-refresh` (daily 07:40 local) | `mysite-attention-refresh.service` + `.timer` | oneshot, `OnCalendar=*-*-* 07:40:00 Europe/Brussels`, `Persistent=true` | prod-core | `[POST-MERGE SYNC]` (narrative v4 may add `mysite-attention-calibration` weekly; BC-26 moves the four `monid` slots into the supervisor, not units) |
+| `mysite-pair-collector` (`deploy/pair-trading/start-pair-collector.ps1`) | `mysite-pair-collector.service` | simple | prod-core | `[SYNCED 22-12-26]` |
+| `mysite-pair-archive` (daily 12:00 local) | `mysite-pair-archive.service` + `.timer` | oneshot, `OnCalendar=*-*-* 12:00:00 Europe/Brussels`, `Persistent=true` | prod-core | `[SYNCED 22-12-26]` |
+| `mysite-narrative-bot` (at logon, 3 restarts) | `mysite-narrative-bot.service` | simple, `Restart=on-failure` | prod-core | `[SYNCED 22-12-26]` |
+| `mysite-attention-refresh` (daily 07:40 local) | `mysite-attention-refresh.service` + `.timer` | oneshot, `OnCalendar=*-*-* 07:40:00 Europe/Brussels`, `Persistent=true` | prod-core | `[SYNCED 22-12-26]` (calibration is a Sunday step inside this task, not a unit of its own) |
+| `mysite-attention-voices` (00:30 and 04:30 UTC; hourly 00:30 to 05:30 UTC once PR #344 merges; `deploy/run-attention-voices.ps1`) | `mysite-attention-voices.service` + `.timer` | oneshot, `OnCalendar=` in UTC copied from the registrar on main at PLAN, `Persistent=true`, `flock` on `attention-voices.lock` | prod-core | `[SYNCED 22-12-26]` new task |
 | `mysite-collector` (paused `turned_off_manual`) | `mysite-collector.service` | simple; **installed disabled** | prod-core | stays off (D-36 switch) |
 | `mysite-collector-doctor` (daily, offline) | `mysite-collector-doctor.service` + `.timer` | oneshot; installed disabled with the collector | prod-core | |
 | Windows Firewall rule `mysite-collector-browser-block` | nftables `meta skuid` rule for the harvest browser's user | only if the collector is ever enabled | — | `[SPIKE]` |
@@ -321,10 +321,11 @@ the bind makes a not-yet-created child (for example before Step 11 exists) a no-
 | `mysite-web` | `mysite` | `-/etc/my_site/web.env` (nothing secret) | `/usr/bin/node /opt/my_site/web/node_modules/next/dist/bin/next start -H 100.x.y.z -p 3000` (cwd `web/`) `[PLAN VERIFY: same as start-web.ps1]` | `-/opt/my_site/web/.next/cache` (the `-` prefix: a missing path never fails start with `EXIT_NAMESPACE`) | `InaccessiblePaths=/var/lib/my_site` `[PLAN VERIFY: the web server reads nothing under the data root, including the build marker]` | `MemoryHigh=1536M`, `MemoryMax=2G` |
 | `mysite-watch-api` (+ timer) | `mysite-watch` | `-/etc/my_site/watch.env` | d6 | none | `ReadOnlyPaths=/var/lib/my_site/state /var/lib/my_site/cache/pair_trading/_collector` | `MemoryMax=256M` |
 | `mysite-sync-main` (+ timer) | `mysite-deploy` | `-/etc/my_site/watch.env` (Telegram alert only) | d5 | `/opt/my_site`; `BindPaths=/var/lib/my_site/state/sync`; `CacheDirectory=my_site-deploy` | `TemporaryFileSystem=/var/lib/my_site:ro` (hides the rest of the data root); `Environment=UV_CACHE_DIR=/var/cache/my_site-deploy/uv XDG_CACHE_HOME=/var/cache/my_site-deploy/xdg npm_config_cache=/var/cache/my_site-deploy/npm npm_config_store_dir=/var/cache/my_site-deploy/pnpm-store HOME=/var/cache/my_site-deploy` `[SPIKE: pnpm hard-links from the store need the store and /opt on the same filesystem (both on `/`)]` | `MemoryMax=3G` (web build) |
-| `mysite-pair-collector` | `mysite` | `-/etc/my_site/pair-trading.env` | as `start-pair-collector.ps1` `[POST-MERGE SYNC]` | `/var/lib/my_site/cache/pair_trading` (+ its log path) `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryHigh=1G`, `MemoryMax=2G` |
-| `mysite-pair-archive` (+ timer) | `mysite` | `-/etc/my_site/pair-trading.env` | as `start-pair-archive.ps1` `[POST-MERGE SYNC]` | `/var/lib/my_site/cache/pair_trading` `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
-| `mysite-narrative-bot` | `mysite` | `-/etc/my_site/narrative.env` | `… -m api.data.attention.llm_onboarding_bot` with `SCREENER_NARRATIVE_BOT=1` `[POST-MERGE SYNC]` | `/var/lib/my_site/llm_onboarding` + the bot's state/budget paths `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryHigh=512M`, `MemoryMax=1G` |
-| `mysite-attention-refresh` (+ timer) | `mysite` | `-/etc/my_site/attention.env` | the step list of `run-attention-refresh.ps1`, same order, fatal/non-fatal rules and `attention_refresh_failed` alert `[POST-MERGE SYNC]` `[INNOVATE: shell wrapper vs Python driver]` | `/var/lib/my_site/attention /var/lib/my_site/cache/attention /var/lib/my_site/logs` `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
+| `mysite-pair-collector` | `mysite` | `-/etc/my_site/pair-trading.env` | as `start-pair-collector.ps1` `[SYNCED 22-12-26]` | `/var/lib/my_site/cache/pair_trading` (+ its log path) `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryHigh=1G`, `MemoryMax=2G` |
+| `mysite-pair-archive` (+ timer) | `mysite` | `-/etc/my_site/pair-trading.env` | as `start-pair-archive.ps1` `[SYNCED 22-12-26]` | `/var/lib/my_site/cache/pair_trading` `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
+| `mysite-narrative-bot` | `mysite` | `-/etc/my_site/narrative.env` | `… -m api.data.attention.llm_onboarding_bot` with `SCREENER_NARRATIVE_BOT=1` `[SYNCED 22-12-26]` | `/var/lib/my_site/llm_onboarding` + the bot's state/budget paths `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryHigh=512M`, `MemoryMax=1G` |
+| `mysite-attention-refresh` (+ timer) | `mysite` | `-/etc/my_site/attention.env` | the step list of `run-attention-refresh.ps1`, same order, fatal/non-fatal rules and `attention_refresh_failed` alert `[SYNCED 22-12-26]` Settled: one stdlib-only Python driver (`deploy/linux/run_attention.py`) with a `refresh` and a `voices` profile, tested in CI. | `/var/lib/my_site/attention /var/lib/my_site/cache/attention /var/lib/my_site/logs` `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
+| `mysite-attention-voices` (+ timer) | `mysite` | `-/etc/my_site/attention-voices.env` | `run_attention.py voices`: `telegram_channels`, `news_gov`, `github_dev`, `youtube_channels`, `farcaster`, `tiktok_rotated`, `reddit_monid`, each non-fatal, behind its own `social_gate.py --system` switch, and given only its own key | as `mysite-attention-refresh` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
 | `mysite-collector` (+ doctor) | `mysite` | `-/etc/my_site/collector.env` | existing unit's module, `--group xreader` venv | `/var/lib/my_site/attention` (+ `_pc_state`) `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
 | `mysite-research-worker` | `mysite-research` | none (no keys, no network) | `… -m api.scripts.research_worker run` | `BindPaths=/var/lib/my_site/lake/tmp/research-worker /var/lib/my_site/state/research` | `TemporaryFileSystem=/var/lib/my_site:ro` + `BindReadOnlyPaths=/var/lib/my_site/lake -/var/lib/my_site/archive` (everything else in the data root, including `supervisor.sqlite3`, `direction/` and `cache/`, is simply absent, Step 1); `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `Nice=10`, `Environment=TMPDIR=/var/lib/my_site/lake/tmp/research-worker` | `MemoryMax=` from the Step 1 soak (≥ DuckDB `memory_limit` + 2 GB) `[SPIKE]` |
 | `mysite-power-watch` | `mysite-power` | `-/etc/my_site/watch.env` | d7 | none | B **without** `/var/lib/my_site_exec` in `InaccessiblePaths=`; `TemporaryFileSystem=/var/lib/my_site_exec:ro` + `BindReadOnlyPaths=-/var/lib/my_site_exec/state/hb`; `InaccessiblePaths=/var/lib/my_site` | `MemoryMax=128M` |
@@ -346,9 +347,10 @@ why]`. The venvs are built by sync-main (`uv sync --project api --frozen --group
 `start-api.ps1` waits (bounded) for the Tailscale address before binding; the Linux units must too. Requirement: an
 `ExecStartPre=` helper (`deploy/linux/wait-tailscale-ip`, bounded 120 s, exit non-zero on timeout so `Restart=` retries)
 that checks `tailscale ip -4` equals the address rendered into the unit. Not `net.ipv4.ip_nonlocal_bind=1` (it would
-let a typo bind silently). The repo keeps the `100.x.y.z` placeholder (as today and as Step 11 a2 requires); the
-owner's install step renders the real address into `/etc/systemd/system/` copies `[INNOVATE: render script vs
-drop-in files]`. CORS and the web build use the same address (h6).
+let a typo bind silently). The repo keeps the `100.x.y.z` placeholder (as today and as Step 11 a2 requires).
+Settled 22-12-26: the owner's install step puts the real address in a systemd drop-in, `<unit>.d/10-host.conf`, that
+overrides `Environment=MYSITE_TS_IP=100.x.y.z` from the repo unit. The placeholder cannot bind, so a missing drop-in
+fails closed and never binds all interfaces. CORS and the web build use the same address (h6).
 
 ### d4. Changes to the three existing units `[STEP-11 SYNC]`
 
@@ -362,7 +364,7 @@ these files as "strictly untouched" **for Step 11**; this spec owns the change a
 
 ### d5. `sync-main` Linux port (same contract as `sync-main.ps1`)
 
-Language `[INNOVATE: POSIX shell vs stdlib-only Python]`; behaviour is fixed here and pinned by a new guard
+Language: stdlib-only Python, run by `/usr/bin/python3` so a venv rebuild never touches it; behaviour is fixed here and pinned by a new guard
 `api/tests/deploy/test_linux_sync_main.py` that runs it in CI (`ubuntu-latest`) against a temporary bare repo and a fake
 `systemctl`:
 
@@ -376,7 +378,8 @@ Language `[INNOVATE: POSIX shell vs stdlib-only Python]`; behaviour is fixed her
    daemon**: `mysite-api`, `mysite-pair-collector`, `mysite-narrative-bot`, `mysite-collector` (if enabled) and, once
    Step 1 lands, `mysite-research-worker` (SIGTERM; Step 1's lease expiry re-queues an interrupted job) (review r1
    #8). Timers pick up new code on their next run. A failed sync restarts nothing.
-5. `web/` changed ⇒ build into `web/.next-staging` under the shared build lock with
+5. `web/package.json` or `web/pnpm-lock.yaml` changed ⇒ `pnpm install --frozen-lockfile` in `web/` first (on main since
+   19-12-26); if it fails, nothing is built and the old web keeps serving. `web/` changed ⇒ build into `web/.next-staging` under the shared build lock with
    `NEXT_PUBLIC_API_BASE_URL=http://<tailscale-ip>:8000` (islands then `next build`); before the swap, create
    `web/.next-staging/cache` as `mysite-deploy:mysite 2775`; only on success stop `mysite-web`, swap, start, verify
    the served build id; swap back on failure. A swap that leaves no `web/.next` is rebuilt once in the same run.
@@ -398,7 +401,7 @@ healthy final probe, `/fail` if the stack stays unhealthy after the restart atte
 ### d7. Power watch (`mysite-power-watch.service`, `User=mysite-power`)
 
 Reads `/sys/class/power_supply/BAT*/{status,capacity}` and the AC adapter's `online` every 30 s
-`[INNOVATE: loop vs udev + timer]`; reads `positions_open` from `/var/lib/my_site_exec/state/hb/exec_heartbeat.json`
+in a plain loop, without a udev rule; reads `positions_open` from `/var/lib/my_site_exec/state/hb/exec_heartbeat.json`
 (read-only, group `mysite-exec-hb`); writes nothing to disk.
 
 | Condition | Action |
@@ -440,9 +443,10 @@ A guard checks the polkit rules file against this table (i3).
 | `api.env` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `LSE_API_KEY`; later `FRED_API_KEY` | `mysite-api` | `telegram.dat`, LSE DPAPI file | `[STEP-1 SYNC]` FRED |
 | `watch.env` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | watch-api (`mysite-watch`), sync-main (`mysite-deploy`), power watch (`mysite-power`) | `telegram.dat` | |
 | `web.env` | none (file may be empty or absent) | `mysite-web` | — | |
-| `pair-trading.env` | `PAIR_TRADING_COINGECKO_DEMO_KEY` | pair collector, pair archive only | pair-trading key store | `[POST-MERGE SYNC]` |
-| `narrative.env` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, optional `GROQ_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | narrative bot only | `llm_keys.dat`, `telegram.dat` | `[POST-MERGE SYNC]` |
-| `attention.env` | Reddit client id/secret, X token, `ATTENTION_X_LIVE` | attention refresh only, each key exported to its own step | `attention_keys.dat` | `[POST-MERGE SYNC]`; Reddit/X stay off behind `mysite_collector` (D-36) |
+| `pair-trading.env` | `PAIR_TRADING_COINGECKO_DEMO_KEY` | pair collector, pair archive only | pair-trading key store | `[SYNCED 22-12-26]` |
+| `narrative.env` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, optional `GROQ_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | narrative bot only | `llm_keys.dat`, `telegram.dat` | `[SYNCED 22-12-26]` |
+| `attention.env` | Reddit client id/secret, X token, `ATTENTION_X_LIVE` | attention refresh only, each key exported to its own step | `attention_keys.dat` | `[SYNCED 22-12-26]`; Reddit/X stay off behind `mysite_collector` (D-36) |
+| `attention-voices.env` | `NARRATIVE_GITHUB_TOKEN`, `NARRATIVE_YOUTUBE_KEY`, `NARRATIVE_NEYNAR_KEY`, `NARRATIVE_MONID_KEY` | attention voices only, each key passed to its own step only | `stream_keys.dat` | `[SYNCED 22-12-26]` |
 | `collector.env` | collector settings, Reddit keys if used | collector only (installed disabled) | — | |
 | `discovery.env` | `GROQ_API_KEY` (D-41 discovery budget) | `discover_propose` CLI only | — | `[STEP-8 SYNC]` |
 | `exec-paper.env` | Step 10 testnet agent/control keys | `mysite-exec-paper` only | `hl-testnet-agent.dat` | `[STEP-10 SYNC]` |
@@ -583,7 +587,7 @@ state live under `/var/lib/my_site_exec/state/`, Step 10's under `/var/lib/my_si
   `[STEP-11 SYNC]`.
 - **Off-host copy (Q4 decided):** the Windows PC pulls the newest set over Tailscale SSH as a read-only account
   (`mysite-backup` login restricted by the tailnet SSH ACL to the owner's PC) into a dated folder, keeps 8 weekly sets
-  and verifies the manifest after the copy `[INNOVATE: Windows pull tool, e.g. scp or rsync from WSL-free tooling]`.
+  and verifies the manifest after the copy, using the `scp` that ships with Windows OpenSSH and `Get-FileHash`.
   The PC is not always on: the laptop's daily digest reports the age of the last confirmed pull and alerts once it is
   older than 14 days. An encrypted USB drive can be added later. No cloud target (hard stop).
 - A restore drill runs once in h7 and then quarterly: restore into a scratch root and verify the direction hash chain
@@ -604,9 +608,9 @@ uplink all fail, the owner's phone is still alerted by the provider when the pin
 | **h2 Burn-in on a copy** | Copy a snapshot of the data (online backups + robocopy) to the laptop; run A7 with every prod unit on the copy and **Telegram tokens absent** (no duplicate alerts, no `409` from two bot pollers). | A7 passes; full backend and web tests green on the laptop (X9). |
 | **h3 Secrets** | Re-enter each key into its e1 file from the owner's source; nothing copied from `*.dat`. | `host_preflight.py` env-file checks pass. |
 | **h4 Stop the PC (zero-write window)** | No `sync-main.ps1` or archive run in progress; disable every `mysite-*` task and `my_site sync-main`; stop leftover `uvicorn`/`python`/`node`; ports 8000/3000 free; no `.lock`/`.lock.takeover`/`.takeover` under `perp/` and `cache/pair_trading/`. | `Get-ScheduledTask mysite-*` all `Disabled`; no listener. |
-| **h5 Export and transfer** | Every SQLite DB via `sqlite3 <db> ".backup '<dst>'"` + `PRAGMA integrity_check`; every other file tree to a staging folder with timestamps; SHA-256 manifest on the PC; `rsync -a` over Tailscale; `sha256sum -c` on the laptop; integrity check again. Ownership and modes set **per directory exactly as c4** (no blanket `chown -R`; `state/experiments.sqlite3` moves to `state/research/` if Step 1 already created it). Read checks with the app's own readers: the direction hash chain; the confirmations chain (`LogState == ok`); **Pair Trading** `cache/pair_trading/`: every bar partition opens, `_summary.json` and `_budget/` parse, the collector heartbeat parses, row counts per pair equal the PC's export `[POST-MERGE SYNC]`; **Narrative** `llm_onboarding/approved/*.json`, the onboarding `ledger.json` and the bot's budget file parse and match the PC's hashes `[POST-MERGE SYNC]`. | 0 manifest mismatches; every check `ok`. |
+| **h5 Export and transfer** | Every SQLite DB via `sqlite3 <db> ".backup '<dst>'"` + `PRAGMA integrity_check`; every other file tree to a staging folder with timestamps; SHA-256 manifest on the PC; `rsync -a` over Tailscale; `sha256sum -c` on the laptop; integrity check again. Ownership and modes set **per directory exactly as c4** (no blanket `chown -R`; `state/experiments.sqlite3` moves to `state/research/` if Step 1 already created it). Read checks with the app's own readers: the direction hash chain; the confirmations chain (`LogState == ok`); **Pair Trading** `cache/pair_trading/`: every bar partition opens, `_summary.json` and `_budget/` parse, the collector heartbeat parses, row counts per pair equal the PC's export `[SYNCED 22-12-26]`; **Narrative** `llm_onboarding/approved/*.json`, the onboarding `ledger.json` and the bot's budget file parse and match the PC's hashes `[SYNCED 22-12-26]`. | 0 manifest mismatches; every check `ok`. |
 | **h6 Identity and build** | Rename the PC in Tailscale first, then the laptop to `justowling` (no `-1` suffix); move the old address `100.112.66.11` to the laptop (f1, Q5); render units with the address; `SCREENER_CORS_ORIGINS=http://<ip>:3000`; production web build with the baked API URL. | `tailscale status` shows `justowling` once and `tailscale ip -4` shows `100.112.66.11` (or the fallback in f1). |
-| **h7 Staged start** | Start api → `/api/health` ok, `/api/system/status` all datasets known, supervisor heartbeat fresh, zero quarantines, `/api/direction` history intact, `/api/perp/handover` as before; start web → every route from the PC and from the owner's phone over Tailscale; then enable pair collector, archive, narrative bot, attention refresh, watch, sync-main, power watch, backup (restore drill once). From a non-Tailscale LAN device, ports 22/3000/8000 refuse. | X1–X8 pass. |
+| **h7 Staged start** | Start api → `/api/health` ok, `/api/system/status` all datasets known, supervisor heartbeat fresh, zero quarantines, `/api/direction` history intact, `/api/perp/handover` as before; start web → every route from the PC and from the owner's phone over Tailscale; then enable pair collector, archive, narrative bot, attention refresh, attention voices, watch, sync-main, power watch, backup (restore drill once). From a non-Tailscale LAN device, ports 22/3000/8000 refuse. | X1–X8 pass. |
 | **h8 Hold and fall back** | Windows `DataRoot` and private folders stay untouched as a cold copy for **14 days**; Windows tasks stay disabled. **Rollback** within 48 h on a blocking hardware, NIC or permission fault: `systemctl stop 'mysite-*'` on the laptop, give the Tailscale name/address back, re-enable the Windows tasks with `deploy\register-tasks.ps1` and the pair/narrative/attention registrars. The supervisor backfills the gap. Any owner decision written on the laptop during those hours (direction, approvals, confirmations) is copied back by hand before the PC restarts, never overwritten. | Owner signs off after 14 days; D-37/D-28 text switches (i1). |
 
 ## (i) Governance, sync amendments, files, non-goals and the Hard Exit Gate
@@ -639,7 +643,7 @@ uplink all fail, the owner's phone is still alerted by the provider when the pin
 - Sync owners: Step 1 (`mysite-research-worker` unit shape, compaction window), Step 8 (`discovery.env`), Step 10
   (`mysite-exec-paper`, `exec-paper.env`, Linux replacement for `register-exec-task.ps1` / `set-hl-agent-key.ps1`),
   Step 11 (`host_role`, guard profiles, power-watch shutdown alert, d4 lifting "strictly untouched"), Narrative and Pair
-  Trading `[POST-MERGE SYNC]` (unit commands, schedules, env files, new tasks such as `mysite-attention-calibration`).
+  Trading `[SYNCED 22-12-26]` (unit commands, schedules, env files, the new `mysite-attention-voices` task).
 
 New for the heartbeat (j): `api/scripts/heartbeat.py`, `deploy/systemd/mysite-boot-report.service`,
 `deploy/linux/` boot-report classifier, `api/tests/deploy/test_heartbeat_guard.py`, edits to `probe_api_health.py` and the
@@ -802,7 +806,7 @@ heartbeat for the Windows PC.
 | 6 | HIGH | Listener rule assumed a host `:22` socket; inbound WireGuard not considered. | f2/f4 allow `:22` only if owned by `tailscaled` and never require it; f3 accepts UDP 41641 on the wired NIC and spikes a direct (non-DERP) path. |
 | 7 | HIGH | Legacy guard assertions unchecked; `SocketBindDeny=any` unspiked for outbound tools. | Checked (V9: substrings only); `[PLAN VERIFY]` re-run kept; `SocketBindDeny=any` spike against git, uv, pnpm, httpx, DNS and Telegram (d2). |
 | 8 | MEDIUM | Only `mysite-api` restarted after an `api/` change; exec not explicitly excluded. | d5 step 4 restarts every enabled non-exec Python daemon; step 8 and d8 exclude `mysite-exec*`. |
-| 9 | MEDIUM | Cutover did not verify Pair Trading and Narrative state. | h5 read checks for `cache/pair_trading/` and `llm_onboarding/` `[POST-MERGE SYNC]`. |
+| 9 | MEDIUM | Cutover did not verify Pair Trading and Narrative state. | h5 read checks for `cache/pair_trading/` and `llm_onboarding/` `[SYNCED 22-12-26]`. |
 | 10 | — | Owner's router identified (Teltonika RUT241, 4G, unlimited data). | b5, K18, V10; A4 threshold 90 Mbit/s; Q3 specifics. |
 
 ## Review log (r2 → r2.1, owner review 10-12-26)
@@ -879,3 +883,22 @@ everywhere: the f4 table lets `host_role = cohosted_p3` arm `P3` and `P4*`; Step
 item 7 and L14 gate `P4a` on the Linux host class and the Healthchecks.io checks, not on `dedicated_exec`. No change
 needed. The role name `cohosted_p3` predates Q1 = B and reads like "P3 only"; PLAN may rename it to `cohosted`
 `[PLAN VERIFY]`.
+
+## Post-merge sync log (22-12-26, main 40987387)
+
+Re-read after the Narrative and Pair Trading sections were merged. Where this log and an older sync log differ, this one
+wins.
+
+| Item | On main | Effect |
+|---|---|---|
+| New task | `mysite-attention-voices` with four keys in `stream_keys.dat` | New unit, env file and h7 step |
+| Refresh task | New steps `close_archive`, `perp_oi`, `dex_activity`, `shadow_signals`, `calibration`; calibration is a step, not a task | Unit runs the step list on main at PLAN |
+| `sync-main.ps1` | Installs web dependencies when the lock file changed | d5 step 5 |
+| Pair Trading launchers | `api.data.pair_trading.collector` with `PAIR_TRADING_COLLECTOR=1`; archive `api/scripts/pair_trading_archive_supply.py`, exit codes 0 to 3 | Units use the same module, flag and codes (1 and 3 count as failed, 2 as success with a warning) |
+| Bot | `SCREENER_NARRATIVE_BOT=1` and `SCREENER_REFRESH_WORKER=0` | Both set on the unit |
+| MF-1a archives | `archive/` and `state/hl_archive/` under the data root | Included in the h5 transfer and manifest |
+| Approach choices | Were left open | All five settled in the text |
+
+Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
+itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
+applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
