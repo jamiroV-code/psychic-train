@@ -9,7 +9,7 @@ status: APPROVED 21-12-26 (owner decisions brief): D-39, D-40, D-41, D-42, D-45,
 
 # Governance draft: D-39 .. D-42
 
-**STATUS: APPROVED 21-12-26** — every decision in this file is approved by the owner (D-39 to D-42, D-45, D-48 on 21-12-26 with the syncs in each status line; D-44 on 14-12-26; D-46 on 18-12-26; D-47 on 19-12-26). Validator r2 PASS; owner decisions of 09-12-26 applied.
+**STATUS: APPROVED 21-12-26** — every decision in this file is approved by the owner (D-39 to D-42, D-45, D-48 on 21-12-26 with the syncs in each status line; D-44 on 14-12-26; D-46 on 18-12-26; D-47 on 19-12-26; D-49, Step O, on 22-12-26, text in the Step O spec). Validator r2 PASS; owner decisions of 09-12-26 applied.
 The former POST-MERGE SYNC tags were re-checked against main 40987387 on 22-12-26 and are closed.
 
 ## Summary
@@ -465,5 +465,5 @@ wins.
 | Item | Effect |
 |---|---|
 | Page routes | The 14 page routes on main equal the D-40 list |
-| Decisions | D-39 to D-48 approved; each is recorded in `decisions.md` with the first PR of its step. The last decision recorded on main is D-38 |
-| D-49 (Step O) | Text in the Step O spec (r2.1 section 8.1 as changed by r2.3 A1); recorded with the PR of phase O-1 |
+| Decisions | D-39 to D-49 approved; each is recorded in `decisions.md` with the first PR of its step. The last decision recorded on main is D-38 |
+| D-49 (Step O) | **APPROVED 22-12-26 by the owner** (decision card). Text in the Step O spec (r2.1 section 8.1 as changed by r2.3 A1); recorded with the PR of phase O-1 |

@@ -8,7 +8,7 @@ this folder mirrors them as of 22-12-26. Step O's spec is on branch `claude/proj
 |---|---|---|
 | `quant-upgrade-handover_14-12-26.md` | **Start here.** Handover: final build order, where every file lives, decisions, the owner's action list, standing rules | cross-step (all) |
 | `../quant-platform-roadmap.md` | The owner's research roadmap (09-12-26): source of the step order; Steps 3-4 come from its section 4 and Phase 1 | cross-step (all) |
-| `governance-d39-d42-draft.md` | Governance D-39..D-48: all approved (D-39..D-42, D-45, D-48 on 21-12-26), Pair Trading sync | cross-step (all) |
+| `governance-d39-d42-draft.md` | Governance D-39..D-49: all approved (D-39..D-42, D-45, D-48 on 21-12-26), Pair Trading sync | cross-step (all) |
 | `narrative-sync_14-12-26.md` | Narrative slice A/B sync summary across the step specs | cross-step (all) |
 | `momentum-factor_SPEC_14-12-26.md` | Momentum factor spec r1.2 (validated; Q2–Q9 decided; addenda in Steps 1, 2, 5, 6, 7, 8, 9) | `claude/momentum-factor-spec` + all |
 | `momentum-factor-research-source_14-12-26.md` | The owner's momentum research (source of the spec) | `claude/momentum-factor-spec` + all |
