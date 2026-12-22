@@ -796,7 +796,7 @@ wins.
 | DuckDB file cache | `cache._connect` and `bar_store._connect` set `enable_external_file_cache=false` (files rewritten in place could serve old bytes) | `catalog_store` sets the same on every connection that reads legacy views; one test rewrites a file in place and reads the new value |
 | One data root | `cache.require_single_root()` (`cache.py:111`) | Every hand-run writer calls it first, also for `--dry-run`: `lake_backfill_ohlcv.py`, `lake_soak.py`, the `research_worker` CLIs; each joins `test_cache_split_roots.py` |
 | Write audit | Step R phase R1 adds `audit_batch` | `append_batch` calls it before W2; EXECUTE starts after R1 is merged |
-| Guard pins | SQLite openers pinned at 6, DuckDB at 2 (`test_p0_guards.py`) | The PLAN raises both pins in the same change, counted from main after R1 |
+| Guard pins | SQLite openers pinned at 7 (since PR #339), DuckDB at 2 (`test_p0_guards.py`) | The PLAN raises both pins in the same change, counted from main after R1 |
 | CI | pytest runs `-n auto --dist worksteal` in two shards | "Exactly one install step" means one step definition in the matrix job; tests that measure time or start processes (G7, G9) carry a `timing` marker and run in their own `-n 0` pytest step, deselected from the parallel run (worksteal ignores `xdist_group`) |
 | Pair Trading | `bar_store` retention, partitions and `perp.paths.SYMBOLS` unchanged | S1-01, S1-10 closed; `legacy_pair_trading_bars` stays out of Step 1 |
 | Narrative stores | Many more stores under `cache/attention/` (open interest, DEX, news, Telegram, GitHub, YouTube, Farcaster, TikTok, Reddit) | Unchanged owner decision of 14-12-26: a later `legacy_attention` view, not Step 1 |
