@@ -4,7 +4,7 @@ description: "Step 3 SPEC of the quant-platform roadmap: the site-wide UTC epoch
 keywords: step 3, charts, lightweight charts, v5, panes, addPane, setStretchFactor, createEpochSync, epoch bus, crosshair, as_of, readout strip, workbench, catalog client, decimation refetch, min-max, markers, chart markers, brush, layerchart, per-layer imports, live props, panel-sync, island chunks, route-scoped bundles, D-40
 date: 21-12-26
 revision: r1.2 (22-12-26) — owner decisions S34-Q1..Q5 recorded (all A, no content change). r1.1 (21-12-26) — validation pass applied (1 HIGH: linear time axis over mixed and decimated points; 4 MEDIUM: ReadoutStrip moved not copied, FreshnessStrip without domain, island loader URLs, nav entry). r1: first draft after Narrative P5 (#316) and Pair Trading (#331) merged, before Step 2 PLAN (owner decision 11)
-status: VALIDATED-DRAFT (r1.1, lean single-pass validation 21-12-26). No PLAN, no code. Depends on Step 2 (step-02-catalog-transforms-spec.md r3 + addendum S34), D-40 (approved 21-12-26). Step 4 builds on it.
+status: VALIDATED-DRAFT (r1.2, lean single-pass validation 21-12-26, owner decisions 22-12-26). No PLAN, no code. Depends on Step 2 (step-02-catalog-transforms-spec.md r3 + addendum S34), D-40 (approved 21-12-26). Step 4 builds on it.
 ---
 
 # Step 3: Synchronized chart stack (charts frontend)
@@ -202,7 +202,7 @@ re-exports; `test_perp_label_scope.py`.
 | R2 | `GET /api/catalog/series?ids=a,b,...` (≤ 48 ids) returns those entries in request order, unknown ids listed in `missing`. | Restoring a URL or a workspace without a search per series. |
 | R3 | Each response series carries `cadence` and `native_step_ms` (null for `event`). | Step-line drawing, gap breaks and "how old" in the readout without a second request. |
 | R4 | `decimation.native_points` and `output_points` are always present (already in r3) and `decimation.loaded_from_ms`/`loaded_to_ms` echo the trimmed window. | Re-fetch rule (b) step 2. |
-| R5 | The `narrative` and `pair_trading` inventory rows (`[POST-MERGE SYNC]`) are resolved at Step 2 PLAN against `main` after #316 and #331. | Step 4 overlays on `/narrative` and `/pair-trading` need catalog ids. |
+| R5 | The `narrative` and `pair_trading` inventory rows (`[SYNCED 22-12-26]`) are resolved at Step 2 PLAN against `main` after #316 and #331. | Step 4 overlays on `/narrative` and `/pair-trading` need catalog ids. |
 | R6 | User markers (`kind="user"`) are returned for every request regardless of pane, ≤ 512, so every pane can draw them. | (b) markers. |
 | R7 | A 4xx body is `{code, field, message}` with a closed `code` set, so the UI prints a fixed phrase per code. | No raw error text in the UI (PT raw-code check). |
 
