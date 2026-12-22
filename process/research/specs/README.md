@@ -12,6 +12,7 @@ this folder mirrors them as of 14-12-26.
 | `narrative-sync_14-12-26.md` | Narrative slice A/B sync summary across the step specs | cross-step (all) |
 | `momentum-factor_SPEC_14-12-26.md` | Momentum factor spec r1.2 (validated; Q2–Q9 decided; addenda in Steps 1, 2, 5, 6, 7, 8, 9) | `claude/momentum-factor-spec` + all |
 | `momentum-factor-research-source_14-12-26.md` | The owner's momentum research (source of the spec) | `claude/momentum-factor-spec` + all |
+| `step-O-site-operator-spec-r2.1.pdf` + `step-O-site-operator-spec-r2.3-amendments.md` | Step O (coin onboarding operator): DRAFT r2.3, recheck in `validation-step-O-r2.3_22-12-26.md` | after Step R phase R1 is planned |
 | `step-R-data-reliability-layer-spec.md` | Step R (data reliability): self-healing feeds, write-audit-publish, second sources, 0 USD repair agent (D-48 approved 21-12-26); phase R1 before Step 1 | cross-step (all) |
 | `validation-step08a-step12_21-12-26.md` | Validation of Step 8A and Step 12 against main 5f330572 (both PASS) | cross-step (all) |
 | `step-01-bitemporal-lakehouse-spec.md` | Step 1 lakehouse (+ addendum A3) | `claude/quant-step1-specs` |

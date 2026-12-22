@@ -404,7 +404,7 @@ def test_negative_unapproved_cache_root_parents_and_db_connect_fail_guard(tmp_pa
 
 PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")
 LLM_CLIENT = "api/data/attention/llm_client.py"
-# Hand-run, read-only Step O spikes (spec r2.2 A10): one probe call per model, never imported by app code or tests.
+# Hand-run, read-only Step O spikes (spec r2.3 A10): one probe call per model, never imported by app code or tests.
 SPIKE_SCRIPTS = frozenset({"api/scripts/step_o_spikes.py"})
 LOADER_IMPORT_RE = re.compile(
     r"^\s*(?:from|import)\s+[\w.]*\b(?:narratives|narrative_config|trends_keywords|onboarding_resolver|web_queries)\b"

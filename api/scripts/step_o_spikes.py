@@ -1,4 +1,4 @@
-"""Step O phase O-0 spikes (spec r2.2 A10): read-only live probes, run by hand on the owner's PC only.
+"""Step O phase O-0 spikes (spec r2.3 A10): read-only live probes, run by hand on the owner's PC only.
 
     uv run python -m api.scripts.step_o_spikes            # all automatic probes
     uv run python -m api.scripts.step_o_spikes S1 S3      # some of them
@@ -13,7 +13,7 @@ provider calls are forbidden there), so importing this module under pytest raise
 
 Probes: SR reachability of Step R's second sources (Step R spec section i, S1), S1 venue candles + price parity, S2 Cloudflare models (strict JSON, neurons per call), S3 Groq limits per
 model, S5 Wikidata hit rate, S7 Monid free route with maxCost 0. S4 (terms review), the AI Studio quota check and
-S8 (exhaustion drill, an offline test) are owner or PLAN items and only listed. S6 is dropped (no SambaNova, r2.2 A1).
+S8 (exhaustion drill, an offline test) are owner or PLAN items and only listed. S6 is dropped (no SambaNova, r2.3 A1).
 """
 from __future__ import annotations
 
