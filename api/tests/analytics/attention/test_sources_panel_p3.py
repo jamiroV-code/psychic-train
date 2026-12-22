@@ -110,6 +110,14 @@ def test_young_missing_partial_not_applicable_and_low_breadth_states(live, monke
     res3 = src.build_sources(TODAY)
     assert _row(res3, "perp_oi").state == "partial"
 
+    # 4b. A-VEN-1: coins with no perp market cannot have OI, so they leave the coverage count
+    from api.data.attention import perp_symbols
+    monkeypatch.setattr(perp_symbols, "not_applicable", lambda sym, today: sym in ("B", "C"))
+    assert _row(src.build_sources(TODAY), "perp_oi").state == "ok"
+    monkeypatch.setattr(perp_symbols, "not_applicable", lambda sym, today: sym == "B")
+    assert _row(src.build_sources(TODAY), "perp_oi").state == "partial"
+    monkeypatch.setattr(perp_symbols, "not_applicable", lambda sym, today: None)
+
     # 5. not-applicable via completeness file with coins_eligible=0
     comp_dir = cache.CACHE_ROOT / "attention" / "dex_activity" / "_meta" / "_completeness"
     comp_dir.mkdir(parents=True, exist_ok=True)
