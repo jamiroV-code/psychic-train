@@ -46,7 +46,7 @@ These are today's numbers. C0 measures them again, and the later number wins. "2
 
 | # | Fact | Consequence |
 |---|---|---|
-| F1 | `next` is pinned at 15.0.3. `pnpm audit --prod`: 51 advisories, 5 critical, 17 high (2x). j approved the update; PR #345 (open on 22-12-26) moves it to 15.5.31. Its author reports 0 critical and 3 high after it, all in packages pinned inside Next.js (`postcss`, `source-map-js`, `semver`) and probably used only while building. Development-only packages still have critical and high advisories. | Entry condition E6. C1 confirms and writes down the reason for what is left (C-G7). The project uses pnpm; `npm audit` stops with `ENOLOCK`. |
+| F1 | `next` is pinned at 15.0.3. `pnpm audit --prod`: 51 advisories, 5 critical, 17 high (2x). j approved the update; PR #345 (merged 22-12-26) moves it to 15.5.31. Its author reports 0 critical and 3 high after it, all in packages pinned inside Next.js (`postcss`, `source-map-js`, `semver`) and probably used only while building. Development-only packages still have critical and high advisories. | Entry condition E6. C1 confirms and writes down the reason for what is left (C-G7). The project uses pnpm; `npm audit` stops with `ENOLOCK`. |
 | F2 | 4,726 tracked files, 91.6 MB. `.agents/skills` (read by Codex) and `.claude/skills` (the source) are byte-identical: 339 files, 16.35 MB each (2x). | Every change to a skill is made in both. |
 | F3 | Both copies hold the same 53 screenshots of an unrelated product: 106 files, 29.8 MB on disk. Git stores identical files once. The skill's script README tells agents to save new screenshots in that folder, and `.vc-installed-files` lists the old ones. | C3 removes the files **and** the instruction, or they come back. |
 | F4 | Two Playwright traces in `daily-data-gap_02-11-26/evidence/` are 5.6 MB together. No other tracked file names them. A look inside found only local addresses and no cookie or authorization header fields. | C3. |
@@ -55,12 +55,13 @@ These are today's numbers. C0 measures them again, and the later number wins. "2
 | F7 | CI has one workflow, `ci.yml`: pytest in two halves, vitest, `tsc`, the island build. No linter, no E2E, **no `next build`** and no browser tests, so faults there show only in local runs. `test_no_github_data_jobs.py` allows only `ci.yml` and no `schedule:`. | No second workflow, no scheduled job. A web removal can pass CI today and still fail to build on the host. |
 | F8 | `context-changelog.md` 101 KB, `deploy/README.md` 112 KB, `all-tests.md` 67 KB, `decisions.md` 50 KB, `current-state.md` 45 KB, `MASTER-PLAN.md` 27 KB, `CLAUDE.md` 15.9 KB, `AGENTS.md` 14.9 KB, `.claude/agents/` 349 KB in 15 files with mirrors in `.codex/agents/`. Decision D-12 already sets limits: `current-state.md` 8,000 bytes, `MASTER-PLAN.md` 19,000, router part of `all-context.md` 7,000, `north-star.md` 6,000, and 56,000 for the set a planner loads. No test checks them, and several are broken. | C4 goes back to the D-12 limits; C8 adds the test. |
 | F9 | Harness validators, run without arguments: 13 of 21 pass (2x). Four only need a path argument, `validate-eval-coverage` expects a folder this project does not have, `validate-guide-sync` wants an agent table in `README.md`. `validate-skills` and `validate-context-discovery` fail because `.agents/skills` is a copy and not a link; j decided on 03-10-26 to leave the copy (T17). | C3 changes the check, not the folder. |
-| F10 | Pins in `test_p0_guards.py`: 51 cache-root files, 22 legacy path files, 6 SQLite openers, 2 DuckDB openers. After the upgrade: 10 SQLite openers, or 11 if PR #339 is merged by then, and 3 DuckDB. Wheel packages go from 4 to 7. | Never write a literal target. The rule is "the number on `main` at C0, or lower". |
+| F10 | Pins in `test_p0_guards.py`: 51 cache-root files, 22 legacy path files, 6 SQLite openers (7 since PR #339, merged 22-12-26), 2 DuckDB openers. After the upgrade: 11 SQLite openers and 3 DuckDB. Wheel packages go from 4 to 7. | Never write a literal target. The rule is "the number on `main` at C0, or lower". |
 | F11 | 118 tracked text files contain Windows line endings. There is no `.gitattributes`. | C6, after the move to Linux. |
-| F12 | The repository is public, has no forks, 33 branches and no tags. GitHub's secret scanning, push protection and Dependabot are all switched off. | C5 and C-Q5. |
+| F12 | The repository is public, has no forks, 33 branches and no tags. GitHub's secret scanning, push protection and Dependabot alerts were off when measured; the owner switched them on the same day (C-Q5). | C5. |
 | F13 | gitleaks 8.30 over the working tree: 11 hits; over 1,786 commits: 164 hits, in the same handful of files plus two moved copies and one handover. The hits outside tests were read and are prose or test strings; those in tests were not read one by one. | C0 reads each one. |
 | F14 | FastAPI serves `/docs`, `/redoc` and `/openapi.json` (`api/main.py:113` uses the defaults). No route uses `include_in_schema=False`. Tests call `app.openapi()` in Python, not over HTTP. | C1. The site is reachable only over Tailscale, so this is a small risk. |
 | F15 | The weekly backup in ops g2 left out the lake's Parquet files, the Hyperliquid `archive/` and `cache/attention/` with `universe_pit/`. **Corrected 22-12-26** on all spec branches (specs tree `741cf4ed`): it now takes the whole data root minus a named list, mirrors the lake and `archive/`, and the restore drill opens the lake and compares the number of trials. | A catalog without its Parquet files restores nothing. E7 checks that the corrected backup really ran. |
+| F16 | First Dependabot alerts, 22-12-26 (after #345): 125 open, of which 12 critical and 59 high. 54 of them are 27 alerts counted twice, for the two copies of the `vc-agent-browser` skill. For the API: 26 on `api/uv.lock`, mostly `aiohttp` 3.14.3 (fixed in 3.14.4), plus `urllib3` (2.8.0), `certifi` (2026.10.18), `multidict` (6.9.1) and `soupsieve` (4.0.0). `orjson` has a critical advisory and no fixed release yet (3.13.0 is the newest and affected). The site cannot trigger the critical one: it needs about 90 nested lists closing at once, the deepest here is 2. PR #347 takes the available fixes. The critical ones in `web/` are test and build tools (`vitest`, `vite`, `tinypool`). | C0, C1. `aiohttp` comes with `ccxt`; no part of the site loads it. |
 
 **What the scanners found.** The code is cleaner than the research behind both drafts assumed:
 
@@ -88,7 +89,7 @@ is about **content**: no row goes or changes. `VACUUM`, which keeps every row, i
 | K4 | Hash-chained and signed records: direction history, perp confirmations, `exec_ledger.sqlite3`, `portfolio.sqlite3`, `llm_onboarding/approved/`, `repair_episodes`, the incident corpus of Step R; both exec roots `/var/lib/my_site_exec` and `_exec_paper` | Audit trail |
 | K5 | All of `api/execution/`, the firewall, kill switches, dead man's switch, flatten, watch and heartbeat code | Emergency code is never executed on a good day, so every coverage tool calls it dead. Step C does not edit this package; a finding becomes a note for the owner. In `api/site_operator/` and Step R's repair code nothing goes without its own line on the owner's list |
 | K6 | Things that are off on purpose: the Gemini reserve, the X reader and its `xreader` group, `mysite-collector`, the route feeder's Python code (D-33), Step 8A's `off` and `shadow` modes, any system in `system_toggles.json` | Off is a state, not a leftover |
-| K7 | Parked work: **PR #339** (Step 12A) and its branch `claude/project-thread-8f6n2c`, and plans marked paused in `MASTER-PLAN.md` (today P8, the market framework) | Owner decisions |
+| K7 | Parked work: Step 12A's archive code (`api/data/portfolio/`, dataset `portfolio_hl`, merged with PR #339), which collects nothing until the owner writes `accounts.json`; and plans marked paused in `MASTER-PLAN.md` (today P8, the market framework) | Owner decisions |
 | K8 | `decisions.md` entries and governance records. A replaced decision gets the status "superseded by D-n" | Otherwise settled questions come back. The index and status table already exist |
 | K9 | Any branch or tag that is the only home of a document (C5) | Today that is true for all upgrade specs |
 | K10 | Owner files (`accounts.json`, watchlist, layout, markers, toggles, keys) and `/etc/my_site/` | Not repository content |
@@ -174,6 +175,7 @@ instrument or a new machine.
 | T23 | One-time scripts with no caller: `migrate_narrative_config`, `backfill_liqtide_series`, `backfill_pytrends_history`, `compare_composite_variants`, `check_component_reproduction`, `diagnose_weekly`, `pair_trading_probe_*`, `pair_trading_{pair,screen}_timing` | No caller in code or deploy files; the first three have their own tests. Some may be hand tools; the owner list says which stay |
 | T24 | `COIN_CATEGORY_MAP` alias; the three "compatibility bridges" in `refresh_worker.py`, `spot_volume_refresh.py` and `equities_refresh.py`; `excluded_counts` "kept for the old web" in `api/models/discovery.py` | Marked as compatibility in their own comments |
 | T25 | The 51 + 22 entries of the two frozen legacy allowlists | The goal is fewer, not zero. Only files that change anyway, and only where the store path stays the same |
+| T26 | `override-dependencies` for `certifi`, `multidict` and `urllib3` in `api/pyproject.toml` (PR #347) | `ccxt` is locked at a release that asks for fixed versions itself (4.5.98 does): then remove the override and run `uv lock` |
 
 **Reconcile before use.** Step specs are plans, and names change during a build. C0 lists every file added since
 `6e68b9db` (`git diff --diff-filter=A --name-only`) and every new entry in an allowlist, and gives each temporary one a
@@ -184,7 +186,7 @@ ledger row with its real path. A name that exists only in a document is never se
 ### Wave 0. Before Step 1 (approved 22-12-26)
 
 These parts of C3 and C4 touch no running code and no step spec, and waiting means paying for them in every session of the upgrade.
-1. **GitHub settings** of C-Q5. The owner switches them on; no file changes.
+1. **GitHub settings** of C-Q5. **Done 22-12-26:** the owner switched on all three.
 2. **`current-state.md` and `MASTER-PLAN.md` back to the D-12 limits**, as C4 describes; the old text goes to `process/archive/`. That is
    about 45 KB, roughly 11,000 tokens, less in each planner session. Step R phase R1's PR also updates both files, so this goes
    before R1 or into it, never beside it.
@@ -216,7 +218,7 @@ The owner's yes to C-Q6 is also the approval to delete the 106 screenshot files.
 - Python: `pip-audit` over `uv export --project api --frozen --no-dev --group xreader --no-emit-project`, and a second time with Step 10's
   `--group execution`. The default set is 64 packages, with `xreader` 76. CI does not install those groups; the host does.
   `twscrape` is pinned to a commit, which no advisory list covers: read its changes by hand. `[PLAN VERIFY: use uv audit if it is out of
-  preview by then. The Python packages have not been checked for advisories yet]`
+  preview by then. Dependabot gave a first list on 22-12-26, F16; it does not cover `twscrape`]`
 
 **Snapshot script for C-G1.** C0 commits one script and its first output:
 - the seeded E2E data with a fixed `E2E_EPOCH`, which `seed_e2e_cache.py` already accepts;
@@ -243,7 +245,7 @@ Security first, as separate PRs:
   and must change in the same PR: `test_timeline_router.py:138`. `[PLAN VERIFY: nothing on the host reads these addresses]`
 
 Then the exceptions:
-- Close every ledger row whose condition holds (T1 to T9).
+- Close every ledger row whose condition holds (T1 to T9, T26).
 - Read every allowlist and exemption in `api/tests/tooling_guards/` and `web/lib/__tests__/*guard*`. Each entry either has a
   living reason or goes. Lower the pins.
 - Read `system_toggles.json` with the owner: for each system that is off, "off on purpose" (K6) or "retire".
@@ -556,7 +558,7 @@ stay: Step 2 has a permanent `transforms/pipeline.py`, and Step 1 has permanent 
 | `AGENTS.md` as a pointer to `CLAUDE.md`; rules in `.claude/rules/` | Turned around; not taken | Codex reads `AGENTS.md` and not `.claude/rules/` |
 | Secret scan in CI; docs addresses off; route test | Taken, as a full route list | |
 | Ruff with six rule groups, Vulture 80, deptry, jscpd, Skylos in CI | Only `F401` and `F841`; the rest once, by hand, or not | Measured: noise, or nothing to find |
-| `npm audit`, `uv audit` weekly in GitHub Actions | `pnpm audit` on lockfile changes, Dependabot alerts | No `package-lock.json`; scheduled workflows are forbidden by a guard |
+| `npm audit`, `uv audit` weekly in GitHub Actions | `pnpm audit` on lockfile changes, Dependabot alerts | The only `package-lock.json` files are in the skill folders; scheduled workflows are forbidden by a guard |
 | Knip with the given configuration and a suppressions file | Own configuration, no suppressions | The given one calls the chart library unused |
 | pre-commit hooks, a link-checking service | Not taken | CI and an offline test do the work |
 | Rewrite git history | Not taken | See C3. The research itself advises it only for a private repository |
@@ -598,8 +600,8 @@ in C4 are our choice, or D-12's.
 
 ## Owner decisions
 
-**None open.** The owner approved option A on C-Q2 to C-Q6 on 22-12-26 at 18:06. The three GitHub settings of C-Q5 can only be
-switched on by the owner. This is not a go for building any step.
+**None open.** The owner approved option A on C-Q2 to C-Q6 on 22-12-26 at 18:06. The three GitHub settings of C-Q5 are
+switched on since the same evening. This is not a go for building any step.
 
 Also closed: C-Q1, update Next.js now: yes (PR #345). Not asked, because they are already settled: the 14-day hold (ops h8), no rewriting of git
 history (no force-push), two skill folders (T17).
