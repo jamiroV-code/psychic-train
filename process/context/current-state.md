@@ -7,16 +7,16 @@ date: 22-12-26
 
 # Current State
 
-**Stamp:** `origin/main` `87df5dd6` (merge of PR #345), read 2026-12-22 ~18:10 UTC.
+**Stamp:** `origin/main` `46970e2a` (merge of PR #347), read 2026-12-22 ~18:45 UTC.
 
-**Stale when** the stamp is not an ancestor of HEAD, or more than 10 commits landed since: `git log 87df5dd6..HEAD --oneline -- . ':(exclude)api/data/cache' | wc -l`.
+**Stale when** the stamp is not an ancestor of HEAD, or more than 10 commits landed since: `git log 46970e2a..HEAD --oneline -- . ':(exclude)api/data/cache' | wc -l`.
 
 **How to read it:** "read" = checked in git or on GitHub for this stamp. "reported" = taken from a merged report or from the owner or a session on the owner's PC, not checked again here. Older states, word for word: `process/archive/current-state-archived_*.md` (newest 22-12-26).
 
 ## Repository (read)
 
-- Open pull request: #339 (Step 12A, Hyperliquid account archive). It is finished and stays open on purpose until the owner trades again or `/portfolio` is built.
-- One workflow, `ci.yml`, with three checks: `api — pytest (1/2)`, `api — pytest (2/2)`, `web — vitest, tsc, island build`. All three passed on `6e68b9db`; the run on `87df5dd6` was still going at the time of the stamp.
+- Step 12A (#339, Hyperliquid account archive) is merged. It has nothing to archive until the owner writes an `accounts.json`; the `/portfolio` page is not built.
+- One workflow, `ci.yml`, with three checks: `api — pytest (1/2)`, `api — pytest (2/2)`, `web — vitest, tsc, island build`. All three passed on `6e68b9db`. `46970e2a` was red because of an extra workflow file for code scanning; the PR that wrote this line removes it. Code scanning runs through GitHub's own default setup, without a file.
 - No data job runs on GitHub (D-36).
 - Next.js is 15.5.31 since #345. `web/next-env.d.ts` is no longer tracked; `web/next-types.d.ts` must stay, CI's type check needs it.
 - `decisions.md` ends at D-38. D-39 to D-50 are approved and kept in the governance draft on the spec branches; each is added here with the first build PR that needs it.
@@ -38,7 +38,7 @@ date: 22-12-26
 
 ## Big upgrade (Steps R, O, 1 to 12, C)
 
-Specs only, except the Hyperliquid archive above, which was built early. **Nothing else starts before the owner says go.** First build: Step R, phase R1. Only R1 has a PLAN; no other PLAN is written without the owner's approval. No owner decision is open.
+Specs only, except the Hyperliquid archive above, and Step 12A's archive, which were built early. **Nothing else starts before the owner says go.** First build: Step R, phase R1. Only R1 has a PLAN; no other PLAN is written without the owner's approval. No owner decision is open.
 
 Start at `process/research/specs/quant-upgrade-handover_14-12-26.md` on branch `claude/quant-step1-specs` (the same specs folder is on all spec branches). Step C (cleanup) is last; its Wave 0, which shortened this file, is the only part done early.
 
