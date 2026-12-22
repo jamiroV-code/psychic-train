@@ -11,10 +11,11 @@ live; every document below is a validated spec. Read the repo's `CLAUDE.md` firs
 
 ## 0. Sequencing and status (read this first)
 
-1. **The step plan is final (22-12-26).** Every step has a validated spec, rechecked against main `40987387` after the
+1. **The step plan is final (22-12-26).** Every step has a validated spec, rechecked against main `40987387` (and the audit findings against `6e68b9db`) after the
    Narrative and Pair Trading sections were merged. The build order is in section 2.
 2. **Nothing is built until j says so** (j, 22-12-26: "no building yet"). The first build is Step R phase R1; its PLAN is
-   written and validated.
+   written and validated. **No other PLAN is written without j's approval** (j, 22-12-26: "no plan making without my
+   approval").
 3. No open design question is left in any spec. The markers `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` are checks each
    step's own PLAN runs; they are not questions for j. What only j can do is in section 4, with the step that needs it.
 4. MF-1a (Hyperliquid archive) is live. Step 12A is built and waits unmerged on purpose (PR #339).
@@ -51,8 +52,8 @@ fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE test
 | Step | What | Spec (rev) | Depends on |
 |---|---|---|---|
 | G (governance) | Governance D-39..D-49 | `governance-d39-d42-draft.md` (r3 + syncs) | all approved |
-| R (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-R-data-reliability-layer-spec.md` (r3.4, validated; R1 PLAN validated) | D-48; phase R1 before Step 1 |
-| O (site operator) | Automatic coin onboarding and upkeep on free AI: phases O-0 to O-4 | Step O r2.1 + r2.3 amendments, branch `claude/project-thread-war057` (not in this folder) | O-0: R1; O-1: D-49 (approved 22-12-26), PRs #343 and #344 merged (Groq key and model checks done 22-12-26); O-2: O-1, the venue terms and probe S9 (open interest venues, run by an agent); O-3: O-2, R4a; O-4: laptop |
+| R (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-R-data-reliability-layer-spec.md` (r3.5, validated; R1 PLAN validated) | D-48; phase R1 before Step 1 |
+| O (site operator) | Automatic coin onboarding and upkeep on free AI: phases O-0 to O-4 | Step O r2.1 + r2.3 amendments, branch `claude/project-thread-war057`, plus `step-O-audit-amendments_22-12-26.md` in this folder | O-0: R1; O-1: D-49 (approved 22-12-26), PRs #343 and #344 (both merged 22-12-26; Groq key and model checks done 22-12-26); O-2: O-1, the venue terms and probe S9 (open interest venues, run by an agent); O-3: O-2, R4a; O-4: laptop |
 | 1 | Bitemporal lakehouse (DuckDB + DuckLake, ALFRED, deep OHLCV, research worker) + addendum A3 (momentum data) | `step-01-bitemporal-lakehouse-spec.md` (r5) | D-39 |
 | 2 | Series catalog + causal transforms (+ MF-3) | `step-02-catalog-transforms-spec.md` (r3) | Step 1, D-39 |
 | 3 | Synced chart stack: site-wide epoch bus, Lightweight Charts v5 N-pane stack, `/workbench`, island live props, per-route bundles | `step-03-synced-chart-stack-spec.md` (r1.2, validated; owner decisions 22-12-26) | Step 2 (+ addendum S34), D-40 |
@@ -89,7 +90,8 @@ momentum research (`momentum-factor-research-source_14-12-26.md`), the ops spec 
 - `momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`; `ops-linux-laptop-server_10-12-26/ops-linux-laptop-server-spec.md`.
 - The roadmap upload: `uploads/hearth/6b0b8f14-f18f-4757-aa3f-057fc3580b4f`, pushed 14-12-26 as
   `process/research/quant-platform-roadmap.md` on all 11 branches. Steps 3-4 must be specified from its section 4 and Phase 1.
-- Momentum validator review r1.2: `uploads/hearth/68dbdcb7-...`; handover brief `feedback1.md`: `uploads/hearth/e6cd8ca1-...`.
+- Momentum validator review r1.2 and the briefs `feedback1.md` to `feedback3.md` were uploads in the old project. They are
+  history: what was taken from them is written out in the momentum spec's review log.
 
 ## 4. Decisions made, and what only j can do
 
@@ -109,7 +111,7 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
 
 | Action | Needed for | Holds back |
 |---|---|---|
-| Say "go" for the build | R1, then each step's EXECUTE | that step |
+| Say "go" for the build | R1, then each step's PLAN and EXECUTE | that step |
 | Run the DuckDB extension install once on the PC | Step 1 going live (not its build) | the lake on the PC |
 | Free FRED key | Step 1's FRED history dataset | that one dataset |
 | Read the CoinGecko, Gate and Coinbase terms | O-2 | hourly prices for the few coins those venues serve; they keep a daily price |
@@ -124,8 +126,11 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
 
 ## 5. First actions once building starts (only after j's go)
 
-1. Step R phase R1: EXECUTE its validated PLAN (project file `plans/step-r-r1-audit_PLAN_22-12-26.md`).
-2. Step 1 PLAN (with addendum A3 = MF-1b and the remaining MF-0 checks as step zero), written against main after R1.
+1. Step R phase R1: EXECUTE its validated PLAN (project file `plans/step-r-r1-audit_PLAN_22-12-26.md`;
+   source: branch `claude/project-thread-qzpjxr`, `process/features/data-reliability/active/step-r-r1-audit_22-12-26/`; not on
+   main). Its PR also brings `current-state.md` and `MASTER-PLAN.md` on main up to date: both are behind (last stamp
+   19-12-26, `d0a125e0`).
+2. After j approves it: Step 1 PLAN (with addendum A3 = MF-1b and the remaining MF-0 checks as step zero), written against main after R1.
 3. Beside Step 1: R2, R3, O-0 and MF-2a, each as its own small PR.
 
 ## 6. Dependencies on other work
@@ -137,7 +142,22 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
 - **Narrative and Pair Trading are merged.** The recheck of every spec against main `40987387` is done (22-12-26): the
   8 class-2 tags (S1-01, S1-10, S2-01, S2-04, S5-01, S5-03, S9-01, S9-02) are closed, and each spec ends with a
   "Post-merge sync log (22-12-26)".
-- Open Narrative PRs #343 and #344 only change collectors; #344 makes the night voices task hourly (ops a2 covers it).
+- Narrative PRs #343 and #344 are merged (main `6e68b9db`). They only change collectors; the night voices task is hourly
+  now, and Monid calls carry `maxCost: 0`.
+- **Database openers.** `test_p0_guards.py` pins 6 SQLite and 2 DuckDB openers. New ones, in build order:
+
+  | Step | SQLite | DuckDB | Module |
+  |---|---|---|---|
+  | R (R1 to R5) | 0 | 0 | uses `supervisor_store.py` |
+  | 1 | +2 | +1 | `experiments_queue.py`, `catalog_store.py` |
+  | O-1 | +1 | 0 | `api/data/attention/llm_buckets.py` |
+  | 9 | +1 | 0 | `api/execution/ledger.py` |
+  | 12A (PR #339) | +1 | 0 | `api/data/portfolio/store.py` |
+  | 2 to 8, 8A, 10, 11 | 0 | 0 | |
+
+  Every PR takes the count on main at that moment and adds its own; the order of merging does not matter.
+- **`llm_client.py` is edited three times, in this order:** O-1 (shared ledger, importer list), R4a (Gemini host), 8A (Anthropic).
+  Step 8 only calls it.
 - `sources.json` still lists the `hyperliquid-perp`, `binance-usdm` and `bybit-linear` bars as pending. That governs what
   Pair Trading shows. Research capture is approved by D-39 and momentum Q6 and Q7, so no step waits for it.
 - When main moves before a step's PLAN, that PLAN re-reads the files it touches; the specs are not re-synced each time.
@@ -164,7 +184,7 @@ governance draft. Owner direction 15-12-26: paid LLM use is allowed for research
 thing I will pay for besides the server laptop, don't overdo it" (default cap 5 USD a month). Open owner items: D-46,
 the caps, strategist model, nomination rate (spec "Open questions"). Found while checking main: narrative P0's
 `test_p0_guards.py` pins `SQLITE_CONNECT_ALLOWLIST` at 6 and `DUCKDB_CONNECT_ALLOWLIST` at 2; Steps 1, 6, 9 and 10
-add openers, so their PLANs must raise those counts in the same change.
+add openers (corrected 22-12-26: Steps 1, 9, O-1 and 12A; table in section 6).
 
 16-12-26: j reviewed r1.1 (verdict PASS WITH PATCHES: 3 CRITICAL, 4 HIGH, 1 MEDIUM). r1.2 applies them (see the spec's
 review log for what was taken as written, changed, or not taken, and why). Defaults now: 2 cycles a day, 1 proposal,
@@ -218,3 +238,37 @@ completion tokens), Step O placed in the order, and one owner list written (sect
 rewritten; sections 8 to 11 are history. D-49 (Step O's rules) approved by j the same day: no decision is open.
 The Groq key is in place and the model checks ran the same afternoon (Step O r2.3 A16): all three Groq models gave valid
 strict JSON at 100 requests a day and 8K tokens a minute; Gemma 4 failed, so Qwen stays Step O's primary model.
+
+## 13. Addendum 22-12-26: the owner's audit
+
+j had an agent audit the full spec set against main `6e68b9db`. Every finding was checked against the code and the specs.
+Each changed spec ends with "Audit fixes (22-12-26)".
+
+| Finding | Verdict | Where fixed |
+|---|---|---|
+| Step 4 `PUT` refused by CORS | Real | Step 4: now `POST /api/workspaces/{id}` |
+| `api/operator/`, `api/research_agent/` outside wheel list and guard scans | Real | Step O audit amendments, Step 8A (m) |
+| `llm_buckets.sqlite3` opener not in the pinned list | Real | Step O audit amendments; table in section 6 |
+| Opener counts for Steps 6 and 10 | Real | Steps 6, 10; section 6 |
+| Two writers to `llm_onboarding_store.py` | Real | Step O audit amendments: the bot stays the only writer |
+| `/system/operator` freshness strip, route inventory, router class | Real | Step O audit amendments |
+| `run-discover-propose.ps1` against the key guard | Real | Step 8 |
+| `step_o_spikes.py` against the provider-host guard | Already covered | The exemption and its test are on Step O's branch, in the same change as the script |
+| Step R, Step O and ops units | Real | Ops section (k), Step R d5 and (g) |
+| Step 11 data root | Real | Step 11 (a) |
+| Queue path | Real | Step 1; also Step 2's `job_blobs/` |
+| `llm_client.py` edited by four steps | Partly | The split was approved; order, bucket and importer list are now explicit |
+| Step 8 gate S8-G2 | Real | Step 8 |
+| `g` keys, rail height | Real, small | Step 4. The rail already scrolls |
+| Step 12 "no second chart library" | Wording | Step 12: `/portfolio` only |
+| PR #344 called open | Real | Section 6, ops a2, Step O audit amendments |
+| R1 PLAN not findable | Real | Section 5; in the zip |
+| `current-state.md` behind | Real | Updated by R1's PR (section 5) |
+| S4, S9, owner actions | Already covered | Section 4, Step O r2.3 A16 |
+| PR #339 timing | Already decided | Stays unmerged on purpose; count rule in section 6 |
+| Hyperliquid address, CSV formats | Already decided | Not needed until j trades again |
+| Anthropic model ids, stacked discounts | Partly | `[PLAN VERIFY]` in Step 8A; the 5 USD cap does not move |
+| Gemma retry | Already covered | Step O r2.3 A16: Qwen is primary; a retry is optional |
+
+Found while checking: a package named `api/operator/` hides Python's own `operator` module when Python starts in `api/`,
+and then nothing imports. It is renamed `api/site_operator/`.

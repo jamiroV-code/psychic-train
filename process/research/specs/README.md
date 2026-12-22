@@ -2,7 +2,8 @@
 
 Every quant step branch (`claude/quant-step*`), the ops branch and `claude/momentum-factor-spec` carry the **same full
 set** of documents in this folder, so any one branch has everything. The working copies live in the project files;
-this folder mirrors them as of 22-12-26. Step O's spec is on branch `claude/project-thread-war057`.
+this folder mirrors them as of 22-12-26. Step O's spec is on branch `claude/project-thread-war057`; its
+audit amendments are here.
 
 | Document | What it is | Step branch |
 |---|---|---|
@@ -13,6 +14,7 @@ this folder mirrors them as of 22-12-26. Step O's spec is on branch `claude/proj
 | `momentum-factor_SPEC_14-12-26.md` | Momentum factor spec r1.2 (validated; Q2–Q9 decided; addenda in Steps 1, 2, 5, 6, 7, 8, 9) | `claude/momentum-factor-spec` + all |
 | `momentum-factor-research-source_14-12-26.md` | The owner's momentum research (source of the spec) | `claude/momentum-factor-spec` + all |
 | `step-R-data-reliability-layer-spec.md` | Step R (data reliability): self-healing feeds, write-audit-publish, second sources, 0 USD repair agent (D-48 approved 21-12-26); phase R1 before Step 1 | cross-step (all) |
+| `step-O-audit-amendments_22-12-26.md` | Step O amendments A17 to A23 after the owner's audit (22-12-26); read after r2.1 and r2.3 | cross-step (all) |
 | `validation-step08a-step12_21-12-26.md` | Validation of Step 8A and Step 12 against main 5f330572 (both PASS) | cross-step (all) |
 | `step-01-bitemporal-lakehouse-spec.md` | Step 1 lakehouse (+ addendum A3) | `claude/quant-step1-specs` |
 | `step-02-catalog-transforms-spec.md` | Step 2 catalog and transforms (+ MF-3, + S34 frontend contract from Steps 3-4) | `claude/quant-step2-catalog-spec` |
