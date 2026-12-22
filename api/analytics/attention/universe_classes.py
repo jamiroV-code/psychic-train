@@ -2,8 +2,9 @@
 
 Order per coin: `force_include` wins over a class and over `not-tradeable`; then the class (stablecoin,
 wrapped-staked, commodity-backed, tokenized fund = `no-market`), then `not_tradeable` (config), then the venue lists
-(`tradeable_markets`, T189): no trading market = zero 24h volume, or no listing on any fresh tracked venue list,
-reason `not-tradeable`. A venue list that failed, is stale or is not built is `unknown`: the coin stays IN as
+(`tradeable_markets`, T189). Owner 21-12-26 (A-VEN-1, card "Include all, show where to trade"): a coin with no market
+on the tracked venues is no longer cut; it stays IN as `not_listed` and `listed_on` names the venues that list it.
+`not_tradeable` (config) still excludes. A venue list that failed, is stale or is not built is `unknown`: the coin stays IN as
 `unverified`, never cut. If the no-market rule would cut more than `MAX_NO_MARKET_SHARE` of the coins that
 reach the venue check, the lists are suspect: it cuts none and `data_suspect` is set. Otherwise volume never excludes; under `thin_volume_label_below_usd` it only labels the
 coin `thin_volume`.
@@ -42,7 +43,8 @@ class Universe:
     rows: list[dict]
     eligible: list[str] = field(default_factory=list)                   # IN, universe order
     out: dict[str, tuple[str, str]] = field(default_factory=dict)       # symbol -> (reason, detail)
-    tradeability: dict[str, str] = field(default_factory=dict)          # IN symbol -> tradeable | unverified
+    tradeability: dict[str, str] = field(default_factory=dict)          # IN symbol -> tradeable | unverified | not_listed
+    listed_on: dict[str, list[str]] = field(default_factory=dict)       # IN symbol -> tracked venues that list it
     volume: dict[str, float | None] = field(default_factory=dict)
     thin: dict[str, bool] = field(default_factory=dict)
     venues: dict[str, tradeable_markets.VenueList] = field(default_factory=dict)   # the lists the answer used
@@ -150,19 +152,18 @@ def build(rows: list[dict], rules: dict, venues: dict[str, tradeable_markets.Ven
             out = why
         else:
             checked += 1
-            if t.status == "not_tradeable":
-                out = ("not-tradeable", t.detail)
+            if t.status == "not_tradeable":            # A-VEN-1: tagged, never cut
                 no_market += t.detail == tradeable_markets.NO_MARKET
         decided.append((s, vol, t, out))
     u.data_suspect = no_market > tradeable_markets.MAX_NO_MARKET_SHARE * checked
     for s, vol, t, out in decided:
-        if out is not None and u.data_suspect and out[1] == tradeable_markets.NO_MARKET:
-            out = None
         if out is not None:
             u.out[s] = out
             continue
         u.eligible.append(s)
-        u.tradeability[s] = "tradeable" if t.status == "tradeable" else "unverified"
+        u.tradeability[s] = ("tradeable" if t.status == "tradeable"
+                             else "not_listed" if t.status == "not_tradeable" and not u.data_suspect else "unverified")
+        u.listed_on[s] = tradeable_markets.listed_on(s, venues)
         u.volume[s] = vol
         u.thin[s] = vol is not None and vol < thin_below
     return u

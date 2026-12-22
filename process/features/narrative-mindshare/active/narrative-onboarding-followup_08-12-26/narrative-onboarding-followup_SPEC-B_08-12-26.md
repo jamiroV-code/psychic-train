@@ -206,6 +206,12 @@ Every criterion is proven by automated tests that fake every provider and Telegr
 - **OD-B4 Two new PC-local approved files** (pair identity, coin metadata), all-or-nothing, owner files win, tests isolated.
 - **OD-B5 One unified card** with Approve All, Edit Narrative, Approve Narrative Only (skip pair markets), Reject / Exclude, and class buttons when the class is unknown.
 - **OD-B6 Tradeability venues are Binance, Bybit and Hyperliquid.** This supersedes the 26-10-26 rule (Binance and Hyperliquid).
+  Amendment A-VEN-1 (21-12-26, owner card "Include all, show where to trade" and "pair trading will use the coins
+  that enter the universe, all the same rules"): a coin with no market on the tracked venues is no longer excluded.
+  It stays in the universe (Narrative and Pair Trading alike), tagged `not_listed` with `listed_on` naming the
+  tracked venues that list it; the page shows "not on your exchanges". `universe_rules.not_tradeable` (owner config)
+  still excludes. SOFID, EURC and EURCV join the stablecoin class and JAAA the tokenized-fund class, so the class
+  filter, not the venue rule, keeps them out. BDX stays in (passes the Step O class filter v2, owner 21-12-26).
 - **OD-B7 The pair identity overlay is how onboarded coins get their markets.** The probe still only proposes; the owner approves on the card; the bot writes the overlay and never the committed registry. This extends Pair Trading's O-10 (probe in proposal-only mode, executor writes once after review) with a Telegram review path for new coins.
 - **OD-B8 Four cutover gates** before shadow becomes enforce.
 - **OD-B9 Point-in-time universe record**, started in this slice because history cannot be rebuilt later.

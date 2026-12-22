@@ -64,4 +64,46 @@ describe("ReadinessBlock", () => {
 
     expect(await screen.findByTestId("readiness-block-error")).toBeInTheDocument();
   });
+
+  it("renders the coin x source coverage table (coverage filler part 3)", async () => {
+    const fetchReadiness = vi.fn().mockResolvedValue({
+      ...FIXTURE,
+      coverage_sources: [
+        { source: "perp_oi", weight: 12 },
+        { source: "github_dev", weight: 8 },
+      ],
+      coverage: [
+        {
+          symbol: "AAA",
+          covered_weight: 0,
+          cells: [
+            { source: "perp_oi", state: "no-market", days: 0 },
+            { source: "github_dev", state: "filling", days: 9, counts_from: "2026-12-30" },
+          ],
+        },
+        {
+          symbol: "BBB",
+          covered_weight: 20,
+          cells: [
+            { source: "perp_oi", state: "ok", days: 365 },
+            { source: "github_dev", state: "ok", days: 28 },
+          ],
+        },
+      ],
+    });
+    render(<ReadinessBlock fetchReadiness={fetchReadiness} />);
+    expect(await screen.findByTestId("coverage-table")).toBeInTheDocument();
+    expect(screen.getByTestId("coverage-table-block")).toHaveTextContent("1 of 2 coins have every source");
+    expect(screen.getByTestId("coverage-cell-AAA-perp_oi")).toHaveTextContent("n/a");
+    const filling = screen.getByTestId("coverage-cell-AAA-github_dev");
+    expect(filling).toHaveTextContent("9d");
+    expect(filling).toHaveAttribute("title", expect.stringContaining("counts from 2026-12-30"));
+    expect(screen.getByTestId("coverage-cell-BBB-perp_oi")).toHaveTextContent("\u2713");
+  });
+
+  it("hides the coverage table when the API sends none", async () => {
+    render(<ReadinessBlock fetchReadiness={vi.fn().mockResolvedValue(FIXTURE)} />);
+    expect(await screen.findByTestId("readiness-block")).toBeInTheDocument();
+    expect(screen.queryByTestId("coverage-table")).toBeNull();
+  });
 });

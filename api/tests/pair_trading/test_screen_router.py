@@ -86,7 +86,8 @@ def test_narrative_filter_changes_hidden_and_the_drawn_set(seeded):
         assert c["shown"] + c["hidden"] + c["unavailable"] == c["total"] == all_["coverage"]["total"]
     assert all_["coverage"]["hidden"] == 0 and meme["coverage"]["hidden"] > 0
     assert len(meme["lines"]) == meme["coverage"]["total"] - meme["coverage"]["hidden"]
-    assert [x["symbol"] for x in un["lines"]] == ["QZX"]
+    # A-VEN-1: the zero-volume IDLX stays in (tagged not_listed) and has no narrative either.
+    assert sorted(x["symbol"] for x in un["lines"]) == ["IDLX", "QZX"]
     assert sum(un["unavailable_by_state"].values()) == un["coverage"]["unavailable"]
 
 

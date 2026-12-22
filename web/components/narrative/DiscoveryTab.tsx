@@ -49,7 +49,7 @@ function coverageLine(data: DiscoveryResponse): string {
   return `${head}, ${rest} excluded${reasons.length > 0 ? `: ${reasons.join(", ")}` : ""}`;
 }
 
-const VENUE_NAME: Record<string, string> = { binance: "Binance", hyperliquid: "Hyperliquid" };
+const VENUE_NAME: Record<string, string> = { binance: "Binance", bybit: "Bybit", hyperliquid: "Hyperliquid" };
 const VENUE_GAP: Record<string, string> = { missing: "not loaded yet", failed: "failed to load", stale: "out of date" };
 
 /** "Tradeability unknown: N (Binance list not loaded yet)", or null when no shown coin is unknown. */

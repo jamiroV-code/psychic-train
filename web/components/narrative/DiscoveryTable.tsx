@@ -58,7 +58,8 @@ function sourceName(src: DiscoverySource): string {
 
 // The response does not carry the threshold, so the tag names no number.
 const THIN_HELP = "low 24h volume: label only, not excluded";
-const UNKNOWN_HELP = "no fresh Binance or Hyperliquid list has this coin; kept in";
+const UNKNOWN_HELP = "no fresh Binance, Bybit or Hyperliquid list has this coin; kept in";
+const NOT_LISTED_HELP = "not listed on Binance, Bybit or Hyperliquid; tracked anyway";
 
 function formatPercent(value: number | null): string {
   if (value === null) return NO_DATA;
@@ -107,6 +108,11 @@ function CoinRow({ coin, id, selected, onSelect, risingThresholdPct, minCoveredW
         {coin.thin_volume && (
           <span className="discovery-tag" data-testid={`discovery-thin-${id}-${coin.symbol}`} title={THIN_HELP}>
             thin volume<span className="visually-hidden">{`: ${THIN_HELP}`}</span>
+          </span>
+        )}
+        {coin.tradeability === "not_listed" && (
+          <span className="discovery-tag" data-testid={`discovery-not-listed-${id}-${coin.symbol}`} title={NOT_LISTED_HELP}>
+            not on your exchanges<span className="visually-hidden">{`: ${NOT_LISTED_HELP}`}</span>
           </span>
         )}
         {coin.tradeability === "unverified" && (

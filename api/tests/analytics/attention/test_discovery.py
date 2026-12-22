@@ -130,10 +130,10 @@ def test_zero_volume_is_not_tradeable_null_and_low_volume_stay(isolated_cache, t
     for s in coins:
         gain(s)
     res = disc.build_discovery(30, today=TODAY)
-    assert sorted(c.symbol for c in cat(res, "ai").coins) == ["HIGH", "LOW", "NULL"]
-    assert [(c.symbol, c.reason, c.detail) for c in res.excluded_coins] == [
-        ("ZERO", "not-tradeable", "zero 24h volume")]
-    assert coin(res, "ai", "NULL").volume_24h is None and res.excluded.exclusion_list == 1
+    # A-VEN-1 (owner 21-12-26): zero volume is a tag, never a cut
+    assert sorted(c.symbol for c in cat(res, "ai").coins) == ["HIGH", "LOW", "NULL", "ZERO"]
+    assert res.excluded_coins == [] and coin(res, "ai", "ZERO").tradeability == "not_listed"
+    assert coin(res, "ai", "NULL").volume_24h is None and res.excluded.exclusion_list == 0
 
 
 def test_thin_volume_label_below_20m_only_label(isolated_cache, tmp_path, monkeypatch):
@@ -448,7 +448,7 @@ def test_payload_drops_old_fields(isolated_cache, tmp_path, monkeypatch):
     gain("A")
     row = disc.build_discovery(30, today=TODAY).model_dump()["categories"][0]["coins"][0]
     assert set(row) == {"symbol", "change", "raw_change", "covered_weight", "rising_weight", "trigger", "sources",
-                        "primary", "volume_24h", "thin_volume", "tradeability"}
+                        "primary", "volume_24h", "thin_volume", "tradeability", "listed_on"}
 
 
 # ---- exchange_activity composite -----------------------------------------------------------

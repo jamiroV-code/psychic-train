@@ -70,9 +70,9 @@ def _break_list(case: str) -> str:
     path = universe_store._path()
     if case == "unreadable":
         path.write_text("{not json", encoding="utf-8")
-    else:                                          # a stablecoin and a zero-volume coin: the list rules keep none
-        path.unlink()
-        universe_store.write_snapshot(SNAPSHOT_DATE, [r for r in ROWS if r["symbol"] in ("USDC", "IDLX")])
+    else:                                          # only a stablecoin: the list rules keep none
+        path.unlink()                              # (A-VEN-1: a zero-volume coin now stays in, tagged not_listed)
+        universe_store.write_snapshot(SNAPSHOT_DATE, [r for r in ROWS if r["symbol"] == "USDC"])
     return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 

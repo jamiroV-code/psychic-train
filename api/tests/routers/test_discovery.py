@@ -59,7 +59,8 @@ def test_ok_payload_shape(wired):
     c = body["categories"][0]
     assert set(c) == {"id", "name", "score", "median", "coins_used", "gaining_count", "ranked", "coins"}
     assert set(c["coins"][0]) == {"symbol", "change", "raw_change", "covered_weight", "rising_weight",
-                                  "trigger", "sources", "primary", "volume_24h", "thin_volume", "tradeability"}
+                                  "trigger", "sources", "primary", "volume_24h", "thin_volume", "tradeability",
+                                  "listed_on"}  # A-VEN-1 additive field
     assert set(c["coins"][0]["sources"][0]) == {"source", "change", "as_of", "members", "coverage_only"}
     assert [x["symbol"] for x in c["coins"]] == ["B", "A"]
 
@@ -123,20 +124,22 @@ OLD_REASONS = {"stablecoin", "wrapped-staked", "no-market", "not-tradeable-confi
 
 
 def test_payload_is_backward_compatible_with_a_not_tradeable_coin(isolated_cache, tmp_path, monkeypatch):
+    """A-VEN-1 (21-12-26): a zero-volume coin is no longer excluded; it stays in, and the old keys keep their shape."""
     monkeypatch.setattr(router_mod, "utc_today", lambda: TODAY)
-    world(tmp_path, monkeypatch, {"A": 5e7, "B": 5e7, "JAAA": 0}, cats={"ai": ["A", "B", "JAAA"]})
-    gain("A"), gain("B", factor=3.0), gain("JAAA")
+    world(tmp_path, monkeypatch, {"A": 5e7, "B": 5e7, "ZVOL": 0}, cats={"ai": ["A", "B", "ZVOL"]})
+    gain("A"), gain("B", factor=3.0), gain("ZVOL")
     body = TestClient(app).get(URL, params={"window": 30}).json()
     assert OLD_TOP <= set(body) and set(body) - OLD_TOP == {"tradeability_unknown", "venue_lists",
                                                              "tradeability_data_suspect", "chart_health"}
     new = {"not-tradeable", "commodity-backed", "watching", "inactive", "unclassified"}
     assert set(body["excluded_counts"]) == OLD_REASONS | new
-    assert all(body["excluded_counts"][k] == 0 for k in OLD_REASONS | new - {"not-tradeable"})
-    assert body["excluded_counts"]["not-tradeable"] == 1
-    assert body["excluded_coins"] == [{"symbol": "JAAA", "reason": "not-tradeable", "detail": "zero 24h volume"}]
-    assert body["excluded"] == {"exclusion_list": 1, "below_volume_floor": 0, "no_category": 0, "no_source_data": 0}
-    assert (body["universe_size"], body["eligible_size"], body["shown_size"]) == (3, 2, 2)
-    assert [c["tradeability"] for c in body["categories"][0]["coins"]] == ["unverified", "unverified"]
+    assert all(v == 0 for v in body["excluded_counts"].values())
+    assert body["excluded_coins"] == []
+    assert body["excluded"] == {"exclusion_list": 0, "below_volume_floor": 0, "no_category": 0, "no_source_data": 0}
+    assert (body["universe_size"], body["eligible_size"], body["shown_size"]) == (3, 3, 3)
+    assert {c["symbol"] for c in body["categories"][0]["coins"]} == {"A", "B", "ZVOL"}
+    tr = {c["symbol"]: c["tradeability"] for c in body["categories"][0]["coins"]}
+    assert tr == {"A": "unverified", "B": "unverified", "ZVOL": "not_listed"}
     assert body["tradeability_unknown"] == 2 and body["tradeability_data_suspect"] is False
     assert body["venue_lists"] == [{"venue": "binance", "status": "missing", "as_of": None},
                                    {"venue": "bybit", "status": "missing", "as_of": None},

@@ -97,7 +97,7 @@ def test_build_discovery_threads_window_plus_gate_when_source_settings_present(i
         "U", (), {
             "eligible": ["BTC"], "rows": [{"id": "bitcoin", "symbol": "BTC", "rank": 1}],
             "out": {}, "venues": {}, "data_suspect": False,
-            "volume": {"BTC": 1e8}, "thin": {"BTC": False}, "tradeability": {"BTC": "tradeable"},
+            "volume": {"BTC": 1e8}, "thin": {"BTC": False}, "tradeability": {"BTC": "tradeable"}, "listed_on": {"BTC": ["Binance"]},
         }
     )())
     monkeypatch.setattr(discovery.narratives, "load_narratives", lambda *a, **kw: {

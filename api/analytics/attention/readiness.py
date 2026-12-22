@@ -9,8 +9,14 @@ from statistics import median
 from api.analytics.attention import discovery, narratives
 from api.analytics.attention.universe import load_universe_rows
 from api.analytics.chart_health import chart_health_for_status
-from api.data.attention import registry, scoring_settings
-from api.models.discovery import DiscoveryReadinessResponse, ReadinessCoinTypeRow
+from api.data.attention import perp_symbols, registry, scoring_settings
+from api.models.discovery import (
+    DiscoveryReadinessResponse,
+    ReadinessCoinTypeRow,
+    ReadinessCoverageCell,
+    ReadinessCoverageRow,
+    ReadinessSourceColumn,
+)
 
 V4_CONFIG_PATH = discovery.V4_CONFIG_PATH
 
@@ -165,26 +171,26 @@ def build_readiness(
 
     coin_states: dict[str, dict[str, str]] = {}
     coin_types: dict[str, str] = {}
+    cells: dict[str, list[ReadinessCoverageCell]] = {}
     for sym in eligible:
         states: dict[str, str] = {}
+        row: list[ReadinessCoverageCell] = []
         for src in weighted:
             s_cfg = day_settings[src]
             if s_cfg.end_date is not None and end > s_cfg.end_date:
                 states[src] = "ended"
+                row.append(ReadinessCoverageCell(source=src, state="ended"))
                 continue
             min_days = scoring_settings.gate_points(s_cfg.history_gate, window)
             if src == discovery.SLOT:
                 stores = (*discovery.EXCHANGE_SERIES.values(), discovery.FALLBACK_SERIES)
             else:
                 stores = impls[src]
-            ok = False
-            for st_name in stores:
-                sr = registry.read_series(st_name, sym, today, probe_path, min_days=min_days)
-                if sr.state == "ok":
-                    ok = True
-                    break
-            states[src] = "ok" if ok else "unavailable"
+            cell = _coverage_cell(src, sym, stores, today, probe_path, min_days)
+            states[src] = "ok" if cell.state == "ok" else "unavailable"
+            row.append(cell)
         coin_states[sym] = states
+        cells[sym] = row
         coin_types[sym] = classify_coin_type(
             sym,
             has_trends=(states.get("trends") == "ok"),
@@ -192,4 +198,31 @@ def build_readiness(
             narrative_ids=sym_narratives.get(sym),
         )
 
-    return compute_readiness(cfg, coin_states, coin_types=coin_types, as_of=as_of, window=window)
+    resp = compute_readiness(cfg, coin_states, coin_types=coin_types, as_of=as_of, window=window)
+    weights = {src: float(cfg["source_weights"][src]) for src in weighted}
+    resp.coverage_sources = [ReadinessSourceColumn(source=src, weight=weights[src]) for src in weighted]
+    resp.coverage = sorted(
+        (ReadinessCoverageRow(symbol=sym, covered_weight=round(sum(weights[c.source] for c in row
+                                                                    if c.state == "ok"), 4), cells=row)
+         for sym, row in cells.items()),
+        key=lambda r: (r.covered_weight, r.symbol),
+    )
+    return resp
+
+
+def _coverage_cell(src: str, sym: str, stores, today: date, probe_path: Path | None,
+                   min_days: int) -> ReadinessCoverageCell:
+    """Best state over a source's stores: ok, else filling (most days), else waiting or no-market."""
+    best: ReadinessCoverageCell | None = None
+    for st_name in stores:
+        sr = registry.read_series(st_name, sym, today, probe_path, min_days=min_days)
+        if sr.state == "ok":
+            return ReadinessCoverageCell(source=src, state="ok", days=len(sr.points))
+        if sr.points and (best is None or len(sr.points) > best.days):
+            cf = sr.counts_from.isoformat() if sr.counts_from else None
+            best = ReadinessCoverageCell(source=src, state="filling", days=len(sr.points), counts_from=cf)
+    if best is not None:
+        return best
+    if src == "perp_oi" and perp_symbols.not_applicable(sym, today) is True:
+        return ReadinessCoverageCell(source=src, state="no-market")
+    return ReadinessCoverageCell(source=src, state="waiting")
