@@ -35,7 +35,7 @@ xreader = [
     "twscrape @ git+https://github.com/vladkens/twscrape@63f61a518e576ea5c132f1156c03dda0520d76c1",
     "aiosqlite==0.22.1",
     "beautifulsoup4==4.15.0",
-    "soupsieve==3.0.3",
+    "soupsieve==4.1.6",
     "fake-useragent==2.2.0",
     "loguru==0.7.3",
     "py-machineid==1.0.0",
@@ -48,6 +48,11 @@ xreader = [
 no-build-package = ["curl-cffi"]
 # The pinned twscrape commit builds with hatchling from source; its build backend is pinned (rule 20a).
 build-constraint-dependencies = ["hatchling==1.32.4"]
+# Security floors (22-12-26). ccxt 4.5.78 pins older releases of these three exactly, so the lock cannot take the
+# fixes without an override. ccxt 4.5.98 itself asks for fixed versions: remove this list when ccxt is updated.
+# certifi GHSA-6q48-6c7w-9gw2; urllib3 GHSA-8988-9cw3-xx77, GHSA-vxq7-64xx-v4gw, GHSA-gh4c-6fx4-qh6g;
+# multidict GHSA-54p9-h82j-f925.
+override-dependencies = ["certifi>=2026.10.19", "multidict>=6.9.1,<7", "urllib3>=2.8.0,<3"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

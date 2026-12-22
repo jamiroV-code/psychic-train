@@ -71,7 +71,7 @@ GROUP = "xreader"
 PINNED_COMMIT = xr.TWSCRAPE_PINNED_COMMIT
 REQUIREMENT = f"{xr.TWSCRAPE_PACKAGE} @ git+{xr.TWSCRAPE_REPO}@{PINNED_COMMIT}"
 # twscrape's own dependencies, exact (W8a2 report 9.1); shared packages keep the main lock's versions.
-GROUP_PINS = {"aiosqlite": "0.22.1", "beautifulsoup4": "4.15.0", "soupsieve": "3.0.3", "fake-useragent": "2.2.0",
+GROUP_PINS = {"aiosqlite": "0.22.1", "beautifulsoup4": "4.15.0", "soupsieve": "4.1.6", "fake-useragent": "2.2.0",
               "loguru": "0.7.3", "py-machineid": "1.0.0", "pyotp": "2.10.0", "curl-cffi": xr.CURL_CFFI_PIN}
 CURL_VERSION = xr.CURL_CFFI_PIN
 # The wheels the fallback may run on (W8a2 report 9.2, re-read from PyPI by W8d2); also in uv.lock.
