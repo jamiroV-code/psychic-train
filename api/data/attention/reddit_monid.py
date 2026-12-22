@@ -1,7 +1,7 @@
 """Reddit voices through Monid's free Reddit tool for the v4 `reddit` source (SPEC Q6 B, owner 20-12-26).
 
 Once a day it reads 50 subreddits (owner 22-12-26): the general crypto subreddits, then the coins' own. Each read
-gives the 25 newest posts; the 7 biggest general subreddits also read the top 25 of the past day (57 Monid calls) (Monid's free tool has no cursor and returns at most 25 posts a call), through
+gives the 25 newest posts; the first 40 also read the top 25 of the past day (90 Monid calls) (Monid's free tool has no cursor and returns at most 25 posts a call), through
 `monid_client` (`POST https://api.monid.ai/v1/run`). It never calls a Reddit host itself (PL-13, guard 12 narrow
 exemption). Posts created on the scored UTC day are matched to coins with the Reddit matching rules
 (`reddit_metrics`), and the value for a coin is the number of distinct hashed authors that mentioned it.
@@ -55,12 +55,11 @@ PAGE_LIMIT = 25
 VIEWS: tuple[dict, ...] = ({INPUT_SORT: "new"}, {INPUT_SORT: "top", INPUT_WINDOW: "yesterday"})
 PAGES = len(VIEWS)
 SUBREDDIT_COUNT = 50
-# Owner 22-12-26 (card "Yes, up to 50 subreddits"): the coins' own subreddits join the sweep. A night has two Monid
-# passes of at most 45 calls (shared with TikTok, ~33 a night), so only the biggest general subreddits read both
-# views; every other subreddit reads the newest posts only. 50 subreddits = 57 calls a night.
-TOP_PAGE_SUBREDDITS = frozenset(s.lower() for s in (
-    "CryptoCurrency", "CryptoMarkets", "altcoin", "CryptoMoonShots", "SatoshiStreetBets", "Bitcoin", "ethtrader",
-))
+# Owner 22-12-26 (card "Yes, up to 50 subreddits"; "use the free daily quota to the full"): the coins' own
+# subreddits join the sweep. Monid's free tier is 200 calls a day shared with TikTok (~99 a night), and the night job
+# runs hourly, so the first TOP_PAGE_COUNT subreddits read both views and the rest the newest posts only:
+# 40 x 2 + 10 x 1 = 90 calls a night.
+TOP_PAGE_COUNT = 40
 DEFAULT_SUBREDDITS = (
     "CryptoCurrency", "CryptoMarkets", "altcoin", "CryptoMoonShots", "SatoshiStreetBets", "defi",
     "CryptoTechnology", "ethtrader", "ethereum", "solana", "Bitcoin", "binance", "BitcoinMarkets", "ethfinance",
@@ -75,9 +74,9 @@ COIN_SUBREDDITS = (
 )
 
 
-def views_for(sub: str) -> tuple[dict, ...]:
-    """Both views for the biggest general subreddits, the newest posts only for every other one."""
-    return VIEWS if sub.lower() in TOP_PAGE_SUBREDDITS else VIEWS[:1]
+def views_for(index: int) -> tuple[dict, ...]:
+    """Both views for the first TOP_PAGE_COUNT subreddits of the sweep, the newest posts only after that."""
+    return VIEWS if index < TOP_PAGE_COUNT else VIEWS[:1]
 
 
 TIME_BUDGET_S = 900.0
@@ -229,9 +228,9 @@ def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callab
     subs = subreddits(q.subreddits)
     deadline = clk() + TIME_BUDGET_S
     calls = errors = 0
-    for sub in subs:
+    for i, sub in enumerate(subs):
         state = doc["pages"].setdefault(sub, {"read": 0, "done": False})
-        views = views_for(sub)
+        views = views_for(i)
         while not state["done"] and state["read"] < len(views):
             if clk() >= deadline:
                 _save_day(day, doc)

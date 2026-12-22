@@ -128,14 +128,15 @@ def test_subreddit_list_is_owner_first_and_capped_at_50():
     assert "Hedera" in subs and "hyperliquid" in subs          # coin subreddits join (owner 22-12-26)
 
 
-def test_night_calls_fit_two_monid_passes_with_tiktok():
-    """57 calls a night: 7 big general subreddits x 2 views + 43 x newest only; with TikTok (~33) under 2 x 45."""
+def test_night_calls_fill_the_free_monid_day_with_tiktok():
+    """Owner 22-12-26: use the free quota. 40 x 2 views + 10 x newest = 90; with TikTok (<= 100) under 200."""
+    from api.data.attention import monid_parse
     subs = reddit_monid.subreddits()
-    calls = sum(len(reddit_monid.views_for(s)) for s in subs)
-    assert len(subs) == 50 and calls == 57
-    assert calls + 33 <= 2 * 45
-    assert reddit_monid.views_for("Hedera") == reddit_monid.VIEWS[:1]
-    assert reddit_monid.views_for("cryptocurrency") == reddit_monid.VIEWS
+    calls = sum(len(reddit_monid.views_for(i)) for i in range(len(subs)))
+    assert len(subs) == 50 and calls == 90
+    assert calls + monid_parse.MAX_CALLS_PER_DAY <= 190                # ~5% under Monid's 200 a day
+    assert reddit_monid.views_for(39) == reddit_monid.VIEWS
+    assert reddit_monid.views_for(40) == reddit_monid.VIEWS[:1]
 
 
 def test_second_page_failure_is_partial_and_keeps_monid_reason(isolated_cache, tmp_path, monkeypatch):

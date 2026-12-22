@@ -9,7 +9,8 @@ import math
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta, timezone
 
-MAX_CALLS_PER_DAY = 45
+# Owner 22-12-26 ("use the free daily quota to the full"): every rank 1-100 coin daily (was 45: a 3-day cycle).
+MAX_CALLS_PER_DAY = 100
 WINDOW_SECONDS = 86400
 
 

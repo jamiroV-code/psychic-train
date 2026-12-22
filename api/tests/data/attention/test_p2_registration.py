@@ -64,7 +64,7 @@ def test_p2_budget_rows_have_required_windows_and_halt():
     mn = rows["monid"]
     assert (mn.added_by, mn.unit, mn.halt) == ("narrative-p2", "requests", "utc-day")
     assert (mn.windows[0].window_seconds, mn.windows[0].share) == (3600, 45)
-    assert (mn.windows[1].calendar, mn.windows[1].share) == ("utc-day", 200)
+    assert (mn.windows[1].calendar, mn.windows[1].share) == ("utc-day", 190)  # owner 22-12-26: ~5% under 200
 
 
 @pytest.mark.parametrize("store_name", P2_STORES, ids=list(P2_STORES))

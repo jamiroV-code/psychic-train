@@ -204,6 +204,8 @@ def run(
             na_count += 1
             continue
         existing = store.read_points(STORE_NAME, sym)
+        if any(d == yesterday for d, _ in existing):   # hourly night passes: the coin's day is already written
+            continue
         first_run = len(existing) == 0
         eligible.append((sym, repos, first_run))
 
