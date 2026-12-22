@@ -3,8 +3,8 @@ name: research:step-R-data-reliability-layer-spec
 description: "Step R SPEC of the quant-platform roadmap: a self-healing data reliability layer before the Step 1 lake. Deterministic healing and class-scoped audit (WAP + invariants), deterministic self-repair (dependency probe, declarative field maps), provenance-safe warm/cold second sources, an orthogonal status model with SQLite SLOs, and a 0 USD LLM repair agent rolled out as read-only diagnostician first, then sandboxed Draft PRs."
 keywords: step r, data reliability, self-healing, write-audit-publish, invariants, series class, unit shift, stuck feed, soft 403, sub-source, cross-source, failover, warm backup, cold backup, provenance, slo, mttr, repair agent, diagnostician, context distiller, groq, gemini, draft pr, sandbox, privilege split, incident corpus, rejection memory
 date: 19-12-26
-revision: r3.4 (22-12-26) S1 live probe recorded (PC, all six URLs 200); OKX cross-check only; R1 PLAN validated (Gate PASS). r3.3 (22-12-26) owner answers: R1 plan first, Gemini wired but disabled for Step R only, Groq split per Step O r2.2 A6. r3.2 (21-12-26) renamed Step R, phases R1-R5 (owner: no two Step 0s; governance is Step G). r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
-status: VALIDATED-DRAFT r3.4, D-48 approved 21-12-26 (budget amendment 22-12-26). R1 PLAN written and validated 22-12-26 (`process/features/data-reliability/`); R1 comes before Step 1 PLAN (owner 22-12-26). No code. Before R4a EXECUTE: D-48 approval and narrative-thread sign-off on the llm_client.py change.
+revision: r3.5 (22-12-26) narrative sign-off on llm_client.py recorded with its conditions. r3.4 (22-12-26) S1 live probe recorded (PC, all six URLs 200); OKX cross-check only; R1 PLAN validated (Gate PASS). r3.3 (22-12-26) owner answers: R1 plan first, Gemini wired but disabled for Step R only, Groq split per Step O r2.2 A6. r3.2 (21-12-26) renamed Step R, phases R1-R5 (owner: no two Step 0s; governance is Step G). r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
+status: VALIDATED-DRAFT r3.5, D-48 approved 21-12-26 (budget amendment 22-12-26). R1 PLAN written and validated 22-12-26 (`process/features/data-reliability/`); R1 comes before Step 1 PLAN (owner 22-12-26). No code. Order (handover section 2): R1, then Step 1 with R2 and R3 beside it, then Step O phase O-1 before R4a (shared Groq ledger built once), R4b and R5 after the laptop move. llm_client.py change: narrative-thread sign-off given 22-12-26 with three conditions: (1) the onboarding bot tests and Cloudflare budget numbers stay unchanged and pass with no assertion edits; (2) the per-model Groq ledger uses budget keys separate from the narrative Monid, YouTube and Neynar keys in `budget_shares.json`; (3) no network call at import time and the Gemini host refused by default, both guarded by a test. PRs 343 and 344 land first.
 ---
 
 # Step R: Data reliability layer (self-healing feeds)
@@ -49,7 +49,7 @@ here are `[UNVERIFIED]` and are covered by a spike (section i).
 | F9 | Groq free plan, verified 19-12-26 (console.groq.com/docs/rate-limits): 10 RPM, 100 RPD, 8K TPM, 200K TPD per model for `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`; cached tokens do not count, but call #1 is cold | Groq docs | Hard per-call token cap and a distiller (d3) |
 | F10 | Narrative code is owned by the narrative thread | owner rule | L2 diagnoses narrative/attention feeds but never patches them in v1 (d6) |
 | F11 | Ops spec r2.2 f2: no listener on loopback or any address except api, web and `tailscaled`; f4 preflight fails on unexpected listeners and unregistered users; c4 lists every service user | ops spec | [OPS SYNC] in (g); Step R adds no listener |
-| F12 | `llm_client.py` lives at `api/data/attention/llm_client.py` (narrative-owned folder); `PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")`; token estimates use `CHARS_PER_TOKEN_BOUND = 3` | `llm_client.py:42-43` | Adding the Gemini host is a narrative-folder edit: done by or with sign-off from the narrative thread (F10). The distiller (d3) reuses the same 3-chars-per-token bound, so no tokenizer dependency |
+| F12 | `llm_client.py` lives at `api/data/attention/llm_client.py` (narrative-owned folder); `PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")`; token estimates use `CHARS_PER_TOKEN_BOUND = 3` | `llm_client.py:42-43` | Adding the Gemini host is a narrative-folder edit: done by or with sign-off from the narrative thread (F10). The distiller (d3) reuses the same 3-chars-per-token bound, so no tokenizer dependency. Sign-off: narrative-thread sign-off given 22-12-26 with three conditions: (1) the onboarding bot tests and Cloudflare budget numbers stay unchanged and pass with no assertion edits; (2) the per-model Groq ledger uses budget keys separate from the narrative Monid, YouTube and Neynar keys in `budget_shares.json`; (3) no network call at import time and the Gemini host refused by default, both guarded by a test. PRs 343 and 344 land first |
 | F13 | "LSE" here is the **London Strategic Edge** US-equities feed (private, `redistributable=False`), not the London Stock Exchange; `equities_prices.py` already falls back to Hyperliquid equity perps | `lse_adapter.py:1-20`, `equities_prices.py:72,136` | US-only second sources fit; the r2 ".L ticker" concern does not apply |
 
 ## (b) L1 Audit: Write-Audit-Publish and class-scoped invariants
@@ -205,6 +205,8 @@ secret is.
 6. **Shadow run:** shadow child fetches live into a private temp dir (no cache writes) for one window; output passes
    b3 and agrees with the second source within tolerance where one exists.
 
+The R4a change to `llm_client.py` itself is made by the Step R plan under the narrative sign-off conditions (F12); gate 1 still bars any repair PR from touching it.
+
 Up to 2 proposer retries per episode.
 
 ### d7. Memory
@@ -343,7 +345,7 @@ f2 (no listener added), c4 (two users), e1 (token env file at R4b only); governa
 | V6 | LOW | Unit-shift FP evidence is small-sample | S2: log-only in R1 until 0 false hits on PC caches |
 
 **Gate: PASS** (0 CRITICAL, 0 open HIGH). Preconditions carried forward, not blockers for the spec: S1 PC probe before
-R2 PLAN; D-48 approval and narrative sign-off before R4a EXECUTE.
+R2 PLAN (done 22-12-26); D-48 approved 21-12-26; narrative sign-off on llm_client.py given 22-12-26 with three conditions (F12).
 
 ## Review log
 - r3.3 (22-12-26) owner answers (items 6, 8, 10 of the Steps 3-4 / Step O decision round): R1 PLAN is written before
