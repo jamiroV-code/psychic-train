@@ -12,6 +12,9 @@ import { SOURCE_STATE_PHRASE, formatWhen } from "@/lib/pair-trading/format-value
 import type { CollectionResponse } from "@/lib/types/pair-trading/collection";
 import type { SectionResponse } from "@/lib/types/pair-trading/universe";
 
+/** Families whose sources speak for the whole market, not per coin (19-12-26: "0 of 61" read like a failure). */
+const MARKET_WIDE: ReadonlySet<string> = new Set(["official", "service-status", "market-conditions", "conversion"]);
+
 export interface SectionStatusProps {
   fetchData?: () => Promise<SectionResponse>;
   fetchCollection?: () => Promise<CollectionResponse>;
@@ -168,7 +171,7 @@ export function SectionStatus({ fetchData = fetchSection, fetchCollection = fetc
                 <td>{formatWhen(s.last_success_at)}</td>
                 <td>{s.unavailable_since ? formatWhen(s.unavailable_since) : ""}</td>
                 <td>
-                  {s.covered} of {s.total}
+                  {s.covered === 0 && MARKET_WIDE.has(s.family) ? "market-wide, not per coin" : `${s.covered} of ${s.total}`}
                 </td>
                 <td data-testid={`pt-status-reason-${s.source_id}`} data-reason={s.reason ?? ""}>{reasonPhrase(s.reason)}</td>
               </tr>

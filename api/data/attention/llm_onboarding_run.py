@@ -873,6 +873,22 @@ class Runner:
     def _current(self, name: str) -> dict:
         return ov.read_approved(name) or ov.empty(name)
 
+    @staticmethod
+    def _open_earlier_part(rec: dict, list_name: str) -> bool:
+        """True when an earlier part (same initial seed, lower batch letter) of `list_name` is still open."""
+        prop = rec.get("proposal") or {}
+        batch = str(prop.get("batch_id") or "")
+        if not prop.get("initial") or len(batch) < 2 or not batch[-1].isalpha():
+            return False                               # a one-part list (id ends in its date) has no earlier part
+        stem, letter = batch[:-1], batch[-1]
+        for other in st.all_records():
+            op = other.get("proposal") or {}
+            ob = str(op.get("batch_id") or "")
+            if (other.get("id") != rec.get("id") and other.get("state") in st.OPEN and op.get("initial")
+                    and op.get("list") == list_name and ob[:-1] == stem and ob[-1:].isalpha() and ob[-1:] < letter):
+                return True
+        return False
+
     def class_metadata_change(
         self,
         rec: dict,
@@ -1092,11 +1108,21 @@ class Runner:
             if exp is not None and now >= exp:
                 return self._fail(rec, f"{kind} batch expired")
             from api.data.attention import voice_lists
-            list_name = "telegram" if kind == "channel-list" else "news"
+            # The proposal names its list (telegram, news, youtube_channels, farcaster_channels); a channel-list
+            # card must never write a YouTube or Farcaster batch into the Telegram overlay.
+            list_name = str(rec["proposal"].get("list") or ("telegram" if kind == "channel-list" else "news"))
+            if list_name not in voice_lists.LIST_TO_OVERLAY or voice_lists.LIST_TO_KIND.get(list_name) != kind:
+                return self._fail(rec, f"{kind} batch names unknown list {list_name!r}")
             overlay_name = voice_lists.LIST_TO_OVERLAY[list_name]
             try:
                 merged = voice_lists.merged_doc(list_name, self._current(overlay_name), rec["proposal"], decided_at=now_iso)
             except ValueError as exc:
+                # An initial list longer than one card is split into parts a, b, ... with the canaries in part a.
+                # Approving a later part first must not fail it: it stays approved and the sweep applies it once
+                # the part holding the canaries has landed (21-12-26: yt-20261221b was approved 11 s before a).
+                if str(exc).startswith("canary") and self._open_earlier_part(rec, list_name):
+                    st.update(rec, apply={"result": "waiting", "at": now_iso, "reason": "earlier list part still open"})
+                    return rec
                 return self._fail(rec, str(exc))
             changes = {overlay_name: merged}
             if mode != "live":

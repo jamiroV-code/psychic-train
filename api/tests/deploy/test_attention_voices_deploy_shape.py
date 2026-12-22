@@ -31,16 +31,16 @@ def test_voices_launcher_has_exactly_the_two_steps_in_order_both_non_fatal_and_g
     names = re.findall(r"Name\s*=\s*'([^']+)'", text)
     assert names == [
         "telegram_channels", "news_gov",
-        "github_dev", "youtube_channels", "farcaster", "tiktok_rotated",
+        "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid",
     ]
     systems = re.findall(r"System\s*=\s*'([^']+)'", text)
     assert systems == [
         "attention_telegram_channels", "attention_news_gov",
         "attention_github_dev", "attention_youtube_channels",
-        "attention_farcaster", "attention_tiktok_rotated",
+        "attention_farcaster", "attention_tiktok_rotated", "attention_tiktok_rotated",   # Reddit shares the Monid switch
     ]
     fatals = re.findall(r"Fatal\s*=\s*(\$(?:true|false))", text, re.IGNORECASE)
-    assert [f.lower() for f in fatals] == ["$false"] * 6
+    assert [f.lower() for f in fatals] == ["$false"] * 7
     assert "api/scripts/social_gate.py" in text
     assert "--system" in text
     assert "skipped: disabled by owner" in text

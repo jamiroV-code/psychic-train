@@ -63,7 +63,7 @@ def test_intervals_equal_the_series_summaries(store):
             continue
         assert (iv.first_bar, iv.last_bar, iv.gap_count) == (_iso(st[0]), _iso(st[1]), st[2])
     one = shib.intervals[0]
-    assert one.stored == 3 + 8 and one.gap_count == 2               # a hole between the chunks, one inside
+    assert one.stored == 8 and one.gap_count == 2   # 3 bars before the 31-day window are not counted (19-12-26), 8 in it; a hole between the chunks, one inside
 
 
 def test_intervals_expected_by_the_retention_rule(store):
@@ -251,3 +251,18 @@ def test_route_reads_no_bar_file(world, monkeypatch):
     monkeypatch.setattr(pd, "read_parquet", boom)
     shib = next(c for c in _get()["coins"] if c["symbol"] == "SHIB")
     assert shib["intervals"][0]["stored"] == 10
+
+
+def test_stored_never_exceeds_expected_when_old_bars_are_still_stored(monkeypatch):
+    """19-12-26: bars older than the retention window, stored until the next clean-up, printed 45,778 of 44,639."""
+    step = 60
+    cutoff = 1_000_020                                                     # on the grid
+    parts = {"a": {"rows": 50, "first": cutoff - 50 * step, "last": cutoff - step},     # wholly before: no bar
+             "b": {"rows": 30, "first": cutoff - 10 * step, "last": cutoff + 19 * step}}  # straddles: at most 20
+    monkeypatch.setattr(coverage.bar_store, "_load_summary", lambda _d: parts)
+    monkeypatch.setattr(coverage.bar_store, "series_dir", lambda *a: "x")
+    rows, first, last, _ = coverage.summary_stats("c", "s", "m", "1m", cutoff=cutoff)
+    assert rows == 20
+    assert int(first.timestamp()) == cutoff - 50 * step                    # the oldest stored bar is still named
+    now = datetime.fromtimestamp(cutoff, tz=timezone.utc) + coverage.bar_store.RETENTION["1m"]
+    assert rows <= coverage.expected_bars(first, last, now, "1m")

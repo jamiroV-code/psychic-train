@@ -9,6 +9,7 @@ import { toError } from "@/components/pair-trading/shared/BlockState";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchConditions } from "@/lib/api/pair-trading/conditions";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { useAskAgain } from "@/lib/pair-trading/use-ask-again";
 import type { ConditionsResponse } from "@/lib/types/pair-trading/conditions";
 
 export interface ConditionsLoad {
@@ -37,6 +38,7 @@ export function ConditionsProvider({ children, fetchData = fetchConditions }: {
   const [error, setError] = useState<Error | null>(null);
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const ask = useAskAgain(setAttempt);
 
   useEffect(() => {
     let live = true;
@@ -47,17 +49,20 @@ export function ConditionsProvider({ children, fetchData = fetchConditions }: {
         setData(d);
         setError(null);
         setFailedAt(null);
+        ask.answered(tf, d);
       })
       .catch((err: unknown) => {
         if (!live) return;
         setError(toError(err));
         setFailedAt(new Date().toISOString());
+        ask.failed(tf, err);
       });
     return () => {
       live = false;
       ctl.abort();
+      ask.stop();
     };
-  }, [fetchData, tf, dataVersion, attempt]);
+  }, [fetchData, tf, dataVersion, attempt, ask]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return (

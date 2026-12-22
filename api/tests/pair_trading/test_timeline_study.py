@@ -186,13 +186,27 @@ def test_payload_stays_under_one_megabyte(preset):
         assert len(json.dumps(out).encode()) <= 1_000_000, (preset, count)
 
 
-def test_cohort_above_1000_is_refused():
-    class Snap:
-        coins = ()
-    with pytest.raises(ts.CohortTooLarge, match="narrow the filters"):
-        ts.build(Snap(), np.arange(1001), legs=None, subject="pair", preset="7d_14d", align_by="effective_at",
-                 orient="long_minus_short", include_day=False, known_after=False, now=pd.Timestamp("2026-12-01",
-                                                                                                    tz="UTC"))
+def _capped(monkeypatch, t0s, newest):
+    """The members `build` hands to `study` when `cohort` returns members at `t0s`."""
+    from api.analytics.pair_trading import timeline_context as tc
+    members = [ts.Member(_ref(f"e{k}", t), t, 1.0) for k, t in enumerate(t0s)]
+    monkeypatch.setattr(ts, "cohort", lambda refs, **kw: (list(members), Counter()))
+    monkeypatch.setattr(ts.tf, "event_refs", lambda *a: [])
+    monkeypatch.setattr(ts.tf, "limits", lambda now, asof: (newest, None))
+    monkeypatch.setattr(tc, "_read", lambda *a: {})
+    seen = {}
+    monkeypatch.setattr(ts, "study", lambda m, *a, **kw: seen.setdefault("m", m) and {"cohort": {}})
+    snap = type("S", (), {"coins": [], "start_ms": np.zeros(len(t0s))})()
+    ts.build(snap, np.arange(len(t0s)), legs=None, subject="pair", preset="7d_14d", align_by="effective_at",
+             orient="long_minus_short", include_day=False, known_after=False,
+             now=datetime(2026, 12, 20, tzinfo=timezone.utc))
+    return [m.t0_ms for m in seen["m"]]
+
+
+def test_cohort_above_1000_takes_the_newest_1000(monkeypatch):
+    newest = 10_000 * H
+    t0s = [k * H for k in range(1500)]
+    assert _capped(monkeypatch, t0s, newest) == t0s[500:]
 
 
 # --- the route (frozen 7.2) ---------------------------------------------------------------------------------------------
@@ -237,10 +251,20 @@ def test_route_shape_header_and_echo(world):
     assert early["headlines_stored_from"] == "2026-09-11"                 # RNOW - 90 d, not the snapshot's build day
 
 
-def test_route_refuses_a_cohort_above_the_cap(world, monkeypatch):
+def test_route_studies_the_newest_events_above_the_cap(world, monkeypatch):
     monkeypatch.setattr(ts, "MAX_COHORT", 3)
     r = client.get(URL, params={"start": "2026-11-01", "end": "2026-11-30"})
-    assert r.status_code == 422 and r.json()["detail"]["code"] == "cohort_too_large"
+    assert r.status_code == 200
+    c = r.json()["cohort"]
+    assert c["selected"] > 3 and c["n"] <= 3
+
+
+def test_above_the_cap_members_with_a_closed_bar_come_first(monkeypatch):
+    """20-12-26, live: the newest 1,000 events by start were scheduled ones; the study drew no path at all."""
+    newest = _ms("2026-12-19T23:00Z")
+    t0s = [newest - 100 * H, newest - 50 * H, newest + 50 * H, newest + 100 * H]
+    monkeypatch.setattr(ts, "MAX_COHORT", 2)
+    assert _capped(monkeypatch, t0s, newest) == t0s[:2]
 
 
 @pytest.mark.parametrize("params", [{"preset": "30d"}, {"subject": "basket"}, {"align_by": "now"},
@@ -328,20 +352,9 @@ def test_build_refuses_an_unknown_preset_or_subject_alone():
         ts.build(None, np.arange(0), subject="nope", preset="7d_14d", **kw)
 
 
-@pytest.mark.parametrize("count,refused", [(1000, False), (1001, True)])
-def test_the_cohort_cap_is_inclusive(monkeypatch, count, refused):
-    class Reached(Exception):
-        pass
-
-    def stop(*_a, **_k):
-        raise Reached
-
-    monkeypatch.setattr(tf, "event_refs", stop)
-    snap = type("S", (), {"coins": []})()
-    with pytest.raises(ts.CohortTooLarge if refused else Reached):
-        ts.build(snap, np.arange(count), legs=None, subject="coin", preset="7d_14d", align_by="effective_at",
-                 orient="long_minus_short", include_day=False, known_after=False,
-                 now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+@pytest.mark.parametrize("count,kept", [(1000, 1000), (1001, 1000)])
+def test_the_cohort_cap_is_inclusive(monkeypatch, count, kept):
+    assert len(_capped(monkeypatch, [k * H for k in range(count)], 10_000 * H)) == kept
 
 
 from api.tests.pair_trading.test_timeline_footprint import LNOW, _i, _snap, quad_log, store_legs  # noqa: E402

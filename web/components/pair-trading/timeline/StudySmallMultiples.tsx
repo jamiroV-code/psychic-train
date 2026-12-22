@@ -7,9 +7,11 @@ import { useEffect, useMemo, useState } from "react";
 
 import { STUDY_DEFAULT, getTimelineStudy, type StudyOptions } from "@/lib/api/pair-trading/timeline";
 import type { EventStudyResponse, TimelineQuery } from "@/lib/types/pair-trading/timeline";
-import { pct, phraseOf } from "./footprint-copy";
+import { pct } from "./footprint-copy";
+import { studyErrorPhrase } from "./TimelineStudyView";
 
 export const MAX_PANELS = 9;
+const ALIGN_WORDS = { effective_at: "when they took effect", known_at: "when they became known", announced_at: "when they were announced" } as const;
 const W = 220;
 const H = 110;
 
@@ -44,7 +46,7 @@ export function StudySmallMultiples({ pairs, query = {}, options = STUDY_DEFAULT
       fetchStudy({ ...query, long: p.long, short: p.short }, options, ctl.signal)
         .then((resp) => { if (!ctl.signal.aborted) setPanels((cur) => cur.map((c, j) => (j === i ? { ...c, resp } : c))); })
         .catch((err: unknown) => {
-          if (!ctl.signal.aborted) setPanels((cur) => cur.map((c, j) => (j === i ? { ...c, error: String(err) } : c)));
+          if (!ctl.signal.aborted) setPanels((cur) => cur.map((c, j) => (j === i ? { ...c, error: studyErrorPhrase(err) } : c)));
         });
     });
     return () => ctl.abort();
@@ -64,6 +66,7 @@ export function StudySmallMultiples({ pairs, query = {}, options = STUDY_DEFAULT
     <div className="pt-tl-multiples" data-testid="pt-tl-multiples">
       <p className="pt-meta">
         The same cohort definition for each pair, one panel per pair, on one y scale ({pct(scale.lo)} to {pct(scale.hi)}).
+        {" "}Events are lined up by {ALIGN_WORDS[options.align_by]}.
       </p>
       <div className="pt-tl-multiples__grid">
         {panels.map((p) => {
@@ -80,7 +83,7 @@ export function StudySmallMultiples({ pairs, query = {}, options = STUDY_DEFAULT
                     {" "}n = {r.cohort.n} · excluded {r.cohort.excluded_total} · {r.cohort.overlapping_windows} overlapping
                   </span>
                 )}
-                {p.error && <span className="pt-meta"> unavailable: {phraseOf(p.error.includes("cohort_too_large") ? "cohort_too_large" : null) || p.error}</span>}
+                {p.error && <span className="pt-meta"> unavailable: {p.error}</span>}
               </figcaption>
               {r && (
                 <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${p.key}: n = ${r.cohort.n}`}>

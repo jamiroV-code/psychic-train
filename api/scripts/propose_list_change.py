@@ -23,15 +23,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--initial",
-        choices=("telegram", "news", "both"),
+        choices=("telegram", "news", "both", "youtube", "farcaster"),
         required=True,
-        help="Seed initial list batch record(s) for telegram, news, or both.",
+        help="Seed initial list batch record(s) for telegram, news, both, youtube or farcaster.",
     )
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    cache.require_single_root()
     resolved_root = cache.data_root().resolve()
     if resolved_root == REPO_ROOT or REPO_ROOT in resolved_root.parents:
         print("refused: data-root must be outside the repository")

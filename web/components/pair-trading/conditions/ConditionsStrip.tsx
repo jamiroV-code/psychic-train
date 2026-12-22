@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useConditions } from "@/components/pair-trading/conditions/ConditionsProvider";
 import { DotStrip } from "@/components/pair-trading/conditions/DotStrip";
 import { useUniverseOptional } from "@/components/pair-trading/coins/UniverseProvider";
@@ -10,8 +10,10 @@ import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/sh
 import { ValueCell } from "@/components/pair-trading/ValueCell";
 import { useLiveData } from "@/components/screener/LiveProvider";
 import { fetchConditions, fetchConditionsMarket } from "@/lib/api/pair-trading/conditions";
-import { formatWhen, unavailableSince, valueReason } from "@/lib/pair-trading/format-value-state";
+import { VALUE_STATE_PHRASE, formatWhen, unavailableSince, valueReason } from "@/lib/pair-trading/format-value-state";
 import { usePairSelection } from "@/lib/pair-trading/selection";
+import { statusSummary } from "@/lib/pair-trading/status-summary";
+import { useAskAgain } from "@/lib/pair-trading/use-ask-again";
 import type { SourceStatus, Sourced } from "@/lib/types/pair-trading/common";
 import type { ChartHealth } from "@/lib/types/screener";
 import type {
@@ -26,6 +28,10 @@ const ITEM = { padding: "4px 10px", borderRight: "1px solid var(--sh-rule-soft)"
 const NAME = { display: "block", fontSize: 12 } as const;
 const COMPACT = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 const MARKET_SOURCES = ["coingecko-global", "coingecko-categories"];
+
+
+/** CoinGecko's market-share keys are its lower-case tickers ("btc", "figr_heloc"): shown as tickers. */
+export const shareName = (key: string) => key.replace(/_/g, " ").toUpperCase();
 
 export const pct = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}%`;
 export const share = (x: number) => `${x.toFixed(1)}%`;
@@ -47,7 +53,7 @@ export function Num({ v, fmt, testId }: { v: Sourced<number>; fmt: (x: number) =
 }
 
 function counts(c: CoinCounts): string {
-  const why = Object.entries(c.left_out_states).map(([s, n]) => `${n} ${s}`).join(", ");
+  const why = Object.entries(c.left_out_states).map(([s, n]) => `${n} ${VALUE_STATE_PHRASE[s as keyof typeof VALUE_STATE_PHRASE] ?? s.replace(/-/g, " ")}`).join(", ");
   return `${c.used} of ${c.total} coins used, ${c.left_out} left out${why ? ` (${why})` : ""}`;
 }
 
@@ -84,17 +90,18 @@ function Item({ id, name, date, line, details, children }: {
 
 function health(sources: SourceStatus[]): ChartHealth {
   const bad = sources.filter((s) => s.state !== "ok" && s.state !== "not-approved");
-  return { state: bad.length ? "warning" : "current", reasons: bad.map((s) => `${s.source_id}:${s.state}`) };
+  return { state: bad.length ? "warning" : "current", reasons: statusSummary(bad).health.reasons };
 }
 
 /** One request per `key`, data version and retry; aborted when superseded or unmounted (a closed tab), and a late
  *  answer sets no state. `enabled` false makes no request (the page's shared load serves the block). */
-function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: string, enabled = true) {
+function useLoad<T extends object>(load: (signal: AbortSignal) => Promise<T>, key: string, enabled = true) {
   const { dataVersion } = useLiveData();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [failedAt, setFailedAt] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const ask = useAskAgain(setAttempt);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
@@ -104,19 +111,23 @@ function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: string, enab
         if (!live) return;
         setData(d);
         setError(null);
+        ask.answered(key, d);
       })
       .catch((err: unknown) => {
         if (!live) return;
         setError(toError(err));
         setFailedAt(new Date().toISOString());
+        ask.failed(key, err);
       });
     return () => {
       live = false;
       ctl.abort();
+      ask.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` carries the request identity
-  }, [key, dataVersion, attempt, enabled]);
-  return { data, error, failedAt, retry: () => setAttempt((n) => n + 1) };
+  }, [key, dataVersion, attempt, enabled, ask]);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { data, error, failedAt, retry };
 }
 
 /** The numbers of `/conditions` at the page's own `tf`; the strip offers no control of its own. */
@@ -147,7 +158,7 @@ function Numbers({ data }: { data: ConditionsResponse }) {
         <Num v={d.value} fmt={(x) => `${x.toFixed(2)} pp`} testId="pt-cond-dispersion-value" />
       </Item>
       <Item id="co-movement" name="Co-movement (mean pair correlation)" date={c.window.end}
-        line={`${counts(c.coins)}; ${c.pair_count ?? 0} pairs`}
+        line={`${counts(c.coins)}; ${c.pair_count ?? 0} pair${c.pair_count === 1 ? "" : "s"}`}
         details={[windowText(c.window), "mean Pearson correlation of bar returns", `source: ${sourceText(c.value)}`]}>
         <Num v={c.value} fmt={(x) => x.toFixed(2)} testId="pt-cond-co-movement-value" />
       </Item>
@@ -233,7 +244,7 @@ export function ConditionsMarketBlock({ fetchData = fetchConditionsMarket }: {
             <p className="pt-meta" data-testid="pt-cg-shares">
               Market value share:{" "}
               {g.market_cap_shares.map((s, i) => (
-                <span key={s.coin_id}>{i ? ", " : ""}{s.coin_id} <Num v={s.share_pct} fmt={share} /></span>
+                <span key={s.coin_id}>{i ? ", " : ""}{shareName(s.coin_id)} <Num v={s.share_pct} fmt={share} /></span>
               ))}
             </p>
           )}
@@ -285,7 +296,7 @@ export function ConditionsStrip({ withMarket = false, fetchData = fetchCondition
         <AsofNotApplied />
         {data && (
           <ChartStatus health={data.chart_health ?? health(data.sources.filter((s) => s.covered > 0))}
-            source={data.sources.filter((s) => s.covered > 0).map((s) => s.label).join(", ") || null}
+            source={statusSummary(data.sources.filter((s) => s.covered > 0), ["not-approved"]).source}
             asOf={data.return_dispersion.window.end} fetchedAt={data.generated_at} serverTime={data.generated_at}
             testId="pt-conditions-chart-status" />
         )}

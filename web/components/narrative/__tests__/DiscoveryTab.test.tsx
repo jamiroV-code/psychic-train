@@ -249,7 +249,19 @@ describe("DiscoveryTab", () => {
     fireEvent.click(within(screen.getByTestId("discovery-row-high")).getByRole("button"));
     const tags = screen.getAllByTestId(/^discovery-tradeability-unknown-/);
     expect(tags.map((t) => t.getAttribute("data-testid"))).toEqual(["discovery-tradeability-unknown-high-AAA"]);
-    expect(tags[0]).toHaveTextContent("tradeability unknown: no fresh Binance or Hyperliquid list has this coin; kept in");
+    expect(tags[0]).toHaveTextContent("tradeability unknown: no fresh Binance, Bybit or Hyperliquid list has this coin; kept in");
+  });
+
+  it("tags a coin listed on none of the tracked exchanges (A-VEN-1)", async () => {
+    const mixed = category("high", { score: 40 });
+    mixed.coins = [{ ...mixed.coins[0], tradeability: "not_listed", listed_on: [] },
+      { ...mixed.coins[1], tradeability: "tradeable", listed_on: ["Binance"] }];
+    render(<DiscoveryTab fetchDiscovery={() => Promise.resolve(resp({ categories: [mixed] }))} />);
+    await screen.findByTestId("discovery-table");
+    fireEvent.click(within(screen.getByTestId("discovery-row-high")).getByRole("button"));
+    const tags = screen.getAllByTestId(/^discovery-not-listed-/);
+    expect(tags.map((t) => t.getAttribute("data-testid"))).toEqual(["discovery-not-listed-high-AAA"]);
+    expect(tags[0]).toHaveTextContent("not on your exchanges: not listed on Binance, Bybit or Hyperliquid; tracked anyway");
   });
 
   it("shows only the totals when nothing is excluded", async () => {
@@ -406,7 +418,7 @@ describe("DiscoveryTab", () => {
       render(<DiscoveryTab fetchDiscovery={() => Promise.resolve(resp())} fetchSources={() => Promise.resolve(src())} />);
       const panel = await screen.findByTestId("sources-panel");
       expect(panel).not.toHaveAttribute("open");
-      expect(screen.getByTestId("sources-summary")).toHaveTextContent("Sources: 2 of 7 live, 35 of 100 weight, newest data 2026-10-17");
+      expect(screen.getByTestId("sources-summary")).toHaveTextContent("Sources: 2 of 7 live, 35 of 40 weight, newest data 2026-10-17");
       expect(screen.getByTestId("sources-dot")).toHaveAttribute("data-tone", "partial");
       const table = screen.getByTestId("sources-table");
       expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
@@ -421,7 +433,7 @@ describe("DiscoveryTab", () => {
     it("has a red dot with nothing live and a green dot with everything live", async () => {
       const { rerender } = render(<DiscoveryTab fetchDiscovery={() => Promise.resolve(resp())} fetchSources={() => Promise.resolve(src({ live_sources: 0, live_weight: 0, newest: null }))} />);
       expect(await screen.findByTestId("sources-dot")).toHaveAttribute("data-tone", "none");
-      expect(screen.getByTestId("sources-summary")).toHaveTextContent("Sources: 0 of 7 live, 0 of 100 weight");
+      expect(screen.getByTestId("sources-summary")).toHaveTextContent("Sources: 0 of 7 live, 0 of 40 weight");
       expect(screen.getByTestId("sources-summary").textContent).not.toContain("newest");
       rerender(<div />);
       render(<DiscoveryTab fetchDiscovery={() => Promise.resolve(resp())} fetchSources={() => Promise.resolve(src({ live_sources: 7, live_weight: 100 }))} />);

@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from api.tests.analytics.attention.v3_config import V3_PATH, v3_config
 from api.analytics.attention import discovery, discovery_history, narratives, signal_snapshots
 from api.data.attention import (
     close_archive,
@@ -44,6 +45,7 @@ COIN_KEYS = {
     "volume_24h",
     "thin_volume",
     "tradeability",
+    "listed_on",
 }
 
 
@@ -73,7 +75,7 @@ def _sample_data(day: date) -> dict[tuple[str, str], types.SourceSeries]:
 def test_take_snapshot_without_profile_is_byte_equal_to_before_except_sources_newest(
     isolated_cache, monkeypatch
 ):
-    cfg = discovery.load_config()
+    cfg = v3_config()
     data = _sample_data(YESTERDAY)
     wv = discovery.weights_for_day(cfg, YESTERDAY)
     agg = discovery._coin_full("BTC", cfg, data, YESTERDAY, 7, 7, 3, {})
@@ -139,7 +141,7 @@ def test_take_snapshot_without_profile_is_byte_equal_to_before_except_sources_ne
 
 
 def test_new_keys_are_absent_from_v3_records_and_api_rows(isolated_cache, monkeypatch):
-    cfg = discovery.load_config()
+    cfg = v3_config()
     data = _sample_data(YESTERDAY)
     agg = discovery._coin_full("BTC", cfg, data, YESTERDAY, 7, 7, 3, {})
     assert agg is not None
@@ -202,7 +204,7 @@ def test_v3_scores_do_not_change_when_every_new_module_is_imported_and_registrie
     assert spacing.DAY.total_seconds() == 86400
     assert coin_aliases.__name__ == "api.data.attention.coin_aliases"
 
-    cfg = discovery.load_config()
+    cfg = v3_config()
     data = _sample_data(YESTERDAY)
     assert discovery._coin("BTC", cfg, data, YESTERDAY, 7, 7, 3) == v3_oracle._coin(
         "BTC", cfg, data, YESTERDAY, 7, 7, 3
@@ -210,16 +212,16 @@ def test_v3_scores_do_not_change_when_every_new_module_is_imported_and_registrie
 
 
 def test_the_shipped_config_still_validates_and_has_no_source_settings():
-    cfg = discovery.load_config()
+    cfg = v3_config()
     assert "source_settings" not in cfg
     assert discovery._check_version("top", cfg) is None
 
 
 def test_discovery_json_bytes_are_pinned():
-    path = Path(discovery.__file__).resolve().parents[2] / "data" / "discovery.json"
+    path = V3_PATH
     assert hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == DISCOVERY_JSON_SHA256
 
 
 def test_the_v3_default_gate_is_90_live_and_30_in_the_chart():
     assert types.MIN_HISTORY_DAYS == 90
-    assert int(discovery.load_config()["min_history_days"]) == 30
+    assert int(v3_config()["min_history_days"]) == 30

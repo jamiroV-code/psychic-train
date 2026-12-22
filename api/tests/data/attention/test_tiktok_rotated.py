@@ -71,14 +71,19 @@ def test_step10_tiktok_rotated_hashes_creators_sets_window_end_utc_and_skips_non
     ts_in = int((NOW - timedelta(hours=3)).timestamp())
 
     def handler(req: httpx.Request) -> httpx.Response:
+        # The real Monid API: POST /v1/run with a Bearer key and the endpoint in the body.
+        assert req.method == "POST" and str(req.url) == "https://api.monid.ai/v1/run"
+        assert req.headers["authorization"] == "Bearer fake-monid-key-01"
+        body = json.loads(req.content)
+        assert body["endpoint"] == "/free/tiktok/search" and body["input"]["query"] in (on_slot, off_slot)
         return httpx.Response(
             200,
-            json={
+            json={"status": "SUCCEEDED", "output": {
                 "items": [
                     {"creator_id": "raw_creator_alpha", "create_time": ts_in},
                     {"creator_id": "raw_creator_beta", "create_time": ts_in},
                 ]
-            },
+            }},
         )
 
     clock = FakeClock(NOW.timestamp())
@@ -159,7 +164,7 @@ def test_s3_second_run_same_day_makes_zero_requests_for_already_written_coins(
 
     def handler(req: httpx.Request) -> httpx.Response:
         seen.append(str(req.url))
-        return httpx.Response(200, json={"items": [{"creator_id": "cr_s3", "create_time": ts_in}]})
+        return httpx.Response(200, json={"status": "SUCCEEDED", "output": {"items": [{"creator_id": "cr_s3", "create_time": ts_in}]}})
 
     clock = FakeClock(NOW.timestamp())
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
@@ -171,3 +176,18 @@ def test_s3_second_run_same_day_makes_zero_requests_for_already_written_coins(
         l2 = tiktok_rotated.run(["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1})
         assert "skipped=1" in l2
         assert seen == []
+
+
+def test_free_tool_shape_and_no_match_404():
+    """21-12-26: Monid's free TikTok tool (sft /free/tiktok/search) returns author {handle} and ISO postedAt;
+    a 404 means no video matched."""
+    from datetime import datetime, timezone
+
+    from api.data.attention import monid_client, monid_parse, tiktok_rotated
+
+    assert monid_client.PROVIDER == "sft"
+    assert tiktok_rotated.QUERY_EXTRA["limit"] <= 20 and tiktok_rotated.QUERY_EXTRA["postedWithin"] == "yesterday"
+    end = datetime(2026, 12, 21, 6, tzinfo=timezone.utc)
+    out = {"videos": [{"id": "v1", "author": {"handle": "maker"}, "postedAt": "2026-12-21T01:00:00.000Z"},
+                      {"id": "v2", "author": {"handle": "old"}, "postedAt": "2026-12-19T01:00:00.000Z"}]}
+    assert monid_parse.parse_creator_ids(out, window_end_utc=end) == ["maker"]

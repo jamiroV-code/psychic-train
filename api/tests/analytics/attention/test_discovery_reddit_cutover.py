@@ -66,8 +66,9 @@ def setup(tmp_path, monkeypatch):
 
 def test_shipped_discovery_and_queries_carry_the_same_live_first_order():
     shipped = json.loads(disc.CONFIG_PATH.read_text(encoding="utf-8"))
-    assert shipped["source_impl"]["reddit"] == ORDER
-    assert disc.source_impls(disc.load_config())["reddit"] == tuple(ORDER)
+    # v4 (Q6 B, owner 20-12-26): Reddit through Monid is read first; the PC collectors keep their own order.
+    assert shipped["source_impl"]["reddit"] == ["reddit_monid", *ORDER]
+    assert disc.source_impls(disc.load_config())["reddit"] == ("reddit_monid", *ORDER)
     assert wq.load().config.reddit_impl_order == tuple(ORDER)
     assert set(LIVE) <= disc.series_names(disc.load_config())
 

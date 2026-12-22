@@ -1,5 +1,6 @@
 // Tiled loading and the detail cache (frozen 10.3; TT-14, D1b-6).
 import { describe, expect, it } from "vitest";
+import { StrictMode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { DetailCache, MISSING_PHRASE } from "@/components/pair-trading/timeline/detail-cache";
 import { tilesCovering, useTileLoader, type Tile } from "@/components/pair-trading/timeline/useTileLoader";
@@ -8,7 +9,7 @@ import type { Win } from "@/components/pair-trading/timeline/layout";
 const D = 86_400_000;
 const RANGE: Win = { from: 0, to: 365 * D };
 
-function harness(start: Win) {
+function harness(start: Win, strict = false) {
   const calls: { tile: Tile; signal: AbortSignal; resolve: (v: string) => void; reject: (e: Error) => void }[] = [];
   const loaded: string[] = [];
   const hook = renderHook(({ win, dataKey }) => useTileLoader<string>({
@@ -19,7 +20,7 @@ function harness(start: Win) {
       return promise;
     },
     onLoad: (tile, v) => loaded.push(`${tile.index}:${v}`),
-  }), { initialProps: { win: start, dataKey: "g1" } });
+  }), { initialProps: { win: start, dataKey: "g1" }, ...(strict ? { wrapper: StrictMode } : {}) });
   return { calls, loaded, hook };
 }
 
@@ -42,6 +43,14 @@ describe("useTileLoader (TT-14)", () => {
     expect(calls).toHaveLength(3);
     hook.rerender({ win: { from: 85 * D, to: 115 * D }, dataKey: "g1" });
     expect(idx(calls.slice(3))).toEqual([4]);
+  });
+
+  it("a remount that keeps the hook's state (StrictMode, 19-12-26) asks again for what its cleanup aborted", async () => {
+    const { calls, loaded } = harness({ from: 60 * D, to: 90 * D }, true);
+    const live = calls.filter((c) => !c.signal.aborted);
+    expect(idx(live)).toEqual([1, 2, 3]);     // before the fix every request was aborted and none asked again
+    await act(async () => { live.forEach((c) => c.resolve("ok")); });
+    expect(loaded).toHaveLength(3);
   });
 
   it("aborts a superseded request", () => {

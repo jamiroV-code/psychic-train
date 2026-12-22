@@ -238,7 +238,7 @@ def test_gdelt_title_quoting_the_notice_is_an_item_not_a_rate_limit(approve):
     assert res.ok and [r["title"] for r in res.records] == ["Exchange says: please limit requests"]
 
 
-def test_gdelt_200_notice_switches_it_off_for_a_day_then_recovers(approve):
+def test_gdelt_200_notice_backs_it_off_for_an_hour_then_recovers(approve):
     from api.data.pair_trading import headline_store, headlines_jobs
 
     approve("gdelt-crypto")
@@ -249,9 +249,10 @@ def test_gdelt_200_notice_switches_it_off_for_a_day_then_recovers(approve):
                             fetchers={"gdelt-crypto": fetch})
     job = next(j for j in headlines_jobs.collector_jobs() if j.name == "gdelt-crypto")
     assert not job.run(ctx).ok and headline_store.disabled("gdelt-crypto")["reason"] == "rate_limited"
-    t[0] = NOW + headline_store.DISABLED_RETRY_S - 1
+    held = headlines_jobs.BACKOFF_FIRST_S - headlines_jobs.BACKOFF_SLACK_S   # over before the next hourly run
+    t[0] = NOW + held - 1
     assert job.run(ctx).notice and len(calls) == 1
-    t[0], bodies[-1] = NOW + headline_store.DISABLED_RETRY_S, json.dumps(GDELT).encode()
+    t[0], bodies[-1] = NOW + held, json.dumps(GDELT).encode()
     assert job.run(ctx).ok and len(calls) == 2
     assert st == ["rate_limited", "rate_limited", "ok"]
 

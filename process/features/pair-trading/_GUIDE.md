@@ -24,7 +24,7 @@ The Pair Trading section at `/pair-trading` (planned): every coin that passes th
 
 ## Current Status
 
-Status (19-12-26): **complete.** Program Phases 01-09 (`active/pair-trading_16-11-26/`), the UI upgrade (`active/pair-trading-ui-upgrade_12-12-26/`, PT-UI-0 to PT-UI-6) and Timetable v2 (`active/pair-trading-timetable-v2_10-12-26/`, Slices 1-7) are all built and merged; Bundle D (PR #317) was the last build. A lean conformance audit on 19-12-26 mapped all 146 acceptance rows (UI-*, TT-*) to tests and traced every briefing pain point (UI-54). The three task folders stay under `active/` because curated data files and code comments cite their paths; they are finished, not in progress. Open items are backlog notes only (`backlog/`).
+Status (19-12-26): **complete; see `pair-trading_CLOSEOUT_19-12-26.md`** (built vs. specs, checks, the last-day flaws and their fixes, open items). Program Phases 01-09 (`active/pair-trading_16-11-26/`), the UI upgrade (`active/pair-trading-ui-upgrade_12-12-26/`, PT-UI-0 to PT-UI-6) and Timetable v2 (`active/pair-trading-timetable-v2_10-12-26/`, Slices 1-7) are all built and merged; Bundle D (PR #317) was the last build. A lean conformance audit on 19-12-26 mapped all 146 acceptance rows (UI-*, TT-*) to tests and traced every briefing pain point (UI-54). The three task folders stay under `active/` because curated data files and code comments cite their paths; they are finished, not in progress. Open items are backlog notes only (`backlog/`).
 
 ## Folder Contents
 

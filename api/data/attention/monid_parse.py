@@ -52,15 +52,9 @@ def parse_creator_ids(payload: object, *, window_end_utc: datetime) -> list[str]
     Raises `ValueError("invalid-monid-shape")` when the payload is not a dict with an
     `items`/`videos`/`posts` list (a 200 with the wrong shape is a failure).
     """
-    if not isinstance(payload, dict):
-        raise ValueError("invalid-monid-shape")
-    items = None
-    for key in ("items", "videos", "posts"):
-        if key in payload:
-            items = payload[key]
-            break
-    if not isinstance(items, list):
-        raise ValueError("invalid-monid-shape")
+    from api.data.attention import monid_client
+
+    items = monid_client.items(payload)
 
     end_utc = window_end_utc.astimezone(timezone.utc)
     start_utc = end_utc - timedelta(seconds=WINDOW_SECONDS)
@@ -73,14 +67,17 @@ def parse_creator_ids(payload: object, *, window_end_utc: datetime) -> list[str]
         raw_cid = (
             item.get("creator_id")
             or item.get("author_id")
-            or (author.get("id") if isinstance(author, dict) else None)
+            or (author.get("id") or author.get("handle") or author.get("username")
+                if isinstance(author, dict) else None)
+            or (author if isinstance(author, str) else None)
         )
         if raw_cid is None or isinstance(raw_cid, bool):
             continue
         cid = str(raw_cid).strip()
         if not cid:
             continue
-        ts = _parse_ts(item.get("create_time") or item.get("created_at") or item.get("timestamp"))
+        ts = _parse_ts(item.get("postedAt") or item.get("create_time") or item.get("created_at")
+                       or item.get("timestamp"))
         if ts is None or ts < start_utc or ts > end_utc:
             continue
         if cid not in seen:

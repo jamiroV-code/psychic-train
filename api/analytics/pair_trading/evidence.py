@@ -120,7 +120,12 @@ def leg_evidence(long: str, short: str, *, now: datetime,
     status = "unavailable" if len(down) == len(blocks) else "warning" if down else "ok"
     health = chart_health_for_status(status, source="pair_trading_evidence", as_of=_iso(now),
                                      reasons=["source_unavailable"] if down else [])
-    return EvidenceResponse(legs=legs, generated_at=_iso(now), sources=tl.sources, chart_health=health)
+    # Every source a block names has its row, so the page shows its label, never its id (20-12-26, live:
+    # "gdelt-crypto", "bybit-margin" in Leg evidence).
+    named = {sid for b in blocks for sid in b.sources}
+    have = {r.source_id for r in tl.sources}
+    extra = [r for r in sources.status_rows(total=0, covered={}, now=now) if r.source_id in named - have]
+    return EvidenceResponse(legs=legs, generated_at=_iso(now), sources=[*tl.sources, *extra], chart_health=health)
 
 
 def list_missing(long: str, short: str, *, now: datetime) -> EvidenceResponse:

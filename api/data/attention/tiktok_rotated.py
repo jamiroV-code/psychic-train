@@ -16,6 +16,7 @@ import httpx
 
 from api.data.attention import (
     coin_matcher,
+    monid_client,
     monid_parse,
     reddit_items,
     source_halt,
@@ -31,8 +32,12 @@ HALT_SOURCE = "monid"
 ENV_KEY = "NARRATIVE_MONID_KEY"
 METHOD = "monid-tiktok-rotated"
 PROVIDER = "monid"
-BASE_URL = "https://api.monid.io"
-USER_AGENT = "my-site-tiktok-rotated/1.0 (+https://github.com/jamiroV-code/psychic-train)"
+ENDPOINT = "/free/tiktok/search"
+# Confirmed with Monid /v1/inspect on 21-12-26 (sft, price 0): query, limit (max 20), postedWithin (rolling,
+# "yesterday" = the past 24 h), sortBy. Output: up to 20 videos with id, author, text, postedAt, ...; no match = 404.
+QUERY_FIELD = "query"
+QUERY_EXTRA = {"limit": 20, "postedWithin": "yesterday", "sortBy": "date-posted"}
+USER_AGENT = monid_client.USER_AGENT
 MAX_CALLS_PER_DAY = monid_parse.MAX_CALLS_PER_DAY
 TIME_BUDGET_S = 600.0
 REQUEST_TIMEOUT_S = 20.0
@@ -97,31 +102,21 @@ def run(
         if isinstance(grant, budget.Refused):
             return f"halted budget written={written} errors={errors}"
 
-        try:
-            resp = client.get(
-                f"{BASE_URL}/v1/tiktok/search",
-                params={"q": sym},
-                headers={"User-Agent": USER_AGENT, "x-api-key": key},
-                timeout=REQUEST_TIMEOUT_S,
-            )
-        except httpx.HTTPError:
-            errors += 1
-            continue
-
-        budget.report(BUDGET_HOST, used_weight_header=None, status=resp.status_code, clock=clk)
-        if resp.status_code == 401:
+        res = monid_client.run(client, key, ENDPOINT, {QUERY_FIELD: sym, **QUERY_EXTRA}, sleep=sleep)
+        budget.report(BUDGET_HOST, used_weight_header=None, status=res.status or 200, clock=clk)
+        if res.kind == "key":
             return "skipped key"
-        if resp.status_code in (403, 418, 429):
-            reason = f"http-{resp.status_code}"
-            source_halt.halt(HALT_SOURCE, now_utc, reason=reason)
-            return f"halted {reason}"
-        if resp.status_code != 200:
+        if res.kind == "halt":
+            source_halt.halt(HALT_SOURCE, now_utc, reason=res.reason)
+            return f"halted {res.reason}"
+        if res.status == 404:
+            continue   # the free tool answers 404 when no video matches: no creators, not an error
+        if res.kind != "ok":
             errors += 1
             continue
 
         try:
-            payload = resp.json()
-            raw_creators = monid_parse.parse_creator_ids(payload, window_end_utc=now_utc)
+            raw_creators = monid_parse.parse_creator_ids(res.output, window_end_utc=now_utc)
         except ValueError:
             errors += 1
             continue

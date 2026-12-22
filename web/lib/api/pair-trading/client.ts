@@ -6,7 +6,17 @@
 // `message` keeps the text of before (PLAN D-P1-4), which the Timeline still prints until Timetable Slice 3.
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 
-export const DEFAULT_TIMEOUT_MS = 10_000;
+/** An API path as a full URL, for a link the browser opens itself (a download): a bare path would go to the website
+ *  and read "page not found" (20-12-26, the Timeline's export links). */
+export const apiUrl = (path: string) => `${API_BASE_URL}${path}`;
+
+// 30 s (20-12-26, live with 60 coins and ~2,500 events: the matrix, coverage and section answers passed 10 s under
+// load and the blocks gave up while the server was still answering). A server that is down fails at once anyway.
+export const DEFAULT_TIMEOUT_MS = 30_000;
+
+/** A cold answer is computed from the bar store and can take longer than the default limit; the block counts the
+ *  seconds meanwhile. */
+export const COMPUTED_TIMEOUT_MS = 30_000;
 
 export type FetchErrorKind = "timeout" | "http" | "network";
 
@@ -64,6 +74,10 @@ export async function getJson<T>(path: string, options?: AbortSignal | GetJsonOp
       try {
         const body = (await res.json()) as { detail?: unknown };
         if (typeof body.detail === "string") detail = body.detail;
+        // A coded refusal ({code, message}) keeps its code, so a view can phrase it (e.g. cohort_too_large).
+        else if (body.detail && typeof body.detail === "object" && typeof (body.detail as { code?: unknown }).code === "string") {
+          detail = (body.detail as { code: string }).code;
+        }
       } catch {
         // Body was not JSON: keep the status code alone.
       }

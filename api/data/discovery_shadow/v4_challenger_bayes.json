@@ -1,19 +1,19 @@
 {
   "weights_version": 4,
   "source_weights": {
-    "telegram_channels": 11.9167,
-    "dex_activity": 10.9167,
-    "perp_oi": 9.9167,
-    "exchange_activity": 8.9167,
-    "defillama": 7.9167,
-    "github_dev": 7.9167,
-    "news_gov": 7.9167,
-    "trends": 6.4167,
-    "wikipedia": 5.9167,
-    "farcaster": 5.9167,
-    "youtube_channels": 5.4167,
-    "tiktok_rotated": 4.9167,
-    "reddit": 0,
+    "telegram_channels": 11.8462,
+    "dex_activity": 10.8462,
+    "perp_oi": 9.8462,
+    "exchange_activity": 8.8462,
+    "defillama": 7.8462,
+    "github_dev": 7.8462,
+    "news_gov": 7.8462,
+    "trends": 6.3462,
+    "wikipedia": 5.8462,
+    "farcaster": 5.8462,
+    "youtube_channels": 5.3462,
+    "tiktok_rotated": 4.8462,
+    "reddit": 6.8462,
     "xsearch": 0
   },
   "source_groups": {
@@ -213,6 +213,7 @@
   "source_impl": {
     "xsearch": "xsearch_web",
     "reddit": [
+      "reddit_monid",
       "reddit_live_browser",
       "reddit_live_gql",
       "reddit_web",
@@ -220,7 +221,8 @@
     ],
     "perp_oi": [
       "perp_oi_binance",
-      "perp_oi_hyperliquid"
+      "perp_oi_hyperliquid",
+      "perp_oi_cex"
     ],
     "telegram_channels": "telegram_channels",
     "news_gov": "news_gov",

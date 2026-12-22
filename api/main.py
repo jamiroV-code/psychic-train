@@ -26,7 +26,8 @@ T35 / S8: the `lifespan` starts the in-process OHLCV refresh worker
 Timetable v2 Slice 1a: the lifespan starts the Pair Trading timeline index
 prewarm on a daemon thread (`timeline_index.manager().prewarm()`), unless
 `SCREENER_REFRESH_WORKER=0` (tests: no background reads during a request under
-test); requests that arrive before the first snapshot share that one build. `Server-Timing` is
+test); requests that arrive before the first snapshot share that one build. Under the same switch
+`pair_trading/warm.py` keeps the Screen page's default answers computed. `Server-Timing` is
 pure ASGI middleware added last, so it is the outermost layer.
 
 T50 / S9E: the equities market-hours worker (`api/data/equities_refresh.py`)
@@ -50,6 +51,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 # NOTE (RFC-002/RFC-003 scope): routers/regime.py (item 42) and
 # routers/narrative.py (item 56) are now both wired in.
+from api import accept_retry
 from api.data import attention_pc_refresh, equities_refresh, freshness_supervisor, logging_config, refresh_worker, spot_volume_refresh
 from api.analytics.perp import registry as perp_registry
 from api.routers import attention as attention_router
@@ -59,7 +61,11 @@ from api.routers import pair_trading
 from api.routers import baskets, chart_markers, freshness, layout, narrative, onchain_activity, pairs, perp, refresh, regime, screener, symbols, system, watchlist
 from api.routers import bitcoin_context, direction
 from api.analytics.pair_trading import timeline_index
+from api.analytics.pair_trading import warm as pair_trading_warm
 from api.middleware.server_timing import ServerTimingMiddleware
+
+
+accept_retry.install()          # before uvicorn starts listening: a dropped client never closes the port (Windows)
 
 
 @asynccontextmanager
@@ -80,12 +86,15 @@ async def lifespan(_app: FastAPI):
         refresh_worker.mark_disabled_from_env()
         equities_refresh.mark_disabled_from_env()
     attention_pc_refresh.start_from_env()
+    warmer = pair_trading_warm.Warmer()
     if refresh_worker.enabled_from_env()[0]:
         timeline_index.manager().prewarm()
+        warmer.start()
     try:
         yield
     finally:
         try:
+            warmer.stop()
             freshness_supervisor.stop_supervisor()
             timeline_index.reset_manager(None)
         finally:

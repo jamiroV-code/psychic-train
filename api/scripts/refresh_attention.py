@@ -33,7 +33,8 @@ WIKI_ARTICLES_PATH = Path(__file__).resolve().parents[1] / "data" / "wiki_articl
 DEFAULT_SYMBOLS = ("BTC", "ETH")
 # Volume and Trends are opt-in (--sources): they reach ccxt/pytrends, and are not-probed until G.
 # T223: `ledger` follows `universe` (it reads today's snapshot) and never decides the exit code (see main()).
-DEFAULT_SOURCES = ("wikipedia", "coingecko", "universe", "ledger", "signals")
+# Universe and ledger first, so a coin that enters today is collected today (A-CAND-1).
+DEFAULT_SOURCES = ("universe", "ledger", "wikipedia", "coingecko", "signals")
 LEDGER_EVENTS = ("entered", "joined", "inactive", "returned", "dropped")
 # Consecutive rate-limited series after which the rest of a source is skipped (no more requests).
 CIRCUIT_BREAKER_AFTER = 5
@@ -864,7 +865,7 @@ def _run_venue_lists(symbols, client, today, sleep) -> str:
 
 def _run_enrichment(symbols, client, today, sleep) -> str:
     """Slice B AC-B5/AC-B12: enrich watching coins and unverified members. Fixed-token status only."""
-    from api.data.attention import dex_contracts, enrichment_probe, web_queries
+    from api.data.attention import coverage_filler, dex_contracts, enrichment_probe, web_queries
     settings, _ = onboarding_settings.safe_load()
     if settings is None:
         return "unavailable settings"
@@ -875,15 +876,18 @@ def _run_enrichment(symbols, client, today, sleep) -> str:
     doc = enrichment_probe.run(led, settings, today=today, sleep=sleep, budget_s=ENRICHMENT_TIME_BUDGET_S, placed=placed)
     if doc.get("stopped") == enrichment_probe.GATE_REFUSED:
         return "skipped no terms record dexp=0"
-    dexp = dex_contracts.collect_platforms(placed, None, sleep, today, ledger=led)
+    # Every universe coin, placed or not yet placed, gets its CoinGecko detail (platforms and repos) once.
+    wanted = placed | {str(s).strip().upper() for s in symbols if str(s).strip()}
+    dexp = dex_contracts.collect_platforms(wanted, None, sleep, today, ledger=led)
     dexp_n = int((dexp or {}).get("fetched") or 0)
+    repos_tok = coverage_filler.fill_repos(today)
     n = len(doc.get("coins") or {})
     suffix = ""
     if doc.get("stopped"):
         suffix = ", stopped on HTTP 429" if "429" in str(doc["stopped"]) else ", stopped"
     elif doc.get("limited"):
         suffix = ", limited keyless"
-    return f"ok {n} coins{suffix} dexp={dexp_n}"
+    return f"ok {n} coins{suffix} dexp={dexp_n} {repos_tok}"
 
 
 def _run_pit(symbols, client, today, sleep) -> str:
@@ -979,9 +983,21 @@ def _run_perp_oi(symbols, client, today, sleep) -> str:
     if not enabled:
         return f"skipped {reason}"
     try:
-        return perp_oi.run(symbols, client, today, sleep, universe_counts=_universe_counts())
+        line = perp_oi.run(symbols, client, today, sleep, universe_counts=_universe_counts())
     except Exception as exc:
         return f"unavailable {type(exc).__name__}"
+    # Bybit / OKX open interest for coins Binance does not list (owner approval 21-12-26); never breaks the line.
+    try:
+        from api.data.attention import perp_oi_cex
+        cex_client = client if client is not None else httpx.Client(follow_redirects=True, timeout=20.0)
+        try:
+            cex = perp_oi_cex.run(symbols, cex_client, today, sleep, universe_counts=_universe_counts())
+        finally:
+            if client is None:
+                cex_client.close()
+    except Exception as exc:  # noqa: BLE001 - one fixed token, no detail
+        cex = f"unavailable {type(exc).__name__}"
+    return f"{line} | cex {cex}"
 
 
 def _run_dex_activity(symbols, client, today, sleep) -> str:
@@ -1070,7 +1086,25 @@ def _run_tiktok_rotated(symbols, client, today, sleep) -> str:
     if not enabled:
         return f"skipped {reason}"
     try:
-        return tiktok_rotated.run(symbols, client, today, sleep, universe_counts=_universe_counts())
+        # One Monid call per coin (45 a day): candidates would stretch every coin's rotation, so TikTok keeps
+        # to rank 1-100 (A-CAND-1).
+        top = {str(r["symbol"]).upper() for r in _universe_rows()
+               if not (isinstance(r.get("rank"), int) and r["rank"] > coin_ledger.TOP)}
+        return tiktok_rotated.run([s for s in symbols if s in top] if top else symbols, client, today, sleep,
+                                  universe_counts=_universe_counts())
+    except Exception as exc:
+        return f"unavailable {type(exc).__name__}"
+
+
+def _run_reddit_monid(symbols, client, today, sleep) -> str:
+    """v4 Reddit (Q6 B): subreddit voices through Monid; same owner switch and key as TikTok (one Monid budget)."""
+    from api.data.attention import reddit_monid
+    from api.scripts import social_gate
+    enabled, reason = social_gate.source_enabled("attention_tiktok_rotated")
+    if not enabled:
+        return f"skipped {reason}"
+    try:
+        return reddit_monid.run(symbols, client, today, sleep)
     except Exception as exc:
         return f"unavailable {type(exc).__name__}"
 
@@ -1081,24 +1115,34 @@ def _run_shadow_signals(symbols, client, today, sleep) -> dict[str, list[dict]]:
     return signal_snapshots.take_shadow_snapshots(today)
 
 
+def _run_calibration(symbols, client, today, sleep, *, force: bool = False) -> dict:
+    """P5: weekly offline calibration (Sundays UTC or --force); reads frozen records only, never writes configs."""
+    from api.analytics.attention.calibration import report
+    res = report.run_calibration(today, force=force, send_note=True)
+    report.resend_held_note()  # S-2: a note held for quiet hours goes out on the next run outside them
+    return res
+
+
 RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": _run_coingecko,
            "exchange_volume": _run_exchange_volume, "hyperliquid_volume": _run_hyperliquid_volume,
            "trends": _run_trends, "reddit": _run_reddit, "xsearch": _run_xsearch,
            "categories": _run_categories, "signals": _run_signals, "shadow_signals": _run_shadow_signals,
+           "calibration": _run_calibration,
            "ledger": _run_ledger, "classify": _run_classify,
            "resolve_wiki": _run_resolve_wiki, "resolve_trends": _run_resolve_trends,
            "venue_lists": _run_venue_lists, "enrichment": _run_enrichment, "pit": _run_pit,
            "close_archive": _run_close_archive, "perp_oi": _run_perp_oi, "dex_activity": _run_dex_activity,
            "telegram_channels": _run_telegram_channels, "news_gov": _run_news_gov,
            "github_dev": _run_github_dev, "youtube_channels": _run_youtube_channels,
-           "farcaster": _run_farcaster, "tiktok_rotated": _run_tiktok_rotated}
+           "farcaster": _run_farcaster, "tiktok_rotated": _run_tiktok_rotated,
+           "reddit_monid": _run_reddit_monid}
 # T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
 ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit",
                     "close_archive", "perp_oi", "dex_activity", "telegram_channels", "news_gov",
-                    "github_dev", "youtube_channels", "farcaster", "tiktok_rotated")
+                    "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid")
 NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit", "close_archive", "perp_oi", "dex_activity",
                       "telegram_channels", "news_gov",
-                      "github_dev", "youtube_channels", "farcaster", "tiktok_rotated")
+                      "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid")
 
 
 def _snapshot_signals(run, symbols, client, today, sleep) -> None:
@@ -1136,13 +1180,28 @@ def _snapshot_shadow_signals(run, symbols, client, today, sleep) -> None:
     print(f"shadow_signals: {'; '.join(parts)}")
 
 
+def _run_calibration_step(run, symbols, client, today, sleep, *, force: bool = False) -> None:
+    """Weekly offline calibration step (D5-7); non-fatal, never alters live records or exit code."""
+    try:
+        res = run(symbols, client, today, sleep, force=force)
+    except Exception as exc:
+        print(f"calibration: error {describe_exc(exc)}", file=sys.stderr)
+        return
+    st = res.get("status", "unknown")
+    reason = res.get("reason")
+    extra = f" ({reason})" if reason else ""
+    print(f"calibration: {st}{extra}")
+
+
 def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
          today: date | None = None, sleep=time.sleep) -> int:
     parser = argparse.ArgumentParser(description="Refresh the attention store.")
     parser.add_argument("--dry-run", action="store_true", help="print the planned fetches; no network call, write nothing")
+    parser.add_argument("--force", action="store_true", help="bypass Sunday-only check for calibration")
     parser.add_argument("--sources", help="comma list; default wikipedia,coingecko,universe,signals")
     parser.add_argument("--symbols", help="comma list; default wiki_articles.json")
     args = parser.parse_args(argv)
+    cache.require_single_root()
 
     names = [s.strip() for s in args.sources.split(",")] if args.sources else list(DEFAULT_SOURCES)
     unknown = [n for n in names if n not in RUNNERS]
@@ -1161,6 +1220,9 @@ def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
                 continue
             if name == "shadow_signals":
                 print("shadow_signals: dry run, would snapshot shadow profiles v4_live,v4_challenger_bayes,v4_equal_weight,v4_early_only (no network call, nothing written)")
+                continue
+            if name == "calibration":
+                print("calibration: dry run, would run weekly offline calibration on Sundays UTC or --force (no network call, nothing written)")
                 continue
             print(f"{name}: dry run, would fetch {len(symbols)} symbols (no network call, nothing written)")
         return 0
@@ -1189,6 +1251,9 @@ def main(argv: list[str] | None = None, *, client: httpx.Client | None = None,
                 continue
             if name == "shadow_signals":
                 _snapshot_shadow_signals(RUNNERS[name], symbols, client, today, sleep)
+                continue
+            if name == "calibration":
+                _run_calibration_step(RUNNERS[name], symbols, client, today, sleep, force=args.force)
                 continue
             try:
                 series = RUNNERS[name](symbols, client, today, sleep)

@@ -55,8 +55,12 @@ function Band({ ch, win, width }: { ch: MergedChannel; win: { from: number; to: 
       <figcaption className="pt-market-series__legend">
         <span>{CONTEXT_NAME[ch.key]}</span>
         <span className="pt-muted"> · {ch.unit}{ch.window ? ` · ${ch.window}` : ""}</span>
-        {line?.note && <span className="pt-muted" data-testid={`pt-market-series-${ch.key}-note`}> · {line.note}</span>}
+        {/* The served window can already name the note ("… · today's coin list"): printed once, not twice. */}
+        {line?.note && !ch.window?.includes(line.note) && (
+          <span className="pt-muted" data-testid={`pt-market-series-${ch.key}-note`}> · {line.note}</span>
+        )}
       </figcaption>
+      <div className="pt-market-series__plot">
       <svg width={width} height={BAND_H} role="img" aria-label={`${CONTEXT_NAME[ch.key]}, ${ch.unit}`}>
         <ContextPaths geom={geom} top={0} height={BAND_H} width={width} testId={`pt-market-series-${ch.key}-paths`} />
       </svg>
@@ -67,6 +71,7 @@ function Band({ ch, win, width }: { ch: MergedChannel; win: { from: number; to: 
         <span key={`${g.left}-${g.phrase}`} className={g.drawn ? "pt-tl-gap pt-tl-ctx-gap-label" : "visually-hidden"}
               data-testid={`pt-market-series-${ch.key}-gap`} style={g.drawn ? { left: g.left } : undefined}>{g.phrase}</span>
       ))}
+      </div>
     </figure>
   );
 }

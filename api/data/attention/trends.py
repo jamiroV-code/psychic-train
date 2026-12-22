@@ -48,6 +48,7 @@ MIN_COMPLETE_DAYS = 90
 # "Too little interest" on the coin's own complete days. PLACEHOLDERS: the owner sets both after probe P-RES.
 TRENDS_MIN_MEDIAN = 3
 TRENDS_MAX_ZERO_DAY_PCT = 40
+RECENT_LIVE_DAYS = 14   # last two weeks live on their own -> 'ok' (owner 20-12-26: no endless "waking up")
 TOO_LITTLE_INTEREST = "too-little-interest"
 # Quiet baseline (median of the days before the last week < TRENDS_MIN_MEDIAN) but a live last week (every day > 0,
 # median >= TRENDS_MIN_MEDIAN): still missing, never 0, but
@@ -100,13 +101,22 @@ def is_rate_limited(exc: BaseException) -> bool:
     return type(exc).__name__ == "TooManyRequestsError" or http_status(exc) == 429
 
 
+def _live(values: list[float]) -> bool:
+    """Median at least TRENDS_MIN_MEDIAN and zero days under TRENDS_MAX_ZERO_DAY_PCT percent."""
+    if not values or not any(values):
+        return False
+    zero_pct = 100.0 * sum(1 for v in values if v == 0) / len(values)
+    return statistics.median(values) >= TRENDS_MIN_MEDIAN and zero_pct < TRENDS_MAX_ZERO_DAY_PCT
+
+
 def interest_verdict(values: list[float]) -> str:
     """'ok', TOO_LITTLE_INTEREST (all zero, median under TRENDS_MIN_MEDIAN, or zero days at least
-    TRENDS_MAX_ZERO_DAY_PCT percent of the days) or QUIET_THEN_SURGE (too little, but a live last week)."""
-    if values and any(values):
-        zero_pct = 100.0 * sum(1 for v in values if v == 0) / len(values)
-        if statistics.median(values) >= TRENDS_MIN_MEDIAN and zero_pct < TRENDS_MAX_ZERO_DAY_PCT:
-            return "ok"
+    TRENDS_MAX_ZERO_DAY_PCT percent of the days) or QUIET_THEN_SURGE (too little, but a live last week).
+
+    Owner 20-12-26: a coin whose last RECENT_LIVE_DAYS days are live on their own is 'ok', even when its quiet
+    past still pulls the whole window's median down; before this a coin stayed "waking up" for up to ~45 days."""
+    if _live(values) or (len(values) > RECENT_LIVE_DAYS and _live(values[-RECENT_LIVE_DAYS:])):
+        return "ok"
     base, last = values[:-SURGE_DAYS], values[-SURGE_DAYS:]
     if (base and len(last) == SURGE_DAYS and statistics.median(base) < TRENDS_MIN_MEDIAN
             and all(v > 0 for v in last)

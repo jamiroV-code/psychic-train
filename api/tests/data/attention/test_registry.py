@@ -116,7 +116,7 @@ def test_reader_makes_no_network(attention_cache, tmp_path, monkeypatch):
 
 def test_live_methods_are_reddit_pc_stores_after_the_feeds():
     assert registry.SOURCE_IMPLS["reddit"] == ("reddit", "reddit_web", "reddit_stream", "reddit_live_browser",
-                                               "reddit_live_gql")
+                                               "reddit_live_gql", "reddit_monid")
     assert registry.SOURCE_IMPLS["xsearch"] == ("xsearch", "xsearch_web")
     assert {"reddit_live_browser", "reddit_live_gql"} <= registry.PC_STORES <= registry.PROBE_EXEMPT
 

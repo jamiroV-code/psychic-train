@@ -209,6 +209,10 @@
   "LTC": {
    "name": "Litecoin"
   },
+  "M": {
+   "name": "MemeCore",
+   "cashtag_only": true
+  },
   "MNT": {
    "name": "Mantle",
    "cashtag_only": true

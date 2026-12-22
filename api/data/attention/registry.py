@@ -53,6 +53,7 @@ STORE_SPECS: tuple[StoreSpec, ...] = (
     StoreSpec("close_1d", known_lag_days=1, probe_exempt=True, evidence_required=True, kind="label"),
     StoreSpec("perp_oi_binance", probe_exempt=True, evidence_required=True, kind="market"),
     StoreSpec("perp_oi_hyperliquid", probe_exempt=True, evidence_required=True, kind="rolling"),
+    StoreSpec("perp_oi_cex", probe_exempt=True, evidence_required=True, kind="market"),
     StoreSpec("funding_binance", probe_exempt=True, evidence_required=True, kind="rolling"),
     StoreSpec("funding_hyperliquid", probe_exempt=True, evidence_required=True, kind="rolling"),
     StoreSpec("hl_volume_ctx", probe_exempt=True, evidence_required=True, kind="rolling"),
@@ -66,6 +67,7 @@ STORE_SPECS: tuple[StoreSpec, ...] = (
     StoreSpec("youtube_channels", probe_exempt=True, evidence_required=True, kind="voices"),
     StoreSpec("farcaster", probe_exempt=True, evidence_required=True, kind="voices"),
     StoreSpec("tiktok_rotated", probe_exempt=True, evidence_required=True, kind="rolling"),
+    StoreSpec("reddit_monid", probe_exempt=True, evidence_required=True, kind="pc"),
 )
 
 # Weighted Discovery source -> the methods (stores) that can feed it (SPEC AC14, Annex B).
@@ -147,6 +149,27 @@ def clean_rows(source: str, symbol: str) -> dict[date, web_evidence.EvidenceRow]
     }
 
 
+# Owner decision 21-12-26 ("Yes, count it (calibration excludes)"): open interest from the exchanges' own daily
+# archives is the venue's published number for that day, never revised, so its backfilled days count toward the
+# perp_oi history gate and scoring (no look-ahead). Only these stores and methods; calibration
+# (`calibration.clean_days`) and every other backfilled store keep excluding backfilled rows.
+SCORING_ARCHIVE_METHODS: dict[str, frozenset[str]] = {
+    "perp_oi_binance": frozenset({"binance-metrics-archive", "binance-oi-hist-1d"}),
+    "perp_oi_cex": frozenset({"bybit-oi-1d", "okx-oi-1d"}),
+    # A-GH-1 (owner card 21-12-26 "Yes, count GitHub"): a coin's first-run GitHub history is a rolling 28-day
+    # author count rebuilt from commit timestamps, the same number a live run on that day would have produced.
+    "github_dev_ev": frozenset({"github-graphql-28d"}),
+}
+
+
+def counts_for_scoring(source: str, row: web_evidence.EvidenceRow, lag: int) -> bool:
+    """True when the evidence row counts for the history gate and scoring: known at time, or an archive row
+    of a named store and method (SCORING_ARCHIVE_METHODS: exchange OI, GitHub commit history)."""
+    if not row.backfilled and row.collected_at.date() <= row.date + timedelta(days=lag):
+        return True
+    return row.method in SCORING_ARCHIVE_METHODS.get(source, frozenset())
+
+
 def strict_points(source: str, symbol: str, pts: list[tuple[date, float]]) -> tuple[list[tuple[date, float]], str | None]:
     """Strict evidence check for EVIDENCE_REQUIRED stores: missing/unreadable sidecar or missing row -> error."""
     if not pts:
@@ -163,7 +186,7 @@ def strict_points(source: str, symbol: str, pts: list[tuple[date, float]]) -> tu
         r = rows.get(d)
         if r is None:
             return [], f"missing evidence row for {d.isoformat()}"
-        if r.backfilled or r.collected_at.date() > d + timedelta(days=lag):
+        if not counts_for_scoring(source, r, lag):
             continue
         out.append((d, v))
     return out, None

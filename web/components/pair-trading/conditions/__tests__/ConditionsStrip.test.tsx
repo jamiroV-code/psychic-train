@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ASK_AGAIN_MS } from "@/lib/pair-trading/use-ask-again";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Suspense } from "react";
 import { AggregatePriceCell } from "@/components/pair-trading/conditions/AggregatePriceCell";
 import { ConditionsMarketBlock, ConditionsStrip, Num, usd } from "@/components/pair-trading/conditions/ConditionsStrip";
@@ -139,7 +140,7 @@ describe("ConditionsStrip", () => {
   it("shows the left-out and without-trade-count counts", async () => {
     renderStrip(() => Promise.resolve(conditions()));
     expect(await screen.findByTestId("pt-cond-dispersion-counts"))
-      .toHaveTextContent("7 of 10 coins used, 3 left out (1 identity-unverified, 2 unavailable-input)");
+      .toHaveTextContent("7 of 10 coins used, 3 left out (1 identity unverified, 2 input unavailable)");
     expect(screen.getByTestId("pt-cond-share-counts")).toHaveTextContent("2 above of 3 computable, 1 left out");
     expect(screen.getByTestId("pt-cond-co-movement-counts")).toHaveTextContent("21 pairs");
     expect(screen.getByTestId("pt-cond-trades-counts")).toHaveTextContent("without trade count at the source: 9");
@@ -187,6 +188,25 @@ describe("ConditionsStrip", () => {
     renderStrip(() => Promise.reject(fetchError("http", "/api/pair-trading/conditions", 500)));
     expect(await screen.findByTestId("pt-conditions-error")).not.toHaveTextContent("Showing the data");
     expect(screen.queryByTestId("pt-conditions-numbers")).toBeNull();
+  });
+
+  it("asks again by itself after a stand-in answer and then shows the current one", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchData = vi.fn()
+        .mockResolvedValueOnce({ ...conditions("1h"), refreshing: true })
+        .mockResolvedValue(conditions("1h"));
+      renderStrip(fetchData);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      await act(() => vi.advanceTimersByTimeAsync(ASK_AGAIN_MS - 100));
+      expect(fetchData).toHaveBeenCalledTimes(1);
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(fetchData).toHaveBeenCalledTimes(2);
+      await act(() => vi.advanceTimersByTimeAsync(ASK_AGAIN_MS * 20));
+      expect(fetchData).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("Retry on a failed load fetches once more and shows the numbers", async () => {

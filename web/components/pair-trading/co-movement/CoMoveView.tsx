@@ -1,5 +1,6 @@
 "use client";
 
+import { statusSummary } from "@/lib/pair-trading/status-summary";
 import { useEffect, useMemo, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { AsofNotApplied } from "@/components/pair-trading/shared/AsofNotApplied";
@@ -119,7 +120,7 @@ export function CoMoveView() {
               : `BTC series: ${statePhrase(data.reference.span)}`}
           </p>
           <p data-testid="pt-cm-btc-vol" className="pt-meta">{btcVolLine(data)}</p>
-          <div className="analytic-plot pt-plot">
+          <div className="analytic-plot pt-plot" data-board-surface="comparison">
             <div className="pt-chart-head">
               <span className="pt-chart-head__title">Co-movement with BTC ({data.tf}, {data.window})</span>
               <ChartStatus
@@ -134,7 +135,7 @@ export function CoMoveView() {
                     ? ["request-failed"]
                     : data.sources.filter((s) => s.state !== "ok").map((s) => `${s.source_id}:${s.state}`),
                 }}
-                source={data.sources.map((s) => s.label).filter(Boolean).join(", ") || null}
+                source={statusSummary(data.sources).source}
                 asOf={span?.end ?? data.history_times.at(-1) ?? null}
                 fetchedAt={data.generated_at}
                 reason={cm.error ? "request-failed" : data.sources.find((s) => s.state !== "ok")?.state ?? null}

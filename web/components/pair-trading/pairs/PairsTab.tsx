@@ -17,6 +17,7 @@ import { fetchPairScan } from "@/lib/api/pair-trading/pairs";
 import { linkState, pairHref, type LinkState } from "@/lib/pair-trading/links";
 import { extent } from "@/lib/pair-trading/screen-columns";
 import { MAX_PANELS, StudySmallMultiples } from "@/components/pair-trading/timeline/StudySmallMultiples";
+import { SCAN_STUDY_DEFAULT } from "@/lib/api/pair-trading/timeline";
 import { studyAllowed, useJournal } from "@/components/pair-trading/shared/JournalTray";
 import { usePairSelection, type Selection } from "@/lib/pair-trading/selection";
 import { MAX_SET, parseViewParams, writeViewParams } from "@/lib/pair-trading/view-params";
@@ -280,7 +281,7 @@ export function PairsTab({ fetchData = fetchPairScan }: PairsTabProps) {
           {data && (
             <>
               <p className="pt-meta" data-testid="pt-scan-meta">
-                {data.total} pairs of {data.symbols.length} coins · {data.tf} bars to {data.newest_close.slice(0, 16).replace("T", " ")} UTC
+                {data.total} pair{data.total === 1 ? "" : "s"} of {data.symbols.length} coin{data.symbols.length === 1 ? "" : "s"} · {data.tf} bars to {data.newest_close.slice(0, 16).replace("T", " ")} UTC
                 {" "}· daily z to {data.newest_daily_close.slice(0, 10)} · anchor {data.anchor_resolved.instant.slice(0, 16).replace("T", " ")} UTC
                 {data.unknown.length > 0 && ` · not in the coin list: ${data.unknown.join(", ")}`}
               </p>
@@ -306,7 +307,11 @@ export function PairsTab({ fetchData = fetchPairScan }: PairsTabProps) {
               </div>
               <details className="pt-tl-multiples-wrap" data-testid="pt-scan-multiples"
                        onToggle={(e) => setMultiples((e.target as HTMLDetailsElement).open)}>
-                <summary>Event-aligned view for the first {Math.min(MAX_PANELS, data.rows.length)} pairs</summary>
+                <summary>
+                  {Math.min(MAX_PANELS, data.rows.length) === 1
+                    ? "Event-aligned view for the first pair"
+                    : `Event-aligned view for the first ${Math.min(MAX_PANELS, data.rows.length)} pairs`}
+                </summary>
                 {multiples && !studyAllowed(journal, skipPrereg) && (
                   <p className="pt-meta" data-testid="pt-scan-multiples-prereg">
                     Pre-registration is on: write the open journal entry's question first.{" "}
@@ -314,7 +319,7 @@ export function PairsTab({ fetchData = fetchPairScan }: PairsTabProps) {
                   </p>
                 )}
                 {multiples && studyAllowed(journal, skipPrereg) && (
-                  <StudySmallMultiples pairs={data.rows.slice(0, MAX_PANELS)} query={{ asof: view.asof }} />
+                  <StudySmallMultiples pairs={data.rows.slice(0, MAX_PANELS)} query={{ asof: view.asof }} options={SCAN_STUDY_DEFAULT} />
                 )}
               </details>
               {data.pages > 1 && (

@@ -75,26 +75,19 @@ def _maybe_propose_contracts(
     *,
     client: httpx.Client | None,
     sleep,
+    universe_counts: Mapping[str, int] | None = None,
 ) -> str:
-    """Create at most one open `dex-contracts` batch card per day when platforms are complete."""
-    from api.data.attention import dex_contracts, llm_onboarding_settings, llm_onboarding_store as st, onboarding_store
-
-    all_recs = [r for r in st.all_records() if r.get("kind") == "dex-contracts"]
-    if any(r.get("state") in st.OPEN for r in all_recs):
-        return "open"
-    today_prefix = today.isoformat()
-    if any(
-        r.get("history") and str(r["history"][0].get("at") or "").startswith(today_prefix)
-        for r in all_recs
-    ):
-        return "none"
+    """Map verified contracts for coins that have none, straight into `coin_metadata.json` (owner 21-12-26: it
+    should go automatically; no card). Only contracts `dex_contracts.build_proposal` verifies are written: a
+    DexScreener pool with at least $50k liquidity whose price matches the coin's reference price."""
+    from api.data.attention import coverage_filler, dex_contracts, onboarding_store
 
     missing = [s for s in eligible_symbols if s not in approved]
     if not missing:
         return "none"
     platforms_doc = onboarding_store.read_json(dex_contracts.DEX_PLATFORMS_FILE)
-    if not isinstance(platforms_doc, Mapping) or not platforms_doc.get("complete"):
-        return "none"
+    if not isinstance(platforms_doc, Mapping):
+        return "none"                                  # coins not fetched yet are simply not proposed today
 
     enr_doc = onboarding_store.read_json("enrichment.json")
     approved_doc = ov.read_approved(ov.COIN_METADATA)
@@ -103,22 +96,17 @@ def _maybe_propose_contracts(
         today=today,
         approved_metadata=approved_doc,
         enrichment_doc=enr_doc if isinstance(enr_doc, Mapping) else None,
+        universe_counts=universe_counts,
         client=client,
         sleep=sleep,
         now=now_dt,
     )
     if proposal is None:
         return "none"
-    bot_mode = llm_onboarding_settings.current()[0].mode
-    st.create(
-        "dex-contracts",
-        proposal["batch_id"],
-        now=now_dt,
-        mode=bot_mode,
-        reason="dex-contracts-bootstrap",
-        proposal=proposal,
-    )
-    return "sent"
+    try:
+        return coverage_filler.apply_contracts(proposal, now_dt)
+    except Exception as exc:  # noqa: BLE001 - mapping never hides the pool points written this run
+        return f"unavailable-{type(exc).__name__}"
 
 
 def run(
@@ -217,7 +205,8 @@ def run(
             total_pools += day.pools
 
     if stopped == "none":
-        proposal_tok = _maybe_propose_contracts(uniq, approved, today, now_dt, client=client, sleep=sleep)
+        proposal_tok = _maybe_propose_contracts(uniq, approved, today, now_dt, client=client, sleep=sleep,
+                                              universe_counts=universe_counts)
     else:
         proposal_tok = "none"
     status = "partial" if stopped != "none" else "ok"

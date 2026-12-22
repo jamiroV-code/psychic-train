@@ -10,6 +10,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { expectContextBarFits } from "./context-bar-fit";
 import { REPO_ROOT, fixtureEnv } from "./fixture-config";
 
 interface SourceFacts {
@@ -152,7 +153,7 @@ test.describe("Pair Trading shell (PT-UI-1)", () => {
       await expect(page.getByTestId("pt-screen-loading")).toBeVisible();
       await expect(page.getByTestId("pt-screen-loading-slow")).toHaveText(/^Still loading, \d+ s$/, { timeout: 8_000 });
       const note = page.getByTestId("pt-screen-error");
-      await expect(note).toContainText("The chart did not load: the server did not answer within 10 s.", { timeout: 15_000 });
+      await expect(note).toContainText("The chart did not load: the server did not answer within 30 s.", { timeout: 40_000 });
       const shown = await shownText(page, "pt-screen-error");
       expect(shown).toMatch(/\(\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\)/);
       for (const bad of ["API request", "ms:", "/api/"]) expect(shown).not.toContain(bad);
@@ -234,7 +235,8 @@ test.describe("PT-UI-2a tabs", () => {
       expect(asked.filter((u) => u.includes("/conditions")).length).toBe(1);     // UI-47: bar and tab share it
       expect(asked.filter((u) => u.includes("/headlines"))).toEqual([]);         // P2a-6: no lanes outside their tab
       const bar = await page.getByTestId("pt-context-bar").boundingBox();
-      expect(bar?.height ?? 99).toBeLessThanOrEqual(32);
+      expect(bar?.height ?? 99).toBeLessThanOrEqual(60);       // at most two lines at 1280 px
+      await expectContextBarFits(page);
       await page.getByTestId("pt-tab-headlines").click();
       await expect(page).toHaveURL(/pt_tab=headlines/);
       await expect(page).toHaveURL(/long=SHIB.*short=PEPE|short=PEPE.*long=SHIB/);
@@ -427,8 +429,8 @@ test.describe("PT-UI-2a layout budgets", () => {
   });
 
   // The shell holds the 4.1 rows, measured on the E2E seed: it ends by 260 px (165 in Quant Mode) on every view, and
-  // the /pair-trading tab content starts by 340 px (245). UI-59's Screen-tab half (PT-UI-2b2 D-P2b2-5): the Screen
-  // chart host starts by 400 px (340 in Quant Mode), in both themes.
+  // the /pair-trading tab content starts by 370 px (275). UI-59's Screen-tab half (PT-UI-2b2 D-P2b2-5): the Screen
+  // chart host starts by 430 px (370 in Quant Mode), in both themes. Each was 30 px lower before the two-line bar.
   for (const palette of ["paper", "dusk"] as const) {
     test(`the shell rows fit the PT-UI-2a budget; plot stages on the plot ground (${palette}; UI-62)`,
       async ({ page }) => {
@@ -445,9 +447,11 @@ test.describe("PT-UI-2a layout budgets", () => {
           const panel = page.getByTestId("pt-tabpanel-screen");
           await expect(page.getByTestId("pt-chart-host")).toBeVisible();
           const top = await panel.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-          expect(top, `${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 245 : 340);
+          // +30 px since 19-12-26: at 1280 px the market context bar's five figures take two lines (owner: every figure
+          // whole, none scrolled under the Conditions button); they need about 1,340 px for one line.
+          expect(top, `${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 275 : 370);
           const chart = await page.getByTestId("pt-chart-host").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-          expect(chart, `UI-59 chart host, ${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 340 : 400);
+          expect(chart, `UI-59 chart host, ${palette}, quant ${quant}`).toBeLessThanOrEqual(quant ? 370 : 430);
         }
         await page.getByTestId("pt-scatter-toggle").click();                       // PT-UI-2b2: the scatter's stage
         await expect(page.getByTestId("pt-scatter-host")).toBeVisible();

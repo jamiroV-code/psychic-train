@@ -471,6 +471,49 @@ def _breadth_for_day(src_store: str, symbol: str, as_of: date) -> int:
     return scoring_settings.union_breadth(sketches, as_of)
 
 
+def source_day_state(
+    src: str,
+    symbol: str,
+    day: date,
+    *,
+    impl_store: str,
+    sorted_dates: list[date],
+    by_day: Mapping[date, float],
+    min_days: int,
+    floor: int,
+    end_date: date | None = None,
+    breadth=None,
+    applicable=None,
+    switch_enabled=None,
+    require_day_point: bool = True,
+) -> tuple[str, float | None]:
+    """Single shared per-coin per-day state gate used by both `_gather` and `ok_values_by_day` (D5-11).
+
+    Returns `("ok", value)` when the coin-source passes all gates on `day`, else `(state, None)`.
+    """
+    import bisect
+
+    if switch_enabled is not None and not switch_enabled(src):
+        return "switched-off", None
+    if end_date is not None and day > end_date:
+        return "ended", None
+    if applicable is not None and source_catalog.by_id(src).applicability != "always":
+        if not applicable(src, symbol):
+            return "not-applicable", None
+    val = by_day.get(day)
+    if require_day_point and val is None:
+        return "missing", None
+    have = bisect.bisect_right(sorted_dates, day)
+    if have < min_days:
+        return "young", None
+    if floor > 0:
+        breadth_cb = breadth if breadth is not None else _breadth_for_day
+        b = breadth_cb(impl_store, symbol, day)
+        if b is None or b < floor:
+            return "low-breadth", None
+    return "ok", val
+
+
 def ok_values_by_day(
     src: str,
     symbol: str,
@@ -484,37 +527,25 @@ def ok_values_by_day(
     applicable=None,
     switch_enabled=None,
 ) -> dict[date, float]:
-    """Return `{day: value}` for days in `days` where `(src, symbol)` is `ok` under `cfg`.
+    """Return `{day: value}` for days in `days` where `(src, symbol)` is `ok` under `cfg` (D5-11).
 
-    Shares the exact v4 gating rules with `build_discovery` / `_gather`:
-    - `end_date` (FR-20): days after `end_date` are excluded (`ended`).
-    - `switch_enabled`: disabled sources are excluded (`switched-off`).
-    - `applicable`: non-applicable coins are excluded (`not-applicable`).
-    - `history_gate` (young): point-in-time count of clean points `<= day` must reach `gate_points(history_gate, window)`.
-    - `breadth_floor` (low-breadth): `_breadth_for_day(impl_store, symbol, day)` must reach `breadth_floor`.
+    Uses `source_day_state` and `known_at_time=True` so backfilled points never count toward the history gate (B5).
     """
     import math
 
     if not days:
         return {}
-    if switch_enabled is not None and not switch_enabled(src):
-        return {}
-    if applicable is not None and source_catalog.by_id(src).applicability != "always":
-        if not applicable(src, symbol):
-            return {}
-
     s_map = scoring_settings.settings_map(cfg)
     scfg = s_map.get(src, scoring_settings.DEFAULTS)
     min_days = scoring_settings.gate_points(scfg.history_gate, window)
     floor = scfg.breadth_floor
-    breadth_cb = breadth if breadth is not None else _breadth_for_day
     end_date = scfg.end_date
 
     impls = source_impls(cfg)[src]
     chosen_store: str | None = None
     pts: list[tuple[date, float]] = []
     for st_name in impls:
-        sr = registry.read_series(st_name, symbol, today, probe_path, min_days=1)
+        sr = registry.read_series(st_name, symbol, today, probe_path, known_at_time=True, min_days=1)
         if sr.points:
             chosen_store = st_name
             pts = sorted(sr.points, key=lambda p: p[0])
@@ -526,23 +557,24 @@ def ok_values_by_day(
     sorted_dates = sorted(by_day)
 
     out: dict[date, float] = {}
-    import bisect
-
     for d in days:
-        if end_date is not None and d > end_date:
-            continue
-        val = by_day.get(d)
-        if val is None:
-            continue
-        # Point-in-time history gate: number of valid stored days <= d must reach min_days
-        have = bisect.bisect_right(sorted_dates, d)
-        if have < min_days:
-            continue
-        if floor > 0:
-            b = breadth_cb(chosen_store, symbol, d)
-            if b is None or b < floor:
-                continue
-        out[d] = val
+        state, val = source_day_state(
+            src,
+            symbol,
+            d,
+            impl_store=chosen_store,
+            sorted_dates=sorted_dates,
+            by_day=by_day,
+            min_days=min_days,
+            floor=floor,
+            end_date=end_date,
+            breadth=breadth,
+            applicable=applicable,
+            switch_enabled=switch_enabled,
+            require_day_point=True,
+        )
+        if state == "ok" and val is not None:
+            out[d] = val
     return out
 
 
@@ -583,8 +615,22 @@ def _gather(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
             floor = day_settings[src].breadth_floor if (has_settings and src in day_settings) else 0
             if floor > 0 and breadth is not None:
                 anchor = min(end, date.fromisoformat(s.as_of)) if s.as_of else end
-                b = breadth(impl_store, symbol, anchor)
-                if b is not None and b < floor:
+                sr_pts = data.get((impl_store, symbol))
+                s_dates = sorted(d for d, _ in (sr_pts.points if sr_pts else ()))
+                state, _ = source_day_state(
+                    src,
+                    symbol,
+                    anchor,
+                    impl_store=impl_store,
+                    sorted_dates=s_dates,
+                    by_day={},
+                    min_days=0,
+                    floor=floor,
+                    end_date=day_settings[src].end_date if (has_settings and src in day_settings) else None,
+                    breadth=breadth,
+                    require_day_point=False,
+                )
+                if state == "low-breadth":
                     s = s.model_copy(update={"state": "low-breadth"})
             found.append((src, w, s))
     return found, not_applicable, wv
@@ -663,6 +709,41 @@ def _coin_full(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
     found, not_applicable, wv = _gather(symbol, cfg, data, end, recent, window, max_lag, frozen,
                                           breadth=breadth, applicable=applicable)
     return _aggregate(found, not_applicable, wv, aggregate_view(cfg, end))
+
+
+CELL_VOICE_FLOOR_SOURCES = ("telegram_channels", "farcaster")
+
+
+def cell_config(cfg: dict, *, k: float, rising_pct: float, trigger_pct: float, b_min: int) -> dict:
+    """A calibration grid cell as a config (P5 B-1): the v4 config with the cell's settings in place of the v4 ones.
+
+    `smoothing_k = k` for sources that smooth (v4 k > 0), `breadth_floor = b_min` for the Telegram and Farcaster voice
+    floors (the 3-voice and DEX floors stay), `rising_threshold_pct = rising_pct` for every source, `trigger_pct` as given.
+    """
+    import copy
+
+    out = copy.deepcopy(cfg)
+    # The cell applies on every scored day: without this, days covered by an older `weights_history` version (no
+    # `source_settings` before 2026-12-16) would ignore the cell's `k` and `b_min`.
+    out.pop("weights_history", None)
+    out["rising_threshold_pct"] = float(rising_pct)
+    out["trigger_pct"] = float(trigger_pct)
+    for src, raw in (out.get("source_settings") or {}).items():
+        raw["rising_threshold_pct"] = float(rising_pct)
+        if float(raw.get("smoothing_k", 0) or 0) > 0:
+            raw["smoothing_k"] = float(k)
+        if src in CELL_VOICE_FLOOR_SOURCES and int(raw.get("breadth_floor", 0) or 0) > 0:
+            raw["breadth_floor"] = int(b_min)
+    return out
+
+
+def cell_feature(symbol, cell_cfg, data, end, recent, window, max_lag, *, breadth=None, applicable=None) -> float:
+    """The calibration cell feature of one coin-day, scored by the same engine as `build_discovery` (P5 B-1):
+    `rising_weight / covered_weight` (0 when nothing is covered) plus 1.0 when the coin triggers under the cell."""
+    agg = _coin_full(symbol, cell_cfg, data, end, recent, window, max_lag, breadth=breadth, applicable=applicable)
+    if agg is None or agg.covered <= 0:
+        return 0.0
+    return float(agg.rising / agg.covered) + (1.0 if agg.trigger else 0.0)
 
 
 def _coin(symbol, cfg, data, end, recent, window, max_lag, frozen=None, *,
@@ -809,7 +890,7 @@ def build_discovery(window: int, *, today: date, probe_path: Path | None = None,
     u = eligibility(cfg, urows, today=today)
     eligible = u.eligible
     min_coins = min_narrative_coins(cfg)
-    nm = narratives.memberships(eligible, min_coins, doc)
+    nm = narratives.memberships(eligible, min_coins, doc, auto=True)
     cats_asof = nm.as_of
     flags = {"narratives_status": nm.status, "unassigned": nm.unassigned, "weights_version": wver,
              "hidden_narratives": [DiscoveryHiddenNarrative(**h) for h in nm.hidden],
@@ -823,7 +904,7 @@ def build_discovery(window: int, *, today: date, probe_path: Path | None = None,
         owners = store_owner_map(cfg)
         data = {
             (src, sym): registry.read_series(
-                src, sym, today, probe_path, known_at_time=known_at_time,
+                src, sym, today, probe_path, known_at_time=True,
                 min_days=scoring_settings.gate_points(day_settings[owners[src]].history_gate, window),
             )
             for src in series for sym in eligible
@@ -847,6 +928,7 @@ def build_discovery(window: int, *, today: date, probe_path: Path | None = None,
                               rising_weight=c.rising, trigger=c.trigger, sources=c.sources,
                               primary=nm.primary.get(s) == nid,
                               volume_24h=u.volume[s], thin_volume=u.thin[s], tradeability=u.tradeability[s],
+                              listed_on=u.listed_on.get(s, []),
                               not_applicable=c.not_applicable,
                               applicable_weight=(c.applicable_weight if c.not_applicable else None))
                 for s, c in used]

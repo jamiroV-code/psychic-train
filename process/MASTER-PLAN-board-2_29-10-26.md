@@ -59,8 +59,9 @@ Columns: ID · What · Status · PR / evidence · Cost. Built 29-10-26 from `gh 
 | T127 | Wikipedia title for INJ (data) | review | #154 | unmeasured |
 | T124, T131, T133, T135, T136, T138, T139, T142, T147, T152, T157, T158, T159, T166, T167, T168, T170, T179, T181, T186, T187, T190, T191, T200, T202, T207, T209, T211, T214, T219, T220 | IDs only in inner commit subjects of merged branches (reviews, SPEC and PLAN rounds, fixes); how each landed UNVERIFIED | review | git subject only | unmeasured |
 | T221 | docs catch-up PLAN and EXECUTE | review | PLAN merged: #188, #189; EXECUTE merged: #190 (2026-10-30 11:20Z, merge `d390dc9`) | unmeasured |
-| W8c2 | Reddit stream-and-count: comments and posts feeds, method `reddit_stream` | review | #191, merge `ff8e4a8`; fix round 3 (false feed end, retention, page cap and continuation, gap report) in open draft PR #198, not merged | unmeasured |
+| W8c2 | Reddit stream-and-count: comments and posts feeds, method `reddit_stream` | review | #191, merge `ff8e4a8`; fix round 3 (false feed end, retention, page cap and continuation, gap report) #198, merged 2026-10-30 | unmeasured |
 | W8e | PC worker wiring (`attention_pc_refresh`, lifespan start/stop) | review | #192, merge `8f1b502` | unmeasured |
+| W8d3 | local-only X account config override | done (historical) | code on `main` per owner handover 18-12-26; worker report `narrative-baskets-w8d3-worker_REPORT_12-11-26.md` | unmeasured |
 | W8f | Discovery wiring: fetch_side, source_impl, reason codes, X rotation mode | review | #193, merge `0d669f4` | unmeasured |
 | W8e2 | server host guide (Windows and Linux) and read-only health line on X/Reddit Sources rows | review | #194 (guide, `ab34e77`), #195 (health line, `aa1f8d6`) | unmeasured |
 | W8g | Sources panel health and completeness text for PC worker rows | review | #197, merge `3f45921` | unmeasured |

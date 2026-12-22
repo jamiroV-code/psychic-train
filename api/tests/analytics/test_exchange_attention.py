@@ -157,3 +157,23 @@ def test_display_only_not_imported_by_screener_or_router():
     for rel in ["analytics/screener_board.py", "routers/narrative.py"]:
         text = (root / rel).read_text(encoding="utf-8")
         assert "exchange_attention" not in text and "hyperliquid_narrative_adapter" not in text
+
+
+def test_exchange_map_covers_every_enabled_narrative_and_keeps_one_category_per_coin(monkeypatch):
+    from api.analytics.narrative import narrative_config
+
+    monkeypatch.setattr(ea.mapping, "load_category_map", lambda: {"LINK": "rwa", "BTC": "store-of-value"})
+    monkeypatch.setattr(narrative_config, "load_narratives", lambda: [
+        {"id": "rwa", "coins": ["ONDO", "LINK"]},
+        {"id": "infrastructure", "coins": ["LINK", "qnt"]},
+    ])
+    assert ea.exchange_category_map() == {
+        "LINK": "rwa", "BTC": "store-of-value", "ONDO": "rwa", "QNT": "infrastructure",
+    }
+
+
+def test_real_narratives_all_get_an_exchange_category():
+    from api.analytics.narrative import narrative_config
+
+    cats = set(ea.exchange_category_map().values())
+    assert {n["id"] for n in narrative_config.load_narratives()} <= cats

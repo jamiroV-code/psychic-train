@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from api.tests.analytics.attention.v3_config import v3_config
 from api.analytics.attention import discovery, discovery_history as dh
 from api.data.attention import registry, scoring_settings as ss, store
 from api.data.attention.types import SourceSeries
@@ -63,7 +64,7 @@ def test_v3_default_gate_stays_90_live_and_30_in_history_chart(isolated_cache, m
     # 45 points: below 90 (live default), above 30 (chart default)
     pts = [(END - timedelta(days=44 - i), float(10 + i)) for i in range(45)]
     store.write_series(SourceSeries("reddit_web", "BTC", pts), today=TODAY)
-    cfg = discovery.load_config()
+    cfg = v3_config()
     monkeypatch.setattr(discovery, "load_config", lambda *a, **kw: cfg)
     monkeypatch.setattr(discovery, "load_universe_rows", lambda *a, **kw: ([{"id": "bitcoin", "symbol": "BTC", "rank": 1}], TODAY))
     monkeypatch.setattr(discovery, "eligible_discovery_symbols", lambda *a, **kw: ["BTC"])
@@ -79,7 +80,7 @@ def test_build_discovery_threads_window_plus_gate_when_source_settings_present(i
     # 14 points of wikipedia: fails default 90, passes window_plus:7 at window=7 (gate=14)
     pts = [(END - timedelta(days=13 - i), float(10 + i)) for i in range(14)]
     store.write_series(SourceSeries("wikipedia", "BTC", pts), today=TODAY)
-    cfg_base = discovery.load_config()
+    cfg_base = v3_config()
     cfg = {
         **cfg_base,
         "weights_version": 4,
@@ -96,7 +97,7 @@ def test_build_discovery_threads_window_plus_gate_when_source_settings_present(i
         "U", (), {
             "eligible": ["BTC"], "rows": [{"id": "bitcoin", "symbol": "BTC", "rank": 1}],
             "out": {}, "venues": {}, "data_suspect": False,
-            "volume": {"BTC": 1e8}, "thin": {"BTC": False}, "tradeability": {"BTC": "tradeable"},
+            "volume": {"BTC": 1e8}, "thin": {"BTC": False}, "tradeability": {"BTC": "tradeable"}, "listed_on": {"BTC": ["Binance"]},
         }
     )())
     monkeypatch.setattr(discovery.narratives, "load_narratives", lambda *a, **kw: {
@@ -122,7 +123,7 @@ def test_history_chart_defaults_to_min_history_days_when_source_settings_has_no_
     # 45 points of wikipedia: above chart default 30, below live default 90
     pts = [(END - timedelta(days=44 - i), float(10 + i)) for i in range(45)]
     store.write_series(SourceSeries("wikipedia", "BTC", pts), today=TODAY)
-    cfg_base = discovery.load_config()
+    cfg_base = v3_config()
     cfg = {
         **cfg_base,
         "weights_version": 4,

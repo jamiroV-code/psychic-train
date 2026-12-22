@@ -101,7 +101,9 @@ def fetch_kraken(sym: str, client: httpx.Client, today: date) -> SourceSeries:
         resp.raise_for_status()
         body = resp.json()
         errors = body.get("error") or []
-        if any("Unknown asset pair" in str(e) for e in errors):
+        # Kraken answers "EQuery:Unknown asset pair" for a base it does not know and "EQuery:Invalid asset pair"
+        # for a known base without a USD pair (HTX, checked 20-12-26): both mean no market to read.
+        if any("Unknown asset pair" in str(e) or "Invalid asset pair" in str(e) for e in errors):
             return SourceSeries(KRAKEN_STORE, sym, [], "unavailable", "not listed")
         for rl in KRAKEN_RATE_LIMIT_STRINGS:
             if any(rl in str(e) for e in errors):

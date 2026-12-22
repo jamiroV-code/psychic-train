@@ -55,6 +55,7 @@ import {
   type ZWindow,
 } from "@/lib/types/pair-trading/timeline-context";
 import type { ChartHealth } from "@/lib/types/screener";
+import { copyText } from "@/lib/pair-trading/clipboard";
 
 const DEFAULT_PRESET: Preset = "90D";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -455,7 +456,7 @@ export function TimelineSection({
   }, []);
   // Research journal (UI 8.4): pre-registration gate and look counting for the event-aligned view.
   const journal = useJournal();
-  const [copied, setCopied] = useState<string | null>(null);
+  const [copied, setCopied] = useState<{ link: string; ok: boolean } | null>(null);
   const [skippedPrereg, setSkippedPrereg] = useState(false);
   const studyShown = settingsUrl.mode === "study" && studyAllowed(journal, skippedPrereg);
   const lookKey = JSON.stringify({ q: ledgerQuery, o: studyOptions });
@@ -601,7 +602,11 @@ export function TimelineSection({
   const close = () => {
     setOpen(null);
     say("inspector", "Inspector closed");
-    trigger.current?.focus();
+    // The mark that opened it, or the same mark drawn again: a row that left the drawn rows while the inspector was
+    // open mounts a new button on its return (19-12-26), and focus on the old one would fall to the page.
+    const el = trigger.current;
+    const id = el?.dataset.testid;
+    (el?.isConnected ? el : id ? document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(id)}"]`) : null)?.focus();
   };
   const toggleLayer = (l: LayerId) => {
     setLayers((cur) => {
@@ -625,7 +630,10 @@ export function TimelineSection({
       </section>
     );
   }
-  const plotWidth = Math.max(320, measured - 168);
+  // Under 640 px the label column narrows so labels and plot both fit the stage (no lane name cut at 375 px).
+  const narrow = measured < 640;
+  const labelWidth = narrow ? 112 : 168;
+  const plotWidth = Math.max(narrow ? 200 : 320, measured - labelWidth);
   const c = data?.counts;
   const coinList = data?.sources.find((s) => s.source_id === "attention-universe");
   const ledgerRows = (ledger?.ids ?? []).flatMap((id) => {
@@ -769,12 +777,13 @@ export function TimelineSection({
                                fetchStudy={fetchStudy} />
           )}
           <div className="pt-tl-stage" data-board-surface="comparison" ref={setPlot} hidden={settingsUrl.mode === "study"}>
-            <LanesView lanes={laneModels} window={win} range={span} width={plotWidth} today={today} selectedId={selectedId}
+            <LanesView lanes={laneModels} window={win} range={span} width={plotWidth} labelWidth={labelWidth} today={today}
+                       selectedId={selectedId}
                        context={context} onOpen={onOpen} interactive reduced={reduced} tier={tier} onWindow={onWindow}
                        onAnchor={onKeyAnchor} onReset={onKeyReset} onLeave={onLeave} retainedFrom={retainedFrom}
                        emission={data.emission_segments} planned={data.planned} stateOf={stateOf}
                        spans={data.spans} spanH={data.span_h ?? spanH} />
-            <div className="pt-tl-minimap-row">
+            <div className="pt-tl-minimap-row" style={{ gridTemplateColumns: `${labelWidth}px auto` }}>
               <span className="pt-tl-minimap-label">Overview</span>
               <TimelineBrushMinimap span={span} window={win} events={built.order} width={plotWidth} onMove={(w) => move(w)}
                                     context={l1} />
@@ -790,6 +799,7 @@ export function TimelineSection({
                                   anchorMs={anchorShown && (ctx === "pair-ratio" || ctx === "leg-changes") ? Date.parse(anchorShown) : null} />
           )}
           <TimelineEventLedger rows={ledgerRows} selectedId={selectedId} onSelect={select}
+                               loading={ledger === null || ledger.ids.some((id) => !detailed(id))}
                                pager={ledger ? { page: ledger.page, pages: ledger.pages, onPage: setPage } : undefined}
                                controls={ledger ? {
                                  whole: ledgerWhole, onWhole: setLedgerWhole, shown: ledger.total, ofTotal: built.order.length,
@@ -805,10 +815,9 @@ export function TimelineSection({
           <p className="pt-meta" data-testid="pt-tl-permalink">
             <button type="button" data-testid="pt-tl-permalink-copy" onClick={() => {
               const link = permalink(window.location.href, new Date(), shownRange);
-              void navigator.clipboard?.writeText(link);
-              setCopied(link);
+              void copyText(link).then((ok) => setCopied({ link, ok }));
             }}>Copy permalink</button>
-            {copied && <> Copied: <span data-testid="pt-tl-permalink-link">{copied}</span></>}
+            {copied && <> {copied.ok ? "Copied:" : "Copy this link:"} <span data-testid="pt-tl-permalink-link">{copied.link}</span></>}
             {" "}· index as of {data.index_as_of}. Events and unlock revisions replay exactly as known; a bar corrected
             later shows its current value. For a bit-for-bit record, export the view and keep its hash.
           </p>

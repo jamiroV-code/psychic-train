@@ -194,7 +194,7 @@ def compose(start: str, end: str, long: str | None, short: str | None, narr: lis
     sched = _Read(supply.schedule_coverage, now)
     votes = _Read(governance.vote_events, ids, start, end)
     vote_cov = _Read(governance.vote_coverage, ids, now=now)
-    cond = _Read(conditions.build_conditions, "1d", now)
+    cond = _Read(conditions.build_conditions, "1d", now, stand_in=False)
 
     events = [r for r in (ann.value or []) + (unl.value or []) + (votes.value or []) if r.kind in wanted]
     looked = _lookups(events, now)

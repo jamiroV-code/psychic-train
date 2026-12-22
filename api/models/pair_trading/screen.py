@@ -71,6 +71,7 @@ class ScreenResponse(BaseModel):
     universe_as_of: str | None
     btc_series: str = "btc-reference"
     distribution: dict[str, Distribution]                # PT-UI-2b1 D-P2b-3: key `change` (ok, no BTC, no own-start)
+    refreshing: bool = False     # these are the last figures; newer ones are being computed (ask again shortly)
 
 
 # --- co-movement with BTC (Phase 03 Step CM6; REF 17.4; CR-CM-1) ---------------------------------------------------
@@ -129,6 +130,7 @@ class CoMoveResponse(BaseModel):
     history_times: list[str]
     universe_as_of: str | None
     distribution: dict[str, Distribution]                # PT-UI-2b1 D-P2b-3: one key per numeric column
+    refreshing: bool = False     # these are the last figures; newer ones are being computed (ask again shortly)
 
 
 class CoMoveGridCell(BaseModel):

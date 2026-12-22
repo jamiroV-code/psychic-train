@@ -1,19 +1,121 @@
 {
-  "weights_version": 3,
+  "weights_version": 4,
   "source_weights": {
-    "trends": 25,
-    "reddit": 20,
-    "xsearch": 15,
-    "exchange_activity": 15,
-    "wikipedia": 10,
-    "defillama": 5,
-    "github_dev": 0
+    "telegram_channels": 16,
+    "dex_activity": 14,
+    "perp_oi": 12,
+    "exchange_activity": 10,
+    "defillama": 8,
+    "github_dev": 8,
+    "news_gov": 8,
+    "trends": 5,
+    "wikipedia": 4,
+    "farcaster": 4,
+    "youtube_channels": 3,
+    "tiktok_rotated": 2,
+    "reddit": 6,
+    "xsearch": 0
   },
   "source_groups": {
-    "search": ["trends", "wikipedia"]
+    "search": ["trends", "wikipedia"],
+    "video": ["youtube_channels", "tiktok_rotated"]
   },
-  "early_sources": ["trends", "reddit", "xsearch"],
+  "early_sources": [
+    "telegram_channels",
+    "dex_activity",
+    "perp_oi",
+    "defillama",
+    "github_dev",
+    "news_gov",
+    "farcaster"
+  ],
   "fallback_coverage_only": true,
+  "source_settings": {
+    "telegram_channels": {
+      "smoothing_k": 5,
+      "rising_threshold_pct": 35,
+      "breadth_floor": 8,
+      "history_gate": "window_plus:7"
+    },
+    "dex_activity": {
+      "smoothing_k": 0,
+      "rising_threshold_pct": 10,
+      "breadth_floor": 50,
+      "history_gate": "window_plus:7"
+    },
+    "perp_oi": {
+      "smoothing_k": 0,
+      "rising_threshold_pct": 10,
+      "breadth_floor": 0,
+      "history_gate": "window_plus:7"
+    },
+    "exchange_activity": {
+      "smoothing_k": 0,
+      "rising_threshold_pct": 10,
+      "breadth_floor": 0,
+      "history_gate": "fixed:90"
+    },
+    "defillama": {
+      "smoothing_k": 0,
+      "rising_threshold_pct": 10,
+      "breadth_floor": 0,
+      "history_gate": "fixed:90"
+    },
+    "github_dev": {
+      "smoothing_k": 5,
+      "rising_threshold_pct": 10,
+      "breadth_floor": 0,
+      "history_gate": "window_plus:7"
+    },
+    "news_gov": {
+      "smoothing_k": 5,
+      "rising_threshold_pct": 35,
+      "breadth_floor": 3,
+      "history_gate": "window_plus:7"
+    },
+    "trends": {
+      "smoothing_k": 0,
+      "rising_threshold_pct": 10,
+      "breadth_floor": 0,
+      "history_gate": "fixed:90"
+    },
+    "wikipedia": {
+      "smoothing_k": 0,
+      "rising_threshold_pct": 10,
+      "breadth_floor": 0,
+      "history_gate": "fixed:90"
+    },
+    "farcaster": {
+      "smoothing_k": 5,
+      "rising_threshold_pct": 35,
+      "breadth_floor": 8,
+      "history_gate": "window_plus:7"
+    },
+    "youtube_channels": {
+      "smoothing_k": 5,
+      "rising_threshold_pct": 35,
+      "breadth_floor": 3,
+      "history_gate": "window_plus:7"
+    },
+    "tiktok_rotated": {
+      "smoothing_k": 5,
+      "rising_threshold_pct": 35,
+      "breadth_floor": 3,
+      "history_gate": "window_plus:7"
+    },
+    "reddit": {
+      "smoothing_k": 5,
+      "rising_threshold_pct": 35,
+      "breadth_floor": 8,
+      "history_gate": "window_plus:7"
+    },
+    "xsearch": {
+      "smoothing_k": 0,
+      "rising_threshold_pct": 10,
+      "breadth_floor": 0,
+      "history_gate": "fixed:90"
+    }
+  },
   "weights_history": [
     {
       "weights_version": 1,
@@ -46,6 +148,24 @@
         "search": ["trends", "wikipedia"]
       },
       "early_sources": ["trends", "reddit", "xsearch"]
+    },
+    {
+      "weights_version": 3,
+      "until": "2026-12-19",
+      "source_weights": {
+        "trends": 25,
+        "reddit": 20,
+        "xsearch": 15,
+        "exchange_activity": 15,
+        "wikipedia": 10,
+        "defillama": 5,
+        "github_dev": 0
+      },
+      "source_groups": {
+        "search": ["trends", "wikipedia"]
+      },
+      "early_sources": ["trends", "reddit", "xsearch"],
+      "fallback_coverage_only": true
     }
   ],
   "exchange_sub_weights": {
@@ -72,7 +192,15 @@
   },
   "source_impl": {
     "xsearch": "xsearch_web",
-    "reddit": ["reddit_live_browser", "reddit_live_gql", "reddit_web", "reddit_stream"]
+    "reddit": ["reddit_monid", "reddit_live_browser", "reddit_live_gql", "reddit_web", "reddit_stream"],
+    "perp_oi": ["perp_oi_binance", "perp_oi_hyperliquid", "perp_oi_cex"],
+    "telegram_channels": "telegram_channels",
+    "news_gov": "news_gov",
+    "dex_activity": "dex_activity",
+    "github_dev": "github_dev_ev",
+    "youtube_channels": "youtube_channels",
+    "farcaster": "farcaster",
+    "tiktok_rotated": "tiktok_rotated"
   },
   "x_discovery_mode": "rotation",
   "x_rotation_points": 3,
@@ -82,10 +210,10 @@
     "thin_volume_label_below_usd": 20000000,
     "classes": {
       "stablecoin": ["USDT", "USDC", "USDS", "USDE", "DAI", "USD1", "PYUSD", "USDD", "USDG", "RLUSD", "USDF", "BFUSD",
-                     "USDGO", "OUSD", "GHO", "U", "FDUSD", "TUSD", "USD0"],
+                     "USDGO", "OUSD", "GHO", "U", "FDUSD", "TUSD", "USD0", "EURC", "EURCV", "SOFID"],
       "wrapped_staked": ["WBTC", "WETH", "STETH", "WSTETH", "WEETH", "CBBTC", "WBETH", "BSC-USD", "WBNB"],
       "commodity_backed": ["PAXG", "XAUT"],
-      "tokenized_fund": ["USDY", "BUIDL", "USYC", "USTB", "EUTBL", "EURSAFO", "BCAP", "FIGR_HELOC"]
+      "tokenized_fund": ["USDY", "BUIDL", "USYC", "USTB", "EUTBL", "EURSAFO", "BCAP", "FIGR_HELOC", "JAAA"]
     },
     "not_tradeable": {},
     "force_include": []

@@ -105,7 +105,7 @@ def test_rerun_first_wins(isolated_cache):
 
 def test_default_sources_exclude_opt_in_volume_and_trends(isolated_cache):
     # default run must stay wikipedia + coingecko: no ccxt or pytrends (live) call
-    assert refresh_attention.DEFAULT_SOURCES == ("wikipedia", "coingecko", "universe", "ledger", "signals")
+    assert refresh_attention.DEFAULT_SOURCES == ("universe", "ledger", "wikipedia", "coingecko", "signals")
     assert {"exchange_volume", "hyperliquid_volume", "trends"} <= set(refresh_attention.RUNNERS)
 
 
@@ -141,14 +141,14 @@ def test_universe_failure_keeps_old_file_and_counts_error(isolated_cache, capsys
 
 
 def test_default_sources_and_runners_are_pinned():
-    assert refresh_attention.DEFAULT_SOURCES == ("wikipedia", "coingecko", "universe", "ledger", "signals")
-    # Pin move (P1a step 41, P1b step 43, P2 step 11, P3 D3-4 shadow_signals).
+    assert refresh_attention.DEFAULT_SOURCES == ("universe", "ledger", "wikipedia", "coingecko", "signals")
+    # Pin move (P1a step 41, P1b step 43, P2 step 11, P3 D3-4 shadow_signals, P5 D5-7 calibration).
     assert set(refresh_attention.RUNNERS) == {
         "universe", "wikipedia", "coingecko", "exchange_volume", "hyperliquid_volume",
-        "trends", "reddit", "xsearch", "categories", "signals", "shadow_signals", "ledger", "classify",
+        "trends", "reddit", "xsearch", "categories", "signals", "shadow_signals", "calibration", "ledger", "classify",
         "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit", "close_archive",
         "perp_oi", "dex_activity", "telegram_channels", "news_gov",
-        "github_dev", "youtube_channels", "farcaster", "tiktok_rotated"}
+        "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid"}
     for key, fn in refresh_attention.RUNNERS.items():
         assert fn.__name__ == "_run_" + key
 
@@ -255,7 +255,7 @@ def test_signals_option_writes_snapshot(isolated_cache, tmp_path, monkeypatch, c
 
 
 def test_signals_is_last_default_source():
-    assert refresh_attention.DEFAULT_SOURCES == ("wikipedia", "coingecko", "universe", "ledger", "signals")
+    assert refresh_attention.DEFAULT_SOURCES == ("universe", "ledger", "wikipedia", "coingecko", "signals")
 
 
 def test_signals_dry_run_writes_nothing(isolated_cache, tmp_path, monkeypatch):
@@ -437,7 +437,7 @@ class TestLedgerStep:
         led, _ = ob.read_ledger()
         assert led["coins"]["newc"]["state"] == "watching" and led["last_advanced_date"] == TODAY.isoformat()
         out = capsys.readouterr()
-        assert "ledger: ok advanced, entered 1" in out.out
+        assert "ledger: ok advanced, entered 20" in out.out      # newc plus the 19 other rank 101-120 candidates
         assert "newc" not in out.out.lower() + out.err.lower()
 
     def test_same_day_rerun_counts_once(self, isolated_cache):
@@ -516,14 +516,14 @@ class TestLedgerStep:
         assert ob.read_ledger() == (None, "absent")
         assert "ledger: dry run" in capsys.readouterr().out
 
-    def test_runner_symbols_are_capped_at_top_100_plus_band_members(self, isolated_cache):
+    def test_runner_symbols_are_the_top_100_plus_band_members_and_candidates(self, isolated_cache):
         led_write(TODAY - timedelta(days=1), {"bandm": 50})
         led_run(["--sources", "ledger"], TODAY - timedelta(days=1))      # seeds bandm as a member
         led_write(TODAY, {"bandm": 115})
         led_run(["--sources", "ledger"])
-        syms = ra._symbols(None)
-        assert len(syms) == 101 and "BANDM" in syms
-        assert len(ra._universe_rows()) == 101
+        syms = ra._symbols(None)                       # A-CAND-1: every rank 101-120 coin is watching
+        assert len(syms) == 120 and "BANDM" in syms
+        assert len(ra._universe_rows()) == 120
 
     def test_runner_symbols_without_a_ledger_are_the_top_100(self, isolated_cache):
         led_write(TODAY)
@@ -1195,3 +1195,20 @@ class TestEnrichmentStep:
 
 
 
+
+
+def test_tiktok_keeps_to_rank_1_to_100_while_candidates_are_collected_elsewhere(isolated_cache, monkeypatch):
+    # A-CAND-1: one Monid call per coin (45 a day); candidates would stretch every coin's rotation.
+    from api.data.attention import tiktok_rotated
+    from api.scripts import social_gate
+    led_write(TODAY - timedelta(days=1))
+    led_run(["--sources", "ledger"], TODAY - timedelta(days=1))
+    led_write(TODAY, {"cand": 110})
+    led_run(["--sources", "ledger"])
+    syms = ra._symbols(None)
+    assert "CAND" in syms
+    seen = []
+    monkeypatch.setattr(social_gate, "source_enabled", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(tiktok_rotated, "run", lambda symbols, *a, **k: seen.append(list(symbols)) or "ok")
+    assert ra._run_tiktok_rotated(syms, None, TODAY, lambda _: None) == "ok"
+    assert "CAND" not in seen[0] and len(seen[0]) == 100

@@ -70,7 +70,7 @@ def _isolate(isolated_cache, tmp_path, monkeypatch):
 def test_registry_and_supervisor_never_schedule_observe_only(isolated_cache):
     assert "pair_trading" in VALID_DOMAINS
     pt_specs = REGISTRY.by_domain("pair_trading")
-    assert {s.dataset_id for s in pt_specs} == {"pair_trading_collector", "pair_trading_supply_archive"}
+    assert {s.dataset_id for s in pt_specs} == {"pair_trading_collector", "pair_trading_feeds", "pair_trading_supply_archive"}
     assert all(s.recovery_mode == "observe_only" for s in pt_specs)
     assert all(s.retryable_manually is False for s in pt_specs)
 
@@ -216,7 +216,7 @@ def test_freshness_summary_retry_409_and_system_status_with_pair_trading_telemet
     pt_dom = summary_stopped["domains"]["pair_trading"]
     assert pt_dom["retry_allowed"] is False
     assert pt_dom["retry_blocked_reason"] == "observe-only"
-    assert set(pt_dom["datasets"]) == {"pair_trading_collector", "pair_trading_supply_archive"}
+    assert set(pt_dom["datasets"]) == {"pair_trading_collector", "pair_trading_feeds", "pair_trading_supply_archive"}
 
     for payload in (
         {"domain": "pair_trading"},
@@ -377,7 +377,9 @@ def test_pair_trading_summary_last_refresh_reflects_collector_and_digest_matches
     )
 
     store = SupervisorStore()
-    notifier = TelegramNotifier(store, hysteresis_threshold=1)
+    # A mock transport: the fixture sets a bot token, and a test never reaches api.telegram.org (20-12-26).
+    notifier = TelegramNotifier(store, hysteresis_threshold=1,
+                                transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"ok": True})))
     assert supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=now, notifier=notifier) is True
 
     client = TestClient(app)
@@ -390,6 +392,64 @@ def test_pair_trading_summary_last_refresh_reflects_collector_and_digest_matches
     digest = notifier.build_digest_message(now_utc=now)
     assert "Pair Trading Daily Supply & Unlock Archive" in digest
     assert "source_stale" in digest
+
+
+def _status(pt_root: Path, sid: str, *, ok_at: datetime | None, down_since: datetime | None = None, reason: str = ""):
+    (pt_root / "_status").mkdir(parents=True, exist_ok=True)
+    (pt_root / "_status" / f"{sid}.json").write_text(json.dumps({
+        "last_success_at": iso_z(ok_at) if ok_at else None,
+        "unavailable_since": iso_z(down_since) if down_since else None,
+        "last_attempt_at": iso_z(ok_at or down_since), "reason": reason,
+    }), encoding="utf-8")
+
+
+def test_a_refused_news_feed_is_its_own_row_and_never_a_price_collector_fault(isolated_cache):
+    """20-12-26, owner: the monitor read "Price & Conversion Collector: rate_limited" while every price source answered;
+    the refused source was GDELT news. A source off by choice (`status-optimism`, pending) is no fault anywhere."""
+    now = datetime(2026, 12, 20, 7, 20, tzinfo=timezone.utc)
+    pt_root = cache.cache_root() / "pair_trading"
+    (pt_root / "_collector").mkdir(parents=True, exist_ok=True)
+    (pt_root / "_collector" / "heartbeat.json").write_text(json.dumps({
+        "pid": 7, "started_at": iso_z(now - timedelta(hours=1)), "last_tick": iso_z(now - timedelta(seconds=20)),
+        "last_sweep": {"1m": iso_z(now - timedelta(seconds=20))}, "stopped_at": None}), encoding="utf-8")
+    _status(pt_root, "binance-spot", ok_at=now - timedelta(minutes=1))
+    _status(pt_root, "kraken-spot", ok_at=now - timedelta(minutes=2))
+    _status(pt_root, "rekt-news", ok_at=now - timedelta(minutes=5))
+    _status(pt_root, "gdelt-crypto", ok_at=None, down_since=now - timedelta(days=11), reason="HTTP 429 rate limited")
+    _status(pt_root, "status-optimism", ok_at=None, down_since=now - timedelta(days=11), reason="unavailable")
+    assert pt_sources.load()["status-optimism"].approval["status"] != "approved"
+
+    store = SupervisorStore()
+    assert supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=now) is True
+    col = store.get_dataset_state("pair_trading_collector")
+    feeds = store.get_dataset_state("pair_trading_feeds")
+    assert (col["status"], col["reason"]) == ("current", None)
+    assert (feeds["status"], feeds["reason"]) == ("warning", "rate_limited")
+
+    _status(pt_root, "gdelt-crypto", ok_at=now - timedelta(minutes=5))
+    supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=now)
+    feeds = store.get_dataset_state("pair_trading_feeds")
+    assert (feeds["status"], feeds["reason"]) == ("current", None)    # the source off by choice keeps it no warning
+
+
+@pytest.mark.parametrize("missed_days_ago, warns", [(14, False), (8, False), (3, True)])
+def test_only_a_recently_missed_archive_day_is_a_fault(isolated_cache, missed_days_ago, warns):
+    """20-12-26, owner: 29 Nov-6 Dec were never archived (before the daily task ran) and kept the archive on
+    `archive_gap` for ever. An old gap stays recorded; only a day missed in the last week warns."""
+    now = datetime(2026, 12, 20, 7, 20, tzinfo=timezone.utc)
+    today = now.date()
+    first = today - timedelta(days=20)
+    for i in range(21):
+        d = first + timedelta(days=i)
+        if d == today or d == today - timedelta(days=missed_days_ago):
+            continue
+        supply_archive.write_member("curated-unlock-schedules", d, "universe.json", b'{"format":1}\n', {}, run_date=d)
+    store = SupervisorStore()
+    supervisor_adapters.sync_pair_trading_telemetry(store, now_utc=now)
+    arc = store.get_dataset_state("pair_trading_supply_archive")
+    missed = (today - timedelta(days=missed_days_ago)).isoformat()
+    assert missed in json.dumps(arc.get("permanent_gaps"))                 # still recorded either way
+    assert (arc["status"], arc["reason"]) == (("warning", "archive_gap") if warns else ("current", None))
 
 
 def test_watcher_review_needed_maps_to_archive_flagged_without_counts():

@@ -70,9 +70,9 @@ def _break_list(case: str) -> str:
     path = universe_store._path()
     if case == "unreadable":
         path.write_text("{not json", encoding="utf-8")
-    else:                                          # a stablecoin and a zero-volume coin: the list rules keep none
-        path.unlink()
-        universe_store.write_snapshot(SNAPSHOT_DATE, [r for r in ROWS if r["symbol"] in ("USDC", "IDLX")])
+    else:                                          # only a stablecoin: the list rules keep none
+        path.unlink()                              # (A-VEN-1: a zero-volume coin now stays in, tagged not_listed)
+        universe_store.write_snapshot(SNAPSHOT_DATE, [r for r in ROWS if r["symbol"] == "USDC"])
     return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -138,6 +138,25 @@ def test_missing_coin_list_is_a_named_state(fixed_now, url, failed):
     no_value_field = ("/supply/unlocks" in url or "/timeline" in url or "/headlines?long" in url
                       or "co-movement?with" in url)
     assert no_value_field or _named(body), body
+
+
+def test_a_list_written_while_it_is_read_is_not_remembered_as_the_missing_list(fixed_now, monkeypatch):
+    """19-12-26, CI: the Timeline writer thread noted "no snapshot file", the file was written, and its date was then
+    remembered for "no snapshot file": later requests without a list read `ok`."""
+    from api.data.pair_trading import universe as universe_data
+    real, snapshot = universe_data.load_universe_rows, universe_store._path().read_text(encoding="utf-8")
+
+    def written_meanwhile(*a, **kw):
+        universe_store._path().write_text(snapshot, encoding="utf-8")
+        return real(*a, **kw)
+
+    _drop_list()
+    universe_data._internal_success.cache_clear()
+    with monkeypatch.context() as m:
+        m.setattr(universe_data, "load_universe_rows", written_meanwhile)
+        assert universe_data.internal_success()["attention-universe"] == SNAPSHOT_DATE
+    _drop_list()
+    assert universe_data.internal_success() == dict.fromkeys(INTERNAL)
 
 
 @pytest.mark.parametrize("url", [u.replace("SHIB", "NOTALISTEDCOIN") for u in COIN_ROUTES])

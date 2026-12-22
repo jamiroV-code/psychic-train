@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 
+from api.tests.analytics.attention.v3_config import v3_config
 from api.analytics.attention import discovery
 from api.tests.network_guard import deny_network
 
@@ -15,7 +16,7 @@ def _no_network(monkeypatch):
 
 
 def _v4_cfg(**overrides) -> dict:
-    cfg = discovery.load_config()
+    cfg = v3_config()
     base = {
         **cfg,
         "weights_version": 4,
@@ -42,7 +43,7 @@ def _v4_cfg(**overrides) -> dict:
 def test_absent_source_settings_equal_todays_defaults():
     from api.data.attention import scoring_settings as ss
 
-    cfg = discovery.load_config()
+    cfg = v3_config()
     s = ss.settings_for(cfg, "reddit")
     assert s == ss.SourceSettings(smoothing_k=0.0, rising_threshold_pct=None, breadth_floor=0, history_gate="fixed:90")
     assert ss.DEFAULTS == s
@@ -90,7 +91,7 @@ def test_validation_table(bad_settings, match):
 
 
 def test_early_set_rule_applies_only_to_versions_with_settings():
-    cfg = discovery.load_config()
+    cfg = v3_config()
     v3_early = {**cfg, "early_sources": ["trends", "reddit", "xsearch"]}
     discovery.validate_config(v3_early)
 
@@ -114,28 +115,28 @@ def test_with_settings_a_source_in_two_groups_is_refused_and_a_video_group_is_ac
         discovery.validate_config(bad_dup)
 
     ok_vid = _v4_cfg(
-        source_weights={**discovery.load_config()["source_weights"], "youtube_channels": 0.0, "tiktok_rotated": 0.0},
+        source_weights={**v3_config()["source_weights"], "youtube_channels": 0.0, "tiktok_rotated": 0.0},
         source_groups={"video": ["youtube_channels", "tiktok_rotated"]},
     )
     discovery.validate_config(ok_vid)
 
 
 def test_version_4_or_later_requires_source_settings():
-    cfg = discovery.load_config()
+    cfg = v3_config()
     bad = {**cfg, "weights_version": 4}
     with pytest.raises(ValueError, match="source_settings"):
         discovery.validate_config(bad)
 
 
 def test_later_ids_need_source_settings():
-    cfg = discovery.load_config()
+    cfg = v3_config()
     bad = {**cfg, "source_weights": {**cfg["source_weights"], "news_gov": 0.0}}
     with pytest.raises(ValueError, match="source_settings"):
         discovery.validate_config(bad)
 
 
 def test_unknown_top_level_keys_still_refused():
-    cfg = discovery.load_config()
+    cfg = v3_config()
     with pytest.raises(ValueError, match="unknown keys"):
         discovery.validate_config({**cfg, "bogus_top_key": 1})
 

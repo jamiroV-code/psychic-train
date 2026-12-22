@@ -12,7 +12,8 @@ import { DistributionStrip, servedZHist } from "@/components/pair-trading/pair/D
 import { BlockFailed, BlockLoading, toError } from "@/components/pair-trading/shared/BlockState";
 import { contextTiles, lastAt, mergeTiles, valueAt, type MergedChannel } from "@/components/pair-trading/timeline/context-tiles";
 import { ContextPaths, contextGeometry } from "@/components/pair-trading/timeline/TimelineContextLayer";
-import { L1B_HEIGHT, StripPaths, stripGeometry } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
+import { STRIP_NAME, StripPaths, TimelineCoMovementStrip, stripGeometry } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
+import { utcTick } from "@/lib/pair-trading/screen-lines";
 import { useElementWidth } from "@/components/pair-trading/timeline/TimelineSection";
 import { DAY_MS } from "@/components/pair-trading/timeline/layout";
 import { getTimelineContext } from "@/lib/api/pair-trading/timeline";
@@ -27,6 +28,22 @@ export const SPAN_DAYS: Readonly<Record<TimelineTier, number>> = { "1h": 14, "4h
 
 /** The Pair page's interval as a context tier: 15m bars read at 1h (the finest context tier). */
 export const tierOf = (tf: string | null): TimelineTier => (tf === "4h" || tf === "1d" ? tf : "1h");
+
+/** Room for the date row under the canvas. */
+const DATE_H = 20;
+
+/** Dates under the canvas: about one per 110 px, at whole UTC days, kept inside the plot. */
+export function dateTicks(win: { from: number; to: number }, width: number): { ms: number; x: number; label: string }[] {
+  const span = win.to - win.from;
+  const n = Math.max(2, Math.floor(width / 110));
+  const step = Math.max(DAY_MS, Math.ceil(span / n / DAY_MS) * DAY_MS);
+  const out = [];
+  for (let ms = Math.ceil(win.from / DAY_MS) * DAY_MS; ms <= win.to; ms += step) {
+    const x = ((ms - win.from) / span) * width;
+    if (x >= 24 && x <= width - 24) out.push({ ms, x, label: utcTick(ms, span) });
+  }
+  return out;
+}
 
 export interface SpreadCanvasProps {
   query: Omit<ContextQuery, "channels">;
@@ -77,13 +94,24 @@ export function SpreadCanvas({ query, now, fetchContext = getTimelineContext }: 
           <p className="pt-meta pt-readout" data-testid="pt-spread-readout">
             bar close {last ? `${last.slice(0, 16).replace("T", " ")} UTC` : "none"} ·{" "}
             <span data-testid="pt-spread-readout-z">z {read(z)}</span> · <span data-testid="pt-spread-readout-beta">β {beta}</span>
-            {strip.map((c) => <span key={c.key} data-testid={`pt-spread-readout-${c.key}`}> · {c.key} {read(c)}</span>)}
+            {strip.map((c) => <span key={c.key} data-testid={`pt-spread-readout-${c.key}`}> · {STRIP_NAME[c.key] ?? c.key} {read(c)}</span>)}
           </p>
-          <div className="analytic-plot pt-plot-stage" data-board-surface="comparison" ref={setStage} data-testid="pt-spread-stage">
-            <svg width={width} height={SPREAD_HEIGHT + L1B_HEIGHT + 8} role="img" aria-label="Spread z with the co-movement strip">
+          {/* The z plot with its value axis, the co-movement strip with its row names (as on the Timeline), and the
+              dates under both (19-12-26: the canvas had neither numbers, dates nor names). */}
+          <div className="analytic-plot pt-plot-stage pt-spread-stage" data-board-surface="comparison" ref={setStage}
+               data-testid="pt-spread-stage" style={{ height: SPREAD_HEIGHT + sGeom.height + 8 + DATE_H }}>
+            <svg width={width} height={SPREAD_HEIGHT + sGeom.height + 8} role="img" aria-label="Spread z with the co-movement strip">
               {zGeom && <ContextPaths geom={zGeom} top={0} height={SPREAD_HEIGHT} width={width} testId="pt-spread-z" />}
               <StripPaths strip={sGeom} top={SPREAD_HEIGHT + 8} width={width} />
             </svg>
+            {zGeom?.ticks.map((t) => (
+              <span key={t.label} className="pt-tl-ctx-tick" style={{ top: t.y - 7 }} data-testid="pt-spread-tick">z {t.label}</span>
+            ))}
+            {sGeom.rows.length > 0 && <TimelineCoMovementStrip strip={sGeom} health={tiles.at(-1)?.chart_health ?? null} asOf={last} top={SPREAD_HEIGHT + 8} />}
+            {dateTicks(win, width).map((d) => (
+              <span key={d.ms} className="pt-spread-date" style={{ left: d.x, top: SPREAD_HEIGHT + sGeom.height + 10 }}
+                    data-testid="pt-spread-date">{d.label}</span>
+            ))}
           </div>
           <DistributionStrip h={servedZHist(tiles)} width={width} />
         </>

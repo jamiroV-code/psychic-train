@@ -186,20 +186,21 @@ describe("PT-UI-2a headlines (D-P2-7, D-P2-10)", () => {
     render(<HeadlineList lane="publisher" label="Publishers" items={items} rows={[]} health={null} collectedAt={null} />);
     const lane = screen.getByTestId("pt-headlines-list-publisher");
     const titles = () => within(lane).getAllByRole("link").map((a) => a.textContent);
-    expect(titles()).toEqual(items.slice(25).map((i) => i.title));
+    const newestFirst = (from: number) => items.slice(from).map((i) => i.title).reverse();
+    expect(titles()).toEqual(newestFirst(25));
     expect(screen.getByTestId("pt-headlines-count-publisher")).toHaveTextContent("Showing 20 of 45");
     const more = screen.getByTestId("pt-headlines-show-more-publisher");
     expect(more).toHaveTextContent("Show 20 more");
     expect(more.getAttribute("aria-controls")).toBe(lane.querySelector("ul")!.id);
     more.focus();
     fireEvent.click(more);
-    expect(titles()).toEqual(items.slice(5).map((i) => i.title));
+    expect(titles()).toEqual(newestFirst(5));
     expect(document.activeElement).toBe(more);
     fireEvent.click(more);
-    expect(titles()).toEqual(items.map((i) => i.title));
+    expect(titles()).toEqual(newestFirst(0));
     expect(screen.getByTestId("pt-headlines-count-publisher")).toHaveTextContent("Showing 45 of 45");
     expect(screen.queryByTestId("pt-headlines-show-more-publisher")).toBeNull();
-    expect(document.activeElement).toBe(within(lane).getAllByRole("link")[0]);
+    expect(document.activeElement).toBe(within(lane).getAllByRole("link")[40]);
   });
 
   it("a lane of 20 or fewer prints no count; an empty lane keeps its phrase", () => {

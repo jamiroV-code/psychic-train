@@ -1,6 +1,7 @@
 // UI-29 (UI spec 7.7): the Pair canvas's spread z, β and L1b values equal `/timeline/context` for the same parameters.
 // The canvas asks the timetable's endpoint with the timetable's parameters and draws the served tiles with the
 // timetable's own merge and geometry: no second computation in the web and no second Python path.
+import { STRIP_NAME } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { SPREAD_CHANNELS, SpreadCanvas, tierOf } from "@/components/pair-trading/pair/SpreadCanvas";
@@ -53,7 +54,7 @@ describe("Spread z canvas (UI-29)", () => {
     expect(screen.getByTestId("pt-spread-readout-beta").textContent).toBe(`β ${(z.extra.beta[k] as number).toFixed(3)}`);
     for (const key of ["corr", "vol-ratio", "hedge-ratio"] as const) {
       const ch = merged.get(key)!;
-      expect(screen.getByTestId(`pt-spread-readout-${key}`).textContent).toBe(` · ${key} ${valueAt(ch.lines[0], last, ch.unit)!.text}`);
+      expect(screen.getByTestId(`pt-spread-readout-${key}`).textContent).toBe(` · ${STRIP_NAME[key]} ${valueAt(ch.lines[0], last, ch.unit)!.text}`);
     }
     expect(stage).toHaveAttribute("data-board-surface", "comparison");
   });

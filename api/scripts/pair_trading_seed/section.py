@@ -45,6 +45,8 @@ STATUS_ONLY: dict[str, str] = {
     "xrpl-escrow": "evidence check only, display not approved",
     "bitstamp-spot": "conversion fallback; the seed converts through kraken-spot",
     "sec-submissions": "row only; no job until the owner names CIKs",
+    "bybit-activity": "narrative perp_oi open interest only; collect approved, display not approved",
+    "okx-activity": "narrative perp_oi open interest only; collect approved, display not approved",
 }
 # Rows named only in an `/evidence` lane source list, with no seeded item or value (Phase 09 report, S2 finding).
 STATUS_ONLY |= {sid: "named only in the evidence lane source list; no seeded item" for sid in (
@@ -56,6 +58,10 @@ STATUS_ONLY |= {sid: "narrative P1b voice source; collect-only, not served in pa
 # Narrative P1c sources (collect-only: OI archive backfill + DEX volume context, not served in the Pair Trading section).
 STATUS_ONLY |= {sid: "narrative P1c source; collect-only, not served in pair-trading" for sid in (
     "binance-vision-archive", "defillama-dex-volume")}
+# Narrative v4 sources approved 2026-12-20 (collect-only in attention, not served in the Pair Trading section).
+STATUS_ONLY |= {sid: "narrative v4 source; collect-only, not served in pair-trading" for sid in (
+    "binance-usdm-activity", "hyperliquid-activity", "dexscreener-pairs", "github-graphql", "youtube-data-api",
+    "neynar", "monid")}
 # Stores outside `cache/pair_trading/`. `attention-narratives` reads a committed config file, so it has no store
 # this helper may move.
 EXTERNAL_STORES = {"attention-universe": ("attention", "universe.json")}

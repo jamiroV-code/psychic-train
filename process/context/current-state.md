@@ -2,10 +2,20 @@
 name: context:current-state
 description: "Observed, timestamped state of the repo: commit, workflows, tests, validator results, scheduled-job evidence, and what is unverified. Re-verify when stale."
 keywords: current state, status, branch, commit, working tree, validators, baseline, ground truth, stale, verified, unverified, snapshot, cron
-date: 07-12-26
+date: 19-12-26
 ---
 
 # Current State
+
+## Handover reconciliation (19-12-26)
+
+- **Stamp:** `origin/main` `d0a125e0` (PR #317 merge, 19-12-26), checked against GitHub 2026-12-19 ~15:20 UTC. Open PR: #316. Source: owner handover `process/handover_18-12-26/HANDOVER_18-12-26.md` on branch `claude/project-thread-tz4t6a` (not on `main`). Sections below this one are older and not re-verified.
+- **Pair Trading:** PT-UI-1 #295, #296, Timetable Slice 2 #298, PT-UI-2a #299, 2b1 #302, 2b2 #305, 2c1 #307, Bundle B #309, Bundle C #313, data tracks #315 merged. **Bundle D = PR #317 merged 19-12-26 (`d0a125e0`)**, the final bundle. Open: small follow-ups (MASTER-PLAN row P16), E2E seed-clock drift (`section:390`, `timeline:68`, also red on main at some hours), `mysite-api` restart after PC sync.
+- **Narrative zero-cost pipeline:** P0 #297, P1a #300, P1b #303 (+ #306), P1c #310, #311, P2 #312, P3+P4 #314 merged; full-year perp OI backfill finished 18-12. **P5 = PR #316** (head `40f22d19`) is not mergeable yet: review `pr316-review_18-12-26.md` (B-1 identical calibration cells, S-1 trial-register last line, S-2 quiet-hours Telegram note). Target merge before Sun 20-12-26 (first calibration run). Owner PC steps after merge are in MASTER-PLAN row P17.
+- **Quant specs:** spec-only on 11 branches, all at `9116bcdb`. Approved D-44, D-46, D-47 (not yet in `decisions.md`). **Pending owner decisions: D-39, D-40, D-41, D-42** (`governance-d39-d42-draft.md`) **and D-45** (external heartbeat).
+- **Collectors:** old X/Reddit slices are done and historical: W8c2 fix round 3 #198 merged 30-10-26, W8e #192 merged, W8d3 code on `main` (owner handover). No open collector work.
+- **Ops open:** watch-api grace-period fix (unbriefed draft on the handover branch); confirm P10 scheduled checks `trig_01L2U9sNDtrJ59DCjvXYdBVG` and `trig_015hASBMDARhqyxofVKv3Ghd` still exist; old `claude/*` branches await j's go to delete.
+- **Owner rules in force:** j merges; agents never push `main` or touch the live PC checkout; ready to merge = full api + web suites on exact head and all 3 CI checks green (`api — pytest (1/2)`, `(2/2)`, `web — vitest, tsc, island build`); flaky tests are fixed, never re-run.
 
 ## LLM narrative onboarding & PC-only data collection (07-12-26)
 

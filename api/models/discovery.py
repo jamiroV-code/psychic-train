@@ -71,8 +71,10 @@ class DiscoveryCoin(BaseModel):
     primary: bool = False  # this category is the coin's primary narrative
     volume_24h: float | None = None   # snapshot 24h volume (USD); never excludes
     thin_volume: bool = False         # volume under universe_rules.thin_volume_label_below_usd: a label only
-    tradeability: Literal["tradeable", "unverified"] = "unverified"   # unverified = tradeability unknown: no fresh
-    # venue list has the coin and not every tracked list is loaded (never excludes)
+    tradeability: Literal["tradeable", "unverified", "not_listed"] = "unverified"   # unverified = tradeability unknown:
+    # no fresh venue list has the coin and not every tracked list is loaded; not_listed = every tracked list is fresh
+    # and none lists it (A-VEN-1: a tag, never excludes)
+    listed_on: list[str] = []         # tracked venues (Binance, Bybit, Hyperliquid) whose fresh list has the coin
     not_applicable: list[str] = []
     applicable_weight: float | None = None
     context: DiscoveryCoinContext | None = None
@@ -686,6 +688,12 @@ class OnboardingCoin(BaseModel):
     sources: dict[str, OnboardingSource]
     pending: list[dict] = []
     proposal: list[dict] = []
+    # Owner view 20-12-26: the universe filter outcome, rank, days in the universe and the Telegram review state.
+    filter: Literal["approved", "rejected", "not-in-snapshot"] = "not-in-snapshot"
+    filter_reason: str = ""
+    rank: int | None = None
+    days_in_universe: int | None = None
+    telegram: Literal["rated", "pending"] = "rated"
 
 
 class OnboardingResponse(BaseModel):
@@ -695,6 +703,7 @@ class OnboardingResponse(BaseModel):
     probation_days: int
     exit_band_rank: int
     exit_days: int
+    universe_count: int | None = None          # coins in the universe today (pass the filter)
     coins: list[OnboardingCoin] = []
 
 
@@ -710,6 +719,29 @@ class ReadinessCoinTypeRow(BaseModel):
     share_reaching_floor: float | None = None
 
 
+class ReadinessCoverageCell(BaseModel):
+    """One coin x source cell of the coverage table (coverage filler part 3).
+
+    ok: passes the history gate; filling: has data, counts from `counts_from`; waiting: nothing stored yet;
+    no-market: no perp on the Binance or Hyperliquid list and no OI stored; ended: source retired."""
+    source: str
+    state: Literal["ok", "filling", "waiting", "no-market", "ended"]
+    days: int = 0
+    counts_from: str | None = None
+
+
+class ReadinessCoverageRow(BaseModel):
+    """Coverage of one eligible coin across the weighted v4 sources."""
+    symbol: str
+    covered_weight: float
+    cells: list[ReadinessCoverageCell] = []
+
+
+class ReadinessSourceColumn(BaseModel):
+    source: str
+    weight: float
+
+
 class DiscoveryReadinessResponse(BaseModel):
     """Read-only v4 shadow readiness report (FR-8, AC-8, D3-5)."""
     as_of: str
@@ -722,6 +754,8 @@ class DiscoveryReadinessResponse(BaseModel):
     coins_reaching_floor: int = 0
     share_reaching_floor: float | None = None
     by_coin_type: list[ReadinessCoinTypeRow] = []
+    coverage_sources: list[ReadinessSourceColumn] = []
+    coverage: list[ReadinessCoverageRow] = []
     chart_health: ChartHealth | None = None
 
 
@@ -755,4 +789,47 @@ class MindshareV2Response(BaseModel):
     sources_used: list[str] = []
     narratives: list[MindshareV2NarrativeRow] = []
     series: list[MindshareV2Day] = []
+    chart_health: ChartHealth | None = None
+
+
+class CalibrationWeightRow(BaseModel):
+    """Per-source weight comparison row in a calibration read-out (D5-9, AC-15)."""
+    source: str
+    current_weight: float
+    suggested_weight: float
+    change_points: float
+
+
+class CalibrationHorizonRow(BaseModel):
+    """Per-horizon calibration gate and weight summary (D5-9, AC-15)."""
+    horizon: int
+    status: Literal["suggestion", "diagnostics-only", "rejected", "error"]
+    clean_days: int
+    t_eff: float
+    m_trials: int
+    best_cell: str = ""
+    mean_ic: float | None = None
+    nw_se: float | None = None
+    t_stat: float | None = None
+    p_value: float | None = None
+    bootstrap_lo: float | None = None
+    bootstrap_hi: float | None = None
+    dsr: float | None = None
+    bh_q: float | None = None
+    pbo: float | None = None
+    gates: dict[str, bool] = {}
+    weights: list[CalibrationWeightRow] = []
+
+
+class CalibrationReportResponse(BaseModel):
+    """GET /api/attention/discovery/calibration latest read-out (D5-9, AC-15)."""
+    run_id: str | None = None
+    run_date: str | None = None
+    status: Literal["suggestion", "diagnostics-only", "rejected", "error", "no-data"]
+    canary_status: str | None = None
+    mixed_freeze_timing: bool = False
+    m_trials: int = 0
+    date_start: str | None = None
+    date_end: str | None = None
+    horizons: list[CalibrationHorizonRow] = []
     chart_health: ChartHealth | None = None

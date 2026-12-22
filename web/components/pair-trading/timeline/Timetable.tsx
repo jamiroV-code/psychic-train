@@ -7,7 +7,7 @@
 // at each zoom and on new data, never on a pan; culling picks the mounted slice at each commit (10.4). Colour is the
 // leg only (frozen 8.1): kind by shape, date basis by outline, a both-legs item ringed on both leg rows. No verdict.
 import {
-  useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent,
+  useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent,
 } from "react";
 import { ReadoutStrip, useReadout } from "@/components/pair-trading/shared/ReadoutStrip";
 import { nearest, useCrosshair } from "@/components/pair-trading/shared/useCrosshair";
@@ -22,8 +22,8 @@ import {
   scheduledText, shortName, type TimetableEvent, type TimetableLane, type TimetableRow,
 } from "@/components/pair-trading/timeline/types";
 import { MARK_SYMBOLS, markSymbolId } from "@/components/pair-trading/timeline/MarkDefs";
-import { ContextPaths, L1_HEIGHT, TimelineContextLayer, contextGeometry } from "@/components/pair-trading/timeline/TimelineContextLayer";
-import { L1B_HEIGHT, StripPaths, TimelineCoMovementStrip, stripGeometry } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
+import { ContextPaths, TimelineContextLayer, contextGeometry, l1Frame } from "@/components/pair-trading/timeline/TimelineContextLayer";
+import { StripPaths, TimelineCoMovementStrip, stripGeometry, stripHeight } from "@/components/pair-trading/timeline/TimelineCoMovementStrip";
 import { lastAt, valueAt, type MergedChannel } from "@/components/pair-trading/timeline/context-tiles";
 import { BAR_MS } from "@/lib/pair-trading/timeline-tiers";
 import { useGesturePipeline } from "@/components/pair-trading/timeline/useGesturePipeline";
@@ -33,6 +33,9 @@ import {
 import type { ChartHealth } from "@/lib/types/screener";
 
 const AXIS_H = 28;
+const TICK_CHAR_W = 7;             // a date that would run past the right edge is left out; its grid line stays
+const BRACKET_HEAD = 12;           // the line above a bracketed row that holds the bracket's words
+const SPAN_WORDS_W = 112;          // "2 families within 48 h" at 10 px, with room for wider digits
 const HEAD_H = 26;
 const TRACK_H = 30;
 const PAD = 6;
@@ -203,7 +206,8 @@ export function keyTarget(order: readonly OrderEntry[], laneOf: (row: number) =>
 }
 
 function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: number, rangeTo: number, compact: boolean,
-                     ctxHeight: number) {
+                     ctxHeight: number, nameH: Readonly<Record<string, number>> = {},
+                     bracketed: ReadonlySet<string> = new Set()) {
   timetableProbe.layouts++;
   const lx = (ms: number) => (ms - origin) * pxPerMs;
   let y = AXIS_H + ctxHeight;
@@ -211,11 +215,20 @@ function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: n
   const rows: RowGeom[] = [];
   const order: OrderEntry[] = [];
   const byId = new Map<string, TimetableEvent>();
+  const headed = new Set<string>();
   for (const lane of lanes) {
     const top = y;
     y += HEAD_H;
     const mine: RowGeom[] = [];
     for (const row of lane.rows) {
+      // The first row of a coin with a multi-family bracket gets a line above it for the bracket's words, so they
+      // never touch the row above (20-12-26: "3 families within 48 h" on the circles above).
+      const rowId = row.key.slice(row.key.indexOf(":") + 1);
+      const bid = rowId.startsWith("market-wide:") ? "market-wide" : rowId;
+      if (bracketed.has(bid) && !headed.has(bid)) {
+        headed.add(bid);
+        y += BRACKET_HEAD;
+      }
       const points = row.events.filter((e) => !isSpan(e));
       const spanEvents = row.events.filter(isSpan);
       const xs = Float64Array.from(points, (e) => lx(e.startMs)).sort();
@@ -231,7 +244,9 @@ function layoutLanes(lanes: readonly TimetableLane[], pxPerMs: number, origin: n
                                                 x1: Math.max(lx(e.endMs ?? rangeTo), lx(e.startMs) + TARGET) }));
       const { track, tracks } = packIntervals(spansRaw.map((s) => ({ id: s.id, x0: s.x0, x1: s.x1 })));
       const pointTracks = points.length ? 1 : 0;
-      const height = Math.max(compact ? ROW_MIN_COMPACT : ROW_MIN, PAD * 2 + (pointTracks + tracks) * TRACK_H);
+      // A row is at least as tall as its wrapped name (a long market-wide name on a phone), so no name runs into the next.
+      const height = Math.max(compact ? ROW_MIN_COMPACT : ROW_MIN, PAD * 2 + (pointTracks + tracks) * TRACK_H,
+                              nameH[row.key] ?? 0);
       const multi = new Set(row.coverage.map((c) => c.kind)).size > 1;
       const notes = row.events.length ? [] : [...new Set(row.coverage.filter((c) => NOTE_ONLY.includes(c.note))
         .map((c) => (multi ? `${KIND_PHRASE[c.kind]}: ${coverageLabel(c)}` : coverageLabel(c))))];
@@ -385,10 +400,37 @@ export function Timetable({
 }: TimetableProps) {
   timetableProbe.renders++;
   const pxPerMs = width / (win.to - win.from);
-  const ctxL1 = context?.showL1 ? L1_HEIGHT : 0;
-  const ctxHeight = context ? ctxL1 + (context.showL1b ? L1B_HEIGHT : 0) : 0;
-  const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, range.to, compact, ctxHeight),
-                      [lanes, pxPerMs, range.from, range.to, compact, ctxHeight]);
+  const [l1Text, setL1Text] = useState({ head: 0, foot: 0, width: 0 });
+  // A text height only shrinks when the band's width changed too: a taller band can add the page scroll bar, and a
+  // band that then shrank back would take it away again, over and over.
+  const onL1Text = useCallback((t: { head: number; foot: number; width: number }) =>
+    setL1Text((p) => {
+      const keep = p.width === t.width;
+      const head = keep ? Math.max(p.head, t.head) : t.head;
+      const foot = keep ? Math.max(p.foot, t.foot) : t.foot;
+      return head === p.head && foot === p.foot && t.width === p.width ? p : { head, foot, width: t.width };
+    }), []);
+  const l1 = l1Frame(l1Text);
+  const ctxL1 = context?.showL1 ? l1.height : 0;
+  // L1b labels: as for L1, a height only shrinks with a width change, so the band cannot oscillate with the scroll bar.
+  const [l1bText, setL1bText] = useState<{ heights: number[]; width: number }>({ heights: [], width: 0 });
+  const onL1bLabels = useCallback((t: { heights: number[]; width: number }) =>
+    setL1bText((p) => {
+      const heights = p.width === t.width && p.heights.length === t.heights.length
+        ? t.heights.map((h, i) => Math.max(h, p.heights[i])) : t.heights;
+      return p.width === t.width && heights.every((h, i) => h === p.heights[i]) && heights.length === p.heights.length
+        ? p : { heights, width: t.width };
+    }), []);
+  const l1bH = stripHeight(l1bText.heights, context?.l1b.length ?? 0);
+  const ctxHeight = context ? ctxL1 + (context.showL1b ? l1bH : 0) : 0;
+  // Each drawn row name's own height, measured after it wraps in the label column; kept per label width (a height only
+  // grows at one width, so the rows cannot oscillate).
+  const [nameH, setNameH] = useState<{ width: number; h: Record<string, number> }>({ width: labelWidth, h: {} });
+  const names = nameH.width === labelWidth ? nameH.h : {};
+  const bracketKey = spans.map((s) => s.row_id).join("|");      // a default `[]` is a new array on every render
+  const bracketed = useMemo(() => new Set(bracketKey ? bracketKey.split("|") : []), [bracketKey]);
+  const geo = useMemo(() => layoutLanes(lanes, pxPerMs, range.from, range.to, compact, ctxHeight, names, bracketed),
+                      [lanes, pxPerMs, range.from, range.to, compact, ctxHeight, names, bracketed]);
   const offset = (win.from - range.from) * pxPerMs;
   const scale = useMemo(() => makeScale(win, width), [win, width]);
   const sx = (ms: number) => (ms - win.from) * pxPerMs;
@@ -416,10 +458,38 @@ export function Timetable({
       return top === undefined || b < win.from || a > win.to ? [] : [{ s, top, a, b }];
     });
   }, [spans, geo, win.from, win.to]);
+  /** Where each bracket prints its words: beside an earlier bracket's words on the same row there is no room, and the
+   *  bracket then keeps them as its title only; near the right edge they end at the bracket instead of starting there. */
+  const bracketWords = useMemo(() => {
+    const used = new Map<number, number>();
+    const out = new Map<string, { x: number; end: boolean } | null>();
+    const px = width / (win.to - win.from);
+    for (const { s, top, a, b } of [...brackets].sort((p, q) => p.top - q.top || p.a - q.a)) {
+      const x1 = Math.max(0, (a - win.from) * px - 4);
+      const x2 = Math.max((b - win.from) * px + 4, x1 + 8);
+      const end = x1 + SPAN_WORDS_W > width;
+      const left = end ? x2 - SPAN_WORDS_W : x1;
+      const fits = left >= (used.get(top) ?? -Infinity) && (!end || left >= 0);
+      if (fits) used.set(top, left + SPAN_WORDS_W + 4);
+      out.set(`${s.row_id}-${s.start}`, fits ? { x: end ? x2 : x1, end } : null);
+    }
+    return out;
+  }, [brackets, width, win.from, win.to]);
   const hatchId = `pt-tl-hatch-${useId().replace(/:/g, "")}`;
   const retained = retainedFrom !== null && retainedFrom > range.from ? Math.min(retainedFrom, range.to) : null;
 
   const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const seen: Record<string, number> = {};
+    for (const n of el.querySelectorAll<HTMLElement>("[data-row-name]")) seen[n.dataset.rowName!] = Math.ceil(n.scrollHeight) + 8;
+    setNameH((p) => {
+      const base = p.width === labelWidth ? p.h : {};
+      const grown = Object.entries(seen).filter(([k, h]) => h > (base[k] ?? 0));
+      return grown.length || p.width !== labelWidth ? { width: labelWidth, h: { ...base, ...Object.fromEntries(grown) } } : p;
+    });
+  }, [geo, labelWidth]);
   const plot = useRef<HTMLDivElement>(null);
   const world = useRef<SVGGElement>(null);
   const marks = useRef<HTMLDivElement>(null);
@@ -468,9 +538,11 @@ export function Timetable({
   }, [geo]);
 
   // Context layers: display geometry at the committed window (a gesture preview moves the world group instead).
-  const l1Geom = useMemo(() => (context?.showL1 && context.l1 ? contextGeometry(context.l1, win, width, L1_HEIGHT) : null),
-                         [context, win, width]);
-  const strip = useMemo(() => (context?.showL1b ? stripGeometry(context.l1b, win, width) : null), [context, win, width]);
+  const l1Geom = useMemo(() => (context?.showL1 && context.l1
+    ? contextGeometry(context.l1, win, width, l1.height, { top: l1.top, bottom: l1.bottom }) : null),
+                         [context, win, width, l1.height, l1.top, l1.bottom]);
+  const strip = useMemo(() => (context?.showL1b ? stripGeometry(context.l1b, win, width, l1bText.heights) : null),
+                        [context, win, width, l1bText.heights]);
   const l1bTop = AXIS_H + ctxL1;
   const outline = useRef<SVGRectElement>(null);
   const insideNote = useRef<HTMLSpanElement>(null);
@@ -693,18 +765,18 @@ export function Timetable({
 
   return (
     <>
-      <div ref={root} className={`pt-tl-lanes${compact ? " pt-tl-lanes--compact" : ""}`} data-testid="pt-tl-lanes"
+      <div ref={root} className={`pt-tl-lanes${compact ? " pt-tl-lanes--compact" : ""}${labelWidth < (compact ? 112 : 168) ? " pt-tl-lanes--narrow" : ""}`} data-testid="pt-tl-lanes"
            style={{ gridTemplateColumns: `${labelWidth}px ${width}px` }}>
         <div className="pt-tl-labels" style={{ height: geo.height }}>
-          {context?.showL1 && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: AXIS_H, height: L1_HEIGHT }}>L1 context</div>}
-          {context?.showL1b && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: l1bTop, height: L1B_HEIGHT }}>L1b co-movement</div>}
+          {context?.showL1 && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: AXIS_H, height: l1.height }}>L1 context</div>}
+          {context?.showL1b && <div className="pt-tl-lane-head pt-tl-ctx-head-label" style={{ top: l1bTop, height: l1bH }}>L1b co-movement</div>}
           {geo.lanes.map((lg) => (
             <div key={lg.lane.id}>
               <div className="pt-tl-lane-head" style={{ top: lg.top, height: HEAD_H }}>{LANE_LABEL[lg.lane.id]}</div>
               {lg.rows.filter((r) => view.rows.has(r.index)).map((r) => (
                 <div key={r.row.key} className="pt-tl-row-label" style={{ top: r.top, height: r.height }}>
                   {r.row.pinned && <span className={`pt-leg__swatch pt-leg__swatch--${r.row.pinned}`} aria-hidden="true" />}
-                  <span className="pt-tl-row-label__name">{r.row.label}</span>
+                  <span className="pt-tl-row-label__name" title={r.row.label} data-row-name={r.row.key}>{r.row.label}</span>
                   {r.row.pinned && <span className="pt-tl-row-label__leg">{r.row.pinned}</span>}
                   <span className="visually-hidden">, row {r.index + 1} of {totalRows}</span>
                 </div>
@@ -736,14 +808,16 @@ export function Timetable({
               {ticks.map((t) => (
                 <g key={t.getTime()}>
                   <line className="pt-tl-grid" x1={sx(t.getTime())} x2={sx(t.getTime())} y1={AXIS_H - 4} y2={geo.height} />
-                  <text className="pt-tl-tick" x={sx(t.getTime()) + 3} y={AXIS_H - 10}>{fmt(t)}</text>
+                  {sx(t.getTime()) + 3 + fmt(t).length * TICK_CHAR_W <= width && (
+                    <text className="pt-tl-tick" x={sx(t.getTime()) + 3} y={AXIS_H - 10}>{fmt(t)}</text>
+                  )}
                 </g>
               ))}
-              {l1Geom && <ContextPaths geom={l1Geom} top={AXIS_H} height={L1_HEIGHT} width={width} testId="pt-tl-l1-paths" />}
+              {l1Geom && <ContextPaths geom={l1Geom} top={AXIS_H} height={l1.height} width={width} testId="pt-tl-l1-paths" />}
               {strip && <StripPaths strip={strip} top={l1bTop} width={width} />}
               {context?.showL1 && (
                 <rect ref={outline} className="pt-tl-inside" data-testid="pt-tl-inside" x={selectedBox?.a ?? 0} y={AXIS_H + 1}
-                      width={Math.max(2, selectedBox?.w ?? 0)} height={L1_HEIGHT - 2} style={{ display: selectedBox ? undefined : "none" }} />
+                      width={Math.max(2, selectedBox?.w ?? 0)} height={l1.height - 2} style={{ display: selectedBox ? undefined : "none" }} />
               )}
               {retained && geo.lanes.filter((lg) => RETENTION_LANES.includes(lg.lane.id)).map((lg) => (
                 <rect key={`retention-${lg.lane.id}`} className="pt-tl-retention" data-testid={`pt-tl-retention-${lg.lane.id}`}
@@ -773,12 +847,13 @@ export function Timetable({
               {brackets.map(({ s, top, a, b }) => {
                 const x1 = sx(a) - 4;
                 const x2 = Math.max(sx(b) + 4, x1 + 8);
+                const words = `${s.families.length} families within ${spanH} h`;
+                const at = bracketWords.get(`${s.row_id}-${s.start}`);
                 return (
                   <g key={`${s.row_id}-${s.start}`} className="pt-tl-span" data-testid={`pt-tl-span-${s.row_id}`}>
-                    <path d={`M${x1},${top + 7}V${top + 2}H${x2}V${top + 7}`} />
-                    <text x={x1} y={top + 1} className="pt-tl-span__label">
-                      {s.families.length} families within {spanH} h
-                    </text>
+                    <path d={`M${x1},${top + 8}V${top + 3}H${x2}V${top + 8}`} />
+                    <title>{words}</title>
+                    {at && <text x={at.x} y={top - 1} textAnchor={at.end ? "end" : "start"} className="pt-tl-span__label">{words}</text>}
                   </g>
                 );
               })}
@@ -787,7 +862,12 @@ export function Timetable({
           {today >= win.from && today <= win.to && <span className="pt-tl-today-label" style={{ left: sx(today) + 4 }}>today</span>}
           {scheduled.shown.map((p, i) => (
             <span key={p.id} className="pt-tl-scheduled-label" data-testid={`pt-tl-scheduled-label-${p.id}`}
-                  style={{ left: sx(p.ms) + 4, top: geo.height - FOOT_H - (i + 1) * 14 }}>{scheduledText(p)}</span>
+                  style={{ left: sx(p.ms) + 4, top: geo.height - FOOT_H - (i + 1) * 14,
+                           // Kept inside the plot: a label that would pass the right edge shifts left by the overflow
+                           // (its own width is the 100 %), never past the left edge.
+                           transform: `translateX(max(${-(sx(p.ms) + 4)}px, min(0px, calc(${width - sx(p.ms) - 4}px - 100%))))` }}>
+              {scheduledText(p)}
+            </span>
           ))}
           {scheduled.more > 0 && (
             <span className="pt-tl-scheduled-more" data-testid="pt-tl-scheduled-more">+{scheduled.more} scheduled</span>
@@ -800,13 +880,15 @@ export function Timetable({
           {context?.showL1 && (
             <>
               <TimelineContextLayer channel={context.l1} geom={l1Geom} health={context.health} asOf={context.asOf} top={AXIS_H}
-                                    newestClose={context.newestClose} title={context.title} />
+                                    newestClose={context.newestClose} title={context.title} height={l1.height}
+                                    onText={onL1Text} />
               <span ref={insideNote} className="pt-tl-inside-note" data-testid="pt-tl-inside-note" hidden={!selectedBox}
-                    style={{ top: AXIS_H + L1_HEIGHT - 18, left: Math.max(0, selectedBox?.a ?? 0) }}>{INSIDE_PHRASE}</span>
+                    style={{ top: AXIS_H + l1.height - 18, left: Math.max(0, selectedBox?.a ?? 0) }}>{INSIDE_PHRASE}</span>
             </>
           )}
           {context?.showL1b && strip && (
-            <TimelineCoMovementStrip strip={strip} health={context.stripHealth} asOf={context.asOf} top={l1bTop} />
+            <TimelineCoMovementStrip strip={strip} health={context.stripHealth} asOf={context.asOf} top={l1bTop}
+                                     onLabels={onL1bLabels} />
           )}
           {geo.lanes.map((lg) => (
             <div key={lg.lane.id} className="pt-tl-lane" data-testid={`pt-tl-lane-${lg.lane.id}`} data-lane={lg.lane.id}

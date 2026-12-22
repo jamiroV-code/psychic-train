@@ -73,6 +73,8 @@ export interface ConditionsCrossSection {
 }
 
 export interface ConditionsResponse {
+  /** The last figures, sent while newer ones are being computed; the page asks again shortly. */
+  refreshing?: boolean;
   tf: BarInterval;
   btc_vs_average: BtcAverage[];
   share_above_average: ShareAboveAverage;

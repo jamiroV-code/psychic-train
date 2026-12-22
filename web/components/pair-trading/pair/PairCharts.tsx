@@ -1,5 +1,6 @@
 "use client";
 
+import { statusSummary } from "@/lib/pair-trading/status-summary";
 import { useEffect, useMemo, useRef } from "react";
 import { ChartStatus } from "@/components/chart/ChartStatus";
 import { subscribeCursor, useEpochSync, type CursorHandle } from "@/components/pair-trading/shared/EpochSyncProvider";
@@ -133,12 +134,12 @@ export function LegsChart({ data, title }: { data: PairResponse; title?: string 
         <ChartStatus
           health={{
             state: badSources.length > 0 ? "warning" : "current",
-            reasons: badSources.map((s) => `${s.source_id}:${s.state}`),
+            reasons: statusSummary(badSources).health.reasons,
           }}
           source={[data.legs.long.source_label, data.legs.short.source_label].filter(Boolean).join(", ") || "pair-trading"}
           asOf={data.ratio.times.at(-1) ?? null}
           fetchedAt={data.generated_at}
-          reason={badSources[0] ? `${badSources[0].source_id}: ${badSources[0].state}` : null}
+          reason={statusSummary(badSources).reason}
           serverTime={data.generated_at}
           testId="pt-legs-chart-status"
         />

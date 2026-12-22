@@ -59,7 +59,7 @@ LABELS = {
     "binance": "Binance volume", "coinbase": "Coinbase volume", "kraken": "Kraken volume",
     "hyperliquid": "Hyperliquid volume", FALLBACK_SERIES: "CoinGecko (volume fallback)",
     "universe": "Top-100 universe", "narratives": "Narratives file",
-    "perp_oi": "Perp open interest (Binance, Hyperliquid)",
+    "perp_oi": "Perp open interest (Binance, Bybit, OKX, Hyperliquid)",
     "dex_activity": "DEX activity (DexScreener)",
     "telegram_channels": "Telegram channels (public preview)",
     "news_gov": "News, newsletters, forums and Hacker News",
@@ -68,6 +68,7 @@ LABELS = {
     "youtube_channels": "YouTube curated channels",
     "farcaster": "Farcaster curated channels",
     "tiktok_rotated": "TikTok rotated creators (Monid)",
+    "reddit_monid": "Reddit subreddit voices (Monid)",
 }
 COVERAGE_ONLY_LABEL = "CoinGecko volume (coverage only)"   # T204: the fallback no longer votes
 
@@ -687,25 +688,28 @@ _V4_ROW_TO_CATALOG: dict[str, str] = {
     "youtube_channels": "youtube_channels",
     "farcaster": "farcaster",
     "tiktok_rotated": "tiktok_rotated",
+    "reddit_monid": "reddit",
 }
 
 _SOURCE_KEY_ENV: dict[str, str] = {
-    "github_dev_ev": "GITHUB_TOKEN",
-    "youtube_channels": "YOUTUBE_API_KEY",
-    "farcaster": "NEYNAR_API_KEY",
-    "tiktok_rotated": "MONID_API_KEY",
+    "github_dev_ev": "NARRATIVE_GITHUB_TOKEN",   # the names the night voices runner sets (deploy/_common.ps1)
+    "youtube_channels": "NARRATIVE_YOUTUBE_KEY",
+    "farcaster": "NARRATIVE_NEYNAR_KEY",
+    "tiktok_rotated": "NARRATIVE_MONID_KEY",
+    "reddit_monid": "NARRATIVE_MONID_KEY",
 }
 
 _SOURCE_TERMS_ID: dict[str, tuple[str, ...]] = {
     "perp_oi": ("binance-usdm-activity", "hyperliquid-activity"),
-    "dex_activity": ("dexscreener-pools",),
+    "dex_activity": ("dexscreener-pairs",),
     "telegram_channels": ("telegram-preview",),
     "news_gov": ("news-feeds", "discourse-forums", "hn-algolia"),
     "dex_volume_ctx": ("defillama-dex-volume",),
     "github_dev_ev": ("github-graphql",),
     "youtube_channels": ("youtube-data-api",),
-    "farcaster": ("neynar-farcaster",),
-    "tiktok_rotated": ("monid-tiktok",),
+    "farcaster": ("neynar",),
+    "tiktok_rotated": ("monid",),
+    "reddit_monid": ("monid",),
 }
 
 _SOURCE_BUDGET_KEY: dict[str, str] = {
@@ -717,6 +721,7 @@ _SOURCE_BUDGET_KEY: dict[str, str] = {
     "youtube_channels": "youtube_data_api",
     "farcaster": "neynar_farcaster",
     "tiktok_rotated": "monid",
+    "reddit_monid": "monid",
 }
 
 
@@ -735,25 +740,12 @@ def _terms_status_for(sid: str) -> str | None:
     row_ids = _SOURCE_TERMS_ID.get(sid)
     if not row_ids:
         return None
-    from api.analytics.attention import discovery as disc_mod
-    p = disc_mod.V4_CONFIG_PATH.with_name("sources.json")
+    from api.data.pair_trading import sources as pt_sources
     try:
-        doc = json.loads(p.read_text(encoding="utf-8"))
-        rows = {r.get("id"): r for r in (doc.get("sources") or []) if isinstance(r, dict)}
-    except (OSError, ValueError):
+        rows = pt_sources.load()   # the terms register the collectors' gate reads (pair_trading/sources.json)
+    except pt_sources.SourcesError:
         return None
-    statuses = []
-    for rid in row_ids:
-        r = rows.get(rid)
-        if not r:
-            continue
-        ap = r.get("approval")
-        if isinstance(ap, dict):
-            statuses.append(str(ap.get("status") or "pending"))
-        elif isinstance(ap, str):
-            statuses.append(ap)
-        else:
-            statuses.append(str(r.get("status") or "pending"))
+    statuses = [str(rows[rid].approval.get("status") or "pending") for rid in row_ids if rid in rows]
     if not statuses:
         return "not_listed"
     if all(s == "approved" for s in statuses):
@@ -834,7 +826,9 @@ def _p1a_helper_row(
 
     terms = _terms_status_for(sid)
     key_env = _SOURCE_KEY_ENV.get(sid)
-    key_present = bool(os.environ.get(key_env)) if key_env else None
+    # The API process never holds the stream keys (only the night runner loads them, step by step), so an
+    # absent variable here means "unknown", never "missing": the panel then shows no key line.
+    key_present = True if key_env and os.environ.get(key_env) else None
     req_used, req_limit = _budget_usage_for(sid, now_utc)
     comp_ok, comp_elig, comp_status = _completeness_for(store_names[0], end)
 
@@ -1026,7 +1020,15 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
     out: list[DiscoverySourceRow] = []
     members: dict[str, tuple] = {m: series(m, ser) for m, ser in EXCHANGE_SERIES.items()}
     fallback = series(FALLBACK_SERIES, FALLBACK_SERIES)
+    # Once a version with source_settings is live (v4+), a later source's row is its helper row (switch, terms, key,
+    # young and breadth states), promoted to "weighted" below; it is not also listed here.
+    live_settings = "source_settings" in cfg
+    helper_backed = set(_V4_ROW_TO_CATALOG.values()) if live_settings else set()
     for sid, w in cfg["source_weights"].items():
+        if sid in helper_backed and w > 0:
+            continue
+        if live_settings and w <= 0:   # owner 20-12-26: switched-off collectors (old Reddit, X) leave the v4 panel
+            continue
         if w <= 0:   # parked (T130): not fetched, not failing, not counted
             out.append(DiscoverySourceRow(id=sid, label=LABELS[sid], kind="weighted", weight=w, state="off",
                                           newest=None, history_days=0, coins_with_data=0, eligible_size=n,
@@ -1062,16 +1064,22 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
     out.append(_helper("universe", snap, "coins", "top-100 snapshot"))
     out.append(_narratives_row())
     v4_cfg = _load_v4_config_safe()
+    # The v3 weight column: the live weights while v3 is live, the last v3 history entry once v4+ is live.
+    v3_weights = cfg["source_weights"]
+    if live_settings:
+        v3_hist = [h for h in cfg.get("weights_history") or () if h.get("weights_version") == 3]
+        v3_weights = v3_hist[-1]["source_weights"] if v3_hist else {}
     if v4_cfg is not None:
         v4_weights = v4_cfg.get("source_weights") or {}
         for i, r in enumerate(out):
             if r.kind == "weighted":
                 w4 = v4_weights.get(r.id)
+                w3 = v3_weights.get(r.id)
                 out[i] = r.model_copy(update={
-                    "v3_weight": r.weight,
+                    "v3_weight": float(w3) if w3 is not None else None,
                     "v4_weight": float(w4) if w4 is not None else None,
                 })
-    out.append(_p1a_helper_row("perp_oi", "attention_perp_oi", ("perp_oi_binance", "perp_oi_hyperliquid"), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("perp_oi", "attention_perp_oi", ("perp_oi_binance", "perp_oi_hyperliquid", "perp_oi_cex"), eligible, today, v4_cfg=v4_cfg, now=now))
     out.append(_p1a_helper_row("dex_activity", "attention_dex_activity", ("dex_activity",), eligible, today, v4_cfg=v4_cfg, now=now))
     out.append(_p1a_helper_row("telegram_channels", "attention_telegram_channels", ("telegram_channels",), eligible, today, v4_cfg=v4_cfg, now=now))
     out.append(_p1a_helper_row("news_gov", "attention_news_gov", ("news_gov",), eligible, today, v4_cfg=v4_cfg, now=now))
@@ -1080,6 +1088,19 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
     out.append(_p1a_helper_row("youtube_channels", "attention_youtube_channels", ("youtube_channels",), eligible, today, v4_cfg=v4_cfg, now=now))
     out.append(_p1a_helper_row("farcaster", "attention_farcaster", ("farcaster",), eligible, today, v4_cfg=v4_cfg, now=now))
     out.append(_p1a_helper_row("tiktok_rotated", "attention_tiktok_rotated", ("tiktok_rotated",), eligible, today, v4_cfg=v4_cfg, now=now))
+    out.append(_p1a_helper_row("reddit_monid", "attention_tiktok_rotated", ("reddit_monid",), eligible, today, v4_cfg=v4_cfg, now=now))
+
+    if live_settings:
+        for i, r in enumerate(out):
+            w = cfg["source_weights"].get(_V4_ROW_TO_CATALOG.get(r.id, r.id))
+            if r.kind == "helper" and r.id in _V4_ROW_TO_CATALOG and w is not None and w > 0:
+                w3 = v3_weights.get(_V4_ROW_TO_CATALOG[r.id])
+                out[i] = r.model_copy(update={"kind": "weighted", "weight": float(w),
+                                              "v3_weight": float(w3) if w3 is not None else None})
+
+    if live_settings:   # scored sources first, heaviest first; then the exchange breakdown and helper rows
+        order = {"weighted": 0, "exchange-member": 1, "fallback": 1}
+        out = sorted(out, key=lambda r: (order.get(r.kind, 2), -(r.weight or 0) if r.kind == "weighted" else 0))
 
     weighted = [r for r in out if r.kind == "weighted" and (r.weight or 0) > 0]
     live = [r for r in weighted if r.state == "ok"]
@@ -1090,7 +1111,7 @@ def build_sources(today: date, *, probe_path: Path | None = None, universe_path:
         newest=max((r.newest for r in live if r.newest), default=None), sources=out,
         trends_keyword=_trends_keyword(eligible),
         trends_watch=[DiscoveryTrendsWatch(**w) for w in trends_runs.watch_list(today)],
-        collector=_collector_status(out, end, now),
+        collector=None if live_settings else _collector_status(out, end, now),
         chart_health=chart_health_for_status(
             agg_status,
             source="attention_discovery",

@@ -409,6 +409,8 @@ class StudyCohort(BaseModel):
     excluded: dict[str, int]
     excluded_total: int
     overlapping_windows: int
+    # Events in the ledger's selection; above 1,000 the study takes the newest 1,000 of them (n counts the studied).
+    selected: int | None = None
     align_by: AlignBy
     orient: Orient
     preset: StudyPreset

@@ -91,7 +91,7 @@ def test_mindshare_v2_route_through_fastapi_app_with_chart_health(isolated_cache
     assert body["chart_health"]["source"] == "attention_discovery_mindshare"
     assert "wikipedia" in body["sources_used"]
     assert "telegram_channels" in body["sources_used"]
-    assert "reddit" not in body["sources_used"]  # Q6 A: reddit weight 0
+    assert "reddit" in body["sources_used"]  # Q6 B (owner 20-12-26): reddit weight 6, through Monid
 
     bad = client.get("/api/attention/discovery/mindshare", params={"days": 2})
     assert bad.status_code == 422

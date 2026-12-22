@@ -14,7 +14,7 @@ Formulas (Stage 0 decisions D1/D3, 2026-09-24):
   earlier snapshot → `new_listing_count=None`, status "unavailable", reason
   "no-baseline-yet" (E2) — never 0.
 
-Coin symbols come from `mapping.load_category_map()` on every run (the map is
+Coin symbols come from `exchange_category_map()` (curated map plus narratives.json) on every run (the map is
 user-editable), never a hard-coded list. Symbol resolution: active perp with
 `base == SYM`, else `baseName == "k" + SYM` (Hyperliquid thousand-unit
 contracts; ccxt upper-cases their base to e.g. "KPEPE", so `baseName` is the
@@ -26,7 +26,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from api.analytics.narrative import mapping
+from api.analytics.narrative import mapping, narrative_config
 from api.data import cache, hyperliquid_narrative_adapter as hl
 
 UNMAPPED = "unmapped"
@@ -175,12 +175,28 @@ def latest_baseline_before(date: str) -> tuple[str, list[str]] | None:
     return None if names is None else (d, names)
 
 
+def exchange_category_map() -> dict[str, str]:
+    """Coin -> category for the volume shares: the curated map, plus every coin of an
+    enabled narrative in narratives.json that the curated map does not cover yet.
+
+    The curated map predates narratives.json (narrative-v2) and lacks narratives added
+    since, so those never got an exchange row and the nightly snapshot stayed partial.
+    A coin keeps a single category (shares stay exclusive and sum to 1): one already
+    mapped, or listed in an earlier narrative, keeps that category.
+    """
+    cmap = dict(mapping.load_category_map())
+    for narrative in narrative_config.load_narratives():
+        for sym in narrative.get("coins") or ():
+            cmap.setdefault(str(sym).upper(), narrative["id"])
+    return cmap
+
+
 def run_daily(exchange=None, now: datetime | None = None, category_map: dict[str, str] | None = None) -> ExchangeAttentionResult:
     """Fetch once, archive today's market list, compute, and append one row
     per category. Safe to re-run the same UTC day: every write is
     append-only, so the day's first observation stands."""
     snapshot = hl.fetch_daily_market_snapshot(exchange=exchange, now=now)
-    cmap = mapping.load_category_map() if category_map is None else category_map
+    cmap = exchange_category_map() if category_map is None else category_map
     baseline = latest_baseline_before(snapshot.as_of)
     result = compute_exchange_attention(snapshot, cmap, baseline)
     if snapshot.status == "ok":

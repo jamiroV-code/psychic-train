@@ -39,8 +39,10 @@ def test_new_entrant_is_watching_with_count_one():
     assert led["last_advanced_date"] == "2026-11-01"
 
 
-def test_rank_101_to_120_does_not_enter():
-    assert "edge" not in run([snap(0, {"edge": 110})])["coins"]
+def test_a_candidate_at_rank_101_to_120_is_watching_from_its_first_day():
+    # A-CAND-1 (owner 21-12-26): collected from day 1; it joins only through the unchanged probation rule.
+    e = run([snap(0, {"edge": 110})])["coins"]["edge"]
+    assert (e["state"], e["consecutive_top100"]) == ("watching", 0)
 
 
 def test_thirteen_days_then_drop_stays_watching_and_resets():
@@ -94,7 +96,7 @@ def test_a_few_unusable_ranks_are_tolerated_but_many_or_a_cut_end_are_not():
         s["coins"] = [c for c in s["coins"] if c["rank"] not in ranks]
         return s
     ok = cl.advance(cl.empty(), gapped(60, 102), S)
-    assert ok.status == "advanced" and "id-60" not in ok.ledger["coins"] and len(ok.ledger["coins"]) == 99
+    assert ok.status == "advanced" and "id-60" not in ok.ledger["coins"] and len(ok.ledger["coins"]) == 118
     assert cl.advance(cl.empty(), gapped(1, 2, 3, 4, 5, 6), S).status == "unavailable"
     assert cl.advance(cl.empty(), gapped(120), S).status == "unavailable"
 

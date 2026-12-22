@@ -94,6 +94,15 @@
   white-space: nowrap;
   color: var(--ink-1);
 }
+/* Leg context (19-12-26): measures as rows, the two legs as columns; cells wrap so the table fits the evidence
+   column with no hidden column. */
+[data-testid="pt-context"] .pt-pair-table {
+  width: 100%;
+}
+[data-testid="pt-context"] .pt-pair-table th,
+[data-testid="pt-context"] .pt-pair-table td {
+  white-space: normal;
+}
 .pt-pair-table thead th {
   color: var(--ink-2);
   font-weight: 600;
@@ -149,7 +158,11 @@
 }
 .pt-ev__panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);   /* the column never grows to a wide table: its box scrolls (20-12-26, 1024 px) */
   gap: var(--sp-3);
+  min-width: 0;
+}
+.pt-ev__panel > * {
   min-width: 0;
 }
 .pt-ev-events__list {
@@ -253,4 +266,25 @@
 .pt-pair-timetable__stage {
   min-width: 0;
   overflow-x: auto;
+}
+.pt-canvas-width {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.pt-ev-events__head {
+  margin: var(--sp-2) 0 var(--sp-1);
+  font-size: var(--fs-sm);
+}
+.pt-spread-stage {
+  position: relative;
+}
+.pt-spread-date {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--an-ink-3);
+  white-space: nowrap;
 }

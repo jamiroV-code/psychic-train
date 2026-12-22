@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { forbiddenIn } from "@/components/pair-trading/__tests__/fixtures";
-import { TimelineStudyView, studyHeader } from "@/components/pair-trading/timeline/TimelineStudyView";
+import { TimelineStudyView, studyErrorPhrase, studyHeader } from "@/components/pair-trading/timeline/TimelineStudyView";
 import { TimelineExportMenu } from "@/components/pair-trading/timeline/TimelineExportMenu";
 import { TimelineEventLedger, type DetailedEvent, type LedgerControls } from "@/components/pair-trading/timeline/TimelineEventLedger";
 import { filterParams, LAYERS, readSettings } from "@/components/pair-trading/timeline/TimelineSection";
 import { measuredText, pct } from "@/components/pair-trading/timeline/footprint-copy";
 import { STUDY_DEFAULT, getTimelineLedger, getTimelineStudy, timelineExportUrl } from "@/lib/api/pair-trading/timeline";
+import { PairTradingFetchError } from "@/lib/api/pair-trading/client";
 import type { EventStudyResponse } from "@/lib/types/pair-trading/timeline";
 
 // TT-62: the study copy names none of these (on top of the section's forbidden list).
@@ -39,6 +40,12 @@ describe("event-aligned view (TT-56, TT-57, TT-62)", () => {
     expect(studyHeader(study())).toBe(
       "n = 6 events · excluded 3 (first seen after the alignment time 2, date known only to the day; left out of hourly views 1)"
       + " · 4 overlapping windows · aligned by effective time · long minus short");
+  });
+
+  it("says when the selection was capped to its newest 1,000 events", () => {
+    const r = study({ cohort: { ...study().cohort, n: 990, excluded_total: 10, selected: 2421 } });
+    expect(studyHeader(r)).toContain("the newest 1,000 of 2,421 selected events");
+    expect(studyHeader(study({ cohort: { ...study().cohort, selected: 9 } }))).not.toContain("newest");
   });
 
   it("renders the served statistics, breaks lines at missing offsets and keeps the copy clean", async () => {
@@ -78,6 +85,19 @@ describe("event-aligned view (TT-56, TT-57, TT-62)", () => {
     await waitFor(() => expect(fetchStudy).toHaveBeenCalled());
     expect(fetchStudy.mock.calls[0][1].subject).toBe("coin");
     expect((screen.getByTestId("pt-tl-study-subject-pair") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a refusal is phrased in words, never as the request URL", async () => {
+    const refusal = new PairTradingFetchError({ kind: "http", path: "/api/pair-trading/timeline/study?x=1", status: 422,
+                                                detail: "cohort_too_large", timeoutMs: 30_000 },
+                                              "API request failed: /api/pair-trading/timeline/study?x=1 -> 422: cohort_too_large");
+    render(<TimelineStudyView query={{}} hasLegs options={STUDY_DEFAULT} onOptions={() => undefined}
+                              fetchStudy={vi.fn().mockRejectedValue(refusal)} />);
+    const box = await screen.findByTestId("pt-tl-study-error");
+    expect(box.textContent).toContain("more than 1,000 events; narrow the filters");
+    expect(box.textContent).not.toMatch(/\/api\/|422/);
+    expect(studyErrorPhrase(new PairTradingFetchError({ kind: "http", path: "/api/x", status: 500, timeoutMs: 1 }, "x")))
+      .toBe("the server refused (500)");
   });
 
   it("asks the server with only the non-default settings", async () => {
@@ -158,7 +178,8 @@ describe("export menu and URL keys", () => {
     expect(screen.getByTestId("pt-tl-export-parquet").getAttribute("href")).toContain("format=parquet");
     expect(forbiddenIn(container)).toEqual([]);
     expect(studyWords(container)).toEqual([]);
-    expect(timelineExportUrl({}, "json")).toBe("/api/pair-trading/timeline/export?format=json");
+    // A full API URL: the browser opens it itself, so a bare path went to the website (20-12-26).
+    expect(timelineExportUrl({}, "json")).toMatch(/^https?:\/\/[^/]+\/api\/pair-trading\/timeline\/export\?format=json$/);
   });
 
   it("reads and writes the Slice 6 keys, dropping values outside their lists", () => {

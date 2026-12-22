@@ -18,6 +18,7 @@ from api.data.attention import registry, store, web_evidence
 from api.data.attention.types import SourceSeries
 from api.tests.analytics.attention.conftest import TODAY
 from api.tests.analytics.attention.test_discovery import END, cat, put_change, world
+from api.tests.analytics.attention.v3_config import V3_PATH
 
 COINS = {"A": 5e7}
 CATS = {"ai": ["A"]}
@@ -44,7 +45,8 @@ def run(today=TODAY, **kw):
 
 
 def shipped() -> dict:
-    return json.loads(disc.CONFIG_PATH.read_text())
+    """The v3 config these wiring tests were written against (the shipped file is v4 since 2026-12-20)."""
+    return json.loads(V3_PATH.read_text())
 
 
 # ---- config: fetch_side and source_impl ---------------------------------------------------------
@@ -80,7 +82,8 @@ def test_fetch_side_rejects_unknown_value():
 def test_shipped_config_selects_web_methods_and_rotation():
     cfg = disc.load_config()
     assert disc.source_impls(cfg)["xsearch"] == ("xsearch_web",)
-    assert disc.source_impls(cfg)["reddit"] == ("reddit_live_browser", "reddit_live_gql", "reddit_web", "reddit_stream")
+    assert disc.source_impls(cfg)["reddit"] == ("reddit_monid", "reddit_live_browser", "reddit_live_gql", "reddit_web",
+                                                "reddit_stream")
     assert (cfg["x_discovery_mode"], cfg["x_rotation_points"], cfg["x_rotation_max_lag_days"]) == ("rotation", 3, 7)
 
 

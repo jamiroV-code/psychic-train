@@ -87,8 +87,11 @@
             title="No price on both legs {b.start} to {b.end}"></div>
         {/each}
         {#if anchor}
+          <!-- The point on the line; its words in the margin above the plot, where no line runs (20-12-26: the
+               label covered the line's start). -->
           <div class="pt-ratio__anchor" style="left: {left_(0)}; top: {PAD.top + plotH * fy(anchor.value)}px"
-            data-testid="{testid}-anchor"><span>{anchor.label}</span></div>
+            data-testid="{testid}-anchor"></div>
+          <div class="pt-ratio__anchor-label" style="left: {left_(0)}" data-testid="{testid}-anchor-label">{anchor.label}</div>
         {/if}
         {#if right}
           {#each right as t, k (k)}
@@ -150,11 +153,12 @@
     border: 1.5px solid var(--an-ink-1);
     border-radius: 50%;
   }
-  .pt-ratio__anchor span {
+  .pt-ratio__anchor-label {
     position: absolute;
-    left: 10px;
-    top: -6px;
+    top: 0;
     white-space: nowrap;
+    font-size: 10px;
+    line-height: 12px;
     color: var(--an-ink-2);
   }
   .pt-ratio__right {

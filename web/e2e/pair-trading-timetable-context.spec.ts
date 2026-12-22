@@ -136,4 +136,45 @@ test.describe("/pair-trading/timeline context (Timetable v2 Slice 2)", () => {
     for (const w of VERDICT_WORDS) expect(text, w).not.toMatch(new RegExp(`\\b${w}\\b`));
     expect(text).not.toContain("passiv" + "e");
   });
+  for (const width of [1440, 768, 375]) {
+    test(`no L1 text overlaps another label or the line, no lane name is cut, at ${width} px (owner 19-12-26)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const ctx = page.waitForResponse(isContext);
+      await open(page);
+      await ctx;
+      const band = page.getByTestId("pt-tl-l1");
+      await expect(band.locator(".pt-tl-ctx-tick")).toHaveCount(3);
+      await expect(page.getByTestId("pt-tl-l1-paths").locator("path[data-line]").first()).toBeAttached();
+      await page.waitForTimeout(300);                                     // the head height settles, the plot follows
+      const r = await page.evaluate(() => {
+        const box = (el: Element) => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+        const l1 = document.querySelector('[data-testid="pt-tl-l1"]')!;
+        const labels = [
+          ...l1.querySelectorAll(".pt-tl-ctx-tick"),
+          l1.querySelector('[data-testid="pt-tl-l1-legend"]'),
+          l1.querySelector('[data-testid="pt-tl-l1-status"]'),
+          l1.querySelector('[data-testid="pt-tl-l1-foot"]'),
+          ...l1.querySelectorAll('.pt-tl-ctx-gap-label[data-drawn="true"]'),
+        ].filter((e): e is Element => !!e).map((e) => ({ name: e.textContent?.trim() || e.className, ...box(e) }))
+          .filter((b) => b.r > b.l && b.b > b.t);
+        const lines = [...document.querySelectorAll('[data-testid="pt-tl-l1-paths"] path[data-line]')].map(box);
+        const head = box(l1.querySelector(".pt-tl-ctx-head")!);
+        return { labels, lineTop: Math.min(...lines.map((b) => b.t)), headBottom: head.b };
+      });
+      const hit = (a: { l: number; r: number; t: number; b: number }, b: typeof a) =>
+        a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+      const clashes = r.labels.flatMap((a, i) => r.labels.slice(i + 1).filter((b) => hit(a, b)).map((b) => `${a.name} / ${b.name}`));
+      expect(clashes).toEqual([]);
+      expect(r.lineTop).toBeGreaterThanOrEqual(r.headBottom);           // the legend never sits on the line
+      const cut = await page.locator(".pt-tl-stage").evaluate((stage) => {
+        const s = stage.getBoundingClientRect();
+        return [...stage.querySelectorAll(".pt-tl-lane-head, .pt-tl-row-label")].map((e) => ({ t: e.textContent, b: e.getBoundingClientRect() }))
+          .filter(({ b }) => b.width > 0 && (b.left < s.left - 0.5 || b.right > s.right + 0.5)).map(({ t }) => t);
+      });
+      expect(cut).toEqual([]);                                           // no lane name is cut by the stage edge
+      const clipped = await page.locator(".pt-tl-row-label__name").evaluateAll((els) =>
+        els.filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > (e.parentElement?.clientHeight ?? 0) + 1).map((e) => e.textContent));
+      expect(clipped).toEqual([]);                                       // no row name is shortened
+    });
+  }
 });

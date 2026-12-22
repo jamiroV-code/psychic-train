@@ -32,9 +32,9 @@ def test_two_helper_rows_follow_the_p1a_rows_with_state_off_while_the_switch_is_
     resp = src.build_sources(TODAY)
     ids = [r.id for r in resp.sources]
     # Pin move (P1c step 9, P2 step 2): append dex_volume_ctx and P2 keyed rows.
-    assert ids[-9:] == [
+    assert ids[-10:] == [
         "perp_oi", "dex_activity", "telegram_channels", "news_gov", "dex_volume_ctx",
-        "github_dev_ev", "youtube_channels", "farcaster", "tiktok_rotated",
+        "github_dev_ev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid",
     ]
     for sid in ("telegram_channels", "news_gov"):
         r = _row(resp, sid)

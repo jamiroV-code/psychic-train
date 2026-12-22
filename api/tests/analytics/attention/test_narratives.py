@@ -16,7 +16,7 @@ SNAPSHOT_2026_10_18 = (
     "STABLE XDC NIGHT EUTBL").split()
 # Stablecoins and tokenized funds of that snapshot (SPEC per-coin table): not placed in any narrative.
 NOT_PLACED = set(("USDT USDC FIGR_HELOC USDS USDE DAI USD1 USDG PYUSD RLUSD USYC USDY BUIDL USDF USDD EURSAFO U "
-                  "BFUSD USDGO BCAP OUSD USTB GHO EUTBL M").split())
+                  "BFUSD USDGO BCAP OUSD USTB GHO EUTBL").split())   # M placed in Layer 1 (owner 20-12-26)
 
 
 def doc(*narratives, status="proposed", as_of="2026-10-18"):

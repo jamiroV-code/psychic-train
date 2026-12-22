@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from api.tests.analytics.attention.v3_config import v3_config
 from api.tests.network_guard import deny_network
 
 
@@ -44,7 +45,7 @@ def test_derived_source_impls_equal_todays_dict():
 
     assert sc.source_impls_default() == {
         "xsearch": ("xsearch", "xsearch_web"),
-        "reddit": ("reddit", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql"),
+        "reddit": ("reddit", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql", "reddit_monid"),
     }
 
 
@@ -113,7 +114,7 @@ def test_fetch_side_still_accepts_only_the_legacy_set():
     """PL-16: P3 — fetch_side validation keeps the legacy V3_SOURCES set until P3."""
     from api.analytics.attention import discovery
 
-    cfg = discovery.load_config()
+    cfg = v3_config()
     bad_cfg = {**cfg, "fetch_side": {**discovery.DEFAULT_FETCH_SIDE, "news_gov": "github"}}
     with pytest.raises(ValueError, match="fetch_side"):
         discovery.validate_config(bad_cfg)
@@ -122,7 +123,7 @@ def test_fetch_side_still_accepts_only_the_legacy_set():
 def test_a_v3_config_naming_a_later_source_is_refused():
     from api.analytics.attention import discovery
 
-    cfg = discovery.load_config()
+    cfg = v3_config()
     bad_cfg = {
         **cfg,
         "source_weights": {**cfg["source_weights"], "news_gov": 0.0},
@@ -134,7 +135,7 @@ def test_a_v3_config_naming_a_later_source_is_refused():
 def test_series_names_of_the_shipped_config_are_unchanged():
     from api.analytics.attention import discovery
 
-    cfg = discovery.load_config()
+    cfg = v3_config()
     impls = discovery.source_impls(cfg)
     assert {s: impls[s] for s in discovery.WEIGHTED_SOURCES} == {
         "exchange_activity": ("exchange_activity",),

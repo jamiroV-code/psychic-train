@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import copy
-import hashlib
+import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -34,7 +35,7 @@ EXPECTED_V4_WEIGHTS = {
     "farcaster": 4,
     "youtube_channels": 3,
     "tiktok_rotated": 2,
-    "reddit": 0,
+    "reddit": 6,   # Q6 B (owner 20-12-26): Reddit through Monid
     "xsearch": 0,
 }
 
@@ -48,14 +49,13 @@ EXPECTED_EARLY = [
     "farcaster",
 ]
 
-DISCOVERY_JSON_SHA256 = "bc90ac1f6ce6a83e28d04f559c97822ef348f3820320487fc1d1afd78ed3c209"
 
 
 def test_discovery_v4_loads_and_matches_b6():
     cfg = discovery.load_config(V4_PATH)
     assert cfg["weights_version"] == 4
     assert cfg["source_weights"] == EXPECTED_V4_WEIGHTS
-    assert sum(cfg["source_weights"].values()) == 94
+    assert sum(cfg["source_weights"].values()) == 100
     assert cfg["source_groups"] == {
         "search": ["trends", "wikipedia"],
         "video": ["youtube_channels", "tiktok_rotated"],
@@ -63,7 +63,7 @@ def test_discovery_v4_loads_and_matches_b6():
     assert cfg["early_sources"] == EXPECTED_EARLY
     assert cfg["fallback_coverage_only"] is True
     assert discovery.source_impls(cfg)["github_dev"] == ("github_dev_ev",)
-    assert discovery.source_impls(cfg)["perp_oi"] == ("perp_oi_binance", "perp_oi_hyperliquid")
+    assert discovery.source_impls(cfg)["perp_oi"] == ("perp_oi_binance", "perp_oi_hyperliquid", "perp_oi_cex")
     assert discovery.source_impls(cfg)["telegram_channels"] == ("telegram_channels",)
     assert discovery.source_impls(cfg)["news_gov"] == ("news_gov",)
     assert discovery.source_impls(cfg)["dex_activity"] == ("dex_activity",)
@@ -98,9 +98,18 @@ def test_shadow_profile_loads_and_matches_d3_3(profile):
             assert cfg["source_weights"][k] == pytest.approx(expected, abs=1e-4)
 
 
-def test_discovery_json_sha256_unchanged():
-    raw = (DATA_DIR / "discovery.json").read_bytes()
-    assert hashlib.sha256(raw).hexdigest() == DISCOVERY_JSON_SHA256
+def test_shipped_discovery_json_is_v4_with_v3_until_the_switch_day():
+    """Owner switch 2026-12-20: discovery.json is discovery_v4.json with v3 scoring every day up to 2026-12-19."""
+    shipped = json.loads((DATA_DIR / "discovery.json").read_text())
+    v4 = json.loads(V4_PATH.read_text())
+    assert shipped["weights_version"] == 4 and shipped["source_weights"] == EXPECTED_V4_WEIGHTS
+    assert [(h["weights_version"], h["until"]) for h in shipped["weights_history"]] == [
+        (1, "2026-10-21"), (2, "2026-10-26"), (3, "2026-12-19")]
+    v4["weights_history"][-1]["until"] = "2026-12-19"
+    assert shipped == v4
+    cfg = discovery.load_config()
+    assert discovery.weights_for_day(cfg, date(2026, 12, 19))["weights_version"] == 3
+    assert discovery.weights_for_day(cfg, date(2026, 12, 20))["weights_version"] == 4
 
 
 @pytest.mark.parametrize(

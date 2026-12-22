@@ -214,7 +214,7 @@ def test_evidence_row_exists_before_the_value(isolated_cache, tmp_path, monkeypa
     assert order == ["value_after_evidence"]
 
 
-def test_clean_point_count_excludes_backfilled(isolated_cache, tmp_path, monkeypatch):
+def test_point_count_includes_the_binance_oi_seed_days(isolated_cache, tmp_path, monkeypatch):
     from api.data.attention import perp_oi
 
     _approved_binance(tmp_path, monkeypatch)
@@ -231,14 +231,14 @@ def test_clean_point_count_excludes_backfilled(isolated_cache, tmp_path, monkeyp
     with httpx.Client(transport=transport) as client:
         perp_oi.collect_binance(["BTC"], today, now, client=client, sleep=lambda _: None)
 
-    # Strict reader counts only the 1 live (non-backfilled) day; min_days=2 is insufficient-history, min_days=1 is ok.
-    insufficient = registry.read_series("perp_oi_binance", "BTC", today, min_days=2)
+    # A-OI-1 (owner 21-12-26): the backfilled oi-hist seed days are the venue's own daily numbers and count for
+    # the gate (5 days); calibration still skips them (test_oi_archive_scoring).
+    insufficient = registry.read_series("perp_oi_binance", "BTC", today, min_days=6)
     assert insufficient.state == "insufficient-history"
-    assert len(insufficient.points) == 1
-    strict = registry.read_series("perp_oi_binance", "BTC", today, min_days=1)
+    assert len(insufficient.points) == 5
+    strict = registry.read_series("perp_oi_binance", "BTC", today, min_days=5)
     assert strict.state == "ok"
-    assert len(strict.points) == 1
-    assert strict.points[0][0] == date(2026, 12, 14)
+    assert [d for d, _ in strict.points] == [today - timedelta(days=i) for i in range(5, 0, -1)]
 
 
 def test_a_never_zero_rule(isolated_cache, tmp_path, monkeypatch):

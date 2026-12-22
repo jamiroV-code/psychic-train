@@ -45,11 +45,12 @@ def test_a_disabled_dataset_never_runs_in_the_supervisor(isolated_cache, tmp_pat
     states = dr.resolve_system_states()
     assert states["attention_perp_oi"].enabled is False
     assert states["attention_dex_activity"].enabled is False
-    # Even when toggled on, pending terms rows in real committed sources.json keep collection off (R-3).
+    # Toggled on: since the owner's terms decision (2026-12-20) the committed rows permit collect, so the
+    # toggle alone decides (R-3 now tested with a pending copy in test_attention_source_gate).
     toggles = tmp_path / "toggles.json"
     toggles.write_text(json.dumps({"attention_perp_oi": True, "attention_dex_activity": True}), encoding="utf-8")
-    assert social_gate.source_enabled("attention_perp_oi", toggles_path=toggles)[0] is False
-    assert social_gate.source_enabled("attention_dex_activity", toggles_path=toggles)[0] is False
+    assert social_gate.source_enabled("attention_perp_oi", toggles_path=toggles)[0] is True
+    assert social_gate.source_enabled("attention_dex_activity", toggles_path=toggles)[0] is True
 
 
 def test_an_enabled_observe_only_dataset_with_no_handler_is_a_noop():
@@ -65,7 +66,7 @@ def test_an_enabled_observe_only_dataset_with_no_handler_is_a_noop():
 EXISTING_DATASET_IDS = frozenset({
     "attention_discovery", "btc_1d", "defillama_stablecoins", "direction_workbench",
     "equities_bars", "eth_1d", "fred_liquidity", "htf_evidence", "liqtide",
-    "narrative_proxies", "onchain_growth", "pair_trading_collector",
+    "narrative_proxies", "onchain_growth", "pair_trading_collector", "pair_trading_feeds",
     "pair_trading_supply_archive", "pairs_cointegration", "perp_positioning",
     "regime_composite", "screener_ohlcv",
 })
@@ -80,6 +81,8 @@ def test_freshness_payload_adds_rows_only():
         "attention_dex_volume_ctx",
         "attention_github_dev", "attention_youtube_channels",
         "attention_farcaster", "attention_tiktok_rotated",
+        # Pin move (MF-1a, 21-12-26): archive-only Hyperliquid capture.
+        "lake_hl_perp_bars", "lake_hl_funding_all", "lake_hl_ctx_hourly",
     }
     assert dr.REGISTRY.get("perp_positioning").domain == "perp"
     assert dr.REGISTRY.get("attention_perp_oi").domain == "attention"

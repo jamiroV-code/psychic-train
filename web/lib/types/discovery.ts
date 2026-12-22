@@ -59,7 +59,9 @@ export interface DiscoveryCoin {
   /** Low 24h volume: a label only, the coin stays in. */
   thin_volume?: boolean;
   /** "unverified" = tradeability unknown (no fresh Binance or Hyperliquid list has the coin); never excludes. */
-  tradeability?: "tradeable" | "unverified";
+  tradeability?: "tradeable" | "unverified" | "not_listed";
+  /** Tracked venues (Binance, Bybit, Hyperliquid) whose fresh list has the coin. */
+  listed_on?: string[];
   /** Read-only context facts (FR-23); never scored. */
   context?: DiscoveryCoinContext | null;
   /** Read-only context metrics (FR-24); never scored. */
@@ -225,6 +227,19 @@ export interface ReadinessCoinTypeRow {
   share_reaching_floor?: number | null;
 }
 
+export interface ReadinessCoverageCell {
+  source: string;
+  state: "ok" | "filling" | "waiting" | "no-market" | "ended";
+  days: number;
+  counts_from?: string | null;
+}
+
+export interface ReadinessCoverageRow {
+  symbol: string;
+  covered_weight: number;
+  cells: ReadinessCoverageCell[];
+}
+
 export interface DiscoveryReadinessResponse {
   as_of: string;
   window: DiscoveryWindow;
@@ -236,6 +251,8 @@ export interface DiscoveryReadinessResponse {
   coins_reaching_floor: number;
   share_reaching_floor?: number | null;
   by_coin_type: ReadinessCoinTypeRow[];
+  coverage_sources?: { source: string; weight: number }[];
+  coverage?: ReadinessCoverageRow[];
   chart_health?: ChartHealth | null;
 }
 
@@ -266,6 +283,46 @@ export interface MindshareV2Response {
   sources_used: string[];
   narratives: MindshareV2NarrativeRow[];
   series: MindshareV2Day[];
+  chart_health?: ChartHealth | null;
+}
+
+export interface CalibrationWeightRow {
+  source: string;
+  current_weight: number;
+  suggested_weight: number;
+  change_points: number;
+}
+
+export interface CalibrationHorizonRow {
+  horizon: number;
+  status: "suggestion" | "diagnostics-only" | "rejected" | "error";
+  clean_days: number;
+  t_eff: number;
+  m_trials: number;
+  best_cell?: string;
+  mean_ic?: number | null;
+  nw_se?: number | null;
+  t_stat?: number | null;
+  p_value?: number | null;
+  bootstrap_lo?: number | null;
+  bootstrap_hi?: number | null;
+  dsr?: number | null;
+  bh_q?: number | null;
+  pbo?: number | null;
+  gates: Record<string, boolean>;
+  weights: CalibrationWeightRow[];
+}
+
+export interface CalibrationReportResponse {
+  run_id?: string | null;
+  run_date?: string | null;
+  status: "suggestion" | "diagnostics-only" | "rejected" | "error" | "no-data";
+  canary_status?: string | null;
+  mixed_freeze_timing?: boolean;
+  m_trials: number;
+  date_start?: string | null;
+  date_end?: string | null;
+  horizons: CalibrationHorizonRow[];
   chart_health?: ChartHealth | null;
 }
 
@@ -581,6 +638,12 @@ export interface OnboardingCoin {
   sources: Record<"wikipedia" | "trends" | "reddit_x", OnboardingSource>;
   pending: { source: string; reason: string; evidence?: Record<string, unknown> }[];
   proposal: { narrative: string; category: string; as_of?: string | null }[];
+  /** Universe filter outcome, rank and Telegram review state (owner view 20-12-26); optional for older APIs. */
+  filter?: "approved" | "rejected" | "not-in-snapshot";
+  filter_reason?: string;
+  rank?: number | null;
+  days_in_universe?: number | null;
+  telegram?: "rated" | "pending";
 }
 
 export interface OnboardingResponse {
@@ -590,5 +653,6 @@ export interface OnboardingResponse {
   probation_days: number;
   exit_band_rank: number;
   exit_days: number;
+  universe_count?: number | null;
   coins: OnboardingCoin[];
 }

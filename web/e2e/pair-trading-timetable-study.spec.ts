@@ -81,7 +81,10 @@ test.describe("/pair-trading/timeline Slice 6", () => {
     await open(page);
     const href = await page.getByTestId("pt-tl-export-csv").getAttribute("href");
     expect(href).toContain("format=csv");
-    const r = await page.request.get(`${API_BASE_URL}${href}`);
+    // The link itself opens the API (20-12-26: a bare path went to the website and read "page not found"; this test
+    // added the API's address itself and so never saw it).
+    expect(href!.startsWith(`${API_BASE_URL}/api/`)).toBe(true);
+    const r = await page.request.get(href!);
     expect(r.status()).toBe(200);
     expect(r.headers()["content-type"]).toBe("application/zip");
     expect((await r.body()).subarray(0, 2).toString()).toBe("PK");
@@ -122,5 +125,8 @@ test.describe("PT-UI-5 discovery layer", () => {
     // One call per pair (a dev-mode effect re-run aborts and repeats the same URL, so distinct URLs are counted).
     await expect(page.locator(".pt-tl-multiples__panel svg")).toHaveCount(await page.locator(".pt-tl-multiples__panel").count());
     expect(new Set(calls).size).toBe(await page.locator(".pt-tl-multiples__panel").count());
+    // Most events are recorded after they take effect: the scan's panels align by known time so they are not empty.
+    expect(calls.every((u) => new URL(u).searchParams.get("align_by") === "known_at")).toBe(true);
+    await expect(page.getByTestId("pt-tl-multiples")).toContainText("lined up by when they became known");
   });
 });

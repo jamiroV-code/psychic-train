@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CalibrationReadout } from "@/components/narrative/CalibrationReadout";
 import { DiscoveryExclusions, reasonLabel } from "@/components/narrative/DiscoveryExclusions";
 import { DiscoverySourcesPanel } from "@/components/narrative/DiscoverySourcesPanel";
 import { DiscoveryTable } from "@/components/narrative/DiscoveryTable";
 import { fetchDiscovery as fetchDiscoveryDefault } from "@/lib/api/discovery";
 import { DiscoveryHistoryChart, type DiscoveryHistoryChartProps } from "@/components/narrative/DiscoveryHistoryChart";
 import type {
+  CalibrationReportResponse,
   DiscoveryReason,
   DiscoveryResponse,
   DiscoverySelection,
@@ -17,6 +19,7 @@ import type {
 export interface DiscoveryTabProps {
   fetchDiscovery?: (window: DiscoveryWindow) => Promise<DiscoveryResponse>;
   fetchSources?: () => Promise<DiscoverySourcesResponse>;
+  fetchCalibration?: () => Promise<CalibrationReportResponse>;
   /** History chart fetchers, injected by tests. */
   history?: Pick<DiscoveryHistoryChartProps, "fetchCoinHistory" | "fetchCategoryHistory" | "fetchPrice">;
 }
@@ -46,7 +49,7 @@ function coverageLine(data: DiscoveryResponse): string {
   return `${head}, ${rest} excluded${reasons.length > 0 ? `: ${reasons.join(", ")}` : ""}`;
 }
 
-const VENUE_NAME: Record<string, string> = { binance: "Binance", hyperliquid: "Hyperliquid" };
+const VENUE_NAME: Record<string, string> = { binance: "Binance", bybit: "Bybit", hyperliquid: "Hyperliquid" };
 const VENUE_GAP: Record<string, string> = { missing: "not loaded yet", failed: "failed to load", stale: "out of date" };
 
 /** "Tradeability unknown: N (Binance list not loaded yet)", or null when no shown coin is unknown. */
@@ -60,7 +63,7 @@ function tradeabilityNote(data: DiscoveryResponse): string | null {
 }
 
 /** Discovery tab: 7d/30d/90d selector, then a ranked category table or one plain state line. */
-export function DiscoveryTab({ fetchDiscovery = fetchDiscoveryDefault, fetchSources, history }: DiscoveryTabProps) {
+export function DiscoveryTab({ fetchDiscovery = fetchDiscoveryDefault, fetchSources, fetchCalibration, history }: DiscoveryTabProps) {
   const [window, setWindow] = useState<DiscoveryWindow>(30);
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<DiscoveryResponse | null>(null);
@@ -142,6 +145,7 @@ export function DiscoveryTab({ fetchDiscovery = fetchDiscoveryDefault, fetchSour
         </span>
       </header>
       <DiscoverySourcesPanel fetchSources={fetchSources} />
+      <CalibrationReadout fetchCalibration={fetchCalibration} />
       {data?.narratives_status === "proposed" && (
         <p data-testid="discovery-proposed-banner" role="status" className="basket-note discovery-banner">
           Narrative list not yet reviewed: the coin-to-narrative list is a proposal until the owner reviews it.
@@ -166,6 +170,11 @@ export function DiscoveryTab({ fetchDiscovery = fetchDiscoveryDefault, fetchSour
       )}
       {data && data.status === "ok" && (
         <p data-testid="discovery-live-weight" className="basket-note">{`Live weight today: ${liveWeight(data)} of 100`}</p>
+      )}
+      {data && data.status === "ok" && !selection && (
+        <p data-testid="discovery-chart-hint" className="basket-note">
+          Click a coin to see its attention score against its price, with flagged days marked.
+        </p>
       )}
       {body}
       {selection && selection.kind === "category" && data?.categories.some((c) => c.id === selection.id && !c.ranked) && (

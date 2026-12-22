@@ -193,10 +193,12 @@ def test_invalid_v2_config_is_rejected(tmp_path, over):
 
 # ---- weights versions by day ------------------------------------------------------------------
 
-def test_shipped_config_is_v3_with_v1_v2_history():
+def test_shipped_config_is_v4_with_v1_to_v3_history():
     c = disc.load_config()
-    assert c["source_weights"] == V2 and c["source_groups"] == GROUPS and c["early_sources"] == EARLY
-    assert c["weights_version"] == 3   # T204: v3 = v2 weights + fallback_coverage_only
+    assert c["weights_version"] == 4   # owner switch 2026-12-20; v3 scored every day up to 2026-12-19
+    v3 = disc.weights_for_day(c, date(2026, 12, 19))
+    assert v3["weights_version"] == 3   # T204: v3 = v2 weights + fallback_coverage_only
+    assert v3["source_weights"] == V2 and v3["source_groups"] == GROUPS and v3["early_sources"] == EARLY
     assert (c["rising_threshold_pct"], c["trigger_pct"], c["min_covered_weight"], c["min_history_days"]) == (
         10, 60, 30, 30)
     old = disc.weights_for_day(c, date(2026, 10, 21))

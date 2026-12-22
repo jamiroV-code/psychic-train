@@ -196,6 +196,10 @@ def refresh_once(symbols: list[str], *, today: date, client: httpx.Client, sleep
                         "fact": 0,
                         "failed": dex_res.errors,
                     }
+                    if report is not None:
+                        dex_det = report.for_venue(defillama_dex.STORE_NAME)
+                        for coin, why in dex_res.samples:
+                            dex_det.add_sample(coin, why)
                 except Exception as exc:  # noqa: BLE001 - DEX volume context never breaks fees
                     logger.warning("defillama dex volume pass failed: %s", type(exc).__name__)
     return out

@@ -246,6 +246,8 @@ test.describe("Timetable v2 Slice 4: layers 2 to 4 depth (Bundle C)", () => {
     await expect(shape("fil-news1")).toHaveAttribute("data-shape", "dot");
     await expect(shape("fil-rel1")).toHaveAttribute("data-shape", "hexagon");
     await expect(shape("pol-adv1")).toHaveAttribute("data-shape", "ring");
+    // Rows mount in view (frozen 10.4); the strip's label lines (20-12-26) push the incident row lower.
+    await page.getByTestId("pt-tl-lanes").evaluate((el) => el.scrollIntoView({ block: "end" }));
     await expect(shape("kraken-inc1")).toHaveAttribute("data-shape", "bar");
     await expect(shape("kraken-inc1")).toHaveAttribute("data-open-end", "true");
     await open(page, `&tl_from=${isoAdd(15)}&tl_to=${isoAdd(25)}`);           // the seeded one-off cliff at day 20

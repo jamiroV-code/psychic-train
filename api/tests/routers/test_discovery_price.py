@@ -83,3 +83,15 @@ def test_non_finite_and_non_positive_closes_are_dropped(client):
 @pytest.mark.parametrize("params", [{"symbol": "../x"}, {"symbol": "a/b"}, {"symbol": ""}, {"symbol": "A", "window": 14}, {}])
 def test_bad_input_is_422(client, params):
     assert client.get(URL, params=params).status_code == 422
+
+
+def test_coin_without_screener_bars_falls_back_to_the_close_archive(client):
+    # Owner 20-12-26: every coin's chart shows price; coins the screener does not chart read `close_1d`.
+    from api.data.attention import store as att_store
+    from api.data.attention.types import SourceSeries
+    pts = [(date(2026, 10, d), 2.0 + d) for d in range(1, 16)] + [(date(2026, 10, 16), 99.0)]
+    att_store.write_series(SourceSeries("close_1d", "ZZALT", pts, "ok"), today=TODAY)
+    body = client.get(URL, params={"symbol": "ZZALT", "window": 7}).json()
+    assert body["status"] == "ok"
+    assert [d["date"] for d in body["days"]] == [f"2026-10-{d:02d}" for d in range(9, 16)]
+    assert body["days"][-1]["close"] == 17.0   # the 16th is after the window end, never returned

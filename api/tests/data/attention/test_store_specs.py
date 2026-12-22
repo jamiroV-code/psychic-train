@@ -8,7 +8,8 @@ import pytest
 
 from api.tests.network_guard import deny_network
 
-TODAY_PC_STORES = frozenset({"xsearch_web", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql"})
+TODAY_PC_STORES = frozenset({"xsearch_web", "reddit_web", "reddit_stream", "reddit_live_browser", "reddit_live_gql",
+                             "reddit_monid"})   # Q6 B (owner 20-12-26): Reddit through Monid, PC side
 TODAY_WORKER_STORES = frozenset({"exchange_volume", "coinbase_volume", "kraken_volume", "defillama"})
 TODAY_PROBE_EXEMPT = TODAY_PC_STORES | TODAY_WORKER_STORES
 P0_NEW_STORES = frozenset({"close_1d"})
@@ -24,6 +25,7 @@ P1A_NEW_STORES = frozenset({
 })
 P1B_NEW_STORES = frozenset({"telegram_channels", "news_gov"})
 P1C_NEW_STORES = frozenset({"dex_volume_ctx"})
+OI_CEX_STORES = frozenset({"perp_oi_cex"})   # Bybit / OKX open interest (owner approval 21-12-26)
 P2_NEW_STORES = frozenset({"github_dev_ev", "youtube_channels", "farcaster", "tiktok_rotated"})
 V3_STORES = frozenset({"wikipedia", "coingecko", "trends", "reddit", "xsearch", "hyperliquid_volume", "github_dev"})
 
@@ -39,7 +41,7 @@ def test_derived_probe_exempt_equals_todays_set_plus_declared_new_stores():
     assert hasattr(registry, "STORE_SPECS")
     assert TODAY_PROBE_EXEMPT <= registry.PROBE_EXEMPT
     assert (registry.PROBE_EXEMPT - TODAY_PROBE_EXEMPT) <= (
-        P0_NEW_STORES | P1A_NEW_STORES | P1B_NEW_STORES | P1C_NEW_STORES | P2_NEW_STORES
+        P0_NEW_STORES | P1A_NEW_STORES | P1B_NEW_STORES | P1C_NEW_STORES | P2_NEW_STORES | OI_CEX_STORES
     )
 
 
@@ -63,7 +65,8 @@ def test_evidence_required_is_disjoint_from_the_v3_stores():
     from api.data.attention import registry
 
     assert hasattr(registry, "EVIDENCE_REQUIRED")
-    assert not (registry.EVIDENCE_REQUIRED & (V3_STORES | TODAY_PROBE_EXEMPT))
+    # reddit_monid (Q6 B) is a PC store that writes evidence rows like the other P2 voice stores.
+    assert not (registry.EVIDENCE_REQUIRED & (V3_STORES | TODAY_PROBE_EXEMPT)) - {"reddit_monid"}
 
 
 def test_every_store_in_source_impls_and_exchange_series_has_a_spec():
