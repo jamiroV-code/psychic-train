@@ -719,6 +719,29 @@ class ReadinessCoinTypeRow(BaseModel):
     share_reaching_floor: float | None = None
 
 
+class ReadinessCoverageCell(BaseModel):
+    """One coin x source cell of the coverage table (coverage filler part 3).
+
+    ok: passes the history gate; filling: has data, counts from `counts_from`; waiting: nothing stored yet;
+    no-market: no perp on the Binance or Hyperliquid list and no OI stored; ended: source retired."""
+    source: str
+    state: Literal["ok", "filling", "waiting", "no-market", "ended"]
+    days: int = 0
+    counts_from: str | None = None
+
+
+class ReadinessCoverageRow(BaseModel):
+    """Coverage of one eligible coin across the weighted v4 sources."""
+    symbol: str
+    covered_weight: float
+    cells: list[ReadinessCoverageCell] = []
+
+
+class ReadinessSourceColumn(BaseModel):
+    source: str
+    weight: float
+
+
 class DiscoveryReadinessResponse(BaseModel):
     """Read-only v4 shadow readiness report (FR-8, AC-8, D3-5)."""
     as_of: str
@@ -731,6 +754,8 @@ class DiscoveryReadinessResponse(BaseModel):
     coins_reaching_floor: int = 0
     share_reaching_floor: float | None = None
     by_coin_type: list[ReadinessCoinTypeRow] = []
+    coverage_sources: list[ReadinessSourceColumn] = []
+    coverage: list[ReadinessCoverageRow] = []
     chart_health: ChartHealth | None = None
 
 

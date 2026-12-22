@@ -227,6 +227,19 @@ export interface ReadinessCoinTypeRow {
   share_reaching_floor?: number | null;
 }
 
+export interface ReadinessCoverageCell {
+  source: string;
+  state: "ok" | "filling" | "waiting" | "no-market" | "ended";
+  days: number;
+  counts_from?: string | null;
+}
+
+export interface ReadinessCoverageRow {
+  symbol: string;
+  covered_weight: number;
+  cells: ReadinessCoverageCell[];
+}
+
 export interface DiscoveryReadinessResponse {
   as_of: string;
   window: DiscoveryWindow;
@@ -238,6 +251,8 @@ export interface DiscoveryReadinessResponse {
   coins_reaching_floor: number;
   share_reaching_floor?: number | null;
   by_coin_type: ReadinessCoinTypeRow[];
+  coverage_sources?: { source: string; weight: number }[];
+  coverage?: ReadinessCoverageRow[];
   chart_health?: ChartHealth | null;
 }
 

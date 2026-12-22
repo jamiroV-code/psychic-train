@@ -82,3 +82,44 @@ def test_readiness_route_through_fastapi_app_with_chart_health(isolated_cache, m
 
     bad = client.get("/api/attention/discovery/readiness", params={"window": 15})
     assert bad.status_code == 422
+
+
+def test_coverage_cell_states(monkeypatch):
+    """Coverage table (filler part 3): ok beats filling beats waiting; no-market only for perp OI with no perp."""
+    from api.data.attention import perp_symbols, registry
+    from api.data.attention.types import SourceSeries
+
+    d0 = date(2026, 12, 1)
+    series = {
+        ("a_ok", "AAA"): SourceSeries("a_ok", "AAA", [(d0, 1.0)] * 30, "ok"),
+        ("b_few", "AAA"): SourceSeries("b_few", "AAA", [(d0, 1.0)] * 3, "insufficient-history",
+                                       counts_from=date(2026, 12, 28)),
+        ("c_more", "AAA"): SourceSeries("c_more", "AAA", [(d0, 1.0)] * 9, "insufficient-history"),
+    }
+
+    def fake_read(name, sym, today, probe_path, *, min_days=None, known_at_time=False):
+        return series.get((name, sym), SourceSeries(name, sym, [], "unavailable"))
+
+    monkeypatch.setattr(registry, "read_series", fake_read)
+    monkeypatch.setattr(perp_symbols, "not_applicable", lambda sym, today: sym == "NOPERP")
+    today = date(2026, 12, 22)
+
+    c = readiness._coverage_cell("x", "AAA", ("b_few", "a_ok"), today, None, 30)
+    assert (c.state, c.days) == ("ok", 30)
+    c = readiness._coverage_cell("x", "AAA", ("b_few", "c_more"), today, None, 30)
+    assert (c.state, c.days, c.counts_from) == ("filling", 9, None)
+    c = readiness._coverage_cell("x", "AAA", ("b_few",), today, None, 30)
+    assert (c.state, c.counts_from) == ("filling", "2026-12-28")
+    assert readiness._coverage_cell("x", "AAA", ("none",), today, None, 30).state == "waiting"
+    assert readiness._coverage_cell("perp_oi", "NOPERP", ("none",), today, None, 30).state == "no-market"
+    assert readiness._coverage_cell("github_dev", "NOPERP", ("none",), today, None, 30).state == "waiting"
+
+
+def test_readiness_route_carries_coverage_columns(isolated_cache, monkeypatch):
+    from api.routers import discovery as discovery_router
+
+    monkeypatch.setattr(discovery_router, "utc_today", lambda: date(2026, 12, 17))
+    body = TestClient(app).get("/api/attention/discovery/readiness", params={"window": 30}).json()
+    assert "coverage" in body and "coverage_sources" in body
+    for row in body["coverage"]:
+        assert [c["source"] for c in row["cells"]] == [s["source"] for s in body["coverage_sources"]]
