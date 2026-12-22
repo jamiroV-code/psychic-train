@@ -89,6 +89,7 @@ def main():
             if not bytes(response).startswith(b"HTTP/1.1 200"):
                 raise OSError("fixture_connect_refused")
             context = ssl.create_default_context(cafile=script["ca_file"])
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
             with context.wrap_socket(tunnel, server_hostname=parsed.hostname) as secure:
                 target = parsed.path or "/"
                 if parsed.query:

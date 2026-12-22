@@ -117,6 +117,7 @@ class Origin:
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.server.daemon_threads = True
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(str(self.certs["origin"]["cert"]), str(self.certs["origin"]["key"]))
         context.set_alpn_protocols(["http/1.1"])
         context.set_servername_callback(lambda sock, name, ctx: self.sni.append(name))

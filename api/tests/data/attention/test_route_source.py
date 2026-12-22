@@ -338,6 +338,7 @@ def test_parse_candidates_dedupes_and_caps():
 
 def test_net_refuses_a_non_verifying_tls_context():
     context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
     with pytest.raises(rs.SourceError, match="tls_not_verifying"):

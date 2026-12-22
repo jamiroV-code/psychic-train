@@ -264,7 +264,7 @@ test.describe("Timetable v2 Slice 4: layers 2 to 4 depth (Bundle C)", () => {
     await page.getByTestId("pt-tl-news-all").click();
     await asked;
     await expect(page).toHaveURL(/tl_news=all/);
-    await page.goto(`/pair-trading/timeline${wide().replace("&", "?")}`);
+    await page.goto(`/pair-trading/timeline${wide().replace(/&/g, "?")}`);
     await expect(page.getByTestId("pt-tl-news-note")).toContainText("News is drawn for the chosen legs only");
   });
 
