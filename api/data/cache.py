@@ -189,11 +189,13 @@ def _replace_atomic(tmp: str | Path, path: Path) -> None:
     if tmp_dir != destination_dir:
         raise ValueError("REFUSING: atomic replacement must stay in the destination directory")
     if os.name != "nt":
-        os.replace(tmp_path, destination)  # codeql[py/path-injection] - both paths are confined to the same directory
+        # lgtm[py/path-injection] - both paths are confined to the same directory by the guard above
+        os.replace(tmp_path, destination)
         return
     for attempt in range(12):
         try:
-            os.replace(tmp_path, destination)  # codeql[py/path-injection] - both paths are confined to the same directory
+            # lgtm[py/path-injection] - both paths are confined to the same directory by the guard above
+            os.replace(tmp_path, destination)
             return
         except PermissionError:
             if attempt == 11:
