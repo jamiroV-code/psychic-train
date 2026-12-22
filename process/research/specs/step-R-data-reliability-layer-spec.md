@@ -3,8 +3,8 @@ name: research:step-R-data-reliability-layer-spec
 description: "Step R SPEC of the quant-platform roadmap: a self-healing data reliability layer before the Step 1 lake. Deterministic healing and class-scoped audit (WAP + invariants), deterministic self-repair (dependency probe, declarative field maps), provenance-safe warm/cold second sources, an orthogonal status model with SQLite SLOs, and a 0 USD LLM repair agent rolled out as read-only diagnostician first, then sandboxed Draft PRs."
 keywords: step r, data reliability, self-healing, write-audit-publish, invariants, series class, unit shift, stuck feed, soft 403, sub-source, cross-source, failover, warm backup, cold backup, provenance, slo, mttr, repair agent, diagnostician, context distiller, groq, gemini, draft pr, sandbox, privilege split, incident corpus, rejection memory
 date: 19-12-26
-revision: r3.3 (22-12-26) owner answers: R1 plan first, Gemini wired but disabled for Step R only, Groq split per Step O r2.2 A6. r3.2 (21-12-26) renamed Step R, phases R1-R5 (owner: no two Step 0s; governance is Step G). r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
-status: VALIDATED-DRAFT r3.3, D-48 approved 21-12-26 (budget amendment 22-12-26). R1 PLAN written 22-12-26 (`process/features/data-reliability/`); R1 comes before Step 1 PLAN (owner 22-12-26). No code. Before R2 PLAN: S1 live probe on the PC. Before R4a EXECUTE: D-48 approval and narrative-thread sign-off on the llm_client.py change.
+revision: r3.4 (22-12-26) S1 live probe recorded (PC, all six URLs 200); OKX cross-check only; R1 PLAN validated (Gate PASS). r3.3 (22-12-26) owner answers: R1 plan first, Gemini wired but disabled for Step R only, Groq split per Step O r2.2 A6. r3.2 (21-12-26) renamed Step R, phases R1-R5 (owner: no two Step 0s; governance is Step G). r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
+status: VALIDATED-DRAFT r3.4, D-48 approved 21-12-26 (budget amendment 22-12-26). R1 PLAN written and validated 22-12-26 (`process/features/data-reliability/`); R1 comes before Step 1 PLAN (owner 22-12-26). No code. Before R4a EXECUTE: D-48 approval and narrative-thread sign-off on the llm_client.py change.
 ---
 
 # Step R: Data reliability layer (self-healing feeds)
@@ -114,8 +114,8 @@ lookback_days, quota_key, verified_utc)`. The Screener chain (F4) is the first u
 ### c4. Second sources (each limit and reachability re-checked in spike S1)
 | Class | Primary | Second source (0 USD) | Mode | Verify rule |
 |---|---|---|---|---|
-| Hyperliquid perps OHLCV, funding, OI | Hyperliquid `/info` | Bybit V5, OKX V5 (EEA access risk, S1; if blocked: `healthy_single`) | warm | BTC/ETH 1h close vs median ≤ 25 bps (≤ 100 on vol spikes); top-50 alts ≤ 75 bps |
-| Spot OHLCV (Screener, Pairs, PT) | Hyperliquid, gate, mexc, kucoin | Kraken, Coinbase public | warm for majors, cold for the rest | 3-venue median, drop > 1.5σ or > 50 bps |
+| Hyperliquid perps OHLCV, funding, OI | Hyperliquid `/info` | Bybit V5 (EEA access risk, S1; if blocked: `healthy_single`); OKX V5 for cross-checks only, never shown (OKX API Agreement 9.4 forbids display; owner rejected OKX display 08-12 and 09-12-26 in `sources.json`; OKX OI is approved collect only) | warm | BTC/ETH 1h close vs median ≤ 25 bps (≤ 100 on vol spikes); top-50 alts ≤ 75 bps |
+| Spot OHLCV (Screener, Pairs, PT) | Hyperliquid, gate, mexc, kucoin | Kraken (already approved for collect, retain and display as the USD conversion fallback, 10 requests/min budget), Coinbase public | warm for majors, cold for the rest | 3-venue median, drop > 1.5σ or > 50 bps |
 | FRED liquidity | FRED/ALFRED | Treasury Fiscal Data (TGA), NY Fed Markets (RRP), Fed DDP (H.4.1) | warm (daily) | same observation date ≤ 0.05 %, declared units |
 | Equities (US) | London Strategic Edge adapter (F13), Hyperliquid equity perps already as fallback | Tiingo free (US EOD) | cold | adjusted close ≤ 15 bps |
 | DefiLlama stablecoins | DefiLlama | CoinGecko demo (within the c2 quota share) | cold | top-5 stablecoin cap ≤ 2 % |
@@ -283,8 +283,12 @@ D-42, D-46, "no live provider calls from tests".
 Step 1 EXECUTE starts after R1 (its writer needs `audit_batch`); R2, R3 and R4a can run beside Step 1.
 
 ## (i) Spikes (run 19-12-26 unless marked)
-- **S1 Second sources.** Docs part done; the live part cannot run from the cloud container (its network policy
-  blocks every provider host) and must run from the PC, which is also the Belgian IP that matters.
+- **S1 Second sources.** Docs part done 19-12-26. **Live part run 22-12-26 11:15:51 to 11:16:14 UTC on the owner's
+  Windows PC (Belgian home IP), one run:** all six URLs HTTP 200 with data: Bybit linear BTCUSDT (3 candles), OKX
+  BTC-USDT-SWAP (3), Kraken XBTUSD (721), Coinbase Exchange BTC-USD (350), Treasury operating cash balance (1 row), NY Fed
+  reverse repo (15 rows). No geo-block, so the `healthy_single` fallback rule is not triggered today. One reading only:
+  Bybit's announced EEA limits may still come; the R2 plan keeps the fallback rule and a monthly re-probe. Bybit/OKX
+  funding and OI endpoints were not probed: R2 step 0 probes them.
   - Bybit: Belgium is not on bybit.com's restricted list (page updated 16-10-2026), but Bybit's 29-06-2026 EEA notice
     says global-platform access "will be progressively limited" for EEA residents; Bybit EU (MiCA, Austria) is spot
     only, no perps. Public market-data endpoints are not mentioned. **Risk: high** that Bybit perps are cut later.
