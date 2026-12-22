@@ -3,13 +3,13 @@ name: research:step-03-synced-chart-stack-spec
 description: "Step 3 SPEC of the quant-platform roadmap: the site-wide UTC epoch-ms bus (createEpochSync lifted from Pair Trading), a Lightweight Charts v5 N-pane synchronized stack fed by the Step 2 catalog, the /workbench research route, LayerChart per-layer imports and live props, island cursor bridging and route-scoped bundles, plus the requirements it locks on Step 2."
 keywords: step 3, charts, lightweight charts, v5, panes, addPane, setStretchFactor, createEpochSync, epoch bus, crosshair, as_of, readout strip, workbench, catalog client, decimation refetch, min-max, markers, chart markers, brush, layerchart, per-layer imports, live props, panel-sync, island chunks, route-scoped bundles, D-40
 date: 21-12-26
-revision: r1.1 (21-12-26) — validation pass applied (1 HIGH: linear time axis over mixed and decimated points; 4 MEDIUM: ReadoutStrip moved not copied, FreshnessStrip without domain, island loader URLs, nav entry). r1: first draft after Narrative P5 (#316) and Pair Trading (#331) merged, before Step 2 PLAN (owner decision 11)
+revision: r1.2 (22-12-26) — owner decisions S34-Q1..Q5 recorded (all A, no content change). r1.1 (21-12-26) — validation pass applied (1 HIGH: linear time axis over mixed and decimated points; 4 MEDIUM: ReadoutStrip moved not copied, FreshnessStrip without domain, island loader URLs, nav entry). r1: first draft after Narrative P5 (#316) and Pair Trading (#331) merged, before Step 2 PLAN (owner decision 11)
 status: VALIDATED-DRAFT (r1.1, lean single-pass validation 21-12-26). No PLAN, no code. Depends on Step 2 (step-02-catalog-transforms-spec.md r3 + addendum S34), D-40 (approved 21-12-26). Step 4 builds on it.
 ---
 
 # Step 3: Synchronized chart stack (charts frontend)
 
-**STATUS: VALIDATED-DRAFT r1.1.** No PLAN, no code. Written now so the frontend contract locks Step 2's catalog API before Step 2
+**STATUS: VALIDATED-DRAFT r1.2.** Owner decisions S34-Q1..Q5 taken 22-12-26 (all A). No PLAN, no code. Written now so the frontend contract locks Step 2's catalog API before Step 2
 PLAN (owner decision 11, 21-12-26). Section (f) lists what Step 2 must provide; Step 2 carries them as addendum S34.
 
 ## Summary
@@ -230,7 +230,10 @@ WebSockets or streaming; any trading or order UI; labels, scores, ranks or backt
 
 ## Open questions
 
-Owner questions S34-Q1..Q5 (shared with Step 4) are in the project brief
-`briefs/steps-3-4-open-decisions_21-12-26.md`; the spec follows each recommended option until answered. Design calls made here (owner rule "you decide"): Lightweight Charts mounted from React, not Svelte
+**Owner decisions (j, 22-12-26): S34-Q1 to S34-Q5 all A**, as recommended (brief
+`briefs/steps-3-4-open-decisions_21-12-26.md`): Q1 monitoring statistics = the Step 4 (c) set, band-free and
+`no_verdict.py`-compliant; Q2 ids with a banned word refused in monitoring scope, kept on `/workbench`; Q3 `?quant=`
+is tab-only; Q4 `/workbench` is one rail entry after "System"; Q5 no Quant Mode layout change below 1024 px. Nothing
+is open for the owner. Design calls made here (owner rule "you decide"): Lightweight Charts mounted from React, not Svelte
 (framework-free library, Next splits it per route, no island build cost); step lines for every non-OHLC series (honest
 "value holds until the next observation"); `/workbench` as one flat rail entry; a regular draw grid for a linear time axis.
