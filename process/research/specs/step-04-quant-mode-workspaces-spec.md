@@ -3,13 +3,13 @@ name: research:step-04-quant-mode-workspaces-spec
 description: "Step 4 SPEC of the quant-platform roadmap: site-wide Quant Mode (QuantModeProvider in the root layout, data-quant-mode on <html>, chrome collapse that never unmounts FreshnessStrip or ChartStatus), the site keymap and Cmd/Ctrl+K palette lifted from Pair Trading, the transform dock with a band-free no_verdict-compliant monitoring subset (D-40), and the /api/workspaces saved-layout router."
 keywords: step 4, quant mode, QuantModeProvider, data-quant-mode, chrome collapse, telemetry line, FreshnessStrip, ChartStatus, keymap, palette, cmd+k, g chords, transform dock, monitoring ops, share_below, standardized, band-free, no_verdict, D-2, D-40, workspaces, optimistic revision, workbench keys
 date: 21-12-26
-revision: r1.1 (21-12-26) — validation pass applied (2 HIGH: scope module location vs Step 2 import guard, series ids under the no_verdict value check; 3 MEDIUM: workspaces router list, shift combos vs `?`, boot order for `?quant=`). r1: first draft with Step 3 r1 before Step 2 PLAN (owner decision 11)
+revision: r1.2 (22-12-26) — owner decisions S34-Q1..Q5 recorded (all A, no content change). r1.1 (21-12-26) — validation pass applied (2 HIGH: scope module location vs Step 2 import guard, series ids under the no_verdict value check; 3 MEDIUM: workspaces router list, shift combos vs `?`, boot order for `?quant=`). r1: first draft with Step 3 r1 before Step 2 PLAN (owner decision 11)
 status: VALIDATED-DRAFT (r1.1, lean single-pass validation 21-12-26). No PLAN, no code. Depends on Step 3 (step-03-synced-chart-stack-spec.md r1), Step 2 (r3 + addendum S34), D-40 (approved 21-12-26 with owner syncs).
 ---
 
 # Step 4: Site-wide Quant Mode, transform dock, keyboard and saved workspaces
 
-**STATUS: VALIDATED-DRAFT r1.1.** No PLAN, no code. Section (f) adds Step 4's requirements on Step 2 to addendum S34.
+**STATUS: VALIDATED-DRAFT r1.2.** Owner decisions S34-Q1..Q5 taken 22-12-26 (all A). No PLAN, no code. Section (f) adds Step 4's requirements on Step 2 to addendum S34.
 
 ## Summary
 
@@ -226,7 +226,10 @@ syncing workspaces across devices other than through the API; a public endpoint.
 
 ## Open questions
 
-Owner questions S34-Q1..Q5 are in the project brief `briefs/steps-3-4-open-decisions_21-12-26.md`; each spec line
-above follows its recommended option until the owner answers. Design calls made here: `?quant=` is tab-only; site `g` chords avoid PT's `s`, `p`, `t`; Fisher
+**Owner decisions (j, 22-12-26): S34-Q1 to S34-Q5 all A**, as recommended (brief
+`briefs/steps-3-4-open-decisions_21-12-26.md`): Q1 monitoring statistics = the Step 4 (c) set, band-free and
+`no_verdict.py`-compliant; Q2 ids with a banned word refused in monitoring scope, kept on `/workbench`; Q3 `?quant=`
+is tab-only; Q4 `/workbench` is one rail entry after "System"; Q5 no Quant Mode layout change below 1024 px. Nothing
+is open for the owner. Design calls made here: `?quant=` is tab-only; site `g` chords avoid PT's `s`, `p`, `t`; Fisher
 intervals are drawn as two lines (an estimate's interval, not a threshold zone); `*_rank` series are not dock targets on
 monitoring pages.
