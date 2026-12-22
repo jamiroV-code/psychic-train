@@ -148,6 +148,26 @@ def reduce_posts(output: object, day: date, coins: list[reddit_metrics.CoinTerms
     return out
 
 
+def _page_failed(state: dict, reason: str) -> None:
+    """One failed page ends this subreddit for the day. After the first page was read the subreddit is partial
+    (its newest posts count); with no page read it is failed. The reason is kept for the run line."""
+    state["done"] = True
+    state["reason"] = reason
+    state["partial" if state.get("read", 0) > 0 else "failed"] = True
+
+
+def _reason_counts(states: Iterable[dict]) -> str:
+    """` reasons=a:2,b:1` over the failed or partial subreddits, or "" when none failed."""
+    tally: dict[str, int] = {}
+    for st in states:
+        r = st.get("reason")
+        if r:
+            tally[r] = tally.get(r, 0) + 1
+    if not tally:
+        return ""
+    return " reasons=" + ",".join(f"{k.replace(' ', '_')}:{v}" for k, v in sorted(tally.items()))
+
+
 def voices(posts: dict[str, dict], symbols: Iterable[str]) -> dict[str, int]:
     """Distinct author hashes per coin over the day's matched posts (0 for a coin nobody mentioned)."""
     per: dict[str, set[str]] = {s: set() for s in symbols}
@@ -211,25 +231,25 @@ def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callab
                 _save_day(day, doc)
                 return f"halted {res.reason}"
             if res.kind != "ok":
+                _page_failed(state, res.reason or f"http-{res.status}")
                 errors += 1
-                state["done"] = True  # one failed page ends this subreddit for the day; it is counted below
-                state["failed"] = True
                 break
             try:
                 doc["posts"].update(reduce_posts(res.output, day, coins, lambda a: hasher.hash_voice("reddit", a)))
-            except ValueError:
+            except ValueError as exc:
+                _page_failed(state, str(exc))
                 errors += 1
-                state["done"] = True
-                state["failed"] = True
                 break
             state["read"] += 1
             if state["read"] >= PAGES:
                 state["done"] = True
 
     failed = sum(1 for s in subs if doc["pages"].get(s, {}).get("failed"))
+    partial = sum(1 for s in subs if doc["pages"].get(s, {}).get("partial"))
+    reasons = _reason_counts(doc["pages"].get(s, {}) for s in subs)
     if failed * 2 > len(subs):
         _save_day(day, doc)
-        return f"error sweep failed={failed} calls={calls}"
+        return f"error sweep failed={failed} calls={calls}{reasons}"
     counts = voices(doc["posts"], syms)
     extra_base = {"window_end_utc": now_utc.isoformat()}
     written = 0
@@ -241,4 +261,4 @@ def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callab
     doc["posts"] = {}  # hashes are not kept once the day is written
     _save_day(day, doc)
     return f"ok subreddits={len(subs)} coins={sum(1 for n in counts.values() if n)} written={written} " \
-           f"calls={calls} failed={failed} errors={errors}"
+           f"calls={calls} failed={failed} partial={partial} errors={errors}{reasons}"

@@ -61,11 +61,22 @@ def _body(resp: httpx.Response) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def _error_detail(doc: dict) -> str:
+    """Monid's own short error text for a failed run (kept in logs; never holds the key, which is header-only)."""
+    for k in ("error", "errorMessage", "message", "statusMessage", "reason"):
+        v = doc.get(k)
+        if isinstance(v, dict):
+            v = v.get("message") or v.get("code")
+        if isinstance(v, str) and v.strip():
+            return ":" + " ".join(v.split())[:120]
+    return ""
+
+
 def _output(doc: dict) -> RunResult | None:
     """A finished run's output, a failed run's error, or None while it still runs."""
     state = str(doc.get("status") or "").upper()
     if state in FAILED:
-        return RunResult("error", reason=f"run-{state.lower()}")
+        return RunResult("error", reason=f"run-{state.lower()}{_error_detail(doc)}")
     if "output" in doc and (state in DONE or not state):
         return RunResult("ok", output=doc["output"])
     return None

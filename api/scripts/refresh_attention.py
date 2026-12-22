@@ -1139,10 +1139,10 @@ RUNNERS = {"universe": _run_universe, "wikipedia": _run_wikipedia, "coingecko": 
 # T223/Slice B: onboarding steps print one fixed-token line each and never decide the exit code.
 ONBOARDING_STEPS = ("ledger", "classify", "resolve_wiki", "resolve_trends", "venue_lists", "enrichment", "pit",
                     "close_archive", "perp_oi", "dex_activity", "telegram_channels", "news_gov",
-                    "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid")
+                    "github_dev", "youtube_channels", "farcaster", "reddit_monid", "tiktok_rotated")
 NO_COINGECKO_STEPS = ("ledger", "venue_lists", "pit", "close_archive", "perp_oi", "dex_activity",
                       "telegram_channels", "news_gov",
-                      "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid")
+                      "github_dev", "youtube_channels", "farcaster", "reddit_monid", "tiktok_rotated")
 
 
 def _snapshot_signals(run, symbols, client, today, sleep) -> None:

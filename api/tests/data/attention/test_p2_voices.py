@@ -208,6 +208,16 @@ def test_step8_youtube_happy_path_no_search_list_and_quota_cap(isolated_cache, t
     assert pts[YESTERDAY] > 0
     rows = web_evidence.read_rows("youtube_channels", "BTC")
     assert rows[YESTERDAY].backfilled is False
+    # The day is complete: the 05:30 retry pass reads nothing.
+    from api.data.attention import voice_commit
+    assert voice_commit.read_completeness("youtube_channels", YESTERDAY)["day_written"] is True
+    seen_retry: list[str] = []
+    with httpx.Client(transport=httpx.MockTransport(lambda r: (seen_retry.append(str(r.url)), handler(r))[1])) as client:
+        assert youtube_channels.run(
+            ["BTC"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"BTC": 1},
+        ) == "ok day=done written=0"
+    assert seen_retry == []
+    voice_commit.completeness_path("youtube_channels", YESTERDAY).unlink()
     # N-3: second run reuses cached uploads_playlist_id and skips /channels.
     seen_second: list[str] = []
     with httpx.Client(transport=httpx.MockTransport(lambda r: (seen_second.append(str(r.url)), handler(r))[1])) as client:
@@ -268,6 +278,13 @@ def test_step8_farcaster_happy_path_hashes_fid_and_discards_text(isolated_cache,
     # Raw text never stored in evidence.
     raw = json.dumps(rows[YESTERDAY].to_json())
     assert "Watching" not in raw and "1001" not in raw
+    # The day is complete: the 05:30 retry pass reads nothing.
+    calls: list[str] = []
+    with httpx.Client(transport=httpx.MockTransport(lambda r: (calls.append(str(r.url)), handler(r))[1])) as client:
+        assert farcaster.run(
+            ["ETH"], client, TODAY, clock.sleep, clock=clock, now=NOW, universe_counts={"ETH": 1},
+        ) == "ok day=done written=0"
+    assert calls == []
 
 
 def test_step8_youtube_and_farcaster_missing_key_or_below_bar_make_zero_requests(

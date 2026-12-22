@@ -125,3 +125,33 @@ def test_subreddit_list_is_owner_first_and_capped_at_25():
     subs = reddit_monid.subreddits(["MyOwn", "bitcoin"])
     assert subs[0] == "MyOwn" and len(subs) == 25
     assert sum(1 for s in subs if s.lower() == "bitcoin") == 1
+
+
+def test_second_page_failure_is_partial_and_keeps_monid_reason(isolated_cache, tmp_path, monkeypatch):
+    """PC night 22-12: 11 of 25 'top yesterday' pages failed. The newest page still counts (partial, not failed)
+    and Monid's own error text reaches the run line."""
+    monkeypatch.setenv("NARRATIVE_MONID_KEY", "fake-monid-key-r3")
+    approve_rows(tmp_path, monkeypatch, ["monid"])
+    monkeypatch.setattr(reddit_monid, "SUBREDDIT_COUNT", 2)
+
+    def handler(req):
+        inp = json.loads(req.content)["input"]
+        if inp["sort"] == "top":
+            return httpx.Response(200, json={"status": "FAILED", "error": {"message": "subreddit  not found"}})
+        return httpx.Response(200, json={"status": "COMPLETED",
+                                         "output": {"subreddit": inp["subreddit"], "posts": _posts(inp["subreddit"])}})
+
+    clock = FakeClock(NOW.timestamp())
+    with httpx.Client(transport=httpx.MockTransport(handler)) as c:
+        line = reddit_monid.run(["BTC", "SOL"], c, TODAY, clock.sleep, clock=clock, now=NOW, queries=_queries())
+    assert line.startswith("ok subreddits=2"), line
+    assert "failed=0 partial=2 errors=2" in line
+    assert "reasons=run-failed:subreddit_not_found:2" in line
+    assert "fake-monid-key-r3" not in line
+    assert dict(store.read_points("reddit_monid", "BTC")) == {DAY: 2.0}
+
+
+def test_first_page_failure_is_failed():
+    st = {"read": 0, "done": False}
+    reddit_monid._page_failed(st, "http-500")
+    assert st == {"read": 0, "done": True, "failed": True, "reason": "http-500"}
