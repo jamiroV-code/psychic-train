@@ -121,10 +121,21 @@ def test_gates_key_terms_and_halt(isolated_cache, tmp_path, monkeypatch):
                                 queries=_queries()).startswith("halted")
 
 
-def test_subreddit_list_is_owner_first_and_capped_at_25():
+def test_subreddit_list_is_owner_first_and_capped_at_50():
     subs = reddit_monid.subreddits(["MyOwn", "bitcoin"])
-    assert subs[0] == "MyOwn" and len(subs) == 25
+    assert subs[0] == "MyOwn" and len(subs) == 50
     assert sum(1 for s in subs if s.lower() == "bitcoin") == 1
+    assert "Hedera" in subs and "hyperliquid" in subs          # coin subreddits join (owner 22-12-26)
+
+
+def test_night_calls_fit_two_monid_passes_with_tiktok():
+    """57 calls a night: 7 big general subreddits x 2 views + 43 x newest only; with TikTok (~33) under 2 x 45."""
+    subs = reddit_monid.subreddits()
+    calls = sum(len(reddit_monid.views_for(s)) for s in subs)
+    assert len(subs) == 50 and calls == 57
+    assert calls + 33 <= 2 * 45
+    assert reddit_monid.views_for("Hedera") == reddit_monid.VIEWS[:1]
+    assert reddit_monid.views_for("cryptocurrency") == reddit_monid.VIEWS
 
 
 def test_second_page_failure_is_partial_and_keeps_monid_reason(isolated_cache, tmp_path, monkeypatch):
