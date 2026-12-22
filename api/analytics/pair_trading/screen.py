@@ -88,6 +88,11 @@ def _mtime(p) -> int:
         return 0
 
 
+def _safe_intervals(intervals: tuple[str, ...]) -> tuple[str, ...]:
+    allowed = set(bar_store.STEP_S)
+    return tuple(i for i in intervals if i in allowed)
+
+
 def _bar_marks(intervals: tuple[str, ...]) -> list[int]:
     """The write time of the newest partition file per series folder (the collector writes there)."""
     top = cache.cache_root() / "pair_trading" / "bars"
@@ -96,7 +101,8 @@ def _bar_marks(intervals: tuple[str, ...]) -> list[int]:
     folders = [str(top)]
     for _ in range(3):                                       # coin / source / market
         folders = [e.path for f in folders for e in _scan(f) if e.is_dir()]
-    for base in {bar_store._base(i) for i in intervals}:
+    safe_intervals = _safe_intervals(intervals)
+    for base in {bar_store._base(i) for i in safe_intervals}:
         try:
             cache.safe_cache_path(top_resolved, base)
         except ValueError:
