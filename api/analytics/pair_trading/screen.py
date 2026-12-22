@@ -111,7 +111,10 @@ def _bar_marks(intervals: tuple[str, ...]) -> list[int]:
             candidate = Path(f).resolve(strict=False)
             if not candidate.is_relative_to(top_resolved):
                 continue
-            d = (candidate / base).resolve(strict=False)
+            try:
+                d = cache.safe_cache_path(candidate, base).resolve(strict=False)
+            except ValueError:
+                continue
             if not d.is_relative_to(top_resolved):
                 continue
             names = [e.name for e in _scan(d) if e.name.endswith(".parquet")]
