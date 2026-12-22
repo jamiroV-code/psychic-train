@@ -197,6 +197,22 @@ snapshots. Replace with:
   blocked by the display rule). LEO, BGB, BDX and M stay on the daily reference price.
 - The batched terms card (4.3) lists only venues that passed S1 and whose terms allow display.
 
+### A13b. Perp open interest for coins the four current venues do not list (owner, 22-12-26)
+
+Nine universe coins have no perp on Binance, Bybit, OKX or Hyperliquid: LEO, WBT, BDX, PEARL, RAIN, BGB, GT, HTX and NEXO.
+Their open interest shows "no market". The owner left closing this gap to Step O ("Leave it to Step O").
+
+- **Scope:** phase O-2 also covers perp open interest from **Bitget, Gate, Bitfinex and WhiteBIT**. The venue gate in r2.1
+  4.1 applies: terms, reachable from the owner's home, data quality.
+- **New spike S9** (read-only, owner's PC, before the O-2 PLAN): per venue and coin, does a perp exist, does its open
+  interest endpoint answer without a key, in which unit, and how far back does its history go. Which venue lists which
+  coin is not known yet [SPIKE S9].
+- **Match rule:** the same scale-adjusted price check as the current venues (r2.1 3.3), so a wrong ticker is never used.
+- **Terms:** these feeds go on the one batched card (4.3), each marked collect-only or displayable.
+- A coin with no perp on any approved venue keeps "no market"; its other weights are rescaled. It is never shown as 0.
+- **AC-O-30** (O-2): each of the nine coins either has open interest from an approved venue or states "no market" with the
+  venues checked.
+
 ## A14. Graduation without enough cases (W8)
 
 `dead_channel_retire`, `github_llm_verified` and `tier2_pair_identity` have no replay history (7.1), and too few live cases
