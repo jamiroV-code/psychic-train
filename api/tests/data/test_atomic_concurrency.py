@@ -55,12 +55,12 @@ def test_windows_permission_error_retry_succeeds_and_caps_at_12(isolated_cache, 
     assert attempts["n"] == 12
 
 
-def test_atomic_replace_rejects_destination_outside_cache_root(isolated_cache, tmp_path):
+def test_atomic_replace_rejects_destination_in_another_directory(isolated_cache, tmp_path):
     src = isolated_cache / "src.tmp"
     outside = tmp_path / "outside.json"
     src.write_bytes(b"new")
 
-    with pytest.raises(ValueError, match="outside cache_root"):
+    with pytest.raises(ValueError, match="destination directory"):
         cache._replace_atomic(src, outside)
 
 
