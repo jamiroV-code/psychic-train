@@ -474,9 +474,10 @@ in empty or cut JSON. The agent's Groq calls therefore send `reasoning_effort: "
 `finish_reason == "stop"` (`length` ⇒ `output-truncated`). Prompt ≤ about 3,000 tokens + 2,500 stays under 8K tokens a
 minute (F4) `[STEP-8 SYNC: Step 8's `max_tokens` 1,000 default has the same risk (its own PLAN VERIFY); raise it the
 same way]` `[PLAN VERIFY: reasoning tokens count in max_completion_tokens; strict json_schema on this model]`. The agent has its **own** daily quota
-`groq_calls_per_day` (default 10, at most 20), counted in its own state file; it never reads another service's
-counters. Groq limits are per account, so the fixed quotas must add up: agent ≤ 20 + Step 8 CLI ≤ 20 + Step R (data
-reliability, D-48) ≤ 30 + the narrative bot's own daily cap (≤ 30) ≤ 100 requests a day on `openai/gpt-oss-120b`
+`groq_calls_per_day` (default 10, at most 12; owner 22-12-26), counted in its own state file; it never reads another service's
+counters. Groq limits are per account, so the fixed quotas must add up: agent ≤ 12 + Step 8 ≤ 18 + Step R (data
+reliability, D-48) ≤ 18 on `openai/gpt-oss-120b`, with Step 8/8A overflow ≤ 10 on `qwen/qwen3.8-27b`, enforced by
+one shared ledger in `llm_client.py` (Step O r2.2 A6, owner 22-12-26; total ≤ 195K tokens a day)
 (free plan, verified 19-12-26: 10 RPM, 100 RPD, 8K TPM, 200K TPD per model) `[PLAN VERIFY: narrative's Groq cap on
 main]`. The 8K tokens a minute are shared by every service on the account, so all Groq callers go through one
 per-model minute token bucket in `llm_client.py` (one state file under a file lock; every caller runs on the laptop),

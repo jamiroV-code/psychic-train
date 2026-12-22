@@ -200,7 +200,7 @@ monitoring-page module imports research/backtest modules; every backtest data re
   results, prior expressions and the zone plan's series-metadata snapshot. **Provider:** the D-38 Cloudflare free
   plan does not fit iterative search (about 500 neurons/day of headroom next to narrative's 9,000, below
   `llm_client`'s 1,600-neuron default reserve), so discovery uses the **Groq free plan** by default (or a provider approved under D-46 within its 5 USD/month cap; owner sync 21-12-26) (`openai/gpt-oss-120b`,
-  already in `PROVIDER_HOSTS`; ≤ 20 calls/day, ≤ 40 if narrative also uses Groq, ≤ ~4K tokens per call, ≥ 60 s
+  already in `PROVIDER_HOSTS`; ≤ 18 calls/day on gpt-oss-120b (+ shared ≤ 10 overflow on qwen3.8-27b; Step O r2.2 A6, 22-12-26), ≤ ~4K tokens per call, ≥ 60 s
   apart); Cloudflare is refused for discovery, so narrative onboarding's neurons and 14-call reserve are never
   touched. An optional **offline symbolic-regression runner** (PySR 2.7.x in `--group discovery`, Julia
   pre-provisioned and run offline) is a separate owner-started CLI (`api/scripts/run_pysr.py`) on Zone 1 only, never
@@ -429,6 +429,11 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Must not be weakened:** D-2, D-31, D-38, D-41, D-42, D-46; Step 1's six lake columns and closed `quality_flag` set;
   "no live provider calls from tests".
 - **Status:** **APPROVED 21-12-26 by the owner** (decisions brief, option A): build order R1-R3 (deterministic quarantine, badged fallback series, deterministic fixes) first; LLM Draft PRs (R4b) only after the read-only diagnostician (R4a) is ≥ 60 % right; no GitHub token on the laptop before R4b. R1 comes before Step 1 EXECUTE.
+- **Amendment (owner, 22-12-26):** (1) Step R's Groq budget follows Step O r2.2 A6: gpt-oss-120b Step R 18 / Step 8 18 /
+  Step 8A 12; gpt-oss-20b Step R 20 / Step O 50; qwen3.8-27b Step R 12 / Step O 25 / Step 8-8A overflow 10 / reserve 8;
+  one shared ledger in `llm_client.py` enforces it; Step R L2 has queue priority P1 and may borrow Step O's Cloudflare
+  share on outage days. (2) The Gemini host is added to `llm_client.py` for Step R only, disabled until the owner has
+  checked the AI Studio free limits and EEA terms. (3) The R1 PLAN is written before Step 1 PLAN.
 
 ## Narrative sync log (14-12-26)
 

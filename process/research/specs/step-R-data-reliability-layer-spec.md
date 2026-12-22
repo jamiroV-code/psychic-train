@@ -3,8 +3,8 @@ name: research:step-R-data-reliability-layer-spec
 description: "Step R SPEC of the quant-platform roadmap: a self-healing data reliability layer before the Step 1 lake. Deterministic healing and class-scoped audit (WAP + invariants), deterministic self-repair (dependency probe, declarative field maps), provenance-safe warm/cold second sources, an orthogonal status model with SQLite SLOs, and a 0 USD LLM repair agent rolled out as read-only diagnostician first, then sandboxed Draft PRs."
 keywords: step r, data reliability, self-healing, write-audit-publish, invariants, series class, unit shift, stuck feed, soft 403, sub-source, cross-source, failover, warm backup, cold backup, provenance, slo, mttr, repair agent, diagnostician, context distiller, groq, gemini, draft pr, sandbox, privilege split, incident corpus, rejection memory
 date: 19-12-26
-revision: r3.2 (21-12-26) renamed Step R, phases R1-R5 (owner: no two Step 0s; governance is Step G). r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
-status: VALIDATED-DRAFT r3.2. No PLAN, no code. Before R2 PLAN: S1 live probe on the PC. Before R4a EXECUTE: D-48 approval and narrative-thread sign-off on the llm_client.py change.
+revision: r3.3 (22-12-26) owner answers: R1 plan first, Gemini wired but disabled for Step R only, Groq split per Step O r2.2 A6. r3.2 (21-12-26) renamed Step R, phases R1-R5 (owner: no two Step 0s; governance is Step G). r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
+status: VALIDATED-DRAFT r3.3, D-48 approved 21-12-26 (budget amendment 22-12-26). R1 PLAN written 22-12-26 (`process/features/data-reliability/`); R1 comes before Step 1 PLAN (owner 22-12-26). No code. Before R2 PLAN: S1 live probe on the PC. Before R4a EXECUTE: D-48 approval and narrative-thread sign-off on the llm_client.py change.
 ---
 
 # Step R: Data reliability layer (self-healing feeds)
@@ -159,20 +159,25 @@ tokens), the old skeleton from the golden fixture, the traceback tail, the Pande
 per Groq call: input + max output < 5,500 tokens, estimated with `llm_client`'s conservative 3 chars per token (F12)
 before sending; over the cap ⇒ route to Gemini (d4) or abstain.
 
-### d4. Model routing (all free; Q3 answered)
-| Role | Model | Cap per day |
+### d4. Model routing (all free; Q3 answered 19-12-26; budget split amended 22-12-26, D-48 amendment)
+| Role | Model | Step R share per day |
 |---|---|---|
-| Triage / abstain | Groq `openai/gpt-oss-20b` | 40 req, 60K tokens |
-| Diagnosis + patch | Groq `openai/gpt-oss-120b` | 30 req, 80K tokens (Step 8's 20 and narrative's share kept) |
-| Independent review | Groq `qwen/qwen3.8-27b` (preview) | 30 req, 60K tokens |
-| Large context or Groq exhausted | Gemini API free tier (host `generativelanguage.googleapis.com`; model chosen at R4a from those AI Studio lists as free for the owner's project) | start at 20 req/day; raised only after the owner reads the project's free limits in AI Studio (S3) |
+| Triage / abstain | Groq `openai/gpt-oss-20b` | 20 calls (Step O fallback 50 on the same model; total ≤ 196K TPD) |
+| Diagnosis + patch | Groq `openai/gpt-oss-120b` | 18 calls (Step 8 18, Step 8A 12; total ≤ 195K TPD) |
+| Independent review | Groq `qwen/qwen3.8-27b` (preview) | 12 calls (Step O cross-check 25, Step 8/8A overflow 10, shared reserve 8) |
+| Large context or Groq exhausted | Gemini API free tier (host `generativelanguage.googleapis.com`) | Step R only. Wired into `llm_client.py` but **disabled** until the owner has read the project's free limits in AI Studio and confirmed the EEA personal-use terms (owner, 22-12-26); then capped at ≤ 50 % of those limits |
 
-Shared quota on `openai/gpt-oss-120b` (100 RPD): Step 8A ≤ 20 + Step 8 ≤ 20 + Step R ≤ 30 + narrative ≤ 30. The 8K TPM
-is per model across all services, so calls go through the shared per-model minute bucket that the 21-12-26
-validation asks `llm_client.py` to gain (`validation-step08a-step12_21-12-26.md` V2).
-`llm_client.py` reads `x-ratelimit-remaining-*` headers and moves down the table at the Step R cap or under 20 %
-remaining. When Groq and Gemini are both exhausted or down, the episode waits for the next quota day and the
-overlay shows `repairing (quota)`; L0, L1 and L1.5 keep running. No local model (owner, 19-12-26). SambaNova: not used.
+**Shared ledger.** One SQLite ledger inside `llm_client.py` enforces every row of every system on the account
+(per-model 60 s RPM/TPM and daily RPD/TPD); no system can use another's share, except the outage rule below. Under
+shortage the queue order is Step R L2 (P1) before Step O work (P2 to P5). Source: Step O r2.2 amendment A6
+(`briefs/step-O-site-operator-spec-r2.2-amendments.md` in the project files), approved by the owner 22-12-26.
+
+**Outage day.** Step R's reserved 18 on `gpt-oss-120b` plus the 8-call qwen reserve give 26 Groq calls; beyond that a
+P1 episode may borrow from Step O's Cloudflare Workers AI share (≤ 9,000 neurons/day; the distilled bundle fits the
+Cloudflare models' context; owner, 22-12-26). Step R otherwise does not use Cloudflare. If all of that is spent, the
+episode waits for 00:00 UTC as `repairing (quota)`; L0, L1 and L1.5 keep running. No local model (owner,
+19-12-26). SambaNova: not used. `llm_client.py` also reads `x-ratelimit-remaining-*` headers and stops early under
+20 % remaining.
 
 ### d5. Processes and privilege split (R4b)
 | Unit | Holds | Runs | Network |
@@ -337,6 +342,10 @@ f2 (no listener added), c4 (two users), e1 (token env file at R4b only); governa
 R2 PLAN; D-48 approval and narrative sign-off before R4a EXECUTE.
 
 ## Review log
+- r3.3 (22-12-26) owner answers (items 6, 8, 10 of the Steps 3-4 / Step O decision round): R1 PLAN is written before
+  Step 1 PLAN; Gemini is wired into `llm_client.py` for Step R only and stays disabled until the owner checks the AI
+  Studio limits and EEA terms; d4 budget split replaced by Step O r2.2 A6 (shared ledger, P1 priority, Cloudflare
+  borrow on outage days). D-48 amended accordingly.
 - r3.2 (21-12-26) owner: the two "Step 0"s get different names. This step is **Step R (data reliability)**, file
   `step-R-data-reliability-layer-spec.md`; phases 0A, 0B, 0C, 0D-1, 0D-2, 0E are now R1, R2, R3, R4a, R4b, R5. The
   governance set (D-39..D-48) is **Step G**.
