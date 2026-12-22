@@ -19,6 +19,12 @@ recheck of r2.1 + r2.2 against main `40987387` (W1-W14, `validation-step-O-r2.3_
 - **Order:** spec recheck and read-only spikes now; building Step O starts only after Step R phase R1 is planned or
   underway.
 - **D-48 split** (A6) approved; on an outage day Step R may borrow Step O's Cloudflare quota.
+- **Monid (replaces OD-O6 = NO):** the owner wants the free daily calls used, not left over ("more data is better",
+  22-12-26). The narrative thread is raising Monid use from about 84 to about 190 of the 200 free calls a day, with TikTok
+  checking every coin daily. Step O sets no Monid number of its own: the rotation and caps are those in the narrative
+  collectors on main. Read "<= 45 calls/day", "ranks 1-100" and "95/200" in r2.1 (0.3, 3.3, O-0, AC-O-5, OD-O6) that way.
+  AC-O-5 keeps: total within the free 200 a day, and `maxCost: 0` on every call. Step O adds no Monid calls.
+  [PLAN VERIFY] exact figures once that PR is merged.
 - **Gemini reserve** is wired for Step R only and stays off until the owner has checked the AI Studio free limits and
   the EEA terms.
 
