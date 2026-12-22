@@ -2,7 +2,7 @@
 name: plan:step-r-r1-audit
 description: "Step R phase R1: Write-Audit-Publish audit before every cache write (audit_batch), series semantic classes on DatasetSpec, the b3 checks, an audit_results table in supervisor.sqlite3, per-sub-source run results, the creator_disabled vs broken split, and a seeded incident corpus. Backend only; no UI, no second sources, no LLM."
 date: 22-12-26
-status: draft (PLAN written 22-12-26; VALIDATE pending)
+status: validated 22-12-26 (Gate PASS); EXECUTE waits for the owner
 metadata:
   node_type: memory
   type: plan
@@ -11,7 +11,7 @@ metadata:
 # Step R, phase R1: audit and invariants - PLAN
 
 **Date**: 22-12-26  
-**Status**: draft, VALIDATE pending  
+**Status**: validated 22-12-26 (Gate: PASS after 6 fixes); EXECUTE waits for the owner  
 **Complexity**: COMPLEX (about 8 to 10 h, 12 steps, store schema bump, new dependency)
 
 Spec: `process/research/specs/step-R-data-reliability-layer-spec.md` r3.3 (sections b, d8, e, h). Decision: D-48 (approved
@@ -22,7 +22,7 @@ first so the audit protects Step 1's append-only lake from day one; Step 1 EXECU
 
 Today a wrong value that is well-formed (a 100x unit shift, a stuck feed, a challenge page parsed as data) is written to the
 cache and reaches pages. Validation exists only at four call sites (`fred_adapter.py:201`, `defillama_adapter.py:147`,
-`supervisor_adapters.py:1538,1552`) and checks shape only; the ccxt OHLCV writes (`ccxt_adapter.py:584,659,684`) have none.
+`supervisor_adapters.py:1538,1552`) and checks shape only; the ccxt OHLCV tail and backfill writes (`ccxt_adapter.py:659,684`) have none.
 A failed validation is dropped silently: `quarantine_payload` is never called by an adapter, so nothing records why. R1 adds
 one audit gate in front of those writes, records every verdict, and keeps the last good value when a batch fails.
 
@@ -45,9 +45,10 @@ thread).
 | P2 | Jump check in R1: with no second source, a held extreme is published with reason `unverified-extreme` (spec b3 "none exists" branch). Quarantine-on-disagreement arrives with R2 | No `SourceSpec` until R2 |
 | P3 | Stuck check in R1: timestamp-not-advancing for 2 TTLs only. The "venue A flat while venue B moved" half waits for R2 | Needs a verified second venue |
 | P4 | Series class is declared per column: `DatasetSpec.series_classes: tuple[tuple[str, SeriesClass], ...]`, default `()`. A guard test fails when an enabled dataset whose handler writes through an audited site has no classes | Datasets mix classes (OHLCV: price_level + flow_volume) |
-| P5 | `audit_results` lives in the existing `SupervisorStore` (`supervisor.sqlite3`), `SCHEMA_VERSION` 1 to 2 with an additive `CREATE TABLE IF NOT EXISTS`. No new SQLite opener | `test_p0_guards.py:146-147` pins the SQLite allowlist at 6 |
+| P5 | `audit_results` lives in the existing `SupervisorStore` (`supervisor.sqlite3`) as an additive `CREATE TABLE IF NOT EXISTS` in `_SCHEMA_SQL`. `SCHEMA_VERSION` stays 1 (V2 below). No new SQLite opener | `test_p0_guards.py:146-147` pins the SQLite allowlist at 6; the store only stamps `user_version` on a new file and refuses a higher one, so a bump would break a revert |
 | P6 | Pandera is added as a main dependency, exact pin, hash-locked in `uv.lock` | S5: +0.54 s import, +12.5 MB; under the 2 s / 50 MB limits. Fallback if `uv lock` fails or the PC import exceeds the limits: the ≤ 150-line plain validator (spec b4) |
 | P7 | A quarantined batch calls `staging_quarantine.quarantine_payload` with a new closed reason per check (`soft-403`, `unclosed-bar`, `unit-shift`, `stuck`, `jump-unverified`) added to `QUARANTINE_REASONS`; only `schema-drift` and `unit-mismatch` keep the "never self-clears" rule. `unit-shift` with all tickers of one provider is `unit-mismatch` scope; one ticker is `escalate-l3` | Spec b3 "scope of a unit shift"; reuses the existing log and action_required path |
+| P9 | Audit persistence is injected: `AuditContext.store: SupervisorStore | None`. Supervisor-run paths pass the store; an on-demand ccxt read with no store still enforces, and logs the verdict instead of writing `audit_results` / `quarantine_payload`. The rejected frame is serialised to bounded JSON bytes for `quarantine_payload` | The ccxt write sites have no store handle (V4) |
 | P8 | `creator_disabled` in R1 is a backend mapping only: `turned_off_manual` and `turned_off_cascade` map to it in a new `reliability.status.data_state()` helper; they never reach `notifier.record_fault`, the breaker or audit. The UI keeps today's labels until R3 | R3 owns the UI; the "owner switches never alert" acceptance is a backend property |
 
 ## Touchpoints
@@ -58,20 +59,21 @@ thread).
 | `api/data/reliability/contracts.py` | New. Pandera `DataFrameModel` per class (price_level OHLC order and > 0, volume ≥ 0, increasing UTC timestamps, `event_ts ≤ now + 120 s`, no 0 where null was sent, funding bounds) |
 | `api/data/dataset_registry.py` | `series_classes` field + validation in `__post_init__`; values filled for every registry entry |
 | `api/data/staging_quarantine.py` | New closed reasons (P7); `validate_staging_frame` unchanged (audit calls it first) |
-| `api/data/supervisor_store.py` | `audit_results(dataset_id, subsource_id, run_id, verdict, reasons_json, checked_utc)`, index on `(dataset_id, checked_utc)`, 90-day prune in the existing prune path; `EXPECTED_TABLES` 9 to 10; `SCHEMA_VERSION` 2 |
+| `api/data/supervisor_store.py` | `audit_results(dataset_id, subsource_id, run_id, verdict, reasons_json, checked_utc)`, index on `(dataset_id, checked_utc)`; `record_audit_result`, `prune_audit_results(retention_days=90)` called beside `prune_events` in `staging_quarantine.prune_bounded_artifacts` (:353); `EXPECTED_TABLES` 9 to 10; `SCHEMA_VERSION` unchanged |
 | `api/data/freshness_supervisor.py` | `DatasetRunResult.subsources: tuple[SubsourceResult, ...] = ()`; stored in `dataset_state` detail; turned-off states routed through `data_state()` |
 | `api/data/fred_adapter.py:201`, `api/data/defillama_adapter.py:147`, `api/data/supervisor_adapters.py:1538,1552` | Replace the bare `validate_staging_frame` call with `audit_batch`; on a quarantine verdict call `quarantine_payload` instead of silently dropping |
-| `api/data/ccxt_adapter.py:584,659,684` | `audit_batch` on `fetched` before each `cache.write_ohlcv`; a quarantined tail keeps `cached` and returns status `unavailable` with reason `audit:<check>` |
+| `api/data/ccxt_adapter.py:659,684` | `audit_batch` on `fetched` (with `cached` as history) before `cache.write_ohlcv`. A quarantined batch writes nothing and returns `_result(symbol, timeframe, cached, _tail_status(cached, timeframe), fetched_at, note="audit:<check>")`: the `Status` literal (:96) is unchanged and the age shows the truth. `:584` (weekly built from the audited daily leg) is derived and not audited again; the unclosed-bar check keeps the still-forming week (carve-out `:468-485`) |
 | `api/data/supervisor_adapters.py:113,197,263,292,495` | The five `partial_*` paths also fill `subsources` (one entry per sub-source with its own status) |
 | `api/pyproject.toml`, `api/uv.lock` | Pandera pin (P6) |
 | `api/tests/data/reliability/` | New tests (see Verification Evidence) |
 | `api/tests/fixtures/reliability_incidents/` | New corpus: `gdelt-timespan`, `l2beat-partial`, `narrative-proxies-partial`, `gbp-gbx-100x`, each with `payload.json` (redacted), `expected.json` (verdict, check id, fix class) |
-| `api/tests/data/test_supervisor_store.py`, `test_quarantine_staging.py` | Table count 10, schema version 2, new reasons |
+| `api/tests/data/test_supervisor_store.py:104-105`, `test_quarantine_staging.py`, `test_logbook_and_hardening.py` | Table count 10 and the sorted list; new reasons; a v1 file from the old code gains `audit_results` on open and keeps `user_version` 1 |
+| `api/tests/data/test_ccxt_tail_fetch.py`, `test_ccxt_fallback.py` | Quarantined tail keeps cache, note `audit:<check>`; fallback provider batches are audited too |
 
 ## Public Contracts
 
-- `audit_batch(dataset_id: str, df: pd.DataFrame, ctx: AuditContext) -> AuditVerdict`; `AuditVerdict(verdict: Literal["pass","shadow_fail","quarantine","escalate"], reasons: tuple[AuditReason, ...])`. Never raises past itself: an internal error returns `pass` with reason `audit-internal-error` recorded (fail-open on audit bugs, never on data).
-- `AuditContext(provider, subsource_id, now_utc, history: pd.DataFrame | None, timeframe | None, run_id)`.
+- `audit_batch(dataset_id: str, df: pd.DataFrame, ctx: AuditContext) -> AuditVerdict`; `AuditVerdict(verdict: Literal["pass","shadow_fail","quarantine","escalate"], reasons: tuple[AuditReason, ...])`. Never raises past itself: an internal error returns `pass` with reason `audit-internal-error` recorded (fail-open on audit bugs, never on data). `fred_adapter.py:203-205` and `defillama_adapter.py` already catch `Exception` around the validate call, so the wiring keeps those `except` arms for the parse step only.
+- `AuditContext(provider, subsource_id, now_utc, history: pd.DataFrame | None, timeframe | None, run_id, store: SupervisorStore | None)`.
 - `SubsourceResult(subsource_id, status: NormalizedStatus, reason | None, last_bar_utc | None)`.
 - `/api/system/status` and `/api/freshness/*` JSON: unchanged in R1 (R3 adds the two fields). The `subsources` list is stored, not served.
 - Step 1 will call `audit_batch` before `append_batch` (contract consumer; signature frozen at R1 merge).
@@ -80,9 +82,8 @@ thread).
 
 Backend only: 4 adapters, the supervisor result type, the supervisor store schema, the registry. Risks: (1) a false
 `enforce` quarantine blanks a live feed: limited to the three structural checks, which mirror rules the adapters already
-assume; (2) schema version bump on the PC's live `supervisor.sqlite3`: additive table, `CREATE IF NOT EXISTS`, downgrade
-refuses (`version > SCHEMA_VERSION` path) so a rollback needs the old code to accept v2: the plan adds a one-line
-tolerance for v2 in a separate first commit so a revert of the rest stays safe; (3) audit cost on the 15m loop: checks are
+assume; (2) the PC's live `supervisor.sqlite3` gains one table on the first open; no version bump, and no runtime code compares
+the table list (only tests read `EXPECTED_TABLES`), so a revert leaves a harmless extra table; (3) audit cost on the 15m loop: checks are
 vectorised over at most `RETAIN_BARS` rows, budget < 5 ms per batch measured in a test; (4) new dependency on the PC:
 `sync-main.ps1` runs `uv sync --frozen` with the owner's groups, so the lock must hold the pin.
 
@@ -94,14 +95,14 @@ fixed. Post-phase testing follows `process/context/tests/all-tests.md` (context 
 
 ## Implementation Checklist (failing test first, one commit each)
 
-1. Store tolerance commit: `SupervisorStore` accepts `user_version` 2 (no table yet). Test.
+1. (removed at VALIDATE: no schema bump, V2)
 2. `reliability/classes.py` + `series_classes` on `DatasetSpec`, values for all registry entries; guard test (P4).
 3. `checks.py`: soft-403, unclosed bar, unit shift (10^k, rolling 24-point median, class-scoped), stuck (timestamp half), jump (MAD, `unverified-extreme`), feed-specific (TGA millions vs RRP dollars; the ALFRED vintage check waits until an ALFRED feed exists, none on main). Pure fixture tests per check, including the spec's negative cases.
 4. `contracts.py` (Pandera) + `uv lock`; import-time and RSS check test (skipped in CI if the measure is noisy; recorded in the report).
-5. `audit.py` (`audit_batch`, modes P1, scope rule P7) + `audit_results` table, `SCHEMA_VERSION` 2, prune.
+5. `audit.py` (`audit_batch`, modes P1, scope rule P7, P9) + `audit_results` table and prune.
 6. `staging_quarantine` reasons (P7).
 7. Wire the four validate sites; silent drops become `quarantine_payload` calls.
-8. Wire the three ccxt writes.
+8. Wire the two ccxt writes (`:659`, `:684`); weekly `:584` stays derived.
 9. `subsources` on `DatasetRunResult` + the five partial paths.
 10. `status.data_state()` + creator_disabled routing (P8).
 11. Incident corpus + `test_incident_corpus.py` running every check over it.
@@ -118,7 +119,7 @@ fixed. Post-phase testing follows `process/context/tests/all-tests.md` (context 
 | A5 | Weekend zero-volume identical bars on an alt are not `stuck` |
 | A6 | `turned_off_manual` / `turned_off_cascade` datasets produce no `record_fault`, no breaker failure, no audit row |
 | A7 | A quarantined batch leaves the cache byte-identical and writes one `quarantine_log` row with the closed reason |
-| A8 | `audit_results` exists, `EXPECTED_TABLES` = 10, P0 SQLite allowlist still 6, DuckDB still 2 |
+| A8 | `audit_results` exists, `EXPECTED_TABLES` = 10, `SCHEMA_VERSION` still 1, P0 SQLite allowlist still 6, DuckDB still 2 |
 | A9 | `audit_batch` < 5 ms median on a 1,000-row OHLCV frame |
 | A10 | Corpus test: each of the 4 seeded incidents yields its expected verdict |
 | A11 | No file under `api/data/attention/` changes; no lake column changes; no live provider call in any test |
@@ -148,11 +149,23 @@ VALIDATE writes the contract below with `Gate: PASS`; the owner says ENTER EXECU
 ## Resume and Execution Handoff
 
 1. Selected plan file: `process/features/data-reliability/active/step-r-r1-audit_22-12-26/step-r-r1-audit_PLAN_22-12-26.md`
-2. Last completed phase or step: PLAN written 22-12-26; no step of the build started.
-3. Validate-contract status: pending.
+2. Last completed phase or step: VALIDATE 22-12-26 (Gate PASS); no step of the build started.
+3. Validate-contract status: written 22-12-26, Gate: PASS.
 4. Supporting context files: the Step R spec (above); `api/data/staging_quarantine.py`; `api/data/supervisor_store.py`; `api/data/freshness_supervisor.py:46-63`; `api/tests/tooling_guards/test_p0_guards.py:146-147`; operating-instructions.md (test tiers).
-5. Next step for a fresh agent: run VALIDATE on this plan against current `main`; re-check the cited line numbers first, since main moves daily.
+5. Next step for a fresh agent: after the owner's ENTER EXECUTE MODE, branch from current `main`, re-check the cited line numbers (main moves daily), then start at checklist step 2.
 
 ## Validate Contract
 
-(placeholder — vc-validate-agent writes this section before EXECUTE)
+Validated 22-12-26 against `main` at `40987387`, one lean inline pass (owner: lean, no subagent loops).
+
+Gate: PASS
+
+Findings, all fixed in this plan:
+- V1 Line cites re-checked: `fred_adapter.py:201`, `defillama_adapter.py:147`, `supervisor_adapters.py:1538,1552` and partial reasons `:113,197,263,292,495`, `freshness_supervisor.py:46-63`, `staging_quarantine.py:19,150`, `test_p0_guards.py:146-147`, `test_supervisor_store.py:104-105`: correct.
+- V2 Schema bump was unsafe: `SupervisorStore` stamps `user_version` only when it is 0 and raises when it is higher than `SCHEMA_VERSION`, so v2 would never be stamped on the PC file and a revert would refuse a stamped file. Fixed: additive table, no bump; step 1 removed.
+- V3 `ccxt_adapter.py:584` is the derived weekly write, not a fetch. Fixed: audit `:659` and `:684` only.
+- V4 The ccxt sites have no store handle and `Status` is a closed literal. Fixed: P9 (injected store, log-only without one) and a `note="audit:<check>"` with the age-based status.
+- V5 `quarantine_payload` sets `inspect-schema-drift` only for `schema-drift` / `unit-mismatch` (`:214`), so the new reasons do not pin a wrong owner action. No change needed; recorded.
+- V6 `test_logbook_and_hardening.py:82` builds a v1 file by hand: added to touchpoints so the open-time upgrade is tested.
+
+Gates EXECUTE must run (all must pass): the Verification Evidence rows 1 to 6, then the full api suite and the 3 CI checks on the exact head SHA. Live provider calls in tests: none allowed.
