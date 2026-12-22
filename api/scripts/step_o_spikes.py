@@ -2,12 +2,16 @@
 
     uv run python -m api.scripts.step_o_spikes            # all automatic probes
     uv run python -m api.scripts.step_o_spikes S1 S3      # some of them
+    uv run --no-project --with httpx python step_o_spikes.py SR S1 S5    # a copy outside the repo, no api package
+
+S5 reads the universe snapshot from STEP_O_UNIVERSE_FILE (a copy of `<cache root>/attention/universe.json`) when it
+is set, else through the api package.
 
 Rules: read-only (no data, state or overlay file is written); at most one request per probe; keys only from the
 environment and never printed; prints one Markdown summary to stdout. Never imported or run by tests or CI (live
 provider calls are forbidden there), so importing this module under pytest raises.
 
-Probes: S1 venue candles + price parity, S2 Cloudflare models (strict JSON, neurons per call), S3 Groq limits per
+Probes: SR reachability of Step R's second sources (Step R spec section i, S1), S1 venue candles + price parity, S2 Cloudflare models (strict JSON, neurons per call), S3 Groq limits per
 model, S5 Wikidata hit rate, S7 Monid free route with maxCost 0. S4 (terms review), the AI Studio quota check and
 S8 (exhaustion drill, an offline test) are owner or PLAN items and only listed. S6 is dropped (no SambaNova, r2.2 A1).
 """
@@ -17,6 +21,7 @@ import json
 import os
 import sys
 import time
+from pathlib import Path
 
 if "pytest" in sys.modules:  # live calls are never allowed in tests
     raise RuntimeError("step_o_spikes is a hand-run probe and must not be imported by tests")
@@ -26,16 +31,33 @@ import httpx
 UA = "psychic-train-step-o-spikes/1.0 (+https://github.com/jamiroV-code/psychic-train)"
 TIMEOUT = 25.0
 
-# S1 candidates (spec r2.1 4.2, all [SPIKE S1]): (venue, coin_id, url)
+# S1 candidates (spec r2.1 4.2, all [SPIKE S1]): (venue, CoinGecko id, url). {start}/{end} are filled at run time.
+_OKX = "https://www.okx.com/api/v5/market/history-candles?bar=1H&limit=24&instId="
+_KRAKEN = "https://api.kraken.com/0/public/OHLC?interval=60&pair="
+_GATE = "https://api.gateio.ws/api/v4/spot/candlesticks?interval=1h&limit=24&currency_pair="
 S1_PROBES = [
-    ("okx", "pi-network", "https://www.okx.com/api/v5/market/history-candles?instId=PI-USDT&bar=1H&limit=24"),
-    ("okx", "leo-token", "https://www.okx.com/api/v5/market/history-candles?instId=LEO-USDT&bar=1H&limit=24"),
-    ("kraken", "whitebit", "https://api.kraken.com/0/public/OHLC?pair=WBTUSD&interval=60"),
-    ("coinbase", "pearl", "https://api.coinbase.com/api/v3/brokerage/market/products/PEARL-USD/candles"
-                          "?granularity=ONE_HOUR&limit=24"),
-    ("gate", "gatechain-token", "https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=GT_USDT&interval=1h&limit=24"),
-    ("gate", "rain", "https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=RAIN_USDT&interval=1h&limit=24"),
-    ("gate", "beldex", "https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=BDX_USDT&interval=1h&limit=24"),
+    ("okx", "pi-network", _OKX + "PI-USDT"),
+    ("okx", "leo-token", _OKX + "LEO-USDT"),
+    ("kraken", "whitebit", _KRAKEN + "WBTUSD"),
+    ("kraken", "memecore", _KRAKEN + "MUSD"),
+    ("coinbase", "pearl-2", "https://api.coinbase.com/api/v3/brokerage/market/products/PEARL-USD/candles"
+                            "?granularity=ONE_HOUR&limit=24&start={start}&end={end}"),
+    ("gate", "gatechain-token", _GATE + "GT_USDT"),
+    ("gate", "rain", _GATE + "RAIN_USDT"),
+    ("gate", "pi-network", _GATE + "PI_USDT"),
+    ("gate", "beldex", _GATE + "BDX_USDT"),
+    ("binance", "aptos", "https://api.binance.com/api/v3/klines?symbol=APTUSDT&interval=1h&limit=24"),
+    ("bybit", "aptos", "https://api.bybit.com/v5/market/kline?category=spot&symbol=APTUSDT&interval=60&limit=24"),
+]
+# Step R spec, section (i) S1: the same six URLs, plus a check that the body holds data and not an error code.
+SR_PROBES = [
+    ("bybit", "https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval=60&limit=3"),
+    ("okx", "https://www.okx.com/api/v5/market/candles?instId=BTC-USDT-SWAP&bar=1H&limit=3"),
+    ("kraken", "https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=60"),
+    ("coinbase-exchange", "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600"),
+    ("treasury", "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/"
+                 "operating_cash_balance?page%5Bsize%5D=1&sort=-record_date"),
+    ("nyfed", "https://markets.newyorkfed.org/api/rp/reverserepo/propositions/search.json?startDate=2026-12-01"),
 ]
 CF_MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/cloudflare/clef-2"]
 GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
@@ -54,21 +76,73 @@ def _client() -> httpx.Client:
     return httpx.Client(timeout=TIMEOUT, headers={"User-Agent": UA}, follow_redirects=False)
 
 
-def _last_close(venue: str, body: object) -> float | None:
+def _rows(venue: str, body: object) -> list:
+    """The data rows of a venue answer, newest first or last as the venue sends them; [] when there are none."""
     try:
         if venue == "okx":
-            return float(body["data"][0][4])
-        if venue == "kraken":
-            res = body["result"]
-            rows = next(v for k, v in res.items() if k != "last")
-            return float(rows[-2][4])  # last completed candle
+            rows = body["data"]
+        elif venue == "kraken":
+            rows = next(v for k, v in body["result"].items() if k != "last")
+        elif venue == "coinbase":
+            rows = body["candles"]
+        elif venue == "bybit":
+            rows = body["result"]["list"]
+        elif venue == "treasury":
+            rows = body["data"]
+        elif venue == "nyfed":
+            rows = body["repo"]["operations"]
+        else:  # gate, binance, coinbase-exchange answer with a bare list
+            rows = body
+    except (KeyError, TypeError, AttributeError, StopIteration):
+        return []
+    return rows if isinstance(rows, list) else []
+
+
+def _last_close(venue: str, rows: list) -> float | None:
+    """Close of the last completed (or, where the venue is newest-first, the newest) candle."""
+    try:
+        if venue in ("okx", "bybit"):
+            return float(rows[0][4])
+        if venue in ("kraken", "binance"):
+            return float(rows[-2][4])
         if venue == "coinbase":
-            return float(body["candles"][0]["close"])
+            return float(rows[0]["close"])
         if venue == "gate":
-            return float(body[-2][2])
-    except (KeyError, IndexError, TypeError, ValueError, StopIteration):
+            return float(rows[-2][2])
+    except (KeyError, IndexError, TypeError, ValueError):
         return None
     return None
+
+
+def _venue_note(body: object) -> str:
+    """The venue's own error text (a 200 answer can still be a refusal or an unknown pair)."""
+    if not isinstance(body, dict):
+        return "-"
+    for k in ("error", "msg", "retMsg", "message", "label"):
+        if body.get(k) and str(body[k]).upper() != "OK":
+            return str(body[k]).replace("|", "/").replace("\n", " ")[:80]
+    return "-"
+
+
+def _get_json(c: httpx.Client, url: str) -> tuple[str, object]:
+    """(HTTP status or error class, parsed body or None)."""
+    try:
+        r = c.get(url)
+    except httpx.HTTPError as e:
+        return type(e).__name__, None
+    try:
+        return str(r.status_code), r.json()
+    except ValueError:
+        return f"{r.status_code} (not JSON)", None
+
+
+def sr(c: httpx.Client) -> list[str]:
+    out = ["| Source | HTTP | Data rows | Source message |", "|---|---|---|---|"]
+    for name, url in SR_PROBES:
+        code, body = _get_json(c, url)
+        out.append(f"| {name} | {code} | {len(_rows(name, body))} | {_venue_note(body)} |")
+        time.sleep(0.5)
+    return out
 
 
 def s1(c: httpx.Client) -> list[str]:
@@ -82,19 +156,18 @@ def s1(c: httpx.Client) -> list[str]:
         ref = r.json() if r.status_code == 200 else {}
     except httpx.HTTPError:
         ref = {}
-    out = ["| Venue | Coin | HTTP | Last close | CoinGecko USD | Deviation | Pass (<= 1.0 %) |", "|---|---|---|---|---|---|---|"]
+    now = int(time.time())
+    out = ["| Venue | Coin | HTTP | Candles | Last close | CoinGecko USD | Deviation | Pass (<= 1.0 %) | Venue message |",
+           "|---|---|---|---|---|---|---|---|---|"]
     for venue, coin, url in S1_PROBES:
-        try:
-            r = c.get(url)
-            code = str(r.status_code)
-            close = _last_close(venue, r.json()) if r.status_code == 200 else None
-        except (httpx.HTTPError, ValueError) as e:
-            code, close = type(e).__name__, None
+        code, body = _get_json(c, url.replace("{start}", str(now - 86400)).replace("{end}", str(now)))
+        rows = _rows(venue, body)
+        close = _last_close(venue, rows)
         cg = (ref.get(coin) or {}).get("usd")
         dev = abs(close / cg - 1) * 100 if close and cg else None
         ok = "yes" if dev is not None and dev <= 1.0 else "no"
-        out.append(f"| {venue} | {coin} | {code} | {close if close is not None else '-'} | {cg or '-'} | "
-                   f"{f'{dev:.2f} %' if dev is not None else '-'} | {ok} |")
+        out.append(f"| {venue} | {coin} | {code} | {len(rows)} | {close if close is not None else '-'} | {cg or '-'} | "
+                   f"{f'{dev:.2f} %' if dev is not None else '-'} | {ok} | {_venue_note(body)} |")
         time.sleep(0.5)
     return out
 
@@ -159,8 +232,12 @@ def s3(c: httpx.Client) -> list[str]:
 
 def s5(c: httpx.Client) -> list[str]:
     try:
-        from api.data.attention import universe_store
-        latest = universe_store.read_latest() or {}
+        if os.environ.get("STEP_O_UNIVERSE_FILE"):
+            snaps = json.loads(Path(os.environ["STEP_O_UNIVERSE_FILE"]).read_text(encoding="utf-8"))["snapshots"]
+            latest = max(snaps, key=lambda s: s["date"])
+        else:
+            from api.data.attention import universe_store
+            latest = universe_store.read_latest() or {}
     except Exception:  # noqa: BLE001 - a probe never stops on a missing local file
         latest = {}
     coins = [x for x in latest.get("coins", []) if isinstance(x, dict)]
@@ -197,7 +274,7 @@ def s7(c: httpx.Client) -> list[str]:
     return [f"HTTP {r.status_code}; fields: {cost or 'none reported'}. Paid-route refusal is not probed (it could spend)."]
 
 
-PROBES = {"S1": s1, "S2": s2, "S3": s3, "S5": s5, "S7": s7}
+PROBES = {"SR": sr, "S1": s1, "S2": s2, "S3": s3, "S5": s5, "S7": s7}
 MANUAL = ["S4: owner reads CoinGecko api_terms (caching/retention) and Gate Spot API v4 terms in the browser.",
           "AI Studio: owner reads the Gemini free quota for Step R (decision 19-12-26).",
           "S8: provider-exhaustion drill is an offline test at PLAN, not a live probe."]
