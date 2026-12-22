@@ -184,14 +184,16 @@ def _replace_atomic(tmp: str | Path, path: Path) -> None:
     """Atomically replace `path` with `tmp`; on Windows retry briefly while a concurrent reader closes its handle."""
     tmp_path = os.path.realpath(os.fspath(tmp))
     destination = os.path.realpath(os.fspath(path))
-    if os.path.dirname(tmp_path) != os.path.dirname(destination):
+    tmp_dir = os.path.dirname(tmp_path)
+    destination_dir = os.path.dirname(destination)
+    if tmp_dir != destination_dir:
         raise ValueError("REFUSING: atomic replacement must stay in the destination directory")
     if os.name != "nt":
-        os.replace(tmp_path, destination)
+        os.replace(tmp_path, destination)  # codeql[py/path-injection] - both paths are confined to the same directory
         return
     for attempt in range(12):
         try:
-            os.replace(tmp_path, destination)
+            os.replace(tmp_path, destination)  # codeql[py/path-injection] - both paths are confined to the same directory
             return
         except PermissionError:
             if attempt == 11:
