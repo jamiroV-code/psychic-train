@@ -15,9 +15,9 @@ stack: data lands in the Step 1 lake, transforms in the Step 2 registry, replays
 the Step 6 ledger, and the research page next to Step 6's `/backtest` and Step 8's `/research`.
 
 **Markers** (same meaning as in the quant specs): `[STEP-n SYNC]` an amendment that must land with or before step n;
-`[POST-MERGE SYNC]` depends on Narrative or Pair Trading work still merging, re-read on `main` first;
+Narrative and Pair Trading facts are synced to main 40987387 (22-12-26);
 `[SPIKE]` a provider or library behaviour that MF-0 must prove before PLAN relies on it; `[PLAN VERIFY]` a repo fact
-PLAN re-reads; `[OWNER]` an owner decision (section 20).
+PLAN re-reads; all owner decisions are settled (section 20).
 
 ---
 
@@ -76,7 +76,7 @@ upload. Code read: `api/data/pair_trading/{universe,bar_store}.py`, `api/analyti
 | The factor terminal lives on `/screener` | `/screener` is a D-2 monitoring page; D-40 confines labels, scores and backtest statistics to `/backtest` and `/research` | Factor terminal on `/research/momentum` (D-40 + proposed D-44). Monitoring pages get the measured values only. |
 | Extend `BANNED_COPY_RE` with momentum words | `BANNED_COPY_RE` guards dataset metadata only (`test_freshness_coverage_guards.py:39`); payload words are guarded by `no_verdict.py` (`FIELD_WORDS`, `VALUE_WORDS`, `COMOVE_WORDS`) and labels by `LABEL_PATTERN` | `BANNED_COPY_RE` unchanged (D-40 says so). A `MOMENTUM_WORDS` list joins the Pair Trading gate for the new payloads (section 6.5). |
 | Okabe-Ito `#56B4E9` (Q5) / `#E69F00` (Q1), Cividis heatmaps | Site and section tokens are locked (`--pt-ink-long #2463a0` / `--pt-ink-short #8a6000`, OKLab neutral ramp); `globals.css` changes only with owner approval | Long / short inks reuse the section tokens (they are Okabe-Ito-family blue and amber, and pass contrast). No new palette. |
-| Momentum data starts 24-05-2025 at hourly resolution | Hyperliquid `candleSnapshot` serves "only the most recent 5000 candles" (docs, 13-12-26): 208 days at 1h, 833 days at 4h; 0xArchive's history is a paid plan | Signal grid is 4h (section 5.1, `[OWNER]` Q3); 1h is captured forward only. |
+| Momentum data starts 24-05-2025 at hourly resolution | Hyperliquid `candleSnapshot` serves "only the most recent 5000 candles" (docs, 13-12-26): 208 days at 1h, 833 days at 4h; 0xArchive's history is a paid plan | Signal grid is 4h (section 5.1, Q3); 1h is captured forward only. |
 | Rebalance at 14:00 UTC | 14:00 is not on the 4h grid | Decisions at 17:00 UTC on the closed 12:00–16:00 bar (inputs committed by ≈ 16:35, 4.6), still inside the EU/US overlap (US cash open 14:30 UTC in winter, 13:30 in summer). |
 | "Passive" maker execution | `passive` is in `LABEL_PATTERN` and `VALUE_WORDS` | "maker (post-only, ALO)". |
 
@@ -174,7 +174,7 @@ context and never a number in code.
 | MC-6 | "Passive Post-Only (FACE)" | "FACE" is a translation artefact of ALO (add-liquidity-only); `passive` is a banned label word | "maker (post-only, ALO)" |
 | MC-7 | Hysteresis states ENTER / HOLD-BUF / EXIT on the screener | A state is a computed trading label: D-2 forbids it on monitoring pages | States appear on the research route only |
 | MC-8 | Watchlist "4 of 6 tickers in Q5" card on the screener | A quintile count is a ranking: D-2 | Research route only (10.6) |
-| MC-9 | 14:00 UTC tranche | Off the 4h grid | 17:00 UTC decision on the 16:00 bar close `[OWNER]` Q3 |
+| MC-9 | 14:00 UTC tranche | Off the 4h grid | 17:00 UTC decision on the 16:00 bar close Q3 |
 | MC-10 | Weekend breakout and squeeze episodes (Binance Square, Bitsgap) as evidence | Secondary summaries, grade E | Context only, no parameter |
 | MC-11 | "Our Monte Carlo": turnover −15.8 %, cost 28.03 % → 2.15 %/yr, timing-luck band 1.71 → 0.97 → 0 | No code, seed or cost inputs published | Hypotheses H-COST-1..3, measured by the Step 5 replay on real data (9.3) |
 | MC-12 | Funding-adjusted score always active when `λ ≠ 0`; ranks over the whole eligible set | Quintiles must be formed inside the selected universe (Top-25 / Top-50) | Ranks and z-scores are computed within the universe at each decision (5.5) |
@@ -249,10 +249,10 @@ The 0xArchive-parity trials (M0) use U1–U6 without U7 ("every eligible core pe
 
 ### 3.2 Pair Trading universe (monitoring tier)
 
-"All coins in the universe" = `pair_trading.universe.load(today).coins` (about 74, V7), in the section's own order
+"All coins in the universe" = `pair_trading.universe.load(today).coins` (69 on 22-12-26, V7; no longer limited to coins listed on Binance, Bybit or Hyperliquid), in the section's own order
 (market-cap position), never re-filtered. Per coin the monitoring tier uses the coin's **primary verified bar series**
 from `bar_store` (source order V8) for returns and volatility, and, for funding columns only, the Hyperliquid perp that
-`pair_trading/identity.py` already verified for that coin `[POST-MERGE SYNC]`. A coin without a verified HL perp shows
+`pair_trading/identity.py` already verified for that coin `[SYNCED 22-12-26]`. A coin without a verified HL perp shows
 the closed code `no-hl-perp` in funding columns; its return columns are unaffected.
 
 Overlap with 3.1 is reported, not forced: the coin drawer (6.3) states "Hyperliquid perp: KPEPE, 30-day mean daily
@@ -339,8 +339,8 @@ later**, North Star Invariant 5 applies. MF-1 therefore splits:
 - **MF-1a (archive-only, before the lake):** on day one a one-off candle backfill (1d, 4h, 1h for every name incl.
   delisted ones the endpoint still serves) is archived, then the three HL adapters keep writing only the raw archive
   (4.1) under the existing supervisor: no lake, no page. This stores data no page shows yet, which the North Star
-  data choice "nothing stored that no page shows" forbids until D-39 is approved; it therefore needs the owner's
-  explicit approval as an early application of D-39 (`[OWNER]` Q6).
+  data choice "nothing stored that no page shows" would forbid; the owner approved it as an early application of D-39
+  (Q6 = A, 14-12-26; D-39 approved 21-12-26).
 - **MF-1b (lake):** with Step 1 live, the lake jobs ingest from the archives first. **Every archive-sourced row is
   written with `quality_flag = 'backfill'`** and lies before the dataset's `first_live_mirror` (set at the first
   lake-live fetch), so Step 1 read rule 4 (`availability='exchange_close'`) makes it signal-usable at bar close + 60 s.
@@ -371,7 +371,7 @@ a measurement before MF-4 PLAN.
 
 ### 4.6 Rate budget (shared IP limit 1,200 weight/min, V5)
 
-- One token bucket for all Hyperliquid info calls made by MF adapters: **300 weight/min** (25 %), `[OWNER]` Q6;
+- One token bucket for all Hyperliquid info calls made by MF adapters: **300 weight/min** (25 %), Q6;
   existing collectors keep their own pacing. A 429 halves the bucket for 10 minutes and is logged, never retried in a
   loop.
 - Forward load: hourly fetching would cost ≈ 80 weight/min per series (230 calls × weight 21 per hour). Instead 4h
@@ -401,7 +401,7 @@ monitoring tier. `n_g` = bars per day (6 for 4h, 24 for 1h, 1 for 1d). `close_t`
 
 ### 5.1 Decision instants, fills and tranches (research tier)
 
-- **Daily tranches:** decision `t_k` = every day at **17:00 UTC** (`[OWNER]` Q3). The signal uses bars closed at or
+- **Daily tranches:** decision `t_k` = every day at **17:00 UTC** (Q3). The signal uses bars closed at or
   before 16:00 (the 12:00–16:00 4h bar is the last), known by `t_k` (4.6). Fills start at the first bar opening at
   or after `t_k` on the finest grid with data: the 17:00 1h bar where 1h bars exist (forward from capture start, and
   ≈ 208 days back), else the 20:00 4h bar, flagged `fill-4h` with its count per trial.
@@ -463,7 +463,7 @@ Within the selected universe `U(t)` with `n(t) = |U(t)|`:
 ### 5.7 Beta and dispersion
 
 - `beta_btc_i` = the Pair Trading co-movement definition (`co_movement.py`, daily log returns, 90 days)
-  `[POST-MERGE SYNC]`; `beta_gap_btc = Σ_long w_i β_i − Σ_short w_i β_i`.
+  `[SYNCED 22-12-26]`; `beta_gap_btc = Σ_long w_i β_i − Σ_short w_i β_i`.
 - Dispersion at `t`: `{min, q25, median, q75, max, n}` of `score_raw` over `U(t)` (research) or of `ret_per_vol_14d`
   over the displayed list (monitoring, the PT-UI `distribution` block), plus `iqr = q75 − q25`.
 
@@ -508,7 +508,7 @@ is printed, PT P1).
   crypto-style 7/14/21 d, then funding for `xyz` tickers. Mounts `<ChartStatus />` for its sparkline column; the page
   keeps `<FreshnessStrip />`.
 - **Not on `/screener`.** The 30-coin screener already shows gain chips per timeframe; adding a second returns table
-  there duplicates the Screen. `[OWNER]` may ask for it later; nothing here blocks it.
+  there duplicates the Screen. Decided: it is not built.
 
 ### 6.4 Endpoints
 
@@ -531,7 +531,7 @@ is printed, PT P1).
   "Trailing returns".
 - **Owner-visible equivalence (validator F8).** `ret_per_vol_14d` with a user sort orders coins the way the research's
   raw score (λ = 0, skip 0) does. D-44 names this explicitly: the number is shown as data with no rank, quintile,
-  band or default order, and the owner accepts the equivalence (`[OWNER]` Q9; option B drops the column).
+  band or default order, and the owner accepts the equivalence (Q9; option B drops the column).
 
 ### 6.6 Cost
 
@@ -761,7 +761,7 @@ the carried looks from stage 1 (9.3), so reporting them is not free, and that is
   per weekly spec. Any `robustness` row not created by the generator, or beyond the caps, is rejected by
   `trial_ledger.append_trial` (AC-MF-26). Robustness rows are hash-chained, carry return vectors, are excluded from
   ONC, PBO and DSR selection (the fixed selection rule cannot pick them), and their count heads every report. This is
-  the one exception to "every data-reading run adds to `N_eff`" `[STEP-6 SYNC]` `[OWNER]` Q5.
+  the one exception to "every data-reading run adds to `N_eff`" `[STEP-6 SYNC]` Q5.
 - **Cost hypotheses** from MC-11 are measured, not assumed: H-COST-1 (hysteresis turnover reduction, from the stage-1
   twin), H-COST-2 (tranches + dead zone vs weekly), H-COST-3 (timing-luck band of M0 vs M1). Reported with bootstrap
   intervals.
@@ -938,7 +938,7 @@ order; Step 9's `mu_source = step6_report` cannot reference an `xs_factor` repor
 | D-3 | Untouched | 30-coin screener cap |
 | D-40 | `/research/momentum` added | D-40 header, no monitoring import of research modules |
 | D-42 | Untouched | Execution scope |
-| PT "zero new collectors" | Lifted once for funding columns (`[OWNER]` Q4) | Bars-derived columns read only `bar_store` |
+| PT "zero new collectors" | Lifted once for funding columns (Q4) | Bars-derived columns read only `bar_store` |
 
 ---
 
@@ -948,9 +948,9 @@ order; Step 9's `mu_source = step6_report` cannot reference an `xs_factor` repor
 |---|---|---|---|---|
 | 0 | **MF-0** Step-zero spikes: candle depth per interval, delisted names in `candleSnapshot`, Hyperp identification, settlement price, HL base-volume units, Binance delisted symbols, fetch timing at 300 weight/min, RSS of the 6.6 computation on a copy of real bars | — (report only, like Slice 1a step zero) | none | **now**, on a cloud machine, not the 8 GB PC |
 | 1 | **MF-2a** Trailing returns, bar-derived columns (Screen group 5, drawer block, `/equities` panel) | **PT-UI-2** (uses its Screen groups and `distribution` block) for Pair Trading; `/equities` independent | PT-UI-1, TT 2 → PT-UI-2; **D-44 approved** (the keymap key `5` and the collector lift are PT-UI amendments, D-44 consequences) | after PT-UI-2 merges; the `/equities` panel can go first |
-| 2 | **MF-1a** Day-one candle backfill to the archive (1d, 4h, 1h), then archive-only forward capture (bars, all-perp funding, hourly contexts) | Supervisor datasets, no lake | `[OWNER]` Q6 (an early, archive-only application of D-39) | right after MF-0 |
+| 2 | **MF-1a** Day-one candle backfill to the archive (1d, 4h, 1h), then archive-only forward capture (bars, all-perp funding, hourly contexts) | Supervisor datasets, no lake | Q6 (an early, archive-only application of D-39) | **done**: PR #338, live since 21-12-26 |
 | 3 | **MF-1b** Lake datasets + backfill | **Step 1 addendum A3** | Step 1 EXECUTE, D-39 | with Step 1 |
-| 4 | **MF-2b** Funding columns | — | MF-1b live, `[OWNER]` Q4 | after MF-1b |
+| 4 | **MF-2b** Funding columns | — | MF-1b live, Q4 | after MF-1b |
 | 5 | **MF-3** `xs_feature` ops | **Step 2 addendum** | Step 2 | with Step 2 PLAN |
 | 6 | **MF-4** `xs_factor` engine | **Step 5 addendum** | Step 5, MF-1b, MF-3 | with Step 5 PLAN |
 | 7 | **MF-5** Campaign, robustness role, reports | **Step 6 addendum** | Step 6, MF-4 | with Step 6 PLAN |
@@ -959,7 +959,7 @@ order; Step 9's `mu_source = step6_report` cannot reference an `xs_factor` repor
 | — | Execution | none | a new decision (12) | — |
 
 Pair Trading's frozen order (TT 1a → 7) never waits for an MF slice; MF-2a is one more column group in PT-UI-2's
-Screen or a follow-up PR right after it (`[OWNER]` Q1 decides the title, not the timing). Every MF slice follows
+Screen or a follow-up PR right after it (Q1 decides the title, not the timing). Every MF slice follows
 RIPER-5 (PLAN, PVL, EXECUTE tests-first, EVL, owner preview on the data copy, merge, timed live check).
 
 ---
@@ -977,7 +977,8 @@ The owner's PC (8 GB RAM) froze twice under load on 13–14-12-26. Until the lap
 | MF-0 spikes | cloud/agent machine | never on the PC |
 
 Any MF job checks free memory at start (`/proc/meminfo` on Linux, `GlobalMemoryStatusEx` via `ctypes` on Windows; no
-new dependency) and defers with `low-memory-deferred` below 1.5 GB available.
+new dependency) and defers with `low-memory-deferred` below 512 MB available for archive fetches (as built, PR #340) and below 1.5 GB
+for replays.
 
 ---
 
@@ -1102,7 +1103,7 @@ campaign with its own `N`).
 | R4 Binance survivorship incomplete | Stage 1 biased upward | `survivorship-incomplete` badge; stage 1 can only reject, never add |
 | R5 The factor does not clear (most likely, 9.6) | Disappointment | The deliverable is honest measurement; the monitoring data is useful regardless |
 | R6 Rate limit contention with other collectors | 429s, gaps | 25 % bucket, 4-hourly forward batches, halving on 429 |
-| R7 PC memory pressure | Freezes | Section 15 budgets, deferral below 1.5 GB free, heavy runs after the laptop move |
+| R7 PC memory pressure | Freezes | Section 15 budgets, deferral below 512 MB free (fetches) or 1.5 GB (replays), heavy runs after the laptop move |
 | R8 D-2 drift through copy | Verdict words on monitoring pages | `MOMENTUM_WORDS` at payload level, copy test at DOM level |
 | R9 Robustness-role exception abused | Hidden multiple testing | Robustness rows can't be selected, are always shown, and their count is in the report header |
 
@@ -1111,7 +1112,7 @@ campaign with its own `N`).
 ## 20. Owner decisions (settled 14-12-26)
 
 **Decided by the owner on 14-12-26, all as recommended: Q2 A, Q3 A, Q4 A, Q5 A, Q6 A, Q7 A, Q8 B, Q9 A.** Every
-`[OWNER]` Q2–Q9 marker in this spec now reads as that answer. D-44 (section 13) was approved by the
+Q2–Q9 marker in this spec now reads as that answer. D-44 (section 13) was approved by the
 owner on the same day.
 
 | # | Question | Options | Recommended |
@@ -1231,3 +1232,20 @@ missing from its list; all 38 apply; (6) the Step 9 addendum (`xs-factor-not-exe
 (7) under Q5 = B the 50 sub-universe draws would mostly cluster with M1 in ONC, so `N_eff` would not exceed 50; the
 reason to keep them out is that they are sensitivity checks the fixed selection rule can never pick (9.3), not an
 arithmetic blow-up; (8) "PLAN" is per slice under RIPER-5, starting with MF-0 (step-zero spikes) and, if Q6 = A, MF-1a.
+
+## Post-merge sync log (22-12-26, main 40987387)
+
+Re-read after the Narrative and Pair Trading sections were merged. Where this log and an older sync log differ, this one
+wins.
+
+| Item | On main | Effect |
+|---|---|---|
+| MF-1a | Built and live since 21-12-26 | Section 14 row 2 done; memory gate 512 MB for fetches |
+| MF-0 | Not run as a separate report | The parts MF-1a proved (depth, weights, delisted names in the live archive) are read from its logs; the rest is step zero of MF-1b |
+| Universe | 69 coins, some without a Hyperliquid perp | 3.2 already shows `no-hl-perp` |
+| Beta | `co_movement` definition unchanged | 5.7 closed |
+| MF-2a | Needs no other step | Can be built any time after Step R R1 |
+
+Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
+itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
+applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.

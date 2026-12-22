@@ -4,13 +4,12 @@ description: "Step 9 SPEC of the quant-platform roadmap: air-gapped execution pa
 keywords: step 9, execution, mysite-exec, exec_ledger.sqlite3, hash chain, append-only, air gap, import boundary, d-42, armed, disarmed, ed25519, signed command, kill switch, allocator, cycle bounds, sleeves, volatility targeting, fractional kelly, garleanu pedersen, deadband, netting, perp urgency, risk firewall, price collar, freshness interlock, rate limit, venue gateway, dry run
 date: 09-12-26
 revision: r2 (09-12-26) — validator r1 (3 CRITICAL, 5 HIGH, 2 MEDIUM) patched; Q1 and Q2 confirmed; see "Review log"
-status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on D-42 approval, Steps 1 and 5, and on Step 6 for validated sleeve drift.
+status: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26). No PLAN, no code. Depends on D-42 (approved 21-12-26), Steps 1 and 5, and on Step 6 for validated sleeve drift.
 ---
 
 # Step 9: Execution core, allocator, risk firewall and kill switches
 
-**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — validator r1 PASS WITH PATCHES; all 10 patches applied in r2. `[POST-MERGE SYNC]` items are re-checked against `main` after the
-Narrative and Pair Trading merges; `[STEP-1 SYNC]`, `[STEP-5 SYNC]`, `[STEP-6 SYNC]` against those steps' merged code;
+**STATUS: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26)** — validator r1 PASS WITH PATCHES; all 10 patches applied in r2. Narrative and Pair Trading items are synced to main 40987387 (22-12-26); `[STEP-1 SYNC]`, `[STEP-5 SYNC]`, `[STEP-6 SYNC]` against those steps' merged code;
 `[STEP-7 SYNC]` against Step 7's merged paths; `[STEP-10 SYNC]` marks a contract Step 10's venue adapter must satisfy. All before PLAN.
 
 ## Summary
@@ -39,7 +38,7 @@ Order: (1) code on `main` (`96121ac`, 09-12-26); (2) `process/context/{decisions
 | X3 | Firewall reads FreshnessSupervisor "read-only". | `SupervisorStore.__init__` runs `ensure_schema()` (DDL); only `supervisor_store.py` may `sqlite3.connect`. | New `supervisor_store.read_health_snapshot()`: `?mode=ro` URI, no DDL (same pattern as `direction_store.read_events`). |
 | X4 | Tier 1 Telegram "bypassing quiet hours". | `TelegramNotifier.record_fault` suppresses only `severity == "warning"` 23:00–07:00 Brussels and persists alert rows in `supervisor.sqlite3`; `find_telegram_leaks` allows `api.telegram.org` only in `telegram_notifier.py`. | Exec never uses `TelegramNotifier` (it would write `supervisor.sqlite3`); it calls the stateless `TelegramBotApi.send_message` + `redact_secrets` after a ledger outbox row, with no quiet-hour check for `urgent`. |
 | X5 | §6.2 / request: Bear net `[−1.00x, +0.25x]` (shorts). | D-33 PERP scope is long-only; D-42 draft: "any execution beyond D-33's long-only scope needs its own decision". | Bounds kept as specified; shorts gated by rule-set flag `allow_short` (default `false`, Q1). With `false`, negative targets clamp to 0. |
-| X6 | §6.2: Perp ~10 % "standalone or modulator". | Request: Perp modulates urgency only; Perp history is BTC-only (D-33). | Modulator only; the 10 % budget is an unallocated reserve that Narrative / Pair sleeves may use `[POST-MERGE SYNC]`. |
+| X6 | §6.2: Perp ~10 % "standalone or modulator". | Request: Perp modulates urgency only; Perp history is BTC-only (D-33). | Modulator only; the 10 % budget stays an unallocated reserve; there are no Narrative or Pair sleeves in this plan `[SYNCED 22-12-26]`. |
 | X7 | §6.3: Linux systemd host, `deploy/systemd/` templates. | Three units exist (`mysite-api/-web/-collector.service`); host rollout is Step 11. | Step 9 runs as a foreground CLI on the PC in `dry_run`; no unit, task or deploy change. |
 | X8 | Direction labels for urgency (§6.2 "aggressive"). | `test_perp_label_scope.py` LABEL_PATTERN bans `aggressive`, `passive`, `delta neutral`, `bullish`, `bearish` in scanned trees. | Urgency values `patient` / `normal` / `urgent`; `api/execution/` is added to that guard's scan list (E15). |
 
@@ -188,7 +187,7 @@ definitions on lake daily bars `as_of(t_decision, ingest_cutoff)` and recorded a
 `instruments` (default `BTC`; `ETH` allowed), `sleeves[{id, lane, budget b_s, instrument_weights u_{s,i}
 (Σ|u| = 1), aim_weight φ_s, deadband δ_s, mu_hat_s, mu_source, T_s}]` with `htf` `b = 0.40`, `φ = 1.00`; `mtf`
 `b = 0.30`, `φ = 0.90`; `ltf` `b = 0.20`, `φ = 0.75`; `δ_s = 0.075` (allowed `[0.05, 0.10]`); reserve `0.10`
-unallocated `[POST-MERGE SYNC]`; `sigma_target σ* = 0.15` (annualised); `kelly_fraction κ = 0.25` (max 0.25);
+unallocated `[SYNCED 22-12-26]`; `sigma_target σ* = 0.15` (annualised); `kelly_fraction κ = 0.25` (max 0.25);
 `shrink_T0 = 1000` days; `trade_rate a = 0.5`; `allow_short = false` (Q1); `cycle_bounds` (table below, may only be
 tightened); `limits` (c); `required_feeds` (dataset ids); `decision_time_utc` (same `t_k` rule as Step 5 `[STEP-5
 SYNC]`). `mu_source ∈ {step6_report, manual}`; `step6_report` references a Step 6 report with `confidence_gate =
@@ -203,7 +202,7 @@ clears` `[STEP-6 SYNC]`; `manual` is allowed only in `dry_run` and is recorded a
 | `conflicted`, `stale`, `insufficient`, `cycle-unavailable`, `unconfigured`, snapshot unavailable | `[−0.35, +0.35]` | `1.0` |
 
 `net = Σ_i W_i`, `gross = Σ_i |W_i|` (BTC and ETH both directional; beta-neutral sleeves add to gross only
-`[POST-MERGE SYNC]`). `allow_short = false` is applied **per sleeve** in step 2, so `Σ_s A*_{s,i} = W_i ≥ 0` holds
+`[SYNCED 22-12-26]`). `allow_short = false` is applied **per sleeve** in step 2, so `Σ_s A*_{s,i} = W_i ≥ 0` holds
 identically and sleeve books never drift from venue positions.
 
 ### 2. Sleeve targets (vol target capped by shrunk ¼-Kelly)
@@ -408,8 +407,8 @@ Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de4
 
 | ID | Where (section, line) | Class | Fact on main | Effect on this step |
 |---|---|---|---|---|
-| S9-01 | Rule set l.191 reserve `0.10 unallocated [POST-MERGE SYNC]`; Facts X6, l.42 | 2 | No Narrative or Pair Trading sleeve code exists on main. Perp history is BTC and ETH only (`perp.paths.SYMBOLS`). | Tags stay: the 10 % reserve is still unallocated; sleeves remain BTC and ETH. |
-| S9-02 | Cycle bounds, l.206 beta-neutral sleeves add to gross only `[POST-MERGE SYNC]` | 2 | Beta definition lives in `co_movement.py` and `pair_context.btc_exposure` (pair_context.py:60), unchanged. | Tag stays until Pair Trading finalization. |
+| S9-01 | Rule set l.191 reserve `0.10 unallocated [SYNCED 22-12-26]`; Facts X6, l.42 | 2 | No Narrative or Pair Trading sleeve code exists on main. Perp history is BTC and ETH only (`perp.paths.SYMBOLS`). | Closed 22-12-26: the 10 % reserve stays unallocated; sleeves are BTC and ETH. A Narrative or Pair sleeve would be a new spec. |
+| S9-02 | Cycle bounds, l.206 beta-neutral sleeves add to gross only `[SYNCED 22-12-26]` | 2 | Beta definition lives in `co_movement.py` and `pair_context.btc_exposure` (pair_context.py:60), unchanged. | Closed 22-12-26: definitions unchanged; no beta-neutral sleeve exists in this plan, so the rule is only a bound. |
 | S9-03 | Non-goals, l.372 `Narrative / Pair Trading sleeve logic (slot and reserve only)` | 3 | Slice B makes pair activation zero-touch (approved overlay identity rows, rolling probation) and changes which coins enter the Pair Trading list, but keeps `hyperliquid-perp` bars `pending` and adds no Hyperliquid mapping or execution field. | Still slot and reserve only. A future Pair sleeve must read membership from `attention/universe_pit` (point in time) and map coin id to a Hyperliquid name through Step 1's universe, not the identity registry. Recheck OD-B14 at slice B merge. |
 
 
@@ -457,3 +456,18 @@ test AC-MF-29. Execution scope stays D-42 (BTC, ETH, long-only); a live factor n
 `step-12-portfolio-trade-tracking-spec.md` (draft r1) slice 12C reuses `GET /api/system/exec` and
 `POST /api/system/exec/kill` unchanged for a kill-request dialog on `/portfolio`, and asks that the import boundary list
 the pure module `api/analytics/portfolio/nav_units.py` if Step 11 reuses it `[STEP-9 SYNC]`.
+
+## Post-merge sync log (22-12-26, main 40987387)
+
+Re-read after the Narrative and Pair Trading sections were merged. Where this log and an older sync log differ, this one
+wins.
+
+| Item | On main | Effect |
+|---|---|---|
+| Sleeves | No Narrative or Pair Trading sleeve; perp history is BTC and ETH | S9-01, S9-02 closed: reserve stays unallocated, sleeves are BTC and ETH |
+| Guard pins | SQLite opener count pinned | The PLAN raises it for the ledger opener |
+| Source approval | Hyperliquid bars pending in `sources.json` (Pair Trading display only) | Execution uses its own venue data under D-42; not a gate |
+
+Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
+itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
+applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.

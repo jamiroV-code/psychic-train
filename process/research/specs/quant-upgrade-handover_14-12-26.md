@@ -1,23 +1,23 @@
 ---
 name: handover:quant-platform-upgrade
-description: "Start here for the quant platform upgrade (Steps 1-11, governance D-39..D-45, momentum factor): what it is, step order, where every file lives, decisions, open items, rules."
+description: "Start here for the quant platform upgrade (Steps G, R, O, 1-12, ops, governance D-39..D-49, momentum factor): what it is, step order, where every file lives, decisions, open items, rules."
 date: 14-12-26
 ---
 
 # Handover: quant platform upgrade (Steps 1-11 + governance)
 
-Written 14-12-26, 16:00 Brussels. Repo `jamiroV-code/psychic-train` (public), owner j. Nothing of the upgrade is built
-yet: every document below is a validated spec. No PLAN, no code. Read the repo's `CLAUDE.md` first.
+Written 14-12-26, final step plan 22-12-26. Repo `jamiroV-code/psychic-train` (public), owner j. Only MF-1a is
+live; every document below is a validated spec. Read the repo's `CLAUDE.md` first.
 
 ## 0. Sequencing and status (read this first)
 
-1. **The narrative and Pair Trading sections finish first.** The quant upgrade waits for them.
-2. **Only after that are the Step 3 and Step 4 specs written.** They have no spec yet, on purpose.
-3. **The full step plan is not ready yet and is not final.** The order in section 2 is the current draft; it will
-   change once Steps 3-4 are specified and narrative and Pair Trading are done.
-4. **(Lifted 21-12-26 for MF-1a, Step 12A/12B and the Steps 3-4 specs; see section 4.) Until then, the quant work is spec-only:** keep the specs, governance draft and README in sync (section 7).
-   No spikes, no code, no PLAN, no builder brief or WORKER envelope, unless j asks for it.
-5. Section 5 lists what comes first **once building starts**. It is not a to-do for now; ask j before any of it.
+1. **The step plan is final (22-12-26).** Every step has a validated spec, rechecked against main `40987387` after the
+   Narrative and Pair Trading sections were merged. The build order is in section 2.
+2. **Nothing is built until j says so** (j, 22-12-26: "no building yet"). The first build is Step R phase R1; its PLAN is
+   written and validated.
+3. No open design question is left in any spec. The markers `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` are checks each
+   step's own PLAN runs; they are not questions for j. What only j can do is in section 4, with the step that needs it.
+4. MF-1a (Hyperliquid archive) is live. Step 12A is built and waits unmerged on purpose (PR #339).
 
 ## 1. What the upgrade is
 
@@ -28,13 +28,31 @@ EXECUTE tests-first > EVL > owner preview > merge.
 
 ## 2. Step order and status
 
-There is no separate step-plan file, and the full step plan is not ready or final (section 0). The draft order lives in each spec's `status:` line ("Depends on ...") and in the
-governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PLAN, no code.
+**Build order (final, 22-12-26).** One main line; the "beside it" work touches other files and may run in parallel.
+
+| # | Main line | Beside it | Why here |
+|---|---|---|---|
+| 1 | **Step R, phase R1** (check every feed's data before it is saved) | nothing | Step 1's writer calls R1's `audit_batch` |
+| 2 | **Step 1** + MF-1b | R2, R3; Step O phase O-0; MF-2a | Everything after it reads the lake. O-0 needs R1 only |
+| 3 | **Step 2** + MF-3 + S34 | O-1, then R4a; MF-2b | O-1 builds the shared Groq ledger once, R4a uses it |
+| 4 | **Step 5** + MF-4 | Step 3, then Step 4 (web only); O-2 | Both sides need only Step 2 |
+| 5 | **Step 6** + MF-5, then MF-6 | O-3 (after O-2 and R4a) | MF-6 reuses Step 6's `/backtest` components |
+| 6 | **Step 7** + MF-7a | Step 9 (needs Steps 1, 5, 6) | Different packages |
+| 7 | **Step 8** + MF-7b | Step 10 (needs Step 9) | |
+| 8 | **Laptop cutover** (ops) | | May move earlier, as soon as the laptop is there; at the latest here |
+| 9 | **Step 8A** | R4b, R5; O-4 | All of them run only on the laptop |
+| 10 | **Step 11**, then **12C** | | Needs Step 10's soak and the laptop |
+
+Step G has no build of its own: each decision is recorded in `decisions.md` with the first PR of its step. Step 12A/12B
+fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE tests-first, EVL, owner preview, merge.
+
+**Status and dependencies.** Every spec is validated and synced; no PLAN yet except R1.
 
 | Step | What | Spec (rev) | Depends on |
 |---|---|---|---|
-| G (governance) | Governance D-39..D-42 (+ D-44, D-45) | `governance-d39-d42-draft.md` (r3 + syncs) | owner approval of each D |
-| R (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-R-data-reliability-layer-spec.md` (r3.1, validated) | D-48; phase R1 before Step 1 |
+| G (governance) | Governance D-39..D-48 | `governance-d39-d42-draft.md` (r3 + syncs) | all approved |
+| R (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-R-data-reliability-layer-spec.md` (r3.4, validated; R1 PLAN validated) | D-48; phase R1 before Step 1 |
+| O (site operator) | Automatic coin onboarding and upkeep on free AI: phases O-0 to O-4 | Step O r2.1 + r2.3 amendments, branch `claude/project-thread-war057` (not in this folder) | O-0: R1; O-1: D-49, Groq key and one model check; O-2: O-1 and the venue terms; O-3: O-2, R4a; O-4: laptop |
 | 1 | Bitemporal lakehouse (DuckDB + DuckLake, ALFRED, deep OHLCV, research worker) + addendum A3 (momentum data) | `step-01-bitemporal-lakehouse-spec.md` (r5) | D-39 |
 | 2 | Series catalog + causal transforms (+ MF-3) | `step-02-catalog-transforms-spec.md` (r3) | Step 1, D-39 |
 | 3 | Synced chart stack: site-wide epoch bus, Lightweight Charts v5 N-pane stack, `/workbench`, island live props, per-route bundles | `step-03-synced-chart-stack-spec.md` (r1.2, validated; owner decisions 22-12-26) | Step 2 (+ addendum S34), D-40 |
@@ -43,12 +61,12 @@ governance draft. Every spec is VALIDATED-DRAFT (PENDING POST-MERGE SYNC), no PL
 | 6 | Validation: CPCV, DSR, PBO, trial ledger, `/backtest` (+ MF-5) | `step-06-validation-cpcv-dsr-spec.md` (r2.2) | Steps 1, 2, 5, D-40 |
 | 7 | AI firewall (three zones) + causal DSL (+ MF-7a) | `step-07-ai-firewall-dsl-spec.md` (r2.1) | Steps 1, 2, 5, 6, D-41 |
 | 8 | AI discovery + dossiers (+ MF-7b) | `step-08-ai-discovery-dossiers-spec.md` (r2.1) | Steps 1, 2, 5, 6, 7, D-40, D-41 |
-| 8A | Autonomous research agent (scheduled controller, Zone-1 inspections, rationed Zone-2 nominations, placebo, capped paid LLM spend) | `step-08a-research-agent-spec.md` (r1.3, draft, owner audit applied) | Steps 1, 2, 5, 6, 7, 8, D-40, D-41, D-46 |
+| 8A | Autonomous research agent (scheduled controller, Zone-1 inspections, rationed Zone-2 nominations, placebo, capped paid LLM spend) | `step-08a-research-agent-spec.md` (r1.3.1, validated) | Steps 1, 2, 5, 6, 7, 8, D-40, D-41, D-46 |
 | 9 | Execution core + allocator, `api/execution/` (+ MF guard) | `step-09-execution-core-allocator-spec.md` (r2) | Steps 1, 5, (6), D-42 |
 | 10 | NautilusTrader + Hyperliquid paper/testnet soak | `step-10-nautilus-hyperliquid-paper-spec.md` (r2) | Step 9, D-42 |
 | 11 | Micro-live rollout, TCA, decay monitors | `step-11-live-rollout-tca-decay-spec.md` (r2.1) | Steps 9, 10, D-42 |
-| 12 | `/portfolio` trade tracker: account archive by address, round trips, % PnL, NAV, journal, CSV import, EUR export (12A/12B); exec join (12C) | `step-12-portfolio-trade-tracking-spec.md` (r1.1, draft) | 12A/12B none; 12C Steps 9-11; D-47 approved |
-| ops | Single Linux laptop production host (D-43, D-45 heartbeat) | `ops-linux-laptop-server-spec.md` (r2.2) | spikes; amends D-42 and Step 11 |
+| 12 | `/portfolio` trade tracker: account archive by address, round trips, % PnL, NAV, journal, CSV import, EUR export (12A/12B); exec join (12C) | `step-12-portfolio-trade-tracking-spec.md` (r1.1.1, validated) | 12A/12B none; 12C Steps 9-11; D-47 approved |
+| ops | Single Linux laptop production host (D-43, D-45 heartbeat) | `ops-linux-laptop-server-spec.md` (r2.2) | the laptop; amends D-42 and Step 11 |
 | MF | Momentum factor, slices MF-0..MF-7 woven into Steps 1, 2, 5-9 | `momentum-factor_SPEC_14-12-26.md` (r1.2), sequencing in its section 14 | D-39, D-40, D-44 |
 
 ## 3. Where every file lives
@@ -73,7 +91,7 @@ momentum research (`momentum-factor-research-source_14-12-26.md`), the ops spec 
   `process/research/quant-platform-roadmap.md` on all 11 branches. Steps 3-4 must be specified from its section 4 and Phase 1.
 - Momentum validator review r1.2: `uploads/hearth/68dbdcb7-...`; handover brief `feedback1.md`: `uploads/hearth/e6cd8ca1-...`.
 
-## 4. Decisions made and still open
+## 4. Decisions made, and what only j can do
 
 Made (all 14-12-26): momentum Q2-Q9 all as recommended (Q2 A `/research/momentum`, Q3 A 4h grid, Q4 A funding columns,
 Q5 A, Q6 A early capture, Q7 A Binance USD-M validation, Q8 B no blended score, Q9 A); **D-44 approved** (record in
@@ -87,20 +105,30 @@ clause aligned with D-46). Steps renamed: governance = Step G, data reliability 
 Hyperliquid capture) and Step 12A/12B (fill archive by public address) start now as small isolated PRs, because
 Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Step 2 PLAN.
 
-Still open (owner actions only): Step R S1 reachability probe on the PC; Gemini limits in AI Studio; narrative sign-off
-for the Gemini host; laptop, NVMe and router mini-UPS purchase; router and Tailscale ACL settings; Step 10 testnet
-deposit; Step 12 addresses and CSV venues.
+**What only j can do (complete list, 22-12-26).** Nothing here holds back the start: R1 needs only j's go.
 
-## 5. First actions once building starts (not now, see section 0; ask j first)
+| Action | Needed for | Holds back |
+|---|---|---|
+| Say "go" for the build | R1, then each step's EXECUTE | that step |
+| Answer the D-49 card (Step O's rules) | O-1 | O-1 and later O phases |
+| Add the Groq key on the PC, then one approved model check runs | O-1, R4a, Step 8 | those three |
+| Run the DuckDB extension install once on the PC | Step 1 going live (not its build) | the lake on the PC |
+| Free FRED key | Step 1's FRED history dataset | that one dataset |
+| Read the CoinGecko, Gate and Coinbase terms | O-2 | hourly prices for the few coins those venues serve; they keep a daily price |
+| Buy the laptop, NVMe drive and router mini-UPS with cable; router and Tailscale settings; heartbeat accounts | ops cutover | 8A, R4b, R5, O-4, Step 11 |
+| Create the signing key and approve the rule set | Step 9 dry-run | running it, not building it |
+| Hyperliquid testnet deposit and test keys | Step 10 | the test soak, not the build |
+| Anthropic key and spend limit (5 USD a month) | Step 8A | nothing if left out: 8A has a Groq-only mode |
+| GitHub token for draft repair PRs | R4b | R4b |
+| Mainnet sub-account, keys, leverage, and a signature per tranche | Step 11 | Step 11 |
+| Check Gemini's free limits and EEA terms | Step R reserve | nothing: it stays off |
+| Hyperliquid address, CSV venues | Step 12 | nothing until j trades again |
 
-1. **MF-0 step-zero spikes** (report only, cloud machine, not the 8 GB PC).
-2. **MF-1a: start recording Hyperliquid data early** (j's call on timing; the cost of waiting is below). Hyperliquid `candleSnapshot` serves only the last 5000 candles
-   (208 days at 1h, 833 days at 4h) and hourly contexts (`metaAndAssetCtxs`: OI, premium, impact spread) have no
-   history at all. Every day without capture loses 1h history for good. Do the day-one backfill (1d, 4h, 1h) to the
-   archive, then archive-only forward capture (bars, all-perp funding, hourly contexts) at 300 weight/min, before the
-   lake exists (Q6 = A, an early archive-only use of D-39). Momentum spec 4.1-4.3 and section 14.
-3. Get D-39 approved, then Step 1 PLAN (with addendum A3 = MF-1b).
-4. MF-2a ("Trailing returns" columns) lands with PT-UI-2 on the Pair Trading side; the `/equities` panel may go first.
+## 5. First actions once building starts (only after j's go)
+
+1. Step R phase R1: EXECUTE its validated PLAN (project file `plans/step-r-r1-audit_PLAN_22-12-26.md`).
+2. Step 1 PLAN (with addendum A3 = MF-1b and the remaining MF-0 checks as step zero), written against main after R1.
+3. Beside Step 1: R2, R3, O-0 and MF-2a, each as its own small PR.
 
 ## 6. Dependencies on other work
 
@@ -108,15 +136,13 @@ deposit; Step 12 addresses and CSV venues.
   (commit "docs(specs): slice B recheck against merged 1c6bb9fd", 14-12-26 13:11 UTC, on all 11 branches). The patch
   `narrative-zero-cost-pipeline_08-12-26/quant-specs-sliceB-recheck_14-12-26.patch` is now history; do not re-apply it.
   Results: `narrative-sync_14-12-26.md`, section "Slice B merged".
-- **Narrative P0** (zero-cost pipeline) is ready to build (PLAN in the same folder). When it merges, re-check the
-  narrative-sync rows of Steps 1, 2, 5, 7, 8, 9 and governance against it. Handover: `narrative-zero-cost-pipeline_08-12-26/handover_14-12-26.md`.
-- **Pair Trading finalization**: 8 class-2 tags still wait for it (S1-01, S1-10, S2-01, S2-04, S5-01, S5-03, S9-01,
-  S9-02). Re-read `bar_store.py` (RETENTION, `_key`), `co_movement.py` :65-90 and :226-245, `pair_context.py:60`,
-  `universe.py`, `sources.json` when it lands. PT-UI-1 (merged 14-12-26: PR #295, review fixes PR #296) added the section Quant Mode, keymap and epoch bus
-  that Steps 3-4 must reuse. Handover: `pair-trading-handover_14-12-26/pair-trading-handover_14-12-26.md` (project
-  files); the frozen timetable and UI specs were synced to Step 1 r5 on branch `claude/pair-trading-spec-sync-14-12-26`.
-- `sources.json`: `hyperliquid-perp`, `binance-usdm`, `bybit-linear` are still `pending`. Steps 5 and 9 must gate the
-  Hyperliquid mapping on that approval.
+- **Narrative and Pair Trading are merged.** The recheck of every spec against main `40987387` is done (22-12-26): the
+  8 class-2 tags (S1-01, S1-10, S2-01, S2-04, S5-01, S5-03, S9-01, S9-02) are closed, and each spec ends with a
+  "Post-merge sync log (22-12-26)".
+- Open Narrative PRs #343 and #344 only change collectors; #344 makes the night voices task hourly (ops a2 covers it).
+- `sources.json` still lists the `hyperliquid-perp`, `binance-usdm` and `bybit-linear` bars as pending. That governs what
+  Pair Trading shows. Research capture is approved by D-39 and momentum Q6 and Q7, so no step waits for it.
+- When main moves before a step's PLAN, that PLAN re-reads the files it touches; the specs are not re-synced each time.
 
 ## 7. Standing rules from j
 
@@ -184,3 +210,11 @@ field defaulting to monitoring, `MONITORING_OPS` with band-free aliases `standar
 `native_step_ms`, error codes, narrative and pair-trading inventory rows). Governance D-40's two `[ROADMAP CHECK]`
 markers (`/workbench` scope, Quant Mode subset) are resolved by them. Validated the same day (one lean pass: 3 HIGH, 7 MEDIUM, all fixed; r1.1). Owner decisions S34-Q1..Q5 taken 22-12-26:
 all A as recommended (brief `briefs/steps-3-4-open-decisions_21-12-26.md`); specs r1.2. Then Step 2 PLAN takes S34.
+
+## 12. Addendum 22-12-26: step plan final
+
+j (22-12-26): no building yet; first make the whole step plan ready, with no open questions or decisions. Done in one lean
+pass: all specs rechecked against main `40987387`, the open tags closed, the last approach choices settled (ops d2, d3,
+d5, d7, g2), Step 8's Groq numbers brought in line with the approved split (18 calls and 63K tokens a day, 2,500
+completion tokens), Step O placed in the order, and one owner list written (section 4). Sections 0, 2, 4, 5 and 6 were
+rewritten; sections 8 to 11 are history.

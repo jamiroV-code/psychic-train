@@ -4,13 +4,13 @@ description: "Step 6 SPEC of the quant-platform roadmap: immutable append-only t
 keywords: step 6, validation, trial ledger, experiments.sqlite3, file drawer, float32 returns, rank ic, icir, newey-west, hac, block bootstrap, triple barrier, regime attribution, cpcv, purge, embargo, walk-forward, onc, n_eff, denoise, dsr, psr, pbo, cscv, low-n prior warning, backtest router, backtest page, freshness strip, chart status
 date: 09-12-26
 revision: r2.2 (09-12-26) — validator r2.1 patches (1 HIGH, 2 MEDIUM): lane-based campaign embargo, sequential schema migrations, ONC degenerate-cluster rules and campaign cutoff check. r2.1: synced to Step 1 r5 (addendum A2, M7 lake gate) and Step 2 r2 (3cad22b). r2: owner review r1 (4 CRITICAL, 6 HIGH, 3 MEDIUM) patched; O1 confirmed, O2 = drop skfolio; see "Review log"
-status: VALIDATED-DRAFT, locked at r2.2 (PENDING POST-MERGE SYNC). No PLAN, no code. Depends on Steps 1, 2 (schema v2) and 5 and on D-40 approval.
+status: VALIDATED-DRAFT, locked at r2.2 (SYNCED to main 40987387, 22-12-26). No PLAN, no code. Depends on Steps 1, 2 (schema v2) and 5 and on D-40 (approved 21-12-26).
 ---
 
 # Step 6: Validation, trial ledger and `/backtest`
 
-**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — owner review r1 PASS WITH PATCHES, all 13 patches applied in
-r2; validator r2.1 patches applied in r2.2 (locked). `[POST-MERGE SYNC]` tags are re-checked against `main` after the Narrative and Pair Trading merges; `[STEP-1 SYNC]`,
+**STATUS: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26)** — owner review r1 PASS WITH PATCHES, all 13 patches applied in
+r2; validator r2.1 patches applied in r2.2 (locked). Narrative and Pair Trading facts are synced to main 40987387 (22-12-26); `[STEP-1 SYNC]`,
 `[STEP-2 SYNC]`, `[STEP-4 SYNC]` and `[STEP-5 SYNC]` against those steps' merged code, all before PLAN.
 
 ## Summary
@@ -517,3 +517,18 @@ Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1
   statistics, no ledger row, never in `N_eff`) that stores the as-of book of each registered spec for the research route.
 - Separate campaigns, own `N`: H-CARRY and H-REV (≤ 2 trials each).
 - Gates: MF spec AC-MF-25..AC-MF-28 and AC-MF-36.
+
+## Post-merge sync log (22-12-26, main 40987387)
+
+Re-read after the Narrative and Pair Trading sections were merged. Where this log and an older sync log differ, this one
+wins.
+
+| Item | On main | Effect |
+|---|---|---|
+| CI | xdist, two shards | The timing gate H18 uses the `timing` marker and the `-n 0` step from Step 1 |
+| Guard pins | `test_p0_guards.py` pins the SQLite opener count | The PLAN raises it by its one opener, counted from main at that time |
+| Web | `@axe-core/playwright` is installed | The `/backtest` page can use it for its accessibility check; no new dependency |
+
+Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
+itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
+applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.

@@ -4,14 +4,14 @@ description: "Step 5 SPEC of the quant-platform roadmap: Tier-1 vectorized Polar
 keywords: step 5, backtest, tier 1, polars, numpy, research worker, causal clock, t_decision, as_of, staleness, lane parity, direction.py, history.sqlite3, hyperliquid, funding, impact spread, slippage ladder, breakeven, liquidation, maintenance margin, margin tiers, pnl decomposition, beta hedge, basket, canary
 date: 09-12-26
 revision: r3 (09-12-26) — liquidation clamp (`max(0, ·)`, `bankruptcy_credit`) added; r2: owner review r1 (2 CRITICAL, 3 HIGH, 1 MEDIUM) patched; Q1 = A and Q2 = A decided; see "Review log"
-status: VALIDATED-DRAFT (PENDING POST-MERGE SYNC). Owner review r1 PASS WITH PATCHES; all six patches applied in r2. No PLAN, no code. Depends on Step 1 (VALIDATED-DRAFT, branch claude/quant-step1-specs) and on D-40 approval (governance-d39-d42-draft.md).
+status: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26). Owner review r1 PASS WITH PATCHES; all six patches applied in r2. No PLAN, no code. Depends on Step 1 (VALIDATED-DRAFT, branch claude/quant-step1-specs) and on D-40 (approved 21-12-26) (governance-d39-d42-draft.md).
 ---
 
 # Step 5: Tier-1 backtest engine
 
-**STATUS: VALIDATED-DRAFT (PENDING POST-MERGE SYNC)** — owner review r1 PASS WITH PATCHES (2 CRITICAL, 3 HIGH,
-1 MEDIUM), all patched in r2; Q1 = A, Q2 = A. Every `[POST-MERGE SYNC]` tag must be re-checked against `main` after the
-Narrative and Pair Trading merges, and every `[STEP-1 SYNC]` tag against the merged Step 1 code, before PLAN. Owner
+**STATUS: VALIDATED-DRAFT (SYNCED to main 40987387, 22-12-26)** — owner review r1 PASS WITH PATCHES (2 CRITICAL, 3 HIGH,
+1 MEDIUM), all patched in r2; Q1 = A, Q2 = A. The former POST-MERGE SYNC tags were re-checked against main
+40987387 on 22-12-26 and are closed; every `[STEP-1 SYNC]` tag against the merged Step 1 code, before PLAN. Owner
 decisions Q1 and Q2 are recorded at the end; the r1 review findings and their patches are in the "Review log".
 
 ## Summary
@@ -58,7 +58,7 @@ supplies the lake interface. Where sources disagree, the higher one wins:
 | F5 | Each `history.sqlite3` event stores `payload.state`, `payload.detail` and `payload.snapshot = evaluate(state, catalogue)` (wall-clock `now`) plus `created_utc`, hash-chained (`direction_store.py`, `direction.py:221-226`). The file is private, machine-local and never committed (D-33). | Lane parity can be re-derived per event from stored data alone (G3/G4). CI fixtures are synthetic. |
 | F6 | Perp history is BTC/ETH only. Funding events `funding_time_utc,rate,source_premium,collected_at_utc,origin` for Binance, Bybit and Hyperliquid; Hyperliquid is hourly from `2023-06-08` and 3/day before (`reduce.HYPERLIQUID_HOURLY_FROM`); daily rows require `as_of_utc ≥ D+1 00:00 UTC` (`daily_store.py:1-17`). | Funding and spread data exist on disk but not in the Step 1 lake (Q2 = A: Step 1 addendum `lake_perp_mirror`). |
 | F7 | `hl_impact_spread = |p1 − p0| / mid × 10⁴` bps from `impactPxs` (`volatility.py:98-111`). | Per-side slippage is half the spread. |
-| F8 | Pair Trading beta = cov(r_coin, r_btc) / var(r_btc) on log USD returns, pairwise deletion, `n − 1`, 80 % coverage (`co_movement.py:1-12`); pair BTC exposure `wl·β_L − (1 − wl)·β_S` (`pair_context.py:60`). | The basket hedge reuses this definition `[POST-MERGE SYNC]`. |
+| F8 | Pair Trading beta = cov(r_coin, r_btc) / var(r_btc) on log USD returns, pairwise deletion, `n − 1`, 80 % coverage (`co_movement.py:1-12`); pair BTC exposure `wl·β_L − (1 − wl)·β_S` (`pair_context.py:60`). | The basket hedge reuses this definition `[SYNCED 22-12-26]`. |
 | F9 | `api/pyproject.toml` has pandas, numpy and duckdb, but not Polars. | Step 5 adds `polars` (pinned in `uv.lock`). |
 
 ## Dependencies (interfaces only)
@@ -331,19 +331,19 @@ ledger's own equity.
 - `direction_single`: one leg, BTC or ETH (the coins with funding and spread data on `main`).
 - `basket`: legs `[{instrument, weight w_i}]` with `Σ|w_i| = 1`, plus `hedge ∈ {none, btc_beta}`. The signal is a
   direction lane (target `= r(reading) · w_i · G_eff · E_k`) or `target_series`, which is registered lake series of
-  per-leg target weights `[POST-MERGE SYNC]` read through `decision_frame`, optionally through a registered causal
+  per-leg target weights (none exists yet: Narrative and Pair Trading write no target weights, so the first release accepts only lake series registered by Steps 5 to 8) `[SYNCED 22-12-26]` read through `decision_frame`, optionally through a registered causal
   transform (`log_return`, `rolling_zscore(window)`, `spread(legs, hedge_ratio)`, `rolling_beta(window)`, with a
   `threshold_band(entry, exit)` rule: target `−sign(z)` when `|z| ≥ entry`, `0` when `|z| ≤ exit`, otherwise hold).
 - `btc_beta` hedge: `β_i` from daily log returns of **completed** bars with knowledge `≤ t_k` over a trailing window,
-  using the Pair Trading definition (F8) `[POST-MERGE SYNC: co_movement.py may change]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): co_movement.py changed at :296 and :385 only (cache key uses identity.registry_stamp()); co_movement_stats :65 and pair_context.btc_exposure :60 unchanged, log S5-02]`. With `b = Σ_i w_i · β_i`,
+  using the Pair Trading definition (F8) `[SYNCED 22-12-26]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): co_movement.py changed at :296 and :385 only (cache key uses identity.registry_stamp()); co_movement_stats :65 and pair_context.btc_exposure :60 unchanged, log S5-02]`. With `b = Σ_i w_i · β_i`,
   BTC hedge notional `= −b · G_eff · E_k` and `G_eff = G / (1 + |b|)` (with `hedge = none`, `G_eff = G`). Total gross
   notional is then exactly `G · E_k` and total isolated margin `G · E_k / L ≤ E_k`, so the hedge always has
   collateral. `b` is frozen per decision. Any unavailable `β_i` makes the whole basket flat for that decision (no
   partial hedge).
 - Each leg is its own isolated-margin position (d3). Funding and spread coverage is required per leg (c).
-- Universes: Pair Trading pairs and Narrative baskets (D-4) may be named as basket sources only after their merges
-  `[SYNCED 14-12-26: slice A left narrative_config.py and delisted handling unchanged on main 5d4b4b7e, log S5-04]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): api/data/attention/universe_pit.py writes cache/attention/universe_pit/<data_day>.parquet (13-column PIT_SCHEMA, first write wins, never pruned); baskets are point in time only from its first day; identity overlay merged by load_registry, log S5-05]` `[POST-MERGE SYNC: pair_trading/universe.py, identity.py, bar_store partitions (Pair Trading finalization)]`. Pair Trading bars are Binance/Bybit spot; execution always uses Hyperliquid perp bars mapped
-  by `normalize_instrument` `[POST-MERGE SYNC]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): hyperliquid-perp, binance-usdm and bybit-linear stay pending (sources.json unchanged); DIFFERS: overlay validation (llm_onboarding_overlay._check_pair_identity) only requires a known source_id, so an overlay row could name hyperliquid-perp; collector.collected_sources() still excludes it (class 4, log S5-06)]`.
+- Universes: Pair Trading pairs and Narrative baskets (D-4) may be named as basket sources (both merged; the universe is 69 coins on 22-12-26 and is no longer limited to coins listed on Binance, Bybit or Hyperliquid, so a leg without a Hyperliquid perp is refused with `no-hl-perp`, never replaced)
+  `[SYNCED 14-12-26: slice A left narrative_config.py and delisted handling unchanged on main 5d4b4b7e, log S5-04]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): api/data/attention/universe_pit.py writes cache/attention/universe_pit/<data_day>.parquet (13-column PIT_SCHEMA, first write wins, never pruned); baskets are point in time only from its first day; identity overlay merged by load_registry, log S5-05]` `[SYNCED 22-12-26]`. Pair Trading bars are Binance/Bybit spot; execution always uses Hyperliquid perp bars mapped
+  by `normalize_instrument` `[SYNCED 22-12-26]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): hyperliquid-perp, binance-usdm and bybit-linear stay pending (sources.json unchanged); DIFFERS: overlay validation (llm_onboarding_overlay._check_pair_identity) only requires a known source_id, so an overlay row could name hyperliquid-perp; collector.collected_sources() still excludes it (class 4, log S5-06)]`.
 
 ### Data contract (series the engine reads)
 
@@ -417,7 +417,7 @@ under test; clean `main` baseline (D-28).
 | G11 Funding | `test_funding.py` | Golden Hyperliquid hourly replay exact; one 8h event spread over 8 hours sums to the event amount (designed values, integer-exact); a Hyperliquid rate of 0.0051 raises; an interval of 3 h raises; no interest added (golden); an open position across a missing hour ⇒ `funding-gap`; flat across it ⇒ no error. |
 | G12 Liquidation | `test_margin.py` | 10 000 random cases: the docs formula and the closed form agree within relative error ≤ 1e-12 in tier 0 and tier 1 (with deduction); the tier chosen is consistent; trigger is inclusive at `low == liq` / `high == liq`; gap-open liquidation fills at the open; flat after; `backstop_forfeit` books exactly `max(0, M + R)`. Golden beyond-bankruptcy: a gap open past the bankruptcy price gives `liquidation_penalty = 0`, `bankruptcy_credit = −(M + R) > 0`, `F` bit-identical to its pre-bar value, the account's loss on that bar exactly the leg's `M` at the bar open (in a two-leg basket the other leg's own close is booked separately and draws nothing from the shortfall), and the integer identity still holds; a planted unclamped variant fails red. Golden funding sign: a long paying positive funding over 24 h has `M` lowered by exactly `Σ q·ô·r` and its `liq` strictly **higher** (closer to the market) than with zero funding; a short paying negative funding moves its `liq` strictly lower. |
 | G13 Ladder and breakeven | `test_costs.py` | All 6 cells present; with no liquidation, net PnL is monotone (taker 1x ≥ 1.5x ≥ 2x; maker ≥ taker at equal `m`); breakeven is tested on a **`fixed_notional`, no-liquidation** fixture: rerunning with `ψ = 0` and `φ = c*_bps / 2 / 10⁴` per side gives `|net| ≤` (ledger rows) micro-USDC; a `compounding` run reports `c*_bps` flagged `first-order`. |
-| G14 Basket | `test_basket.py` | BTC hedge notional equals `−b · G_eff · E_k` with `G_eff = G/(1+|b|)`; total gross notional equals `G · E_k` and total isolated margin `≤ E_k` at `G = L` with `|b| > 0` (no `margin-capped` fills); `β_i` equals the Pair Trading definition on the fixture `[POST-MERGE SYNC]`; any missing `β_i` ⇒ flat; one leg liquidated ⇒ all legs closed in that bar. |
+| G14 Basket | `test_basket.py` | BTC hedge notional equals `−b · G_eff · E_k` with `G_eff = G/(1+|b|)`; total gross notional equals `G · E_k` and total isolated margin `≤ E_k` at `G = L` with `|b| > 0` (no `margin-capped` fills); `β_i` equals the Pair Trading definition on the fixture `[SYNCED 22-12-26]`; any missing `β_i` ⇒ flat; one leg liquidated ⇒ all legs closed in that bar. |
 | G15 Determinism | `test_determinism.py` + PC rerun | Two runs of the same spec give the same `run_digest` and byte-identical artifacts (Linux CI, and twice on the PC). |
 | G16 Performance | `test_perf.py` (marker) + PC timing | Against a **synthetic seeded lake fixture** (fixed seed; not live Hyperliquid backfill, which is ≈ 208 days of 1h bars and starts in 2023): one instrument, 2019-01-01 → 2026-11-30, daily decisions, ≈ 69 000 1h bars with funding and spread rows, 6-cell ladder: ≤ 20 s wall time and ≤ 1.5 GB peak RSS on the PC inside the worker (DuckDB `memory_limit` 2 GB); the CI fixture suite ≤ 120 s. |
 | G17 Guards | full `api/tests/tooling_guards/` + `pnpm --filter web test` | All green; `test_perp_label_scope.py` unchanged and passing (no new allowance); zero changed files under `web/`. |
@@ -452,8 +452,8 @@ Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de4
 |---|---|---|---|---|
 | S5-01 | Facts F8, l.61; basket hedge, l.338; Gate G14, l.421 (tags kept) | 2 | `co_movement.py` header (:1-12) definition unchanged (log USD returns, pairwise deletion, `n-1`, 80 % coverage); `pair_context.btc_exposure` still at pair_context.py:60-61. | Basket hedge may still reuse the definition; tag stays until Pair Trading finalization. |
 | S5-02 | Same places, plus l.338 | 3 | Slice B changes only the freshness cache keys of co_movement.py (:296, :385) and pair_context.py:85 to `registry_stamp()`. | Beta numerics unaffected. Recheck after slice B merges that `co_movement.py` :65-90 and `btc_exposure` are unchanged. Inline `[SLICE-B SYNC]` added at l.338. |
-| S5-03 | Strategies, l.334 `target_series ... [POST-MERGE SYNC]` | 2 | No Narrative or Pair Trading series is registered in the lake (Step 1 defers both). Nothing on main writes per-leg target weights. | Tag stays; per-leg target series from Narrative or Pair Trading cannot exist until a later step registers them. |
-| S5-04 | Universes, l.344-347 (inline tag split) | 1 | Slice A left `api/analytics/narrative/narrative_config.py` (reads `api/data/narratives.json`) and delisted handling (S1-02) unchanged. `pair_trading/universe.py` builds its coin list from the Narrative page's own eligible list for the same snapshot (`discovery.eligibility`, `narratives.memberships`). | The slice A part of the tag is resolved: no Narrative change affects basket sources. The `pair_trading/universe.py` and bar_store partitions parts stay `[POST-MERGE SYNC]` (Pair Trading finalization). |
+| S5-03 | Strategies, l.334 `target_series ... [SYNCED 22-12-26]` | 2 | No Narrative or Pair Trading series is registered in the lake (Step 1 defers both). Nothing on main writes per-leg target weights. | Closed 22-12-26; per-leg target series from Narrative or Pair Trading cannot exist until a later step registers them. |
+| S5-04 | Universes, l.344-347 (inline tag split) | 1 | Slice A left `api/analytics/narrative/narrative_config.py` (reads `api/data/narratives.json`) and delisted handling (S1-02) unchanged. `pair_trading/universe.py` builds its coin list from the Narrative page's own eligible list for the same snapshot (`discovery.eligibility`, `narratives.memberships`). | The slice A part of the tag is resolved: no Narrative change affects basket sources. The `pair_trading/universe.py` and bar_store partitions parts stay `[SYNCED 22-12-26]` (Pair Trading finalization). |
 | S5-05 | Universes, l.344-347 survivorship and universe membership | 3 | Slice B: `attention/universe_pit/<day>.parquet` records one row per coin per data day with `state` (member, watching, inactive, excluded, dropped), `class`, `narrative_ids`, `rank`, `tradeable_venues`; `coin_ledger` becomes rolling-probation rule 2 (11 of the last 14 snapshots at rank 105 or better); an overlay class exclusion applies in both universe modes; the Pair Trading list equals the discovery eligible list with overlays and shifts when the owner flips the universe mode to `enforce`. | Step 5 assumptions after slice B: (1) a Narrative or Pair basket source is point-in-time ONLY from the first PIT day, using `state in (member)` and `narrative_ids` of that data day, never today's list; (2) the engine rejects a basket spec whose decision times precede the first PIT day (`non-pit-universe`), consistent with its fail-closed rule (c); (3) membership of a coin on a day with no PIT file is unknown, not out; (4) the current `universe.json` (14 snapshots) is not a valid history source. Recheck: column names, state vocabulary, file location, `schema_version`. |
 | S5-06 | Universes, l.346-347 `normalize_instrument` and Pair Trading bars Binance/Bybit spot | 3 | Bar sources approved on main: `binance-spot`, `bybit-spot` only (`binance-usdm`, `bybit-linear`, `hyperliquid-perp` are `pending`, collect/retain/display false). Slice B keeps `hyperliquid-perp` pending and adds overlay identity rows (CoinGecko id to venue market rows, verified by the probe's rules). | The sentence 'Pair Trading bars are Binance/Bybit spot' is still true. A basket leg from a Pair Trading or Narrative coin id needs coin id -> Hyperliquid name via `normalize_instrument` plus the Step 1 universe `listed` flag; the identity overlay cannot supply a Hyperliquid mapping. Recheck whether OD-B14 changes before slice B ships. |
 | S5-07 | Addendum MF-4 PIT universe, l.470 | 3 | MF-4's universe (listed, >= 60 days, active, no Hyperps/HIP-3, Top-N by 30-day notional) comes from Step 1 b4 (`universe:hyperliquid-perp:*:listed`) and bars, not from the Narrative record. | No conflict; slice B's PIT record is a separate, rank-based membership and must not be mixed into the MF-4 universe without a spec line. |
@@ -511,3 +511,19 @@ Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1
 - d0 and G1 unchanged: outcome frames never reach construction (AST guard). Ledger identity integer-exact per leg and
   tranche.
 - Gates: MF spec AC-MF-17..AC-MF-24.
+
+## Post-merge sync log (22-12-26, main 40987387)
+
+Re-read after the Narrative and Pair Trading sections were merged. Where this log and an older sync log differ, this one
+wins.
+
+| Item | On main | Effect |
+|---|---|---|
+| Beta and co-movement | `co_movement_stats` and `pair_context.btc_exposure` (`:60`) unchanged | F8, G14, S5-01, S5-03 closed |
+| Universe | 69 coins; coins without a Binance, Bybit or Hyperliquid market are now members, tagged with where they trade | Basket legs need a Hyperliquid perp, else `no-hl-perp` |
+| Source approval | Hyperliquid bars pending in `sources.json` (Pair Trading display only) | Research use rests on D-39, D-40 and momentum Q6; not a gate for this step |
+| CI | xdist, two shards | Timing gates (G8, G16) use the `timing` marker and the `-n 0` step from Step 1 |
+
+Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
+itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
+applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
