@@ -527,14 +527,15 @@ Batch (section (b)).
   (`mysite`), the research worker (`mysite-research`) and now the agent (`mysite-agent`). Under `UMask=0027` a
   database file created by one of them is `0640`, and the others then fail with `SQLITE_READONLY`. Fix `[OPS SYNC]`:
   - a `tmpfiles.d` rule creates the directory (`d /var/lib/my_site/state/research 2770 mysite mysite-research -`), so
-    the bind mount never fails with `226/NAMESPACE`; the install step creates each database **and** its `-wal` and
-    `-shm` files in advance as `mysite:mysite-research 0660`: `experiments.sqlite3`, `experiments_placebo.sqlite3`,
+    the bind mount never fails with `226/NAMESPACE`; the install step creates each database file
+    in advance as `mysite:mysite-research 0660`: `experiments.sqlite3`, `experiments_placebo.sqlite3`,
     `experiments_shadow.sqlite3` (a missing database is a startup failure, never created by a unit);
-  - `experiments_queue.py` sets `SQLITE_FCNTL_PERSIST_WAL = 1` on every connection (the setting is per connection),
-    so SQLite truncates `-wal` on the last close instead of deleting it, and the pre-created `0660` sidecars are never
-    re-created. Without it, a sidecar re-created by `mysite-api` exists as `0640` for the instant between `open()` and
-    SQLite's own `fchmod`, and another user opening in that instant gets `SQLITE_READONLY`; a first open that fails
-    with `SQLITE_READONLY` is retried 3 times, 50 ms apart, as a last fence;
+  - `-wal` and `-shm` come and go; SQLite gives each new one the mode of the database file, so `0660`. A sidecar made by
+    `mysite-api` is `0640` only for the instant between `open()` and SQLite's own `fchmod`. A first open that fails with
+    `SQLITE_READONLY` or `SQLITE_CANTOPEN` is therefore retried 3 times, 50 ms apart. No persistent-WAL setting:
+    Python's `sqlite3` has no call for it;
+  - a folder that one user makes and another writes in (`job_blobs/<job_id>/`) is set to `2770` explicitly after `mkdir`,
+    because `UMask=0027` would leave it without group write;
   - `agent_spend.json` is written only by the agent through `cache._atomic_write_bytes`, which on `main` gives the
     temp file mode `0644` before `os.replace`, so the API (owner of the directory, reading as "other") can always read
     it; it needs no pre-created file;
@@ -549,8 +550,8 @@ Batch (section (b)).
 - **Egress.** The ops spec leaves outbound traffic unfiltered in r1 (f3); 8A keeps that and enforces the host list in
   code (guard 2). No listening socket.
 - **Unit guard.** `test_systemd_units_guard.py` gains an AGENT profile: the only unit with `agent.env`; Base set B
-  present except `UMask=0007`; `TemporaryFileSystem=/var/lib/my_site:ro` with exactly one bind,
-  `state/research`; no lake, archive or exec path visible; no glob in any path setting; the nesting check passes. The
+  present except `UMask=0007`; `TemporaryFileSystem=/var/lib/my_site:ro` with exactly two binds,
+  `state/research` and `state/llm`; no lake, archive or exec path visible; no glob in any path setting; the nesting check passes. The
   worker profile gains `UMask=0007`.
 - Windows PC: none. The agent never runs on the 8 GB PC.
 - **Digest:** a supervisor job in `mysite-api` (`research_agent_digest`, daily 08:00 Brussels) reads agent tables
@@ -748,7 +749,7 @@ r1.2 → r1.3 (owner audit PDF, 18-12-26; each claim checked against `main`, the
 | A1 | Groq: gpt-oss-120b reasoning can use up `max_tokens` 1,000 | Yes, changed | `reasoning_effort: low`, `include_reasoning: false`, `max_completion_tokens` 2,500, parse only on `finish_reason == stop` (g); `[STEP-8 SYNC]`. **Not taken:** `reasoning_format: parsed/hidden` (Groq's page says this model does not support it); "limits cut on 14-12-26" (the live page on 18-12-26 shows the same 10 RPM / 100 RPD / 8K TPM / 200K TPD this spec already used, labelled Developer-plan base limits, and no change note); Developer Plan as a requirement (the agent's ≤ 20 calls fit; it stays an owner option). Groq-only mode never sends a 13K prompt (it is capped at 9,000 characters). |
 | A2 | Anthropic 400 contract, text-block selection, batch reconciliation | Yes | Request contract and test (g); `batches.list` has no `custom_id`, so reconciliation waits for the batch to end and reads its results; only `succeeded` is billed (g). |
 | A3 | `agent_spend.json` locked to `0600` by `mkstemp` | No | On `main`, `cache._atomic_write_bytes` sets the temp file to `0644` before `os.replace` (cache.py:278 on `main` 5f330572), so the API can read it. AG-G5 asserts it. |
-| A4 | SQLite sidecar re-created `0640` for an instant | Yes | `SQLITE_FCNTL_PERSIST_WAL` on every connection, pre-created `0660` `-wal`/`-shm`, 3 retries; `tmpfiles.d` for the directory; spike list extended (i). |
+| A4 | SQLite sidecar re-created `0640` for an instant | Yes | Retry on first open and the database file's own `0660` (r1.3 also asked for `SQLITE_FCNTL_PERSIST_WAL`; dropped 22-12-26, Python cannot set it); `tmpfiles.d` for the directory; spike list extended (i). |
 | A5 | Placebo keeps real intraday path; no Zone-2 placebo | Yes | Crypto `open[t] = close[t−1]`, wicks from `π(t)`; equities CO/OC demeaned and permuted; clamp `r > −0.95`; ≥ 3 candidates forced through `zone2_validate`; Zone-2 lookahead canary (l, AG-G6). |
 | A6 | AG-G6 positive control underpowered | Yes | Sharpe 0.22, 500-day Zone 2, PLAN checks power at the fixture's `N_eff` and lengthens to 730 days if needed. |
 | A7 | `zone1_profile` not in guard 5; alias regex | Yes | Guard 5 names `zone1_profile`; `^s[0-9]{3,5}$`; ≤ 150 aliases a prompt (d). |
@@ -776,3 +777,5 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Limit of `groq_calls_per_day` | 12 everywhere; the settings table still said 20. |
 | `llm_client.py` | This step edits it last, after O-1 and R4a, and adds only the `anthropic` kind. It adds no importer: the agent calls through `llm_discovery_client.py`. |
 | Anthropic models | `claude-sonnet-5-5` and `claude-opus-5-5` are settings, not decisions. `[PLAN VERIFY]`: the current model ids and prices, and whether the Batch and prompt-cache discounts add up. If prices differ, the worst-case month in (g) is worked out again; the 5 USD cap does not move. |
+| Second audit: persistent WAL | Dropped: Python's `sqlite3` has no `file_control`. (i) now relies on the database file's mode plus the retry. |
+| Second audit: AGENT guard | Two binds, `state/research` and `state/llm`, as in the unit. |

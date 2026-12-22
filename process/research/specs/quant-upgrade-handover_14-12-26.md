@@ -78,7 +78,7 @@ fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE test
 `claude/quant-step6-validation-spec`, `claude/quant-step7-ai-firewall-spec`, `claude/quant-step8-ai-discovery-spec`,
 `claude/quant-step9-exec-core-spec`, `claude/quant-step10-nautilus-hl-spec`, `claude/quant-step11-live-tca-decay-spec`,
 `claude/ops-linux-laptop-server-spec`, `claude/momentum-factor-spec`.
-The folder holds the 9 step specs, the governance draft, `narrative-sync_14-12-26.md`, the momentum spec, the owner's
+The folder holds everything listed in its `README.md`: the step specs, the governance draft, `narrative-sync_14-12-26.md`, the momentum spec, the owner's
 momentum research (`momentum-factor-research-source_14-12-26.md`), the ops spec and this handover. One level up,
 `process/research/quant-platform-roadmap.md` is the owner's roadmap.
 
@@ -272,3 +272,22 @@ Each changed spec ends with "Audit fixes (22-12-26)".
 
 Found while checking: a package named `api/operator/` hides Python's own `operator` module when Python starts in `api/`,
 and then nothing imports. It is renamed `api/site_operator/`.
+
+### Second audit (same day, on the r3 set)
+
+The same agent confirmed the first round and found two errors in the R1 PLAN and six groups of smaller ones. All were real.
+
+| Finding | Where fixed |
+|---|---|
+| R1 PLAN stores sub-sources in a column that does not exist | R1 PLAN: new additive table `dataset_subsources` |
+| R1 PLAN misses `run_onchain_growth` (`supervisor_adapters.py:607`) | R1 PLAN, Step R F5 |
+| Python cannot set persistent WAL | Step 8A (i), ops |
+| AGENT guard says one bind, the unit has two | Step 8A (i) |
+| `backups/` and `workspaces/` missing in ops c4 | Ops c4 |
+| Repair test output, writer of `repair_episodes`, proposer as root | Ops (k), Step R d5 |
+| Step 4 chord test and `DELETE` | Step 4 |
+| Old guard file on Step O's branch; Step 11 a3 columns | Step O A22, Step 11 a3 |
+
+Found in the last pass over the set: on the laptop the API could not write its watchlist, equities, layout and marker files; the
+research worker could not see `research/`, where its results go; it could not write into job folders made by the API; and the
+publisher had no way to return a PR number. All are fixed in ops c4, d2 and (k), and Step 2.
