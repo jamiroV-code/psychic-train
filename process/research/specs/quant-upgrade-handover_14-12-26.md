@@ -52,7 +52,7 @@ fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE test
 |---|---|---|---|
 | G (governance) | Governance D-39..D-49 | `governance-d39-d42-draft.md` (r3 + syncs) | all approved |
 | R (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-R-data-reliability-layer-spec.md` (r3.4, validated; R1 PLAN validated) | D-48; phase R1 before Step 1 |
-| O (site operator) | Automatic coin onboarding and upkeep on free AI: phases O-0 to O-4 | Step O r2.1 + r2.3 amendments, branch `claude/project-thread-war057` (not in this folder) | O-0: R1; O-1: D-49 (approved 22-12-26), PRs #343 and #344 merged, Groq key and one model check; O-2: O-1 and the venue terms; O-3: O-2, R4a; O-4: laptop |
+| O (site operator) | Automatic coin onboarding and upkeep on free AI: phases O-0 to O-4 | Step O r2.1 + r2.3 amendments, branch `claude/project-thread-war057` (not in this folder) | O-0: R1; O-1: D-49 (approved 22-12-26), PRs #343 and #344 merged (Groq key and model checks done 22-12-26); O-2: O-1, the venue terms and probe S9 (open interest venues, run by an agent); O-3: O-2, R4a; O-4: laptop |
 | 1 | Bitemporal lakehouse (DuckDB + DuckLake, ALFRED, deep OHLCV, research worker) + addendum A3 (momentum data) | `step-01-bitemporal-lakehouse-spec.md` (r5) | D-39 |
 | 2 | Series catalog + causal transforms (+ MF-3) | `step-02-catalog-transforms-spec.md` (r3) | Step 1, D-39 |
 | 3 | Synced chart stack: site-wide epoch bus, Lightweight Charts v5 N-pane stack, `/workbench`, island live props, per-route bundles | `step-03-synced-chart-stack-spec.md` (r1.2, validated; owner decisions 22-12-26) | Step 2 (+ addendum S34), D-40 |
@@ -110,7 +110,6 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
 | Action | Needed for | Holds back |
 |---|---|---|
 | Say "go" for the build | R1, then each step's EXECUTE | that step |
-| Add the Groq key on the PC, then one approved model check runs | O-1, R4a, Step 8 | those three |
 | Run the DuckDB extension install once on the PC | Step 1 going live (not its build) | the lake on the PC |
 | Free FRED key | Step 1's FRED history dataset | that one dataset |
 | Read the CoinGecko, Gate and Coinbase terms | O-2 | hourly prices for the few coins those venues serve; they keep a daily price |
@@ -217,3 +216,5 @@ pass: all specs rechecked against main `40987387`, the open tags closed, the las
 d5, d7, g2), Step 8's Groq numbers brought in line with the approved split (18 calls and 63K tokens a day, 2,500
 completion tokens), Step O placed in the order, and one owner list written (section 4). Sections 0, 2, 4, 5 and 6 were
 rewritten; sections 8 to 11 are history. D-49 (Step O's rules) approved by j the same day: no decision is open.
+The Groq key is in place and the model checks ran the same afternoon (Step O r2.3 A16): all three Groq models gave valid
+strict JSON at 100 requests a day and 8K tokens a minute; Gemma 4 failed, so Qwen stays Step O's primary model.
