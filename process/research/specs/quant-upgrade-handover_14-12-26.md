@@ -18,7 +18,9 @@ live; every document below is a validated spec. Read the repo's `CLAUDE.md` firs
    approval").
 3. No open design question is left in any spec. The markers `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` are checks each
    step's own PLAN runs; they are not questions for j. What only j can do is in section 4, with the step that needs it.
-4. MF-1a (Hyperliquid archive) is live. Step 12A is built and waits unmerged on purpose (PR #339).
+4. Two small parts were built early: MF-1a (Hyperliquid archive, live) and the archive half of Step 12A (PR #339, merged 22-12-26). 12A
+   has nothing to collect until j writes an `accounts.json`; its accounting and routes, and 12B, are not built.
+5. **Wave 0 of Step C is done** (PRs #346 and #348, 22-12-26).
 
 ## 1. What the upgrade is
 
@@ -45,8 +47,8 @@ EXECUTE tests-first > EVL > owner preview > merge.
 | 10 | **Step 11**, then **12C** | | Needs Step 10's soak and the laptop |
 | 11 | **Step C** (repository cleanup) | | After Step 11 and 12C; C6 and C7 after ops h8. If Step 12 is still parked, 12C is parked with it and Step C may start |
 
-**Wave 0 comes before row 1.** It is the small early part of Step C that j approved on 22-12-26: shorten `current-state.md` and
-`MASTER-PLAN.md`, remove 106 unrelated screenshots. It is one PR of its own and builds nothing of the upgrade.
+**Wave 0 is done.** It is the small early part of Step C that j approved on 22-12-26: `current-state.md` and `MASTER-PLAN.md` are
+short again, 106 unrelated screenshots are gone, and the three GitHub security settings are on. The next build is row 1.
 
 Step G has no build of its own: each decision is recorded in `decisions.md` with the first PR of its step. Step 12A/12B
 fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE tests-first, EVL, owner preview, merge.
@@ -128,15 +130,14 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
 | Mainnet sub-account, keys, leverage, and a signature per tranche | Step 11 | Step 11 |
 | Check Gemini's free limits and EEA terms | Step R reserve | nothing: it stays off |
 | Hyperliquid address, CSV venues | Step 12 | nothing until j trades again |
-| Switch on secret scanning, push protection and Dependabot alerts in the GitHub settings | Step C (C-Q5, approved 22-12-26) | nothing |
 | Approve the deletion list | Step C, end of phase C0 | every removal after it |
 
 ## 5. First actions once building starts (only after j's go)
 
 1. Step R phase R1: EXECUTE its validated PLAN (project file `plans/step-r-r1-audit_PLAN_22-12-26.md`;
    source: branch `claude/project-thread-qzpjxr`, `process/features/data-reliability/active/step-r-r1-audit_22-12-26/`; not on
-   main). Wave 0 of Step C goes first: its PR shortens `current-state.md` and `MASTER-PLAN.md`. R1's PR then
-   updates both and keeps them within the D-12 limits (8,000 and 19,000 bytes). It also adds Step C as the last row.
+   main). R1's PR updates `current-state.md` and `MASTER-PLAN.md`, which Wave 0 of Step C made short, and keeps them
+   within the D-12 limits (8,000 and 19,000 bytes).
 2. After j approves it: Step 1 PLAN (with addendum A3 = MF-1b and the remaining MF-0 checks as step zero), written against main after R1.
 3. Beside Step 1: R2, R3, O-0 and MF-2a, each as its own small PR.
 
@@ -151,7 +152,7 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
   "Post-merge sync log (22-12-26)".
 - Narrative PRs #343 and #344 are merged (main `6e68b9db`). They only change collectors; the night voices task is hourly
   now, and Monid calls carry `maxCost: 0`.
-- **Database openers.** `test_p0_guards.py` pins 6 SQLite and 2 DuckDB openers. New ones, in build order:
+- **Database openers.** `test_p0_guards.py` pins 7 SQLite and 2 DuckDB openers since PR #339. Still to come, in build order:
 
   | Step | SQLite | DuckDB | Module |
   |---|---|---|---|
@@ -159,8 +160,7 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
   | 1 | +2 | +1 | `experiments_queue.py`, `catalog_store.py` |
   | O-1 | +1 | 0 | `api/data/attention/llm_buckets.py` |
   | 9 | +1 | 0 | `api/execution/ledger.py` |
-  | 12A (PR #339) | +1 | 0 | `api/data/portfolio/store.py` |
-  | 2 to 8, 8A, 10, 11 | 0 | 0 | |
+  | 2 to 8, 8A, 10, 11, 12 | 0 | 0 | 12A's `api/data/portfolio/store.py` is already counted |
 
   Every PR takes the count on main at that moment and adds its own; the order of merging does not matter.
 - **`llm_client.py` is edited three times, in this order:** O-1 (shared ledger, importer list), R4a (Gemini host), 8A (Anthropic).
@@ -274,9 +274,9 @@ Each changed spec ends with "Audit fixes (22-12-26)".
 | Step 12 "no second chart library" | Wording | Step 12: `/portfolio` only |
 | PR #344 called open | Real | Section 6, ops a2, Step O audit amendments |
 | R1 PLAN not findable | Real | Section 5; in the zip |
-| `current-state.md` behind | Real | Wave 0 of Step C, then R1's PR (section 5) |
+| `current-state.md` behind | Real | Done by Wave 0 of Step C (PR #346) |
 | S4, S9, owner actions | Already covered | Section 4, Step O r2.3 A16 |
-| PR #339 timing | Already decided | Stays unmerged on purpose; count rule in section 6 |
+| PR #339 timing | Closed | Merged 22-12-26; the opener count on main is now 7 (section 6) |
 | Hyperliquid address, CSV formats | Already decided | Not needed until j trades again |
 | Anthropic model ids, stacked discounts | Partly | `[PLAN VERIFY]` in Step 8A; the 5 USD cap does not move |
 | Gemma retry | Already covered | Step O r2.3 A16: Qwen is primary; a retry is optional |
@@ -313,3 +313,16 @@ GitHub settings and Wave 0. This is not a go for R1 or for any other build.
 - **Backup gap found by Step C:** the weekly set in ops g2 left out the lake's Parquet files, `archive/` and `cache/attention/`. Fixed.
 - **Next.js update** (PR #345) is merged: main is `87df5dd6`. It changes only `web/` and one deploy shape test, so the checks against `6e68b9db` still hold for
   the backend. Steps 3 and 4 read `web/package.json` again in their PLAN.
+
+### What changed on main the same evening (87df5dd6 to 4c576136)
+
+| PR | What | Effect on the specs |
+|---|---|---|
+| #339 | Step 12A archive: dataset `portfolio_hl`, `api/data/portfolio/` | SQLite pin 6 to 7. Texts that called it parked are corrected (sections 0 and 6, Step 12, Step C, R1 PLAN) |
+| #346, #348 | Wave 0 of Step C; an extra code scanning workflow removed | Section 2 |
+| #347 | Python security updates, with `override-dependencies` in `api/pyproject.toml` | Step C ledger row T26. A step that adds packages (Step 1, R1, Step 10) keeps the override |
+| #349 | `GET /api/screener/{symbol}/chart` refuses an impossible coin name (422) | None |
+| #351, #353 | Small fixes from GitHub's code scanning | None |
+
+PRs #350 and #352 (more code scanning fixes) were open at that moment. Both change `api/data/cache.py`, so every PLAN that cites a line in it reads
+it again.
