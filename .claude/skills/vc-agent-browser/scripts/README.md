@@ -104,10 +104,10 @@ node navigate.js --url https://example.com [--wait-until networkidle2] [--timeou
 ### screenshot.js
 Take a screenshot with automatic compression.
 
-**Important**: Always save screenshots to `.claude/skills/vc-agent-browser/screenshots` directory.
+**Important**: Save screenshots outside the repository (for example in the system temp directory), and never commit them.
 
 ```bash
-node screenshot.js --output screenshot.png [--url https://example.com] [--full-page true] [--selector .element] [--max-size 5] [--no-compress]
+node screenshot.js --output "<temp dir>/screenshot.png" [--url https://example.com] [--full-page true] [--selector .element] [--max-size 5] [--no-compress]
 ```
 
 **Automatic Compression**: Screenshots >5MB are automatically compressed using ImageMagick to ensure compatibility with Gemini API and Claude Code. Install ImageMagick for this feature:
