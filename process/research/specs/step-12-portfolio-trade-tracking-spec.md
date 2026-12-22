@@ -515,5 +515,5 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Point | Fix |
 |---|---|
 | Chart library | The rule "no second chart library" covers `/portfolio` only. Step 3 brings Lightweight Charts to `/workbench` by dynamic import; the two do not conflict. |
-| PR #339 and the guard count | #339 stays unmerged until the owner trades again. Whoever merges second (Step 1, O-1, Step 9 or #339) takes the count on main and adds its own openers. |
+| PR #339 and the guard count | #339 (the archive half of 12A) was merged on 22-12-26. The pin on main is now 7; Steps 1, 9 and O-1 count from there. 12A's accounting and routes, and 12B, are not built. |
 | Nav | `/portfolio` has the chord `g l` (Step 4). |
