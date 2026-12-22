@@ -50,7 +50,7 @@ def test_dex_contracts_has_no_unused_import():
 
 
 @pytest.mark.parametrize("mode", ["live", "shadow", "off"], ids=["live", "shadow", "off"])
-def test_the_dex_contracts_record_carries_the_real_llm_bot_mode(tmp_path, monkeypatch, mode):
+def test_dex_contracts_map_without_a_card_in_every_llm_bot_mode(tmp_path, monkeypatch, mode):
     approve_rows(tmp_path, monkeypatch, ["dexscreener-pairs"], status="approved", collect=True)
     # Build a valid llm_onboarding.json based on the committed file with the requested mode
     cfg_doc = json.loads(Path(llm_onboarding_settings.SETTINGS_PATH).read_text(encoding="utf-8"))
@@ -85,7 +85,5 @@ def test_the_dex_contracts_record_carries_the_real_llm_bot_mode(tmp_path, monkey
     transport = httpx.MockTransport(lambda req: httpx.Response(200, json=[pair], headers={"content-type": "application/json"}))
     with httpx.Client(transport=transport) as client:
         line = dex_activity.run(["UNI"], client, today, lambda _: None, now=now, universe_counts={"UNI": 1})
-    assert "proposal=sent" in line
-    recs = [r for r in st.all_records() if r["kind"] == "dex-contracts"]
-    assert len(recs) == 1
-    assert recs[0]["mode_at_send"] == mode
+    assert "proposal=applied" in line                 # owner 21-12-26: automatic, no card, whatever the bot mode
+    assert [r for r in st.all_records() if r["kind"] == "dex-contracts"] == []

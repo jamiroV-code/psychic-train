@@ -7,7 +7,9 @@ a snapshot dated on or before `last_advanced_date` changes nothing (a same-day r
 snapshot day is neutral (there is simply no call). A snapshot without `exit_band_rank` contiguous ranks is
 `unavailable` and changes nothing.
 
-Rules (Slice B rolling probation, FR-B1, FR-B2): a coin first seen in the top 100 is `watching` with hit 1;
+Rules (Slice B rolling probation, FR-B1, FR-B2; amendment A-CAND-1 21-12-26): a coin first seen at rank <=
+`exit_band_rank` (120, a candidate) is `watching` from that day, so it is classified, placed and collected before
+it can join (owner 21-12-26: "from that first day on the system should ... start collecting data on it");
 over its last `probation_days` (14) snapshots it becomes a `member` when at least `probation_hits` (11) are at
 rank <= `probation_rank` (105), none is above `exit_band_rank` (120) or null, the snapshots span at least
 `probation_span_days` (12) calendar days inclusive, and today's rank is <= `probation_rank`.
@@ -213,8 +215,8 @@ def advance(ledger: dict, snapshot, settings, *, stamp: str | None = None) -> Re
             e.update(state="watching", consecutive_top100=1, consecutive_outside120=0)
             events.append(("returned", cid))
     for cid, r in rows.items():
-        if cid not in coins and r["rank"] <= TOP:
-            entry = _entry(r, day, state="watching", count=1)
+        if cid not in coins and r["rank"] <= band:
+            entry = _entry(r, day, state="watching", count=1 if r["rank"] <= TOP else 0)
             _record_recent(entry, day, r["rank"], settings.probation_days)
             coins[cid] = entry
             events.append(("entered", cid))

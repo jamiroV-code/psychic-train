@@ -346,7 +346,7 @@ def test_enrichment_runner_calls_collect_platforms_with_its_real_arguments(isola
     out = capsys.readouterr().out
     assert "dexp=3" in out
     assert len(seen) == 1
-    assert seen[0][0] == {"UNI"}
+    assert "UNI" in seen[0][0] and len(seen[0][0]) > 1     # placed coins plus every universe coin (21-12-26)
     assert seen[0][1] == date(2026, 12, 15)
 
 
