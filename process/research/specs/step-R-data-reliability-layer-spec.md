@@ -4,7 +4,7 @@ description: "Step R SPEC of the quant-platform roadmap: a self-healing data rel
 keywords: step r, data reliability, self-healing, write-audit-publish, invariants, series class, unit shift, stuck feed, soft 403, sub-source, cross-source, failover, warm backup, cold backup, provenance, slo, mttr, repair agent, diagnostician, context distiller, groq, gemini, draft pr, sandbox, privilege split, incident corpus, rejection memory
 date: 19-12-26
 revision: r3.4 (22-12-26) S1 live probe recorded (PC, all six URLs 200); OKX cross-check only; R1 PLAN validated (Gate PASS). r3.3 (22-12-26) owner answers: R1 plan first, Gemini wired but disabled for Step R only, Groq split per Step O r2.2 A6. r3.2 (21-12-26) renamed Step R, phases R1-R5 (owner: no two Step 0s; governance is Step G). r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
-status: VALIDATED-DRAFT r3.4, D-48 approved 21-12-26 (budget amendment 22-12-26). R1 PLAN written and validated 22-12-26 (`process/features/data-reliability/`); R1 comes before Step 1 PLAN (owner 22-12-26). No code. Before R4a EXECUTE: D-48 approval and narrative-thread sign-off on the llm_client.py change.
+status: VALIDATED-DRAFT r3.4, D-48 approved 21-12-26 (budget amendment 22-12-26). R1 PLAN written and validated 22-12-26 (`process/features/data-reliability/`); R1 comes before Step 1 PLAN (owner 22-12-26). No code. Order (handover section 2): R1, then Step 1 with R2 and R3 beside it, then Step O phase O-1 before R4a (shared Groq ledger built once), R4b and R5 after the laptop move. Before R4a EXECUTE: narrative-thread sign-off on the llm_client.py change (requested 22-12-26).
 ---
 
 # Step R: Data reliability layer (self-healing feeds)
@@ -343,7 +343,7 @@ f2 (no listener added), c4 (two users), e1 (token env file at R4b only); governa
 | V6 | LOW | Unit-shift FP evidence is small-sample | S2: log-only in R1 until 0 false hits on PC caches |
 
 **Gate: PASS** (0 CRITICAL, 0 open HIGH). Preconditions carried forward, not blockers for the spec: S1 PC probe before
-R2 PLAN; D-48 approval and narrative sign-off before R4a EXECUTE.
+R2 PLAN (done 22-12-26); D-48 approved 21-12-26; narrative sign-off on llm_client.py before R4a EXECUTE.
 
 ## Review log
 - r3.3 (22-12-26) owner answers (items 6, 8, 10 of the Steps 3-4 / Step O decision round): R1 PLAN is written before
