@@ -572,7 +572,7 @@ Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1
 
 Source: `step-03-synced-chart-stack-spec.md` r1 (f) and `step-04-quant-mode-workspaces-spec.md` r1 (f), written before
 Step 2 PLAN so the catalog matches the chart stack and Quant Mode (owner decision 11, 21-12-26). Status: PROPOSED; Step 2
-PLAN takes all rows. D-40 (approved 21-12-26) sync 1 is the reason for R1, R8 and R9.
+PLAN takes all rows. Owner decisions S34-Q1 (monitoring set) and S34-Q2 (banned-word ids refused) = A, 22-12-26. D-40 (approved 21-12-26) sync 1 is the reason for R1, R8 and R9.
 
 | # | Change to Step 2 |
 |---|---|
