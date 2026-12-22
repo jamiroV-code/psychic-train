@@ -215,7 +215,7 @@ export async function applyAuthSession(page, url) {
  */
 export async function getBrowser(options = {}) {
   // If we already have a connected browser in this process, reuse it
-  if (browserInstance && browserInstance.isConnected()) {
+  if (browserInstance && browserInstance.connected) {
     log('Reusing existing browser instance from process');
     return browserInstance;
   }
