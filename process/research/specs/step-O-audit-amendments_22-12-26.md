@@ -47,9 +47,12 @@ r2.1 1.1 and 1.3 let two units write it. That changes:
 
 - The bot process stays the only writer of the store, the overlays and the Telegram messages, and the only reader of
   Telegram updates. From O-4 this process is the unit `mysite-operator-apply`, which takes the place of `mysite-narrative-bot`.
-- The LLM task never writes the store. The writer puts one request file per job in `state/operator/requests/`; the LLM task
-  answers with one file in `state/operator/results/`. Files are written once through `cache._atomic_write_json`, named by job
+- The LLM task never writes the store. The writer puts one request file per job in `state/operator/requests/llm/`; the LLM task
+  answers with one file in `state/operator/results/llm/`. Files are written once through `cache._atomic_write_json`, named by job
   id. The writer checks each result against its request and schema, stores it, then deletes both files.
+- Step R requests do not pass through this store. `mysite-api` writes them to the same folder with priority P1 and reads its own
+  results (ops section (k)). The LLM task takes P1 before P2 to P5. This replaces `step_r_episode` in the queue of r2.1 1.1. The
+  bot passes the owner's Telegram answers about repairs on as files in `results/owner/`.
 - A result with an unknown job id, a wrong hash or a broken schema goes to `rejected/` and counts as a failed call.
 - "Columns" in 1.1 and 8.3 are optional fields in the JSON record, with defaults, so old records still load. The store stays
   JSON; the ledger in A19 is the one new database.
@@ -71,7 +74,9 @@ r2.1 1.1 and 1.3 let two units write it. That changes:
 `test_llm_keys_isolated_to_narrative_bot_only` lets only the bot's launcher load LLM keys. O-1 adds the launcher of the LLM task by
 name and pins what it may load. Step R phase R4a runs inside that task and needs no entry of its own.
 `step_o_spikes.py` needs nothing more: its exemption from the provider-host guard and the test that nobody imports it are on this
-spec's branch and go to main in the same PR as the script.
+spec's branch and go to main in the same PR as the script. That branch has an older copy of `test_freshness_coverage_guards.py`:
+the PR adds only the exemption, the import scan and its test to the file as it is on main, and does not replace the file (it
+would drop three Pair Trading routers).
 
 ## A23. Units, users and keys on the laptop
 
