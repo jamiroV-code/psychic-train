@@ -132,7 +132,7 @@ r2.1 (`962d3079`); (4) roadmap §5.2, §5.3, §5.4, §8.3 only.
   truncated answer is `truncated`, still counted as a call; fallback: 1 proposal per call]`
 - **Shared Groq account.** One ledger in `llm_client.py` enforces every system's share. Narrative onboarding and Step O
   never use `openai/gpt-oss-120b`; the validator refuses a `daily_call_budget` above 18. This replaces the older
-  "discovery + narrative ≤ 40" rule. Until Step O phase O-1 has built the ledger, Step 8's own PLAN builds it.
+  "discovery + narrative ≤ 40" rule. Step O phase O-1 builds the ledger (build order row 3, before this step).
 - **Budget state:** `Budget(path=<SCREENER_DATA_ROOT>/research/state/discovery_budget.json)`, outside the checkout
   (overlay-location test extended). Narrative's `budget.json` is never opened. `item_key` = the proposer run id, so
   `per_coin_call_cap` bounds the calls of one run.
@@ -480,8 +480,9 @@ Each check has a planted violation that fails red.
     `zone3_holdout`.
 - **Modified (deploy):** `deploy/_common.ps1` (`Import-LlmKeys -Names`, default unchanged) and the
   `set-llm-keys.ps1` comment.
-- **Modified (guards):** `api/tests/tooling_guards/test_freshness_coverage_guards.py` (the `PAGE_ROUTER_CONTRACTS`
-  entry and the glob extensions in guard 2); `api/tests/tooling_guards/test_research_firewall.py` (check 1 set and
+- **Modified (guards):** `api/tests/deploy/test_deploy_config_shape.py` (`test_llm_keys_isolated_to_narrative_bot_only`:
+  see "Audit fixes"); `api/tests/tooling_guards/test_freshness_coverage_guards.py` (the `PAGE_ROUTER_CONTRACTS`
+  entry, one line in the shared importer allowlist, and the glob extensions in guard 2); `api/tests/tooling_guards/test_research_firewall.py` (check 1 set and
   allowance, `open_for_job` callers).
 - **Modified (web and repo):** `.gitignore`; `web/components/shell/AppNav.tsx`; `web/e2e/route-inventory.ts`;
   `web/lib/__tests__/freshness-coverage-guard.test.ts` only if PLAN finds that discovery of `*Chart.tsx` does not
@@ -511,7 +512,7 @@ writers and datasets; the worker's service registration and lifecycle; `directio
 | Gate | Test | Pass condition |
 |---|---|---|
 | S8-G1 Process boundary | `test_research_discovery.py` | Guard 1 green with planted violations red. |
-| S8-G2 Discovery client | `test_llm_discovery_client.py` (`deny_network` + `httpx.MockTransport`) | No real socket in any test; bad file ⇒ `off`; a `cloudflare` provider or `openrouter.ai` ⇒ invalid; `daily_neuron_cap` internally 9,999 and 50 mock Groq calls spend 0 neurons with no `neuron-cap` refusal; the 19th call of a day ⇒ `budget-exhausted` before send; the 4th call of one run ⇒ `item-cap`; a schema-failure retry is sent ≥ `min_seconds_between_calls` after the first send (fake clock); a built request never exceeds 9,000 prompt chars + 1,000 `max_tokens`; shared-account rule enforced when narrative enables Groq; errors carry fixed codes and `redact()` removes planted key values; narrative's `budget.json` is never opened (audit hook); guard 2 green. A Pester or PowerShell test shows `Import-LlmKeys -Names @('groq_api_key')` sets only `GROQ_API_KEY` and the call without `-Names` is unchanged. |
+| S8-G2 Discovery client | `test_llm_discovery_client.py` (`deny_network` + `httpx.MockTransport`) | No real socket in any test; bad file ⇒ `off`; a `cloudflare` provider or `openrouter.ai` ⇒ invalid; `daily_neuron_cap` internally 9,999 and 50 mock Groq calls spend 0 neurons with no `neuron-cap` refusal; the 19th call of a day ⇒ `budget-exhausted` before send; the 4th call of one run ⇒ `item-cap`; a schema-failure retry is sent ≥ `min_seconds_between_calls` after the first send (fake clock); a built request never exceeds 9,000 prompt chars + 2,500 `max_completion_tokens`; an answer whose `finish_reason` is not `stop` is never parsed; a `daily_call_budget` above 18 is refused; errors carry fixed codes and `redact()` removes planted key values; narrative's `budget.json` is never opened (audit hook); guard 2 green. A Pester or PowerShell test shows `Import-LlmKeys -Names @('groq_api_key')` sets only `GROQ_API_KEY` and the call without `-Names` is unchanged. |
 | S8-G3 Protocol | `test_proposer_protocol.py` | Context ≤ `prompt_char_cap` and deterministic (same ledger ⇒ same `context_sha256`); planted Zone-2/3 canaries absent; a tampered `prescreen` `result_json` is skipped with `ledger-integrity`; `dsl.parse` runs from the plan snapshot with no lake import (guard); each rule (schema, `series-not-in-plan`, grammar, caps, calendar, `mechanism-inconsistent`, legs, `campaign-mismatch`, similarity incl. within one run) rejects with its code and one `dsl_rejections` row (`initiator = 'llm_agent'`); an accepted proposal has its `proposals` row before its job; the trial's `initiator` comes from the job column even when parameters claim otherwise. |
 | S8-G4 PySR | `test_pysr_mapping.py` (default CI, pure Python, no Julia) and `test_pysr_live.py` (PC gate, `--group discovery`) | Default CI: a missing manifest or offline variable ⇒ `julia-not-provisioned` before any `juliacall` import; conversion of 30 hand-written PySR expression trees yields the expected typed ASTs (generic roots wrapped in `rob_z(·, 90)`, ≤ 7 nodes, ≤ 3 params, polarity `momentum`, single leg); a basket campaign ⇒ `pysr-single-leg`; off-grid ⇒ rejected; `--round-to-grid` ⇒ separate flagged candidate; `pysr_runs` row before any enqueue; converted ASTs pass the Step 1 canary. Live: same seed ⇒ identical Pareto front; every converted AST evaluated by Step 2 ops equals PySR's prediction within 1e-9 before the root wrap (NaN positions identical); the run opens no socket (OS-level check on the PC); `import api.main` and the worker load no `juliacall`. |
 | S8-G5 Romano–Wolf | `test_romano_wolf.py` | 1,000 seeded families of `N = 20` under the global null (pairwise correlation 0.5, AR(1) 0.2, `T = 750`): empirical FWER at `α = 0.05` in `[0.03, 0.07]`; 3 planted effects (SR 0.15/day) each rejected in ≥ 80% of families; adjusted p-values monotone; equal to a slow reference within 1e-12 on 5 fixtures; same seed ⇒ identical; a family containing a constant-return column, a column ruined on day 1, and a sparse column (10 active days of 750) whose bootstrap draws include all-zero samples gives finite p-values for every member (those draws at `t = 0.0`); `incomplete-family` when `n_unknown / N_raw > 0.10`; a 1-member Zone-2 family reports `n_family = 1`; `N = 500, T = 2,000, B = 2,000` ≤ 2 min, ≤ 1 GB. |
@@ -625,3 +626,14 @@ wins.
 Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
 itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
 applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
+
+## Audit fixes (22-12-26, checked against main 6e68b9db)
+
+The owner had an agent audit the full set. Where this section and older text differ, this section wins.
+
+| Point | Fix |
+|---|---|
+| S8-G2 | Now asserts 2,500 completion tokens, the same as section (a). |
+| Key guard | `test_llm_keys_isolated_to_narrative_bot_only` refuses `Import-LlmKeys` in any other launcher. The PR that adds `run-discover-propose.ps1` adds that one file by name, and the test requires that its only call is `Import-LlmKeys -Names @('groq_api_key')` and that it never names a Cloudflare key. |
+| `llm_client.py` "strictly untouched" | Means: this step does not edit it. O-1 (ledger) and R4a (Gemini host) have changed it before this step starts. This step sends through the ledger under the budget key `step8`. |
+| Importers | `llm_discovery_client.py` is the one importer this step adds. All importers stand in one list, `LLM_CLIENT_IMPORTERS` in `test_freshness_coverage_guards.py`, created by O-1 (`step-O-audit-amendments_22-12-26.md`). |
