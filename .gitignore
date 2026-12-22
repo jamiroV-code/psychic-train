@@ -73,3 +73,6 @@ api/data/.chart_markers.json.*.tmp
 **/approvals/
 **/scrape/*.sqlite*
 tools/data-integration/.venv/
+
+# Screenshots made by the vc-agent-browser skill
+**/skills/vc-agent-browser/screenshots/
