@@ -579,23 +579,34 @@ state live under `/var/lib/my_site_exec/state/`, Step 10's under `/var/lib/my_si
 
 ### g2. Backups (`mysite-backup.timer`, weekly, Sunday 03:30 Europe/Brussels; off-host pull by the Windows PC)
 
-- **On the laptop** (`mysite-backup`, read-only on the data root, writes only `/var/lib/my_site_backup/<date>/`): each
-  SQLite database through the online backup API (never a file copy of a live `-wal`/`-shm`; read-only open per the c4
-  spike), then `PRAGMA integrity_check` must return `ok`. Covered: `state/supervisor.sqlite3`,
-  `direction/history.sqlite3`, the ETF budget ledger, `htf` checkpoints, `state/research/experiments.sqlite3`, later
-  `lake/catalog.sqlite3` (Step 1 keeps its own 14 daily catalog backups). Append-only files (`perp` confirmations and
-  CSV/JSONL history, `llm_onboarding/approved/`, `htf/`, `cache/pair_trading/` archive) copied with a SHA-256
-  manifest. Keep the 2 newest sets locally.
+- **What (corrected 22-12-26).** The whole data root, minus a short list. Listing what to include had left out the lake's
+  data files, `archive/` and `cache/attention/`; now a new folder is included unless someone excludes it. Excluded:
+  `cache/attention/_pc_state/` (browser profiles and sessions, secrets), `lake/tmp/`, `state/research/job_blobs/`, `state/llm/`,
+  `state/operator/`, `state/sync/`, `quarantine/`, `logs/`, `research/julia/`, and lock and temp files. The backup fails with an alert
+  when it meets a file it cannot read and that is not on this list. The list is one constant in the backup script, with a
+  test that names each entry.
+- **On the laptop** (`mysite-backup`, read-only on the data root, writes only `/var/lib/my_site_backup/`), three parts:
+  1. **Databases:** every SQLite file, found by its file header and not by a list, through the online backup API (never a file
+     copy of a live `-wal`/`-shm`; read-only open per the c4 spike), then `PRAGMA integrity_check` must return `ok`. The lake catalog is the
+     exception: the backup takes Step 1's newest daily copy from `backups/lake/` and fails if it is older than 2 days.
+  2. **Files that never change once written** (`lake/data/`, `archive/`): one mirror that only copies what is new. For the lake it
+     copies every data file the chosen catalog copy names. Step 1 keeps replaced files for 7 days, so they are still there.
+  3. **All other files:** copied into the dated set.
+  Each set has a SHA-256 manifest over all three parts. The 2 newest sets stay. A mirrored lake file goes only when no kept
+  set names it; `archive/` files are never removed from the mirror.
 - **Exec ledger:** `mysite-backup` cannot read `/var/lib/my_site_exec`. Step 11's daily ledger snapshot is written
   group-readable to a `state/exec_reports/backup/` directory for a `mysite-exec-backup` group that `mysite-backup` joins
   `[STEP-11 SYNC]`.
 - **Off-host copy (Q4 decided):** the Windows PC pulls the newest set over Tailscale SSH as a read-only account
   (`mysite-backup` login restricted by the tailnet SSH ACL to the owner's PC) into a dated folder, keeps 8 weekly sets
-  and verifies the manifest after the copy, using the `scp` that ships with Windows OpenSSH and `Get-FileHash`.
+  and verifies the manifest after the copy (from the mirror it fetches only files it does not have yet, and it keeps a
+  mirrored lake file as long as one of its 8 sets names it), using the `scp` that ships with Windows OpenSSH and `Get-FileHash`.
   The PC is not always on: the laptop's daily digest reports the age of the last confirmed pull and alerts once it is
   older than 14 days. An encrypted USB drive can be added later. No cloud target (hard stop).
-- A restore drill runs once in h7 and then quarterly: restore into a scratch root and verify the direction hash chain
-  and the confirmations chain read `ok`.
+- A restore drill runs once in h7 and then quarterly: restore from the PC's copy into a scratch root. It passes when the
+  direction hash chain and the confirmations chain read `ok`, the lake opens at the restored catalog and every table can be
+  read, the number of trials in `experiments.sqlite3` equals the manifest, and one random day each of `archive/` and
+  `cache/attention/universe_pit/` opens. Before Step 1 exists the lake and trial checks are skipped and reported as skipped.
 
 ### g3. What the battery bridge does and does not cover
 
@@ -686,7 +697,7 @@ worktrees onto the server.
 | X5 Power loss | A3 with the real units | Alert, orderly stop in d7 order, WAL checkpoint, auto power-on, all units `active` ≤ 5 min, `PRAGMA integrity_check` `ok` on every DB. |
 | X6 Data integrity | h5 | 0 SHA-256 mismatches; direction and confirmations chains `ok`; supervisor datasets and row counts equal to the PC's last export. |
 | X7 Sync and watch | d5, d6 live | A real merge to `main` reaches the laptop within 15 min, the web swap serves the new build id; stopping `mysite-web` by hand triggers `web_unreachable`, restart and `RECOVERED`. |
-| X8 Backups | g2 drill | Restore into a scratch root reads `ok`. |
+| X8 Backups | g2 drill | Restore from the PC's copy into a scratch root passes every check in g2; a planted new top-level folder is in the next set; no file of `_pc_state/` is in any set. |
 | X9 Tests on the laptop | `uv run --project api pytest api/ -q`, `pnpm --filter web test`, `pnpm --filter web exec tsc --noEmit --incremental false` | Green apart from the saved baseline failures in `current-state.md`, and `test_trends_step_propagates_the_fetcher_exit_code` now green (V7). |
 | X11 External heartbeat | j7 H1 to H7 on the real laptop and phone (Android, Do Not Disturb on) | All pass; both checks UP before the X10 hold starts; each alert path delivered at least once. |
 | X10 14-day hold | h8 | No rollback trigger, no unit in a restart loop, no OOM kill, Telegram digest daily. |
@@ -970,3 +981,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Second audit: `research/` | The worker writes its results there (Steps 5 and 8), but its unit could not see the folder. c4, d2 and the i3 guard corrected. |
 | Second audit: repair results | No more `StandardOutput=file:`. Section (k) has one folder per direction, and only `mysite-api` writes `repair_episodes`. |
 | Second audit: owner commands | Run through `owner-run`, never as root (k). |
+| Backup set (g2, found while writing Step C) | The weekly set left out the lake's data files, `archive/` and `cache/attention/`. It now takes the whole data root minus a named list, and the restore drill opens the lake. |
