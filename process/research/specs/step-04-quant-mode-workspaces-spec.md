@@ -4,7 +4,7 @@ description: "Step 4 SPEC of the quant-platform roadmap: site-wide Quant Mode (Q
 keywords: step 4, quant mode, QuantModeProvider, data-quant-mode, chrome collapse, telemetry line, FreshnessStrip, ChartStatus, keymap, palette, cmd+k, g chords, transform dock, monitoring ops, share_below, standardized, band-free, no_verdict, D-2, D-40, workspaces, optimistic revision, workbench keys
 date: 21-12-26
 revision: r1.2 (22-12-26) — owner decisions S34-Q1..Q5 recorded (all A, no content change). r1.1 (21-12-26) — validation pass applied (2 HIGH: scope module location vs Step 2 import guard, series ids under the no_verdict value check; 3 MEDIUM: workspaces router list, shift combos vs `?`, boot order for `?quant=`). r1: first draft with Step 3 r1 before Step 2 PLAN (owner decision 11)
-status: VALIDATED-DRAFT (r1.1, lean single-pass validation 21-12-26). No PLAN, no code. Depends on Step 3 (step-03-synced-chart-stack-spec.md r1), Step 2 (r3 + addendum S34), D-40 (approved 21-12-26 with owner syncs).
+status: VALIDATED-DRAFT (r1.2, lean single-pass validation 21-12-26, owner decisions 22-12-26). No PLAN, no code. Depends on Step 3 (step-03-synced-chart-stack-spec.md r1), Step 2 (r3 + addendum S34), D-40 (approved 21-12-26 with owner syncs).
 ---
 
 # Step 4: Site-wide Quant Mode, transform dock, keyboard and saved workspaces
