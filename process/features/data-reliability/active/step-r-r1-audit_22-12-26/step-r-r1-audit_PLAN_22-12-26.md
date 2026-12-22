@@ -45,7 +45,7 @@ thread).
 | P2 | Jump check in R1: with no second source, a held extreme is published with reason `unverified-extreme` (spec b3 "none exists" branch). Quarantine-on-disagreement arrives with R2 | No `SourceSpec` until R2 |
 | P3 | Stuck check in R1: timestamp-not-advancing for 2 TTLs only. The "venue A flat while venue B moved" half waits for R2 | Needs a verified second venue |
 | P4 | Series class is declared per column: `DatasetSpec.series_classes: tuple[tuple[str, SeriesClass], ...]`, default `()`. A guard test fails when an enabled dataset whose handler writes through an audited site has no classes | Datasets mix classes (OHLCV: price_level + flow_volume) |
-| P5 | `audit_results` and `dataset_subsources` live in the existing `SupervisorStore` (`supervisor.sqlite3`) as additive `CREATE TABLE IF NOT EXISTS` in `_SCHEMA_SQL`. `SCHEMA_VERSION` stays 1 (V2 below). No new SQLite opener | `test_p0_guards.py:146-147` pins the SQLite allowlist at 6; the store only stamps `user_version` on a new file and refuses a higher one, so a bump would break a revert |
+| P5 | `audit_results` and `dataset_subsources` live in the existing `SupervisorStore` (`supervisor.sqlite3`) as additive `CREATE TABLE IF NOT EXISTS` in `_SCHEMA_SQL`. `SCHEMA_VERSION` stays 1 (V2 below). No new SQLite opener | `test_p0_guards.py:146-147` pins the SQLite allowlist (7 since PR #339, 6 when this was written); the store only stamps `user_version` on a new file and refuses a higher one, so a bump would break a revert |
 | P6 | Pandera is added as a main dependency, exact pin, hash-locked in `uv.lock` | S5: +0.54 s import, +12.5 MB; under the 2 s / 50 MB limits. Fallback if `uv lock` fails or the PC import exceeds the limits: the ≤ 150-line plain validator (spec b4) |
 | P7 | A quarantined batch calls `staging_quarantine.quarantine_payload` with a new closed reason per check (`soft-403`, `unclosed-bar`, `unit-shift`, `stuck`, `jump-unverified`) added to `QUARANTINE_REASONS`; only `schema-drift` and `unit-mismatch` keep the "never self-clears" rule. `unit-shift` with all tickers of one provider is `unit-mismatch` scope; one ticker is `escalate-l3` | Spec b3 "scope of a unit shift"; reuses the existing log and action_required path |
 | P9 | Audit persistence is injected: `AuditContext.store: SupervisorStore | None`. Supervisor-run paths pass the store; an on-demand ccxt read with no store still enforces, and logs the verdict instead of writing `audit_results` / `quarantine_payload`. The rejected frame is serialised to bounded JSON bytes for `quarantine_payload` | The ccxt write sites have no store handle (V4) |
@@ -119,7 +119,7 @@ fixed. Post-phase testing follows `process/context/tests/all-tests.md` (context 
 | A5 | Weekend zero-volume identical bars on an alt are not `stuck` |
 | A6 | `turned_off_manual` / `turned_off_cascade` datasets produce no `record_fault`, no breaker failure, no audit row |
 | A7 | A quarantined batch leaves the cache byte-identical and writes one `quarantine_log` row with the closed reason |
-| A8 | `audit_results` and `dataset_subsources` exist, `EXPECTED_TABLES` = 11, `SCHEMA_VERSION` still 1, P0 SQLite allowlist still 6, DuckDB still 2 |
+| A8 | `audit_results` and `dataset_subsources` exist, `EXPECTED_TABLES` = 11, `SCHEMA_VERSION` still 1, P0 SQLite allowlist unchanged (7 on main since PR #339), DuckDB still 2 |
 | A9 | `audit_batch` < 5 ms median on a 1,000-row OHLCV frame |
 | A10 | Corpus test: each of the 4 seeded incidents yields its expected verdict |
 | A12 | A partial run of each of the six handlers leaves one `dataset_subsources` row per sub-source with its own status; the next full run replaces them |
@@ -147,9 +147,8 @@ fixed. Post-phase testing follows `process/context/tests/all-tests.md` (context 
 VALIDATE writes the contract below with `Gate: PASS`; the owner says ENTER EXECUTE MODE for this plan. Branch:
 `claude/step-r-r1-audit` from `main`. Opus for EXECUTE (model policy).
 
-- Wave 0 of Step C (branch `claude/project-thread-4naemf`, approved by the owner 22-12-26) is merged first. It shortens `process/context/current-state.md`
-  and `process/MASTER-PLAN.md`. This phase's PR then updates both, adds Step C as the last row of the big upgrade, and keeps them within the D-12
-  limits: 8,000 and 19,000 bytes (check with `wc -c`).
+- Wave 0 of Step C is merged (PR #346, 22-12-26). It shortened `process/context/current-state.md` and `process/MASTER-PLAN.md`. This phase's PR updates
+  both and keeps them within the D-12 limits: 8,000 and 19,000 bytes (check with `wc -c`).
 
 ## Resume and Execution Handoff
 
