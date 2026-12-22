@@ -250,7 +250,7 @@ instead of in-process reads `[STEP-10 SYNC]`.
 
 | User | Groups | Runs |
 |---|---|---|
-| `mysite` | `mysite` | api, web, pair collector and archive, narrative bot, attention refresh, collector(s) |
+| `mysite` | `mysite`, `mysite-research`, `mysite-llm`, `mysite-operator` | api, web, pair collector and archive, narrative bot, attention refresh, collector(s) |
 | `mysite-research` | `mysite-research` | research worker |
 | `mysite-watch` | `mysite` (read only, via group bits) | watch-api |
 | `mysite-deploy` | `mysite-deploy` | sync-main; owns the checkout and the venvs |
@@ -267,7 +267,8 @@ startup failure, never a silent `mkdir` by a more privileged user):
 | Path | Owner:group, mode | Why |
 |---|---|---|
 | `/var/lib/my_site` | `root:root 0751` | Traverse only. No user can create, rename or delete a top-level entry. |
-| `/var/lib/my_site/{cache,direction,htf,htf-budget,quarantine,llm_onboarding,attention,logs,archive,research}` | `mysite:mysite 2750` | Prod-owned; setgid so new files stay group `mysite` for the watch and backup readers. The exact top-level list is enumerated from every `data_root() / …` call site `[PLAN VERIFY]`; a preflight check fails on a missing one. |
+| `/var/lib/my_site/{cache,direction,htf,htf-budget,quarantine,llm_onboarding,attention,logs,archive,perp,backups,workspaces,lists,portfolio}` | `mysite:mysite 2750` | Prod-owned; setgid so new files stay group `mysite` for the watch and backup readers. The exact top-level list is enumerated from every `data_root() / …` call site `[PLAN VERIFY]`; a preflight check fails on a missing one. `backups` is Step 1's catalog copies, `workspaces` Step 4, `portfolio` Step 12. `lists` holds the four files that main puts directly in the data root, where no unit may create files: every unit that runs `api` code gets `SCREENER_WATCHLIST_PATH`, `SCREENER_EQUITIES_PATH`, `SCREENER_LAYOUT_PATH` and `SCREENER_CHART_MARKERS_PATH` pointing into it. |
+| `/var/lib/my_site/research` | `mysite:mysite-research 2770` | Result files of the worker (`backtests/`, `dossiers/`), Step 8's `julia/` and `state/`. The API only reads them. |
 | `/var/lib/my_site/state` | `mysite:mysite 2751` | **Not** `root:root`: SQLite creates `-wal` / `-shm` beside `supervisor.sqlite3`, so the owner of the database must be able to create files in this directory. Other users only traverse into their own subdirectories. Residual: `mysite` could rename those subdirectories; it cannot read or write inside them. |
 | `/var/lib/my_site/state/sync` | `mysite-deploy:mysite-deploy 0750` | sync-main progress files, back-off state and its `flock` file. |
 | `/var/lib/my_site/state/research` | `mysite:mysite-research 2770` | `experiments.sqlite3` (+ `-wal`/`-shm`): the API enqueues (Step 2), the worker claims and writes results; both must write the WAL. `job_blobs/` (Step 2) is here too. Step 1 creates the queue here from the start. |
@@ -329,7 +330,7 @@ the bind makes a not-yet-created child (for example before Step 11 exists) a no-
 | `mysite-attention-refresh` (+ timer) | `mysite` | `-/etc/my_site/attention.env` | the step list of `run-attention-refresh.ps1`, same order, fatal/non-fatal rules and `attention_refresh_failed` alert `[SYNCED 22-12-26]` Settled: one stdlib-only Python driver (`deploy/linux/run_attention.py`) with a `refresh` and a `voices` profile, tested in CI. | `/var/lib/my_site/attention /var/lib/my_site/cache/attention /var/lib/my_site/logs` `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
 | `mysite-attention-voices` (+ timer) | `mysite` | `-/etc/my_site/attention-voices.env` | `run_attention.py voices`: `telegram_channels`, `news_gov`, `github_dev`, `youtube_channels`, `farcaster`, `tiktok_rotated`, `reddit_monid`, each non-fatal, behind its own `social_gate.py --system` switch, and given only its own key | as `mysite-attention-refresh` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
 | `mysite-collector` (+ doctor) | `mysite` | `-/etc/my_site/collector.env` | existing unit's module, `--group xreader` venv | `/var/lib/my_site/attention` (+ `_pc_state`) `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=2G` |
-| `mysite-research-worker` | `mysite-research` | none (no keys, no network) | `… -m api.scripts.research_worker run` | `BindPaths=/var/lib/my_site/lake/tmp/research-worker /var/lib/my_site/state/research` | `TemporaryFileSystem=/var/lib/my_site:ro` + `BindReadOnlyPaths=/var/lib/my_site/lake -/var/lib/my_site/archive` (everything else in the data root, including `supervisor.sqlite3`, `direction/` and `cache/`, is simply absent, Step 1); `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `Nice=10`, `Environment=TMPDIR=/var/lib/my_site/lake/tmp/research-worker` | `MemoryMax=` from the Step 1 soak (≥ DuckDB `memory_limit` + 2 GB) `[SPIKE]` |
+| `mysite-research-worker` | `mysite-research` | none (no keys, no network) | `… -m api.scripts.research_worker run` | `BindPaths=/var/lib/my_site/lake/tmp/research-worker /var/lib/my_site/state/research /var/lib/my_site/research`; `UMask=0007` | `TemporaryFileSystem=/var/lib/my_site:ro` + `BindReadOnlyPaths=/var/lib/my_site/lake -/var/lib/my_site/archive` (everything else in the data root, including `supervisor.sqlite3`, `direction/` and `cache/`, is simply absent, Step 1); `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX`, `Nice=10`, `Environment=TMPDIR=/var/lib/my_site/lake/tmp/research-worker` | `MemoryMax=` from the Step 1 soak (≥ DuckDB `memory_limit` + 2 GB) `[SPIKE]` |
 | `mysite-power-watch` | `mysite-power` | `-/etc/my_site/watch.env` | d7 | none | B **without** `/var/lib/my_site_exec` in `InaccessiblePaths=`; `TemporaryFileSystem=/var/lib/my_site_exec:ro` + `BindReadOnlyPaths=-/var/lib/my_site_exec/state/hb`; `InaccessiblePaths=/var/lib/my_site` | `MemoryMax=128M` |
 | `mysite-backup` (+ timer) | `mysite-backup` | none | g2 | `/var/lib/my_site_backup` | B **without** `/var/lib/my_site_exec` and `/var/lib/my_site_backup` in `InaccessiblePaths=`; `ReadOnlyPaths=/var/lib/my_site`; `TemporaryFileSystem=/var/lib/my_site_exec:ro` + `BindReadOnlyPaths=-/var/lib/my_site_exec/state/exec_reports/backup`; `IPAddressDeny=any` | `MemoryMax=1G` |
 
@@ -611,7 +612,7 @@ uplink all fail, the owner's phone is still alerted by the provider when the pin
 | **h2 Burn-in on a copy** | Copy a snapshot of the data (online backups + robocopy) to the laptop; run A7 with every prod unit on the copy and **Telegram tokens absent** (no duplicate alerts, no `409` from two bot pollers). | A7 passes; full backend and web tests green on the laptop (X9). |
 | **h3 Secrets** | Re-enter each key into its e1 file from the owner's source; nothing copied from `*.dat`. | `host_preflight.py` env-file checks pass. |
 | **h4 Stop the PC (zero-write window)** | No `sync-main.ps1` or archive run in progress; disable every `mysite-*` task and `my_site sync-main`; stop leftover `uvicorn`/`python`/`node`; ports 8000/3000 free; no `.lock`/`.lock.takeover`/`.takeover` under `perp/` and `cache/pair_trading/`. | `Get-ScheduledTask mysite-*` all `Disabled`; no listener. |
-| **h5 Export and transfer** | Every SQLite DB via `sqlite3 <db> ".backup '<dst>'"` + `PRAGMA integrity_check`; every other file tree to a staging folder with timestamps; SHA-256 manifest on the PC; `rsync -a` over Tailscale; `sha256sum -c` on the laptop; integrity check again. Ownership and modes set **per directory exactly as c4** (no blanket `chown -R`). Read checks with the app's own readers: the direction hash chain; the confirmations chain (`LogState == ok`); **Pair Trading** `cache/pair_trading/`: every bar partition opens, `_summary.json` and `_budget/` parse, the collector heartbeat parses, row counts per pair equal the PC's export `[SYNCED 22-12-26]`; **Narrative** `llm_onboarding/approved/*.json`, the onboarding `ledger.json` and the bot's budget file parse and match the PC's hashes `[SYNCED 22-12-26]`. | 0 manifest mismatches; every check `ok`. |
+| **h5 Export and transfer** | Every SQLite DB via `sqlite3 <db> ".backup '<dst>'"` + `PRAGMA integrity_check`; every other file tree to a staging folder with timestamps; SHA-256 manifest on the PC; `rsync -a` over Tailscale; `sha256sum -c` on the laptop; integrity check again. Ownership and modes set **per directory exactly as c4** (no blanket `chown -R`); the four files in the root go into `lists/`. Read checks with the app's own readers: the direction hash chain; the confirmations chain (`LogState == ok`); **Pair Trading** `cache/pair_trading/`: every bar partition opens, `_summary.json` and `_budget/` parse, the collector heartbeat parses, row counts per pair equal the PC's export `[SYNCED 22-12-26]`; **Narrative** `llm_onboarding/approved/*.json`, the onboarding `ledger.json` and the bot's budget file parse and match the PC's hashes `[SYNCED 22-12-26]`. | 0 manifest mismatches; every check `ok`. |
 | **h6 Identity and build** | Rename the PC in Tailscale first, then the laptop to `justowling` (no `-1` suffix); move the old address `100.112.66.11` to the laptop (f1, Q5); render units with the address; `SCREENER_CORS_ORIGINS=http://<ip>:3000`; production web build with the baked API URL. | `tailscale status` shows `justowling` once and `tailscale ip -4` shows `100.112.66.11` (or the fallback in f1). |
 | **h7 Staged start** | Start api → `/api/health` ok, `/api/system/status` all datasets known, supervisor heartbeat fresh, zero quarantines, `/api/direction` history intact, `/api/perp/handover` as before; start web → every route from the PC and from the owner's phone over Tailscale; then enable pair collector, archive, narrative bot, attention refresh, attention voices, watch, sync-main, power watch, backup (restore drill once). From a non-Tailscale LAN device, ports 22/3000/8000 refuse. | X1–X8 pass. |
 | **h8 Hold and fall back** | Windows `DataRoot` and private folders stay untouched as a cold copy for **14 days**; Windows tasks stay disabled. **Rollback** within 48 h on a blocking hardware, NIC or permission fault: `systemctl stop 'mysite-*'` on the laptop, give the Tailscale name/address back, re-enable the Windows tasks with `deploy\register-tasks.ps1` and the pair/narrative/attention registrars. The supervisor backfills the gap. Any owner decision written on the laptop during those hours (direction, approvals, confirmations) is copied back by hand before the PC restarts, never overwritten. | Owner signs off after 14 days; D-37/D-28 text switches (i1). |
@@ -663,7 +664,7 @@ Heartbeat guards are in j6 and run with the others.
 | `test_linux_host_files_guard.py` | `deploy/linux/*` LF-only ASCII; `nftables.conf` has no `flush ruleset`, has `policy drop`, opens only 3000/8000 on `tailscale0`; no exposure words (`PUBLIC_EXPOSURE_WORDS`), no `0.0.0.0`; `unattended-upgrades` drop-in has `Automatic-Reboot "false"`; no secret-looking assignments. |
 | `test_linux_sync_main.py` | d5 behaviours 1–8 against a temp repo and a fake `systemctl`. |
 | `test_linux_polkit_rules.py` | The polkit rules file grants exactly the d8 table: no rule names `mysite`, `mysite-research`, `mysite-backup` or an exec user; only `mysite-power` gets `power-off` and any verb on `mysite-exec*`; `mysite-deploy` and `mysite-watch` lists contain no `mysite-exec`. |
-| Unit paths (in `test_systemd_units_guard.py`) | No unit has `ReadWritePaths=/var/lib/my_site` except `mysite-api`; `mysite-web` has `InaccessiblePaths=/var/lib/my_site`; the research worker writes only `lake/tmp/research-worker` and `state/research`; every prod and batch unit hides each exec root either with `InaccessiblePaths=` or with `TemporaryFileSystem=<root>:ro` plus exactly the `Bind*Paths=` that d2 lists for it (power watch: `state/hb`; backup: `state/exec_reports/backup`; sync-main and research worker over the data root as in d2); exec units use `/var/lib/my_site_exec*` and `InaccessiblePaths=/var/lib/my_site`. **Nesting check:** in any unit, no `ReadWritePaths=`, `ReadOnlyPaths=`, `BindPaths=` or `BindReadOnlyPaths=` path lies under one of that unit's `InaccessiblePaths=` (planted violation: the r2 power-watch line fails red). |
+| Unit paths (in `test_systemd_units_guard.py`) | No unit has `ReadWritePaths=/var/lib/my_site` except `mysite-api`; `mysite-web` has `InaccessiblePaths=/var/lib/my_site`; the research worker writes only `lake/tmp/research-worker`, `research` and `state/research`; every prod and batch unit hides each exec root either with `InaccessiblePaths=` or with `TemporaryFileSystem=<root>:ro` plus exactly the `Bind*Paths=` that d2 lists for it (power watch: `state/hb`; backup: `state/exec_reports/backup`; sync-main and research worker over the data root as in d2); exec units use `/var/lib/my_site_exec*` and `InaccessiblePaths=/var/lib/my_site`. **Nesting check:** in any unit, no `ReadWritePaths=`, `ReadOnlyPaths=`, `BindPaths=` or `BindReadOnlyPaths=` path lies under one of that unit's `InaccessiblePaths=` (planted violation: the r2 power-watch line fails red). |
 | `test_no_home_store_paths.py` | No new `LOCALAPPDATA` / `Path.home()` store default in `api/` outside an allowlist that names each existing one with its data-root override. |
 | Unchanged and green | `test_deploy_config_shape.py`, `test_cloud_guard.py`, `test_resource_host_guard.py`, `test_git_flow_guard.py`, `test_no_github_data_jobs.py`, `test_live_checkout_safeguards_shape.py` (the Windows script stays until h8 + cleanup). |
 
@@ -857,10 +858,10 @@ Windows tasks of O-0 to O-3 and R4a move over as `mysite-operator-llm` and `mysi
 
 | Unit | User (groups) | Env file | Writable | Other | Memory |
 |---|---|---|---|---|---|
-| `mysite-operator-llm.service` + `mysite-operator.timer` (oneshot) | `mysite-operator-llm` (`mysite-llm`, `mysite-operator`) | `operator-llm.env`: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, `GROQ_API_KEY`; `GEMINI_API_KEY` only once the owner switches Gemini on for Step R | `BindPaths=/var/lib/my_site/state/llm /var/lib/my_site/state/operator` | `TemporaryFileSystem=/var/lib/my_site:ro`; network: the LLM hosts only, enforced by `PROVIDER_HOSTS` | `MemoryMax=512M` |
+| `mysite-operator-llm.service` + `mysite-operator.timer` (oneshot) | `mysite-operator-llm` (`mysite-llm`, `mysite-operator`) | `operator-llm.env`: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, `GROQ_API_KEY`; `GEMINI_API_KEY` only once the owner switches Gemini on for Step R | `BindPaths=/var/lib/my_site/state/llm /var/lib/my_site/state/operator/results/llm` | `TemporaryFileSystem=/var/lib/my_site:ro` + `BindReadOnlyPaths=/var/lib/my_site/state/operator/requests/llm`; network: the LLM hosts only, enforced by `PROVIDER_HOSTS` | `MemoryMax=512M` |
 | `mysite-operator-apply.service` (long running; from O-4 it takes the place of `mysite-narrative-bot`) | `mysite` (`mysite`, `mysite-operator`) | `operator-apply.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `NARRATIVE_GITHUB_TOKEN` (read-only) and, if the O-2 PLAN needs it, its own copy of the CoinGecko demo key; no LLM key | `/var/lib/my_site/llm_onboarding /var/lib/my_site/state/operator` + the coin ledger's folder `[PLAN VERIFY]` | `ReadOnlyPaths=/var/lib/my_site` | `MemoryMax=1G` |
-| `mysite-repair-test.service` (oneshot, R4b) | `mysite-repair` (`mysite-operator`) | none | its `PrivateTmp` only | `PrivateNetwork=yes`; `TemporaryFileSystem=/var/lib/my_site:ro` + `BindReadOnlyPaths=/var/lib/my_site/state/operator`; the shadow child is a separate transient unit, network limited to the adapter's hosts (Step R d5) | `MemoryMax=2G`, `Slice=research-batch.slice` |
-| `mysite-repair-pr.service` (oneshot, R4b) | `mysite-repair-pr` (`mysite-operator`) | `repair-pr.env`: the GitHub token | its `PrivateTmp` only | `TemporaryFileSystem=/var/lib/my_site:ro` + `BindReadOnlyPaths=/var/lib/my_site/state/operator`; runs no adapter code | `MemoryMax=256M` |
+| `mysite-repair-test.service` + `.timer` (oneshot, every 5 min, R4b) | `mysite-repair` (`mysite-operator`) | none | `BindPaths=/var/lib/my_site/state/operator/results/test` | `PrivateNetwork=yes`; `TemporaryFileSystem=/var/lib/my_site:ro` + `BindReadOnlyPaths=/var/lib/my_site/state/operator/requests/test`; the shadow child is a separate transient unit, network limited to the adapter's hosts (Step R d5); how `mysite-repair` may start it (one polkit rule in the d8 table, or a fixed unit) is a `[SPIKE]` for the R4b PLAN | `MemoryMax=2G`, `Slice=research-batch.slice` |
+| `mysite-repair-pr.service` + `.timer` (oneshot, every 5 min, R4b) | `mysite-repair-pr` (`mysite-operator`) | `repair-pr.env`: the GitHub token | `BindPaths=/var/lib/my_site/state/operator/results/pr` | `TemporaryFileSystem=/var/lib/my_site:ro` + `BindReadOnlyPaths=/var/lib/my_site/state/operator/requests/pr`; runs no adapter code | `MemoryMax=256M` |
 
 - **Base set B** (d2) applies to all four, with `UMask=0007` for the units that write `state/llm` or `state/operator`.
 - **One Telegram reader.** Telegram gives updates to one reader per bot token, so `mysite-narrative-bot` and
@@ -869,17 +870,35 @@ Windows tasks of O-0 to O-3 and R4a move over as `mysite-operator-llm` and `mysi
 
 | Path | Owner:group, mode | Holds |
 |---|---|---|
-| `/var/lib/my_site/state/llm` | `mysite:mysite-llm 2770` | `llm_buckets.sqlite3` with `-wal` and `-shm`, created in advance as `0660`. Writers: narrative bot, `mysite-operator-llm`, `mysite-agent`, Step 8's proposer. Same persistent-WAL rule as `state/research` |
-| `/var/lib/my_site/state/operator` | `mysite:mysite-operator 2770` | `requests/` (written by apply) and `results/` (written by the LLM unit and the test unit's collector). Group `mysite-operator`: `mysite`, `mysite-operator-llm`, `mysite-repair`, `mysite-repair-pr` |
+| `/var/lib/my_site/state/llm` | `mysite:mysite-llm 2770` | `llm_buckets.sqlite3`, created in advance as `0660`. Writers: narrative bot, `mysite-operator-llm`, `mysite-agent`, Step 8's proposer. Same mode and retry rule as `state/research` (Step 8A (i)) |
+| `/var/lib/my_site/state/operator` | `mysite:mysite-operator 2770` | The exchange folders below. Group `mysite-operator`: `mysite`, `mysite-operator-llm`, `mysite-repair`, `mysite-repair-pr` |
 
-- `mysite-narrative-bot` keeps its own row in d2 until O-4 and gains `/var/lib/my_site/state/llm` as a writable path from
-  O-1.
-- Results of `mysite-repair-test` leave through systemd's `StandardOutput=file:` into `state/operator/results/`, opened by
-  PID 1, so the test process itself needs no write path `[SPIKE: Debian 13]`.
+- `mysite-narrative-bot` keeps its own row in d2 until O-4 and gains `/var/lib/my_site/state/llm` and
+  `/var/lib/my_site/state/operator` as writable paths from O-1.
+- **Exchange folders** in `state/operator/`, all `2770` with group `mysite-operator`. One JSON file per job, named by job
+  id, written once and atomically. The side that wrote the request removes both files after it has stored the result.
+
+  | Folder | Written by | Read by |
+  |---|---|---|
+  | `requests/llm/` | Step O: apply (the bot until O-4). Step R: `mysite-api` | `mysite-operator-llm`, highest priority first |
+  | `results/llm/` | `mysite-operator-llm` | the side that asked |
+  | `requests/test/`, `requests/pr/` | `mysite-api` | `mysite-repair-test`, `mysite-repair-pr` |
+  | `results/test/`, `results/pr/` | `mysite-repair-test`, `mysite-repair-pr` | `mysite-api` |
+  | `results/owner/` | apply (the bot until O-4): the owner's Telegram answers about repairs | `mysite-api` |
+
+- **Repair episodes.** Only `mysite-api` writes `repair_episodes` in `supervisor.sqlite3`, through `supervisor_store.py`: a
+  supervisor job writes the requests and reads the results. No other unit in this table can open that database.
+- **Test runner.** Only the runner writes `results/test/`. It starts the patched code in a child that cannot see that folder
+  (bubblewrap, no network) `[SPIKE: Debian 13, at the R4b PLAN]`, so the patched code cannot write its own verdict. A job
+  that already has a result file is skipped.
+- **Owner commands for research** (`discover_propose`, `run_pysr`, `zone_plan`, `zone3_unlock`, `discovery_setup`) never run as
+  root: root-owned files would lock the units out. `deploy/linux/owner-run <command>` wraps `systemd-run --pty --wait` with
+  `UMask=0007`. `discover_propose` runs as `mysite-agent` with `discovery.env`; the others run as `mysite-research` without
+  keys, and only `discovery_setup` has network.
 - **Guards** (`test_systemd_units_guard.py`): profile OPERATOR (the two operator units: exact user, env file and paths of
   the table; `operator-llm.env` never named by apply, and `TELEGRAM_`/GitHub files never named by the LLM unit), REPAIR-TEST
   (no `EnvironmentFile=`, `PrivateNetwork=yes`), REPAIR-PR (`repair-pr.env` only). A unit named `mysite-repair-propose`
-  fails as unknown. `host_preflight.py` checks the users, groups and the two directories.
+  fails as unknown. `host_preflight.py` checks the users, groups, directories and exchange folders.
 
 ## Note: Step 8A (15-12-26)
 
@@ -891,16 +910,15 @@ stays unfiltered as in (f).
 r1.2 (16-12-26, owner review) found a defect that exists here today: `state/research/` (`2770`) is written by
 `mysite-api` and the research worker, both with `UMask=0027`, so a ledger database created by one of them is `0640`
 and the other gets `SQLITE_READONLY`. Step 8A (i) proposes: the install step pre-creates `experiments.sqlite3`,
-`experiments_placebo.sqlite3`, `experiments_shadow.sqlite3` and `agent_spend.json` as `mysite:mysite-research 0660`
+`experiments_placebo.sqlite3` and `experiments_shadow.sqlite3` as `mysite:mysite-research 0660`
 (missing file = startup failure); the worker and the agent run with `UMask=0007`; `mysite-api` keeps `0027`
 (SQLite gives `-wal`/`-shm` the database file's mode `[SPIKE]`; fallback `chmod 0660` in `experiments_queue.py`).
 The agent unit takes the full Base set B and the nesting pattern `TemporaryFileSystem=/var/lib/my_site:ro` +
-`BindPaths=/var/lib/my_site/state/research`, with no path globs. The ops PLAN applies the umask and pre-created files
+`BindPaths=/var/lib/my_site/state/research /var/lib/my_site/state/llm`, with no path globs. The ops PLAN applies the umask and pre-created files
 even if D-46 is not approved, since the API + worker pair needs them.
 
-r1.3 (18-12-26, owner audit) adds: pre-create each database's `-wal` and `-shm` as `0660` too, and set
-`SQLITE_FCNTL_PERSIST_WAL` on every connection in `experiments_queue.py`, so SQLite never re-creates a sidecar
-(closes the instant between `open()` at `0640` and SQLite's own `fchmod`); a `tmpfiles.d` line creates
+r1.3 (18-12-26, owner audit; corrected 22-12-26: Python cannot set persistent WAL) adds: a first open that fails with
+`SQLITE_READONLY` or `SQLITE_CANTOPEN` is retried 3 times, 50 ms apart; a `tmpfiles.d` line creates
 `state/research` as `2770 mysite mysite-research`; the Debian 13 spike adds `systemd-analyze verify` and
 write/`EROFS`/`ENOENT` checks for the agent unit.
 
@@ -948,3 +966,7 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Queue path | Step 1 now creates `state/research/experiments.sqlite3` itself and Step 2 puts `job_blobs/` beside it; nothing moves at the cutover. |
 | Step 11 roots | Step 11 a1 to a5 now use the c4 exec roots, so the guard and the units agree. |
 | Voices task | PR #344 is merged: hourly 00:30 to 05:30 UTC. |
+| Second audit: data root folders | c4 gains `backups`, `workspaces`, `perp` and `portfolio`, and `lists` for four files that main writes directly in the data root (`watchlist.json`, `equities.json`, `layout.json`, `chart_markers.json`). `h5` moves those four into `lists/`. |
+| Second audit: `research/` | The worker writes its results there (Steps 5 and 8), but its unit could not see the folder. c4, d2 and the i3 guard corrected. |
+| Second audit: repair results | No more `StandardOutput=file:`. Section (k) has one folder per direction, and only `mysite-api` writes `repair_episodes`. |
+| Second audit: owner commands | Run through `owner-run`, never as root (k). |
