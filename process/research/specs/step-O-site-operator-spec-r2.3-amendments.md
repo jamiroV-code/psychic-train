@@ -7,7 +7,7 @@ status: DRAFT r2.3 (22-12-26 recheck W1-W14 applied; owner answers of 22-12-26 r
 
 # Step O r2.3: amendments to r2.1
 
-Read r2.1 first; this file replaces only the parts named below. Source of each change: the r2.1 validation
+Read r2.1 first, then this file, then `step-O-audit-amendments_22-12-26.md` (A17-A23), which wins where they differ. This file replaces only the parts named below. Source of each change: the r2.1 validation
 (`validation-step-O-r2.1_21-12-26.md`, V1-V7), the code-grounded review from the owner's PC (C1-C5), and the 22-12-26
 recheck of r2.1 + r2.2 against main `40987387` (W1-W14, `validation-step-O-r2.3_22-12-26.md`). r2.3 replaces r2.2.
 
@@ -213,7 +213,7 @@ Their open interest shows "no market". The owner left closing this gap to Step O
 - **Match rule:** the same scale-adjusted price check as the current venues (r2.1 3.3), so a wrong ticker is never used.
 - **Terms:** these feeds go on the one batched card (4.3), each marked collect-only or displayable.
 - A coin with no perp on any approved venue keeps "no market"; its other weights are rescaled. It is never shown as 0.
-- **AC-O-30** (O-2): each of the nine coins either has open interest from an approved venue or states "no market" with the
+- **AC-O-31** (O-2): each of the nine coins either has open interest from an approved venue or states "no market" with the
   venues checked.
 
 ## A14. Graduation without enough cases (W8)
