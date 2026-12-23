@@ -35,7 +35,7 @@ Hard Exit Gate.
 ## Source hierarchy and conflicts resolved
 
 Order: (1) `main` `96121ac` (09-12-26); (2) `decisions.md`, `north-star.md`, `architecture.md`, `deploy/README.md`,
-`api/tests/tooling_guards/` and `api/tests/deploy/`; (3) governance r3 (D-42 draft), Step 1 r5, Step 5 r3, Step 6 r2.2,
+`api/tests/tooling_guards/` and `api/tests/deploy/`; (3) governance r3 (D-42, approved 21-12-26), Step 1 r5, Step 5 r3, Step 6 r2.2,
 Step 8, Step 9 r2, Step 10 r2; (4) roadmap §1.3, §1.5, §6.3 and §7 only (the roadmap has no §6.4).
 
 | # | Lower source says | Higher source / verified fact says | Used |
@@ -65,15 +65,17 @@ Step 8, Step 9 r2, Step 10 r2; (4) roadmap §1.3, §1.5, §6.3 and §7 only (the
 
 ### a1. Host and network boundary
 
-- The exec host runs only `mysite-exec`, `mysite-exec-watch`, `mysite-exec-tca.timer`, `tailscaled` and the OS. No
-  API, web, collector, research worker or lake on it. Data root `/var/lib/my_site_exec` holds only `state/` (ledger, inbox,
+- **Since Ops Q1 = B (14-12-26) this is the one laptop that also runs the site.** The separation is by users, slice, data roots and closed-off folders (ops c4, f4), not by a
+  second machine. The rest of this point describes what the exec *units* may do; where it says "host", ops wins.
+- The exec part consists only of `mysite-exec`, `mysite-exec-watch`, `mysite-exec-tca.timer`. It never opens a file
+  of the API, the web, the collector, the research worker or the lake; site data comes over HTTP (a4). Data root `/var/lib/my_site_exec` holds only `state/` (ledger, inbox,
   heartbeat, reports, daily ledger snapshots).
 - **Inbound:** nothing. No process binds an IP socket (`SocketBindDeny=any` in every exec unit; AST guard in a3). Owner
   access is Tailscale SSH only. Tailscale ACL (owner-side, documented in `deploy/README.md`): `tag:mysite-exec` may
   reach the PC's `ApiPort` only; owner devices may reach `tag:mysite-exec` on SSH only.
 - **Outbound:** the Hyperliquid mainnet API and WS hosts, `api.telegram.org`, the PC's tailnet address, and Tailscale
   coordination/DERP (`[OPS SYNC]` no `hc-ping.com` egress on exec units; Healthchecks.io pings come from the co-hosted laptop's watch/power/boot units under ops Q1 = B, 14-12-26). No Funnel, no `tailscale serve`, no port forwarding, no dynamic DNS, no subnet router, no exit
-  node, no `0.0.0.0` bind (deploy/README hard stops, D-1). `api/scripts/exec_host_preflight.py` (run by the owner as
+  node, no `0.0.0.0` bind (deploy/README hard stops, D-1). `api/scripts/exec_host_preflight.py` (ops f4 makes it the general `host_preflight.py`, which knows the listeners of the site too; run by the owner as
   root; it imports nothing from `api.execution`) checks: `tailscale funnel status` and `tailscale serve status` empty,
   no advertised routes or exit node, `ss -ltnu` shows no listener on a non-loopback address except `tailscaled`,
   `/etc/my_site/exec.env` and `exec-watch.env` are `root:root 0600`, the units' hardening lines are present, systemd
@@ -86,7 +88,7 @@ Step 8, Step 9 r2, Step 10 r2; (4) roadmap §1.3, §1.5, §6.3 and §7 only (the
 | Directive | `mysite-exec.service` | `mysite-exec-watch.service` | `mysite-exec-tca.service` (+ `.timer`) |
 |---|---|---|---|
 | `User=` / `Group=` | `mysite-exec` (+ `SupplementaryGroups=mysite-exec-hb`) | `mysite-exec-watch` (+ `SupplementaryGroups=mysite-exec-hb`) | `mysite-exec` |
-| `EnvironmentFile=` | `/etc/my_site/exec.env` (**no `-`**: missing file ⇒ unit fails); `root:root 0600`; holds `HL_MAINNET_AGENT_KEY`, `HL_MAINNET_CONTROL_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | `/etc/my_site/exec-watch.env` (no `-`, `root:root 0600`): `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and the public `EXEC_ACCOUNT_ADDRESS` | none |
+| `EnvironmentFile=` | `/etc/my_site/exec.env` (**no `-`**: missing file ⇒ unit fails); `root:root 0600`; holds `HL_MAINNET_AGENT_KEY` (and `HL_MAINNET_CONTROL_KEY` only when `dms = available`), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | `/etc/my_site/exec-watch.env` (no `-`, `root:root 0600`): `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and the public `EXEC_ACCOUNT_ADDRESS` | none |
 | `Environment=` | `SCREENER_DATA_ROOT=/var/lib/my_site_exec`, `EXEC_FEED_BASE_URL=http://100.x.y.z:8000` (placeholder, like the existing units), `PYTHONDONTWRITEBYTECODE=1` | `SCREENER_DATA_ROOT=/var/lib/my_site_exec` | `SCREENER_DATA_ROOT=/var/lib/my_site_exec` |
 | `ExecStart=` | `/opt/my_site/api/.venv/bin/python -m api.execution.main --mode live --host-class linux` | `… -m api.execution.watch` | `… -m api.execution.tca --daily` |
 | Restart | `Restart=on-failure`, `RestartSec=15`, `RestartPreventExitStatus=3 4 5` (second instance, unexpected key env, config/preflight failure), `StartLimitIntervalSec=600`, `StartLimitBurst=5` | `Restart=always`, `RestartSec=5` | `Type=oneshot`, no `Restart=`; timer `OnCalendar=*-*-* 01:20:00 UTC`, `Persistent=true` |
@@ -219,7 +221,7 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
    (`strategy_digest` = digest of the rule set minus `limits`, `capital_tranche`, `meta_label.enabled`); the digest is
    recorded in `control_events` (`phase2-*` codes).
 2. Every sleeve has live-eligible provenance (b5) and `mu_source ≠ manual`.
-3. Keys present, `signer ∉ {account_address, master}` (`master-key-detected`), both agents in `extraAgents` with
+3. Keys present, `signer ∉ {account_address, master}` (`master-key-detected`), the agent wallet (both, when `dms = available`) in `extraAgents` with
    `valid_until ≥ 3 days`; daily `info` alert when `< 14 days`, `urgent` when `< 3 days`.
 4. Account is an isolated subaccount. Isolated margin and leverage `≤ tranche.max_leverage` per instrument are set
    **once by the owner** in the Hyperliquid app (Step 10 X5) and only **verified read-only** at arm from unsigned
@@ -237,8 +239,8 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
 ### b2. Mainnet keys (`keys.py`) `[STEP-10 SYNC]`
 
 - Slots `HL_MAINNET_AGENT_KEY` (orders and cancels only) and `HL_MAINNET_CONTROL_KEY` (only `scheduleCancel`
-  set/clear). The second is **not created or stored while `dms = unavailable-binding`** (Step 10 a5, the case on Nautilus 1.231.0); then "both agents" in
-  (b1) 3 means the one agent, and the arm check rejects a set control key. Both are agent (API) wallets approved by the owner from the master wallet in the Hyperliquid app; agents
+  set/clear). The second is **not created or stored while `dms = unavailable-binding`** (Step 10 a5, the case on Nautilus 1.231.0); then (b1) 3 checks
+  the one agent, and the arm check rejects a set control key. Both are agent (API) wallets approved by the owner from the master wallet in the Hyperliquid app; agents
   cannot withdraw. The master key never touches a my_site machine.
 - `keys.MAINNET_ENABLED = True`, but `keys.load(MAINNET, token)` requires an `ArmLiveToken` that only
   `state_machine` mints after (b1) succeeds; without it it raises `MainnetDisabled`. At startup with `--mode live` the
@@ -443,7 +445,7 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
 | D-42 item / tag | Resolution in Steps 9–11 |
 |---|---|
 | Venues | Hyperliquid perps only, BTC and ETH (Step 9 rule set). HIP-3, spot and other venues need a new decision. |
-| Wallets | One isolated subaccount; two agent wallets per environment (trading, control); master key never on a my_site machine (b2, Y5). |
+| Wallets | One isolated subaccount; one agent wallet per environment (a second, for `scheduleCancel` only, when a later version has that call); master key never on a my_site machine (b2, Y5). |
 | Sleeves | `htf` / `mtf` / `ltf` per Step 9, long-only (`allow_short = false`, D-33); live sleeves need Step 6 `clears` or Step 8 `approved_for_paper` provenance (b5). |
 | Limits | Step 9 firewall F1–F6 + F7 and the hard tranche table (b3); kill switches 2 % / 4 % / 10 % on NAV units (b4). |
 | Rollout phases | Phase 1 testnet, Phase 2 shadow (Step 10), Phase 3 micro-live, Phase 4 tranches (Step 11) (Y1). |
@@ -457,7 +459,7 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
 ### Touched (Step 11)
 
 - New: `api/execution/{feed_client, capital, scaling, tca, decay, meta_label, watch}.py`;
-  `api/data/{exec_feed, exec_link}.py`; `api/scripts/exec_host_preflight.py`;
+  `api/data/{exec_feed, exec_link}.py` (`exec_feed.py` and the `RemoteSnapshotProvider` already exist when Step 10 or V-5 ran on the laptop first); `api/scripts/exec_host_preflight.py`;
   `deploy/systemd/{mysite-exec.service, mysite-exec-watch.service, mysite-exec-tca.service, mysite-exec-tca.timer}`;
   `deploy/register-exec-watch-task.ps1` (Windows `P3` live, Q2);
   `api/tests/deploy/test_systemd_units_guard.py`; tests under `api/tests/execution/` (`test_capital_flows`,
@@ -550,7 +552,7 @@ Step 10's Hyperliquid and NautilusTrader sources; W6 computed in a local script 
 
 ## Note: Step 12 (18-12-26)
 
-`step-12-portfolio-trade-tracking-spec.md` (draft r1, D-47 draft) adds in its slice 12C, if approved: a signed
+`step-12-portfolio-trade-tracking-spec.md` (r1.1.1, D-47 approved 19-12-26) adds in its slice 12C: a signed
 `POST /api/system/exec/annotation` (exec host key, `seq`, per order `oid, decision_id, sleeve, decision_mid,
 arrival_mid, intended_sz`) so `/portfolio` can show decision-level TCA for exec trades; the heartbeat stays size-free.
 It also proposes one shared pure NAV-units module (`api/analytics/portfolio/nav_units.py`) that this step may import.
@@ -586,3 +588,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Step V (approved 23-12-26): the block | The decision part carries `direction_computed`, always present and part of the hashed bundle: `null`, or `{enabled: true, profile_id, config_version, fast_version, evaluated_for_utc, known_at_utc, lanes: {cycle, htf, mtf, ltf, fast: {reading: −1, 0, 1 or null, status, balance, boundary, data_to}}, ref1_brakes: null or {BTC, ETH: {rule, factor, last_day}}}`. It is the newest evaluation with `known_at_utc` at or before `t`. It is `null` when the job `direction_state` is off, and `ref1_brakes` is `null` until a brake has passed its test. No state, input or limit of the owner is in it. |
 | Step V (approved 23-12-26): when | It comes with phase V-5, because the shadow of Step 10 needs it. One function on the site side builds the block; the dry run calls it directly. If this step's `exec_feed.py` does not exist yet, V-5 delivers the function and its test, and the PR that builds the decision part adds the block. |
 | Step V (approved 23-12-26): live | `approve_rule_set`, `arm(live)` and every live decision refuse `lane_source = computed` and any brake (`computed-not-allowed-live`). Calculated readings with real money need a separate owner decision (D-52). |
+| Consistency check (23-12-26) | (a1) still described a second machine for the order program; it is the same laptop (Ops Q1 = B). One agent wallet everywhere. The feed may have been built earlier, by Step 10 or V-5. |

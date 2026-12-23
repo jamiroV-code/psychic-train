@@ -53,7 +53,7 @@ with a throwaway test before relying on it (the documented fallback applies if t
 | F8 | `supervisor.sqlite3`: WAL, `synchronous=NORMAL`, `busy_timeout=15000`, `BEGIN IMMEDIATE`, 8 jittered retries; 9 tables. `direction/history.sqlite3`: opened only by `direction_store.py`. | Step 1 adds no new process that opens either file (the supervisor's own lake handlers reuse its existing store for `first_seen_audit`). |
 | F9 | `uv.lock` pins `duckdb==1.5.5`. DuckLake release calendar (read 09-12-26): DuckDB 1.5.2+ → DuckLake extension 1.0 / spec 1.0; spec 1.1 ships with DuckDB 2.0. | Step 1 targets DuckLake spec 1.0 on DuckDB 1.5.x; no DuckDB upgrade. |
 | F10 | DuckLake docs: SQLite catalog is the choice for "multiple local clients"; "SQLite allows only one writer at a time. DuckLake retries lock conflicts". ATTACH options include `DATA_PATH`, `DATA_INLINING_ROW_LIMIT` (default **10**, inlining on by default), `DUCKLAKE_VERSION`, `META_<param>` (passed to the catalog), `OVERRIDE_DATA_PATH`, `SNAPSHOT_VERSION`/`SNAPSHOT_TIME`. | Pin every option explicitly (section a). |
-| F11 | Guards: `DUCKDB_CONNECT_ALLOWLIST` = `cache.py`, `pair_trading/bar_store.py`; `SQLITE_CONNECT_ALLOWLIST` = `cache.py`, `direction_store.py`, `htf_checkpoint.py`, `htf_store.py`, `supervisor_store.py`, `scripts/refresh_htf.py`; scans cover `api/{data,analytics,routers,scripts}`; wheel packages pinned to `analytics, data, models, routers`. Sync 14-12-26: `api/middleware/` (Timetable v2 Slice 1a, `5c39156`; pure ASGI, opens no storage) is in neither the scans nor the wheel list. `DatasetSpec.domain` must be in `VALID_DOMAINS` (`dataset_registry.py`, 11 domains); the web types the freshness summary's domains as `Record<string, DomainFreshnessSummary>` (`web/lib/types/freshness.ts:64`). | A new domain is a one-line `dataset_registry.py` change and needs no web type change. |
+| F11 | Guards: `DUCKDB_CONNECT_ALLOWLIST` = `cache.py`, `pair_trading/bar_store.py`; `SQLITE_CONNECT_ALLOWLIST` = `cache.py`, `direction_store.py`, `htf_checkpoint.py`, `htf_store.py`, `supervisor_store.py`, `scripts/refresh_htf.py` (and since PR #339 `portfolio/store.py`: 7 on main); scans cover `api/{data,analytics,routers,scripts}`; wheel packages pinned to `analytics, data, models, routers`. Sync 14-12-26: `api/middleware/` (Timetable v2 Slice 1a, `5c39156`; pure ASGI, opens no storage) is in neither the scans nor the wheel list. `DatasetSpec.domain` must be in `VALID_DOMAINS` (`dataset_registry.py`, 11 domains); the web types the freshness summary's domains as `Record<string, DomainFreshnessSummary>` (`web/lib/types/freshness.ts:64`). | A new domain is a one-line `dataset_registry.py` change and needs no web type change. |
 | F13 | (addendum A1, read on `main` at `916f1a58`) `api/data/perp/` stores BTC and ETH only (`paths.SYMBOLS`). Funding events: append-only header-less CSV `events/<venue>/<SYMBOL>/funding/<YYYY>.csv` (`funding_time_utc,rate,source_premium,collected_at_utc,origin`), venues `Binance`, `Bybit`, `Hyperliquid`, `origin ∈ {backfill, forward}` (forward = collected ≤ 48 h after the event); read with `daily_store.read_events`, which never parses torn or malformed lines and reports `conflict_times`. Hyperliquid snapshots: monthly JSONL `hl_snapshot/<COIN>/<YYYY-MM>.jsonl`, one verbatim `metaAndAssetCtxs` context per collection (`ctx.oraclePx`, `ctx.impactPxs`, …), collected by `perp_positioning` (TTL 1 h); `snapshot_scan.scan_snapshots` gives the strict per-day close-window value (latest record in `(23:00, 24:00]` UTC), with impact spread via `analytics.perp.volatility.impact_price_spread` (bps). Root: `perp.paths.perp_root()`. | The lake can mirror these stores through their own readers without touching `api/data/perp/**` or calling any provider. |
 | F12 | `DatasetSpec.enabled` / `disabled_reason` and `<SCREENER_DATA_ROOT>/state/system_toggles.json` (`resolve_system_states`) turn systems off; turned-off systems are never scheduled, tripped or paged and show as turned off on `/system`. `DatasetRunResult.internal_gaps` (`freshness_supervisor.py:54`) is persisted to `dataset_state.internal_gaps_json` by the supervisor (`freshness_supervisor.py:1021`). | The lake's on/off switch is the existing toggle mechanism (no new config file); gap telemetry uses the existing result field. |
 
@@ -123,7 +123,7 @@ Dimension and audit tables:
 
 - `series_registry(series_id, vintage_class, family, source_id, instrument, interval, field, unit, dataset_id,
   display_name, registered_run_seq)`; `vintage_class` ∈ {`bitemporal_alfred`, `immutable_snapshot`, `raw_exchange`,
-  `mutable_warning`}; `interval` ∈ {`15m`, `1h`, `4h`, `1d`, `-`}. A series never changes class; a class change is a new
+  `mutable_warning`}; `interval` ∈ {`15m`, `1h`, `4h`, `8h`, `1d`, `-`} (`8h` only for funding, A3). A series never changes class; a class change is a new
   `series_id`.
 - `ingest_runs(run_seq, run_id, dataset_id, started_utc, committed_utc, source_version, payload_sha256, rows_seen,
   rows_inserted, rows_absent, status, error_code, meta_json)`. `run_seq` is a strictly increasing integer assigned under
@@ -140,7 +140,7 @@ DuckLake enforces `NOT NULL` but not primary keys or `CHECK` `[SPIKE]`; uniquene
 ### series_id grammar and instrument normalization
 
 `series_id = {family}:{source_id}:{instrument}:{interval}:{field}`, regex
-`^[a-z0-9_]+:[a-z0-9-]+:[A-Za-z0-9._-]+:(15m|1h|4h|1d|-):[a-z0-9_]+$`. `instrument` never contains `/`, `:` or `@`;
+`^[a-z0-9_]+:[a-z0-9-]+:[A-Za-z0-9._-]+:(15m|1h|4h|8h|1d|-):[a-z0-9_]+$`. `instrument` never contains `/`, `:` or `@`;
 it comes only from `catalog_store.normalize_instrument(raw, source_id)`:
 
 | Input | Rule | Example |
@@ -237,7 +237,7 @@ Rollback: nothing under `cache/` is moved, renamed, rewritten or opened for writ
 ### On/off switch
 
 No new config file. All lake datasets and the research worker ship with `enabled=False`,
-`disabled_reason="research lake off until D-39 approval"` in `dataset_registry.py`. The owner turns them on through the
+`disabled_reason="research lake off until the owner turns it on"` in `dataset_registry.py`. The owner turns them on through the
 existing `<SCREENER_DATA_ROOT>/state/system_toggles.json` (or `SCREENER_DISABLED_SYSTEMS`), which
 `resolve_system_states` already merges. Turned-off systems are never scheduled, tripped or paged and show as
 "turned off" on `/system`; with everything off, no lake, archive or queue file is opened (gate G11).
@@ -728,21 +728,21 @@ Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the 
 | 7 | Backfill outside the matrix (HIGH) | (c), `job_checkpoints` in `supervisor.sqlite3` | Matrix row, writer lock, cursor in `ingest_runs`, survivorship note, G4b. |
 | 8 | Runtime `INSTALL` (HIGH) | (a) attach | `install_duckdb_extensions.py`; runtime `LOAD` only; guard. |
 | 9 | `research_lake` domain contract (HIGH) | `VALID_DOMAINS` (`dataset_registry.py`), `Record<string, …>` in `web/lib/types/freshness.ts`, turned-off handling | One-line domain addition, no web change; default `enabled=False` via existing toggles; G10–G12 restated. |
-| 10 | D-40 `/workbench`, transforms (HIGH) | governance draft | D-40 patched (`[ROADMAP CHECK §3, §4.3]`, sections not read for this SPEC). |
+| 10 | D-40 `/workbench`, transforms (HIGH) | governance draft | D-40 patched (the roadmap check was closed on 21-12-26 by the specs of Steps 3 and 4). |
 | 11 | `internal_gaps_json` path (HIGH) | `DatasetRunResult.internal_gaps`, `freshness_supervisor.py:54, 1021` | Existing field used; authoritative gaps in `lake.series_gaps`. |
 | 12 | Tie-break, canary runtime (MEDIUM) | Read rules, (d) | Strict monotonic knowledge (W4); 7 disk-backed cutoffs, 25 base-lake instants. |
 | 13 | Lock design (MEDIUM) | M2 | Pure OS lock, no stale timer. |
 | 14 | Missing `[SYNCED 22-12-26]`, on-chain enumeration (MEDIUM) | F6, G6, views, b3 | Tags added; canonical walk + missing-file rule; D-40 route tags. |
 | 15 | G4 arithmetic, G7 runtime (MEDIUM) | (e) | `288 − k`; fast burst + manual soak script. |
-| 16 | D-41 roadmap check (MEDIUM) | governance draft | `[ROADMAP CHECK §5.2–5.3, §8.3]` on provider cap, PySR, trial ledger. |
+| 16 | D-41 roadmap check (MEDIUM) | governance draft | Closed: D-41 was approved on 21-12-26; Steps 6 to 8 settle the provider cap, PySR and the trial ledger. |
 | 17 | Instrument normalization (MEDIUM) | `ccxt_adapter.resolve_market_symbol`, `<TICKER>@<provider>` keys, HL `universe[i].name` | `normalize_instrument` table and stricter regex; G6. |
 
 ---
 
-## Addendum A3: momentum-factor datasets (PROPOSED 14-12-26, validated with the MF spec r1.2)
+## Addendum A3: momentum-factor datasets (approved 21-12-26 with D-39, validated with the MF spec r1.2)
 
 Source: `momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md` (MF spec, r1.2) sections 4 and 15. Status:
-PROPOSED, the MF spec passed its validator (14-12-26, all patches applied); owner answered Q3, Q6, Q7 on 14-12-26 (all A). It
+approved; the MF spec passed its validator (14-12-26, all patches applied); owner answered Q3, Q6, Q7 on 14-12-26 (all A). It
 changes no earlier gate and weakens no invariant; W1–W6, the read rules and the causal canary apply to every row below.
 
 | Dataset | Adapter (new) | Series | Class |
@@ -827,5 +827,6 @@ The owner had an agent audit the full set. Where this section and older text dif
 |---|---|
 | Queue path | `experiments.sqlite3` lives in `state/research/` from the first build, as ops c4 and Step 8A (i) need. No later move. |
 | Openers | This step adds two SQLite openers (`experiments_queue.py`, `catalog_store.py`) and one DuckDB opener (`catalog_store.py`). See the opener table in the handover, section 6. |
-| `disabled_reason` text (Step C, T4) | D-39 is approved, so "until D-39 approval" is wrong. The PLAN writes `"research lake off until the owner turns it on"`. The switch itself does not change. |
+| `disabled_reason` text (Step C, T4) | D-39 is approved, so "until D-39 approval" is wrong. The text above now says `"research lake off until the owner turns it on"`. The switch itself does not change. |
 | Step V (approved 23-12-26) | "Who opens what" has two new rows, b1 and addendum A3-8 have the new data. No new database opener. Gate V-G8 of the Step V spec joins the gates of the A3 datasets. |
+| Consistency check (23-12-26) | The id grammar misses no interval any more: `8h` is in it, for the 8-hour funding series of A3. A3 is marked approved, two old roadmap checks are closed. |
