@@ -64,6 +64,9 @@ Each series is one of `price_level`, `stock_macro` (balances, levels like WALCL,
 flows, on-chain flows), `rate_bounded` (funding, yields, percentages), `count_social` (mentions, pageviews, articles).
 Every check below names the classes it applies to; an unlisted class is never checked by it.
 
+**Step V's series** (approved 23-12-26): Binance hourly prices `price_level`; volumes, taker volumes and open interest in coins `flow_volume`; the premium index and
+the FRED rates and volatility indices `rate_bounded`; `SP500` and `NASDAQ100` `price_level`.
+
 ### b3. Checks
 | Check | Classes | Rule |
 |---|---|---|
@@ -393,3 +396,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Second audit: repair results | d5 now says which process writes `repair_episodes`; the distiller runs in the supervisor job, before the LLM call, not in the test unit. |
 | Which field Step 9 reads (found 23-12-26) | Section (e): `status` stays as it is, `data_state` stands beside it, and `read_health_snapshot()` returns both. |
 | Step Q (approved 23-12-26): status answer in R3 | The status answer carries name, state, reason and last day of each source, so that a page can say what is late. For six datasets the R1 table `dataset_subsources` holds them; for the others they come from the dataset itself. "Failed, and nothing to show" needs no new word: `unavailable` of today stays. |
+| Step V (approved 23-12-26) | Classes for the new series in b2. `lake_xv_binance_hourly`, `direction_option_marks`, `direction_state` and `direction_sources` join the registry and the list of feeds. `direction_state` has a switch of its own: switched off on purpose is not a fault. A missed option capture cannot be fetched again, so it stays a gap and is reported as one. |
