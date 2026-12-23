@@ -367,7 +367,7 @@ account and venue:
   `POST /api/system/exec/annotation`, signed with the Step 11 exec host key (same verification path as the
   heartbeat, `exec_link.py`): `{kind, seq, ts_utc, mode, account_sha256, oid, side, decision_id, dossier_id,
   campaign_id, rule_set_id, sleeve, direction_snapshot_hash, decision_ts_utc, horizon_minutes, decision_mid,
-  arrival_mid, intended_sz, order_type}` for `kind = order`; all numbers as decimal strings or integers (no floats).
+  arrival_mid, intended_sz, order_type, client_id}` for `kind = order`; all numbers as decimal strings or integers (no floats).
 - **Signing bytes** are the house canonical JSON of Steps 9 and 11 (sorted keys, `(",", ":")`, `allow_nan=False`, the
   `confirmation_log` / `direction_store` form on main), not RFC 8785: the exec host already signs commands and
   ledger digests in that form, one serializer avoids a second code path to get wrong, and with string/int values and
@@ -376,8 +376,19 @@ account and venue:
   `(seq, payload_sha256)` returns 200 `duplicate` and changes nothing (safe retry); the same `seq` with a different
   sha, a lower `seq`, a bad signature or an unknown field is refused and counted. The PC stores them in `exec_annotations` (append-only) and
   joins fills by `oid`. The exec host never pulls anything new; the PC never opens `exec_ledger.sqlite3`.
-- **Paper and shadow fills** (Step 10 `sim_fills`) arrive the same way with `mode = shadow_paper | testnet` and are
-  shown under their mode only.
+- **Shadow fills** (corrected 23-12-26). An order annotation has no price, size or fee of a fill: for real orders those come from the venue. Nobody but
+  exec knows a simulated fill, so in `shadow_paper` exec also sends, on the same route and with the same acceptance rules:
+  - `kind = sim_fill`: `{kind, seq, ts_utc, mode, client_id, fill_no, instrument, side, px, sz, fee_usdc, liquidity ∈ {maker, taker}, reduce_only, cause ∈
+    {order, protective_stop}, fill_ts_utc}`;
+  - `kind = sim_funding`: `{kind, seq, ts_utc, mode, instrument, funding_hour_utc, rate, amount_usdc}`.
+  They join on exec's own order number `client_id`, because there is no venue `oid`. The order annotation gets `client_id` as well, in every
+  mode; its `oid` is null in `shadow_paper`. `UNIQUE(mode, client_id, fill_no)`. A `sim_fill` or `sim_funding` with any other mode is refused (`sim-kind-in-real-mode`).
+  A shadow fill never enters a real account's round trips, NAV, export or rollup; it is shown under its mode only.
+- **Late messages.** The sender keeps an outbox; `ts_utc` is the time of sending, `fill_ts_utc` the time of the fill. So a fill made while the site was down
+  still arrives, and the ± 300 s rule keeps its meaning.
+- **Testnet fills** are real venue data: 12A reads them by address from the testnet API when the owner lists that account. No `sim_fill`.
+- **Key per process.** `mysite-exec-paper` cannot read the live exec's host key. It gets its own, made the same way, and the site accepts that key only with
+  `mode = shadow_paper | testnet`, and the live key only with `mode = live`. `seq` counts per key.
 - **Decision-level TCA** for exec trades: Perold implementation shortfall split into delay (`arrival − decision`),
   impact (`fill − arrival`), fees, and opportunity cost of the unfilled part (`(intended − filled) × (P_n − P_d)`, with
   `P_n` the close of the PC's archived 1-minute candle containing `decision_ts_utc + horizon_minutes`; the collector
@@ -445,7 +456,7 @@ slice); social sharing; a second chart library; anything on `/perp` (D-33 stays 
 | PF-G6 UI | Vitest for formatters and unit switch (no maths in the browser: a planted calculation fails a lint rule); Playwright on fixture data: four tabs, drawer, privacy mask hides every `$` amount, size, notional, margin and `$` axis tick and survives a reload (sessionStorage), header is two rows at 1023 px and one at 1024 px, a vertical swipe on a chart scrolls the page at 375 px, short and liquidation badges carry text + glyph, 375 px with 0 px horizontal overflow, `contrast.spec.ts` both themes, keyboard-only path through table → drawer → journal. |
 | PF-G7 Guards | Guards 1-6 green with planted violations red (12C: 7). |
 | PF-G8 No regression | Existing api and web suites green; `PAGE_ROUTER_CONTRACTS` and freshness guards include `portfolio`. |
-| PF-G9 12C | Signed annotation fixture joins by `oid`; an identical re-send returns `duplicate`, a changed payload with the same `seq`, a stale `ts_utc` (> 300 s) or an unsigned annotation is refused; `P_n` read from the archived 1m candle, `pending` before the horizon; `intent_blocked` and `decay_state` fixtures render; IS golden case: intended 0.050 BTC, filled 0.035 at decision mid 100,000 → horizon mid 100,150 gives opportunity cost 2.25 USDC; kill dialog posts only to Step 9's route. |
+| PF-G9 12C | A `sim_fill` joins by `client_id`, shows under `shadow_paper` only and changes no real figure; the same message with `mode = live`, or signed with the other process's key, is refused; a fill made 2 hours before sending is stored with its own time. Signed annotation fixture joins by `oid`; an identical re-send returns `duplicate`, a changed payload with the same `seq`, a stale `ts_utc` (> 300 s) or an unsigned annotation is refused; `P_n` read from the archived 1m candle, `pending` before the horizon; `intent_blocked` and `decay_state` fixtures render; IS golden case: intended 0.050 BTC, filled 0.035 at decision mid 100,000 → horizon mid 100,150 gives opportunity cost 2.25 USDC; kill dialog posts only to Step 9's route. |
 
 Test runs follow the owner rule (15-12-26): during each build step only the touched tests; the full suites once before
 the PR; CI runs both pytest halves. Pytest output with `--tb=short --no-header -rfE 2>&1 | tail -n 60`.
@@ -517,3 +528,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Chart library | The rule "no second chart library" covers `/portfolio` only. Step 3 brings Lightweight Charts to `/workbench` by dynamic import; the two do not conflict. |
 | PR #339 and the guard count | #339 (the archive half of 12A) was merged on 22-12-26. The pin on main is now 7; Steps 1, 9 and O-1 count from there. 12A's accounting and routes, and 12B, are not built. |
 | Nav | `/portfolio` has the chord `g l` (Step 4). |
+| Shadow fills in 12C (found 23-12-26) | They could not "arrive the same way", because the signed message had no field for them and refuses unknown fields. Two message kinds added in (j), a join on `client_id`, and a separate key for the paper process. |
