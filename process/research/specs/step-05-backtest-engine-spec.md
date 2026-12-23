@@ -96,7 +96,7 @@ supplies the lake interface. Where sources disagree, the higher one wins:
 | `data.py` | The only lake access: `decision_frame(series_ids, t0, ingest_cutoff, availability)` (registered causal reader) and `outcome_frame(series_ids, start, end, ingest_cutoff)` (realized history, d0). Returns typed `DecisionFrame` / `OutcomeFrame`. | Polars |
 | `clock.py` | Decision grid, period-completeness and knowledge gates, fill schedule, lookahead assertions (b). | Polars |
 | `catalogue.py` | `catalogue_as_of(t_decision)`: rebuilds catalogue entries from `DecisionFrame`s using `direction_sources.closed_bars`, `PERIODS`, `_observation` and `compute_rsi`. | pandas (same calls as live) |
-| `lanes.py` | Auto-accept replay state (b) + `direction.evaluate(state, catalogue, now=t_decision)`. | none |
+| `lanes.py` | Auto-accept replay state (b); from Step V phase V-1 on it imports the rule from `api/analytics/direction_state/accept.py` + `direction.evaluate(state, catalogue, now=t_decision)`. | none |
 | `signals.py` | Lane result → target; basket weights and BTC beta hedge (e). | NumPy |
 | `costs.py` | Fee schedule, slippage, 6-cell ladder, breakeven (d1). | Polars |
 | `funding.py` | Hourly funding replay and fallback (d2). | Polars |
@@ -527,3 +527,14 @@ wins.
 Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
 itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
 applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
+
+## Step V (approved 23-12-26): what changes in this spec
+
+Step V (`step-V-direction-model-spec.md`, r3.1, final) builds on this step. Where this section and older text differ, this section wins. No PLAN and no build
+follows from it without the owner's go.
+
+| Point | Change |
+|---|---|
+| One rule for "accept" | The rule under "Auto-accept replay policy" does not change. Phase V-1 comes after this step and moves it to `api/analytics/direction_state/accept.py`; `lanes.py`, the live job, the replay and the preview all import it from there. Gate V-G1 compares them byte for byte and refuses a second copy. |
+| New kind `trend_book` | `BacktestSpec.kind` gains `trend_book` with phase V-4: long or flat, on a panel of coins, for the campaigns T, C and K only. Its own folder `api/analytics/backtest/trend/`, as MF-4 did for `xs_factor`; the hash of its `constants.json` is part of `run_digest`. Every combination of fields that the Step V spec does not name is refused (`unregistered-combination`). |
+| Unchanged | The kinds, costs, funding, margin and gates of this step. Fills keep to the first bar that opens after the decision (`fill-4h`, `fill-1d` where nothing finer exists). |

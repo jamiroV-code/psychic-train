@@ -611,3 +611,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 |---|---|
 | Job files | `job_blobs/` moves with the queue to `state/research/job_blobs/`. On the laptop the research worker's unit cannot see the old path `state/job_blobs/`. |
 | Second audit: folder mode | The API sets each new `job_blobs/<job_id>/` to `2770`, so the worker (another user on the laptop) can write `out.arrow` and delete the folder. |
+| Step V (approved 23-12-26) | One new `feature` op, `channel_share`: the ensemble of Step V section (g) as a number from 0 to 1, causal, with its own unit test and the canary like every op. It comes with the Step V phase that needs it first and is not in `MONITORING_OPS`. The `direction` domain stays out of the catalog. |
