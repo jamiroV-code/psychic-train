@@ -237,7 +237,7 @@ Three data roots, so no mutable directory is shared between the prod side and an
 |---|---|---|
 | `/var/lib/my_site` | site and research data (`SCREENER_DATA_ROOT` of every prod and batch unit) | prod units, research worker, backup |
 | `/var/lib/my_site_exec` | Step 11 `live` state: `state/exec_ledger.sqlite3`, `state/exec_inbox/` (local fallback), `state/hb/`, `state/watch_hb/`, `state/exec_reports/`, `state/exec_host_key` | `mysite-exec*` only (`P3` here; same path on a dedicated host) `[STEP-11 SYNC]` |
-| `/var/lib/my_site_exec_paper` | Step 10 testnet / shadow ledger and state | `mysite-exec-paper` only `[STEP-10 SYNC]` |
+| `/var/lib/my_site_exec_paper` | Step 10 testnet / shadow ledger and state; from 12C its own `state/exec_host_key` (Step 12 (j)) | `mysite-exec-paper` only `[STEP-10 SYNC]` |
 
 The exec side reaches the prod side **only over HTTP**, exactly as it would from a remote box (Step 11 a4–a5): it pulls
 the feed and the PC inbox from `mysite-api` at the laptop's own `100.x` address and posts signed heartbeats and acks
@@ -443,10 +443,10 @@ A guard checks the polkit rules file against this table (i3).
 
 | File | Keys | Read by | Windows source (re-entered by hand, never copied) | Tag |
 |---|---|---|---|---|
-| `api.env` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `LSE_API_KEY`; later `FRED_API_KEY` | `mysite-api` | `telegram.dat`, LSE DPAPI file | `[STEP-1 SYNC]` FRED |
+| `api.env` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `LSE_API_KEY`, `PAIR_TRADING_STORE_KEY` (e4); later `FRED_API_KEY` | `mysite-api` | `telegram.dat`, LSE DPAPI file; the store key is new | `[STEP-1 SYNC]` FRED |
 | `watch.env` | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | watch-api (`mysite-watch`), sync-main (`mysite-deploy`), power watch (`mysite-power`) | `telegram.dat` | |
 | `web.env` | none (file may be empty or absent) | `mysite-web` | — | |
-| `pair-trading.env` | `PAIR_TRADING_COINGECKO_DEMO_KEY` | pair collector, pair archive only | pair-trading key store | `[SYNCED 22-12-26]` |
+| `pair-trading.env` | `PAIR_TRADING_COINGECKO_DEMO_KEY`, `PAIR_TRADING_STORE_KEY` (e4) | pair collector, pair archive only | pair-trading key store; the store key is new | `[SYNCED 22-12-26]` |
 | `narrative.env` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, optional `GROQ_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | narrative bot only | `llm_keys.dat`, `telegram.dat` | `[SYNCED 22-12-26]` |
 | `attention.env` | Reddit client id/secret, X token, `ATTENTION_X_LIVE` | attention refresh only, each key exported to its own step | `attention_keys.dat` | `[SYNCED 22-12-26]`; Reddit/X stay off behind `mysite_collector` (D-36) |
 | `attention-voices.env` | `NARRATIVE_GITHUB_TOKEN`, `NARRATIVE_YOUTUBE_KEY`, `NARRATIVE_NEYNAR_KEY`, `NARRATIVE_MONID_KEY` | attention voices only, each key passed to its own step only | `stream_keys.dat` | `[SYNCED 22-12-26]` |
@@ -475,6 +475,31 @@ launcher treats the key as optional; Step 11's exec files keep no `-`.
 
 Reasons: Step 11's validated guard pins `EnvironmentFile=`; credentials sealed to the TPM die with a mainboard or TPM
 reset; the code reads environment variables. Revisit as its own decision after `P3`.
+
+### e4. Encrypted CoinGecko store (added 23-12-26)
+
+`api/data/pair_trading/coingecko_store.py` keeps CoinGecko values encrypted with Windows DPAPI. On Linux it refuses to write, and reads answer
+"stored CoinGecko file unreadable". The Pair Trading spec (9.5) leaves the Linux side to this spec:
+
+- **Codec.** A second codec in the same module: AES-256-GCM from `cryptography`, a new random 12-byte nonce per file, and a fixed 8-byte
+  format mark in front, also passed as associated data. Reading picks the codec by that mark, so it works on Windows too; a file without the mark goes to DPAPI.
+  Writing uses AES-GCM when `PAIR_TRADING_STORE_KEY` is set. Without a key it uses DPAPI on Windows and refuses elsewhere. It never writes clear text.
+  `cryptography` is in `uv.lock` only through another package today; it becomes a direct dependency.
+- **Key.** 32 random bytes in base64, made once in h3 on the laptop. The API reads the store for its pages, the collector and the archive job
+  write it, so the key stands in `api.env` and `pair-trading.env`; `host_preflight.py` compares the two without printing them. It is not the CoinGecko demo key, which stays out of the API.
+  The key is not in the backup set. **The owner keeps a copy with their other keys**: without it a restored backup cannot open these files.
+- **Conversion, in h5, on the PC.** Only the old Windows user can read the DPAPI files. `api/scripts/pair_trading_store_convert.py`, run by the owner
+  as that user, asks for the key (hidden prompt, never an argument), decrypts each file in memory and writes the AES-GCM version into the h5 **staging
+  folder** under the same relative name. Clear text never reaches a disk or the network. It covers `cache/pair_trading/coingecko/**/*.bin` and
+  `cache/pair_trading/supply/archive/coingecko-supply/*/supply_inputs.json`. The PC's own files are never changed, so the h8 rollback keeps working.
+  The h5 manifest is made after the conversion.
+- **Archive hashes.** The run records under `runs/` hold the SHA-256 of the old bytes. They are history and are not rewritten; the script writes one
+  list with old and new hash per file, kept in the archive folder's parent. `[PLAN VERIFY: no reader compares a member with the hash in runs/]`
+- **Files that cannot be read** on the PC are listed and left out. The gate passes only when the owner has seen that list; a day that is left out shows as a gap.
+- **After a rollback** the PC can read days that the laptop wrote only when it has the new codec and the key. Otherwise those days are fetched again or stay a gap.
+- **Other code that works on Windows only:** the PLAN lists every use of `win32`, `os.name == "nt"`, `msvcrt` and `windll` under `api/`, with its Linux
+  branch or the reason it needs none. Read on 23-12-26 (main `4c576136`): this store is the only one in a running part that has none. The paused X and
+  Reddit collector has its own Windows-only parts and stays off.
 
 ## (f) Network boundary, time and updates
 
@@ -621,9 +646,9 @@ uplink all fail, the owner's phone is still alerted by the provider when the pin
 |---|---|---|
 | **h1 Prepare** (PC live) | b3 A1–A6 pass; c1–c4 done; Tailscale up as `justowling-staging`; clone `main` to `/opt/my_site`; `uv sync --frozen --group xreader`; `pnpm install --frozen-lockfile` in `web/`. On the PC, record every task's action, arguments and resolved environment (`Get-ScheduledTask`, each launcher's `-DryRun`). | Inventory matches a2; any extra task stops the cutover until classified. |
 | **h2 Burn-in on a copy** | Copy a snapshot of the data (online backups + robocopy) to the laptop; run A7 with every prod unit on the copy and **Telegram tokens absent** (no duplicate alerts, no `409` from two bot pollers). | A7 passes; full backend and web tests green on the laptop (X9). |
-| **h3 Secrets** | Re-enter each key into its e1 file from the owner's source; nothing copied from `*.dat`. | `host_preflight.py` env-file checks pass. |
+| **h3 Secrets** | Re-enter each key into its e1 file from the owner's source; nothing copied from `*.dat`. Make `PAIR_TRADING_STORE_KEY` (e4); the owner stores a copy. | `host_preflight.py` env-file checks pass. |
 | **h4 Stop the PC (zero-write window)** | No `sync-main.ps1` or archive run in progress; disable every `mysite-*` task and `my_site sync-main`; stop leftover `uvicorn`/`python`/`node`; ports 8000/3000 free; no `.lock`/`.lock.takeover`/`.takeover` under `perp/` and `cache/pair_trading/`. | `Get-ScheduledTask mysite-*` all `Disabled`; no listener. |
-| **h5 Export and transfer** | Every SQLite DB via `sqlite3 <db> ".backup '<dst>'"` + `PRAGMA integrity_check`; every other file tree to a staging folder with timestamps; SHA-256 manifest on the PC; `rsync -a` over Tailscale; `sha256sum -c` on the laptop; integrity check again. Ownership and modes set **per directory exactly as c4** (no blanket `chown -R`); the four files in the root go into `lists/`. Read checks with the app's own readers: the direction hash chain; the confirmations chain (`LogState == ok`); **Pair Trading** `cache/pair_trading/`: every bar partition opens, `_summary.json` and `_budget/` parse, the collector heartbeat parses, row counts per pair equal the PC's export `[SYNCED 22-12-26]`; **Narrative** `llm_onboarding/approved/*.json`, the onboarding `ledger.json` and the bot's budget file parse and match the PC's hashes `[SYNCED 22-12-26]`. | 0 manifest mismatches; every check `ok`. |
+| **h5 Export and transfer** | Every SQLite DB via `sqlite3 <db> ".backup '<dst>'"` + `PRAGMA integrity_check`; every other file tree to a staging folder with timestamps; the CoinGecko store converted into that folder (e4); SHA-256 manifest on the PC; `rsync -a` over Tailscale; `sha256sum -c` on the laptop; integrity check again. Ownership and modes set **per directory exactly as c4** (no blanket `chown -R`); the four files in the root go into `lists/`. Read checks with the app's own readers: the direction hash chain; the confirmations chain (`LogState == ok`); **Pair Trading** `cache/pair_trading/`: every bar partition opens, `_summary.json` and `_budget/` parse, the collector heartbeat parses, row counts per pair equal the PC's export `[SYNCED 22-12-26]`; the newest file of every CoinGecko source and the first and last `coingecko-supply` day open with the store's own reader (e4), and a new value written on the laptop reads back; **Narrative** `llm_onboarding/approved/*.json`, the onboarding `ledger.json` and the bot's budget file parse and match the PC's hashes `[SYNCED 22-12-26]`. | 0 manifest mismatches; every check `ok`. |
 | **h6 Identity and build** | Rename the PC in Tailscale first, then the laptop to `justowling` (no `-1` suffix); move the old address `100.112.66.11` to the laptop (f1, Q5); render units with the address; `SCREENER_CORS_ORIGINS=http://<ip>:3000`; production web build with the baked API URL. | `tailscale status` shows `justowling` once and `tailscale ip -4` shows `100.112.66.11` (or the fallback in f1). |
 | **h7 Staged start** | Start api → `/api/health` ok, `/api/system/status` all datasets known, supervisor heartbeat fresh, zero quarantines, `/api/direction` history intact, `/api/perp/handover` as before; start web → every route from the PC and from the owner's phone over Tailscale; then enable pair collector, archive, narrative bot, attention refresh, attention voices, watch, sync-main, power watch, backup (restore drill once). From a non-Tailscale LAN device, ports 22/3000/8000 refuse. | X1–X8 pass. |
 | **h8 Hold and fall back** | Windows `DataRoot` and private folders stay untouched as a cold copy for **14 days**; Windows tasks stay disabled. **Rollback** within 48 h on a blocking hardware, NIC or permission fault: `systemctl stop 'mysite-*'` on the laptop, give the Tailscale name/address back, re-enable the Windows tasks with `deploy\register-tasks.ps1` and the pair/narrative/attention registrars. The supervisor backfills the gap. Any owner decision written on the laptop during those hours (direction, approvals, confirmations) is copied back by hand before the PC restarts, never overwritten. | Owner signs off after 14 days; D-37/D-28 text switches (i1). |
@@ -982,3 +1007,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Second audit: repair results | No more `StandardOutput=file:`. Section (k) has one folder per direction, and only `mysite-api` writes `repair_episodes`. |
 | Second audit: owner commands | Run through `owner-run`, never as root (k). |
 | Backup set (g2, found while writing Step C) | The weekly set left out the lake's data files, `archive/` and `cache/attention/`. It now takes the whole data root minus a named list, and the restore drill opens the lake. |
+| CoinGecko store (found 23-12-26 while writing Step Q) | The store works on Windows only, and this spec had no Linux side. New section e4, one key in e1, a conversion in h5 and read checks. |

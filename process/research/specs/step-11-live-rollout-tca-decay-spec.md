@@ -351,6 +351,8 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
 3. Exec checks the file hash against `sleeve_proposal_sha256`. A dossier sleeve is live-eligible only after a Phase 2
    report with the same `strategy_digest` (b1). Nothing on the exec host reads research files on its own; the PC never
    pushes a rule set.
+4. **A Step 6 report without a dossier** is live-eligible provenance too, on the same terms: the file and hash of Step 9 (section "Rule set"), a Phase 2
+   report with the same `strategy_digest`, and the owner's signature. `mu_source = step6_report` without that file is `provenance-missing` in (b1) 2.
 
 ## (c) Live TCA (`api/execution/tca.py`)
 
@@ -571,3 +573,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Data root | (a1), (a2), (a3) and (a5) now use `/var/lib/my_site_exec`, as ops c4 decided. The exec units cannot see the site's data root (`InaccessiblePaths=/var/lib/my_site`). |
 | "The PC" | Since Ops Q1 = B, "PC" in (a4) and (a5) means the site side (`mysite-api`), which runs on the same laptop and is reached over its tailnet address. |
 | Second audit: a3 table | EXEC, WATCH and TCA now require `InaccessiblePaths=/var/lib/my_site` and the exec data root. |
+| b5: Step 6 report without a dossier (found 23-12-26) | Point 4 added; the way is the one of Step 9. |
