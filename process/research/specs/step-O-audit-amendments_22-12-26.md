@@ -82,3 +82,7 @@ would drop three Pair Trading routers).
 
 The one table is in the ops spec, section (k). It replaces the unit table in r2.1 1.3 for names, users, env files, paths and
 guard profiles. The variable is `CLOUDFLARE_AI_TOKEN` with `CLOUDFLARE_ACCOUNT_ID` (as on main), not `CLOUDFLARE_API_KEY`.
+
+## A24. Page question (Step Q, approved 23-12-26)
+
+The page question of `/system/operator`: "What did the operator change, and what waits for me?" Its main surface is the list of waiting items. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope.
