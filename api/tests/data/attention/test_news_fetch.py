@@ -222,10 +222,37 @@ def test_feed_reached_means_the_oldest_item_is_older_than_the_day_start_else_sha
         b'<pubDate>Mon, 14 Dec 2026 14:00:00 GMT</pubDate>'
         b'</item></channel></rss>'
     )
-    client, _ = counted_client(lambda req: _xml_resp(shallow_xml))
+    client, reqs = counted_client(lambda req: _xml_resp(shallow_xml))
     res = news_fetch.fetch_feed(FEED_ENTRY, DAY, client=client, sleep=clock.sleep, clock=clock, now=NOW)
     assert res.state == "shallow"
     assert res.items == ()
+    assert len(reqs) == 2          # page 2 tried once; the site ignored `paged`, so no older items exist
+
+
+def _item(title: str, pub: str) -> bytes:
+    return (f"<item><title>{title}</title><link>https://e.org/{title}</link><pubDate>{pub}</pubDate></item>"
+            ).encode()
+
+
+def test_a_shallow_feed_reads_wordpress_pages_until_it_reaches_the_day_start(tmp_path, monkeypatch):
+    """PC night 23-12-26: busy sites list fewer items than they publish a day; `?paged=N` reaches the day start."""
+    approve_rows(tmp_path, monkeypatch, ["news-feeds"])
+    clock = FakeClock()
+    pages = {
+        None: _item("a", "Mon, 14 Dec 2026 20:00:00 GMT") + _item("b", "Mon, 14 Dec 2026 12:00:00 GMT"),
+        "2": _item("b", "Mon, 14 Dec 2026 12:00:00 GMT") + _item("c", "Mon, 14 Dec 2026 06:00:00 GMT"),
+        "3": _item("d", "Mon, 14 Dec 2026 01:00:00 GMT") + _item("e", "Sun, 13 Dec 2026 22:00:00 GMT"),
+    }
+
+    def handler(req):
+        body = pages[req.url.params.get("paged")]
+        return _xml_resp(b'<rss version="2.0"><channel>' + body + b"</channel></rss>")
+
+    client, reqs = counted_client(handler)
+    res = news_fetch.fetch_feed(FEED_ENTRY, DAY, client=client, sleep=clock.sleep, clock=clock, now=NOW)
+    assert res.state == "reached"
+    assert sorted(it.title for it in res.items) == ["a", "b", "c", "d"]      # b once; e is the day before
+    assert [r.url.params.get("paged") for r in reqs] == [None, "2", "3"]
 
 
 def test_latest_json_url_and_page_parameter(tmp_path, monkeypatch):

@@ -1,5 +1,6 @@
 # Run the nightly attention voice & keyed collectors on this PC: telegram_channels, news_gov,
-# github_dev, youtube_channels, farcaster, tiktok_rotated, reddit_monid (Reddit through Monid, same switch and key).
+# github_dev, youtube_channels, farcaster, reddit_monid, tiktok_rotated (Reddit through Monid, same switch and key;
+# Reddit first: its sweep is saved only once complete, while TikTok saves coin by coin).
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\run-attention-voices.ps1 [-DryRun]
 #
@@ -74,18 +75,18 @@ $steps = @(
         Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'farcaster')
     },
     @{
-        Name      = 'tiktok_rotated'
-        Fatal     = $false
-        System    = 'attention_tiktok_rotated'
-        KeySource = 'monid'
-        Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'tiktok_rotated')
-    },
-    @{
         Name      = 'reddit_monid'
         Fatal     = $false
         System    = 'attention_tiktok_rotated'
         KeySource = 'monid'
         Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'reddit_monid')
+    },
+    @{
+        Name      = 'tiktok_rotated'
+        Fatal     = $false
+        System    = 'attention_tiktok_rotated'
+        KeySource = 'monid'
+        Args      = @('run', '--project', 'api', '--frozen', 'python', $script, '--sources', 'tiktok_rotated')
     }
 )
 $stepLogDir = Join-Path $script:MySiteLogDir 'attention-voices-steps'
