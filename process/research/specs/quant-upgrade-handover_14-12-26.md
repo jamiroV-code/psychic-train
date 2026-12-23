@@ -1,12 +1,12 @@
 ---
 name: handover:quant-platform-upgrade
-description: "Start here for the quant platform upgrade (Steps G, R, O, 1-12, C, ops, governance D-39..D-50, momentum factor): what it is, step order, where every file lives, decisions, open items, rules."
+description: "Start here for the quant platform upgrade (Steps G, R, O, 1-12, Q, C, ops, governance D-39..D-51, momentum factor): what it is, step order, where every file lives, decisions, open items, rules."
 date: 14-12-26
 ---
 
 # Handover: quant platform upgrade (Steps 1-11 + governance)
 
-Written 14-12-26, final step plan 22-12-26. Repo `jamiroV-code/psychic-train` (public), owner j. Only MF-1a is
+Written 14-12-26, final step plan 22-12-26, Step Q added 23-12-26. Repo `jamiroV-code/psychic-train` (public), owner j. Only MF-1a is
 live; every document below is a validated spec. Read the repo's `CLAUDE.md` first.
 
 ## 0. Sequencing and status (read this first)
@@ -21,6 +21,8 @@ live; every document below is a validated spec. Read the repo's `CLAUDE.md` firs
 4. Two small parts were built early: MF-1a (Hyperliquid archive, live) and the archive half of Step 12A (PR #339, merged 22-12-26). 12A
    has nothing to collect until j writes an `accounts.json`; its accounting and routes, and 12B, are not built.
 5. **Wave 0 of Step C is done** (PRs #346 and #348, 22-12-26).
+6. **Step Q (UI craft and verification) is approved** (23-12-26): row 11 in section 2, with an early part before Step 3. It has no PLAN and is no go for
+   a build. Section 15 has the details.
 
 ## 1. What the upgrade is
 
@@ -31,13 +33,14 @@ EXECUTE tests-first > EVL > owner preview > merge.
 
 ## 2. Step order and status
 
-**Build order (final, 22-12-26).** One main line; the "beside it" work touches other files and may run in parallel.
+**Build order (final, 22-12-26; Step Q added 23-12-26).** One main line; the "beside it" work touches other files and may run in parallel.
 
 | # | Main line | Beside it | Why here |
 |---|---|---|---|
 | 1 | **Step R, phase R1** (check every feed's data before it is saved) | nothing | Step 1's writer calls R1's `audit_batch` |
 | 2 | **Step 1** + MF-1b | R2, R3; Step O phase O-0; MF-2a | Everything after it reads the lake. O-0 needs R1 only |
 | 3 | **Step 2** + MF-3 + S34 | O-1, then R4a; MF-2b | O-1 builds the shared Groq ledger once, R4a uses it |
+| Q early | **Step Q, early part** (E-1, E-2; about 8 PRs) | any row before it, as long as no open PR touches the same files | Any time after j's go for its PLAN; **at the latest before Step 3**. Steps 3 and 4 rely on browser tests that do not run today |
 | 4 | **Step 5** + MF-4 | Step 3, then Step 4 (web only); O-2 | Both sides need only Step 2 |
 | 5 | **Step 6** + MF-5, then MF-6 | O-3 (after O-2 and R4a) | MF-6 reuses Step 6's `/backtest` components |
 | 6 | **Step 7** + MF-7a | Step 9 (needs Steps 1, 5, 6) | Different packages |
@@ -45,7 +48,8 @@ EXECUTE tests-first > EVL > owner preview > merge.
 | 8 | **Laptop cutover** (ops) | | May move earlier, as soon as the laptop is there; at the latest here |
 | 9 | **Step 8A** | R4b, R5; O-4 | All of them run only on the laptop |
 | 10 | **Step 11**, then **12C** | | Needs Step 10's soak and the laptop |
-| 11 | **Step C** (repository cleanup) | | After Step 11 and 12C; C6 and C7 after ops h8. If Step 12 is still parked, 12C is parked with it and Step C may start |
+| 11 | **Step Q** (UI craft and verification), phases Q-0 to Q-5 | | After Step 11 and 12C, because it checks the finished site. If Step 12 is still parked, 12C is parked with it and Step Q may start |
+| 12 | **Step C** (repository cleanup) | | After Step Q; C6 and C7 after ops h8. If Step 12 is still parked, 12C is parked with it and Step C may start |
 
 **Wave 0 is done.** It is the small early part of Step C that j approved on 22-12-26: `current-state.md` and `MASTER-PLAN.md` are
 short again, 106 unrelated screenshots are gone, and the three GitHub security settings are on. The next build is row 1.
@@ -57,7 +61,7 @@ fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE test
 
 | Step | What | Spec (rev) | Depends on |
 |---|---|---|---|
-| G (governance) | Governance D-39..D-50 | `governance-d39-d42-draft.md` (r3 + syncs) | all approved |
+| G (governance) | Governance D-39..D-51 | `governance-d39-d42-draft.md` (r3 + syncs) | all approved |
 | R (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-R-data-reliability-layer-spec.md` (r3.5, validated; R1 PLAN validated) | D-48; phase R1 before Step 1 |
 | O (site operator) | Automatic coin onboarding and upkeep on free AI: phases O-0 to O-4 | Step O r2.1 + r2.3 amendments, branch `claude/project-thread-war057`, plus `step-O-audit-amendments_22-12-26.md` in this folder | O-0: R1; O-1: D-49 (approved 22-12-26), PRs #343 and #344 (both merged 22-12-26; Groq key and model checks done 22-12-26); O-2: O-1, the venue terms and probe S9 (open interest venues, run by an agent); O-3: O-2, R4a; O-4: laptop |
 | 1 | Bitemporal lakehouse (DuckDB + DuckLake, ALFRED, deep OHLCV, research worker) + addendum A3 (momentum data) | `step-01-bitemporal-lakehouse-spec.md` (r5) | D-39 |
@@ -74,7 +78,8 @@ fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE test
 | 11 | Micro-live rollout, TCA, decay monitors | `step-11-live-rollout-tca-decay-spec.md` (r2.1) | Steps 9, 10, D-42 |
 | 12 | `/portfolio` trade tracker: account archive by address, round trips, % PnL, NAV, journal, CSV import, EUR export (12A/12B); exec join (12C) | `step-12-portfolio-trade-tracking-spec.md` (r1.1.1, validated) | 12A/12B none; 12C Steps 9-11; D-47 approved |
 | ops | Single Linux laptop production host (D-43, D-45 heartbeat) | `ops-linux-laptop-server-spec.md` (r2.2) | the laptop; amends D-42 and Step 11 |
-| C (cleanup) | Retire what the upgrade left behind: dead code, unrelated files, long documents, the Windows deployment; then guards in CI | `step-C-repository-cleanup-spec.md` (r3.1, final; its PLAN and VALIDATE come later) | Step 11, 12C; C6 and C7 also ops h8; D-50 approved |
+| Q (UI craft, verification) | Every page shows its answer first, one page frame, the 91 flaws of the live audit; browser tests in CI, three made-up stories through all steps | `step-Q-ui-craft-and-verification-spec.md` (r3.1, final, approved 23-12-26; **no PLAN yet**) | D-51 approved. Early part: j's go only. The rest: Step 11, 12C and the laptop cutover |
+| C (cleanup) | Retire what the upgrade left behind: dead code, unrelated files, long documents, the Windows deployment; then guards in CI | `step-C-repository-cleanup-spec.md` (r3.2, final; its PLAN and VALIDATE come later) | Step 11, 12C, Step Q; C6 and C7 also ops h8; D-50 approved |
 | MF | Momentum factor, slices MF-0..MF-7 woven into Steps 1, 2, 5-9 | `momentum-factor_SPEC_14-12-26.md` (r1.2), sequencing in its section 14 | D-39, D-40, D-44 |
 
 ## 3. Where every file lives
@@ -114,7 +119,21 @@ clause aligned with D-46). Steps renamed: governance = Step G, data reliability 
 Hyperliquid capture) and Step 12A/12B (fill archive by public address) start now as small isolated PRs, because
 Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Step 2 PLAN.
 
-**What only j can do (complete list, 22-12-26).** Nothing here holds back the start: R1 needs only j's go.
+**Decided 23-12-26 (Step Q, section (m)), all A:**
+
+| # | Decision |
+|---|---|
+| Q-D1 | Pair Trading keeps its six tabs, in two groups: Coins, Pairs, Co-movement; and Conditions, Headlines, Coverage. The first tab, Screen until now, is called "Coins" |
+| Q-D2 | The menu gets four groups with small headings; `/pairs` is called "Cointegration"; Workbench moves to Research |
+| Q-D3 | Plots, menu and sliders are dark in Dusk |
+| Q-D4 | The early part: browser tests before Step 3, and the bugs that show something wrong today |
+| Q-D5 | j's outside agent reviews at four fixed moments, with a model of another family |
+| Q-D7 | D-51 rules 1 to 6 and the place in the build order |
+| Q-D8 | D-51 rule 7: no raise of Step 11's capital limit before the tests of `api/execution/` have been measured |
+
+There is no Q-D6; it was withdrawn.
+
+**What only j can do (complete list, 22-12-26; Step Q added 23-12-26).** Nothing here holds back the start: R1 needs only j's go.
 
 | Action | Needed for | Holds back |
 |---|---|---|
@@ -130,6 +149,9 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
 | Mainnet sub-account, keys, leverage, and a signature per tranche | Step 11 | Step 11 |
 | Check Gemini's free limits and EEA terms | Step R reserve | nothing: it stays off |
 | Hyperliquid address, CSV venues | Step 12 | nothing until j trades again |
+| Look at the before and after pictures (six sets), and say yes to three short runs on the laptop | Step Q, phases Q-2 to Q-5 | the page group in question |
+| Have the outside agent review at the four fixed moments; read the final list of small defects | Step Q | its close |
+| Sign the measured strength of the order program's tests | Step 11, before each raise of the capital limit | that raise |
 | Approve the deletion list | Step C, end of phase C0 | every removal after it |
 
 ## 5. First actions once building starts (only after j's go)
@@ -140,6 +162,7 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
    within the D-12 limits (8,000 and 19,000 bytes).
 2. After j approves it: Step 1 PLAN (with addendum A3 = MF-1b and the remaining MF-0 checks as step zero), written against main after R1.
 3. Beside Step 1: R2, R3, O-0 and MF-2a, each as its own small PR.
+4. After j approves it: the PLAN of Step Q's early part. It may also come first; it waits for nothing but j's go, and must be merged before Step 3.
 
 ## 6. Dependencies on other work
 
@@ -188,6 +211,8 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
   `process/context/retirement-ledger.md`, with a condition for its removal that one can check. The first PR that needs it creates
   the file, with the columns and starting rows of Step C section (d).
 - **Removal** (D-50): nothing is removed without the four proofs and j's approved list. Step C section (b) lists what is never removed.
+- **New pages** (j, 23-12-26, D-51 rule 1): a step that adds a page writes down its question, its main surface and a budget file for it, in its PLAN. The questions of
+  the pages planned so far are in Step Q section (b); each step's spec names its own.
 - Keep token use low: short replies, few subagents.
 
 ## 8. Addendum 15-12-26: Step 8A research agent
@@ -311,7 +336,7 @@ publisher had no way to return a PR number. All are fixed in ops c4, d2 and (k),
 j approved all five open questions of Step C on 22-12-26 (18:06 UTC): D-50, one instruction file, the retirement ledger, the three
 GitHub settings and Wave 0. This is not a go for R1 or for any other build.
 
-- **New:** `step-C-repository-cleanup-spec.md`, D-50 in the governance draft, row 11 in section 2, two rules in section 7.
+- **New:** `step-C-repository-cleanup-spec.md`, D-50 in the governance draft, row 11 in section 2 (row 12 since 23-12-26), two rules in section 7.
 - **One instruction file:** Step C phase C4 makes `AGENTS.md` the full file and `CLAUDE.md` a pointer to it. Until then both stay as they are.
 - **Backup gap found by Step C:** the weekly set in ops g2 left out the lake's Parquet files, `archive/` and `cache/attention/`. Fixed.
 - **Next.js update** (PR #345) is merged: main is `87df5dd6`. It changes only `web/` and one deploy shape test, so the checks against `6e68b9db` still hold for
@@ -327,5 +352,26 @@ GitHub settings and Wave 0. This is not a go for R1 or for any other build.
 | #349 | `GET /api/screener/{symbol}/chart` refuses an impossible coin name (422) | None |
 | #351, #353 | Small fixes from GitHub's code scanning | None |
 
-PRs #350 and #352 (more code scanning fixes) were open at that moment. Both change `api/data/cache.py`, so every PLAN that cites a line in it reads
-it again.
+PRs #350 and #352 (more code scanning fixes) were open at that moment. They were replaced by #356 (section 15).
+
+## 15. Addendum 23-12-26: Step Q and D-51
+
+j approved Step Q as final on 23-12-26, with A on all seven questions and D-51 with all seven rules. **No PLAN and no build follows from it without j's go.**
+
+- **New:** `step-Q-ui-craft-and-verification-spec.md` (r3.1), D-51 in the governance draft, row 11 and the early row in section 2, the answers in section 4, one rule in
+  section 7. Its evidence (scripts, raw numbers, pictures) is in the project files and in the zip from revision 7 on, not on the branches.
+- **Changed because of it** (Step Q section (k)): Steps 3, 4, 6, 8, 10, 11, 12, R, C, the ops spec, the momentum spec and the Step O amendments (A24). In each spec the
+  rows "Step Q (approved 23-12-26)" say what; in Step C the text itself is changed (r3.2).
+- **The one safety point:** the filter that keeps trading keys out of the logs moves to the whole output of the order program, and may neither end nor block it
+  (Step 10 (b) and E6, Step 11 a2, b2 and L6).
+- **Pair Trading and Timeline.** Their specs live on `main` under `process/features/pair-trading/active/`, not in this folder. Decided (Q-D1): the first tab is called
+  "Coins", and the six tabs stand in two groups. This line is the record until the PR of Step Q that builds it, which also changes the text on `main`, so that spec and site
+  change together. The other rows of "Approved places that would change" (Step Q section (c)) wait for j's yes at a preview.
+
+### What changed on main (4c576136 to f6bd9a94)
+
+| PR | What | Effect on the specs |
+|---|---|---|
+| #354 | Reddit runs before TikTok in `deploy/run-attention-voices.ps1`, waits up to 120 s for a free Monid slot and makes 84 calls a night; news feeds page back to the start of the day | The laptop unit `mysite-attention-voices` copies order and schedule from `main` at its PLAN, as the ops spec says. Step O still has no Monid room |
+| #355 | An unknown narrative on the Timeline answers 422 and not 500; the access log no longer writes an error block per request; the D-33 browser test runs again, and CI fails when a page is missing from `route-inventory.ts` | Step 4 S4-G7 means the file as it is now. Step Q E-1 point 1 is done |
+| #356 | `cache.safe_cache_path()` refuses names that leave the cache folder; four DuckDB reads pass the path as a parameter; one helper for inline scripts. Replaces #350 and #352 | A PLAN that cites a line of `api/data/cache.py` reads it again; new store code uses the helper for paths under the cache folder |
