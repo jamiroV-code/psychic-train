@@ -220,7 +220,7 @@ WebSockets or streaming; any trading or order UI; labels, scores, ranks or backt
 | S3-G2 Request/response | `stack-request.test.ts`, `stack-response.test.ts` | Request matches Step 2's model (validated against the generated OpenAPI schema); ms→s conversion exact; draw grid regular (x of a time is linear within 1 px at 1440 px on a fixture with gaps, weekly points and Min-Max pairs); whitespace inserted before every `gap_flags=true` point; null OHLC bar → whitespace; step lines on non-OHLC panes. |
 | S3-G3 Readout | `readout.test.ts` (property, 500 seeded cases) | For a cursor `c`, each series shows the max timestamp `≤ c` and its own `as_of_dates` entry; never a point after `c`; never a value between two observations. |
 | S3-G4 Sync E2E | `stack-sync.spec.ts` (fixture catalog: 15m OHLC + 1h funding + 1d on-chain + 1w macro, 6 panes) | One pointer move → the same x on every pane (±1 px at 1440 px); readout lines match the fixture; zoom in → one new request, `native_points` honoured; pan of one bucket → no request; 20 fast wheel steps → ≤ 2 requests answered, the last range wins. |
-| S3-G5 Live props | wrapper tests + E2E on `/regime`, `/perp`, `/narrative`, `/pairs/[a]/[b]` | After a data refresh, a user-zoomed island keeps its zoom; zero unmount calls on update. |
+| S3-G5 Live props | wrapper tests + E2E on `/regime`, `/perp`, `/narrative`, `/pairs/[a]/[b]` (their tests are in no run list today; Step Q E-1 brings them back first) | After a data refresh, a user-zoomed island keeps its zoom; zero unmount calls on update. |
 | S3-G6 Imports | `layerchart-imports-guard.test.ts` | No root `layerchart` import under `web/islands/`; fails red on a planted one. |
 | S3-G7 Freshness | `freshness-coverage-guard.test.ts`, `freshness-all-pages.spec.ts` | Green; `/workbench` mounts `<FreshnessStrip />` and one `<ChartStatus />` per pane. |
 | S3-G8 Bundles | build report + E2E network log | Routes without a stack fetch no `lightweight-charts` chunk; each non-PT page fetches only its own island entry (+ shared chunks); `spread-chart.js` initial transfer drops vs the `5f330572` baseline (number recorded). |
@@ -245,3 +245,7 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Point | Fix |
 |---|---|
 | Rail | `/workbench` is one of five new rail links (10 today, 15 at the end). The rules for the rail and the `g` keys are in Step 4, "Audit fixes". |
+| Step Q (approved 23-12-26): colours | The PLAN of this step creates `web/lib/chart-theme.ts`. Lightweight Charts draws on a canvas and cannot read CSS colours, so its Paper and Dusk colours come from that file (Step Q F26, Q-D3: plots are dark in Dusk). |
+| Step Q (approved 23-12-26): S3-G5 | The early part of Step Q (E-1) comes before this step and puts the tests of the four pages back into the normal run. |
+| Step Q (approved 23-12-26): rail | `/workbench` stands after System, as decided (S34-Q4), until Step Q phase Q-2 moves it to the group Research (Q-D2). |
+| Step Q (approved 23-12-26): page | The page question of `/workbench`: "How do these series line up in time?" Its main surface is the chart stack. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
