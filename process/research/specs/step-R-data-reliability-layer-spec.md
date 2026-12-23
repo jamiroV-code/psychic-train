@@ -246,6 +246,10 @@ it offline (recorded model outputs only, never live calls in tests).
 | `stale_last_good` | Primary failing, no fallback, last good values shown with their age | `stale`, then `unreachable` past TTL | Telegram for tier A/B |
 | `quarantined_broken` | Audit failed, no fallback; new points NULL with a reason code | `quarantined` | Telegram for tier A/B |
 
+**Where it is read (added 23-12-26).** The `status` column of `dataset_state` keeps its present words; nothing that reads it changes. `data_state` is a field of its own,
+computed by `reliability.status.data_state()`. From Step 9 on, `supervisor_store.read_health_snapshot()` returns both per dataset, and Step 11's feed passes them on as
+they are. Step 9 F5 maps both and takes the worse one. A new data state needs a line there in the same PR.
+
 **Repair overlay** (independent badge): `none | repairing | diagnosis_ready | pr_ready (#N) | repaired_24h`.
 `<FreshnessStrip />`, `<ChartStatus />` and `/system` show both. The freshness coverage guards stay unchanged.
 
@@ -387,3 +391,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Second audit: sub-source storage (R1) | `dataset_state` has no detail column. R1 stores sub-sources in a new table, `dataset_subsources`. R1 fills `reason` and `last_bar_utc`; the `error_code` and `detail_hash` that d1 needs go into its `detail_json` in R4a, without a schema change. |
 | Second audit: sixth partial path | `run_onchain_growth` (`supervisor_adapters.py:607`, `partial_chain_failure`) was missing from F5 and the R1 PLAN. It is the L2BEAT case. |
 | Second audit: repair results | d5 now says which process writes `repair_episodes`; the distiller runs in the supervisor job, before the LLM call, not in the test unit. |
+| Which field Step 9 reads (found 23-12-26) | Section (e): `status` stays as it is, `data_state` stands beside it, and `read_health_snapshot()` returns both. |
