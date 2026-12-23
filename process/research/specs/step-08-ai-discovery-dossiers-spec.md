@@ -638,3 +638,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | `llm_client.py` "strictly untouched" | Means: this step does not edit it. O-1 (ledger) and R4a (Gemini host) have changed it before this step starts. This step sends through the ledger under the budget key `step8`. |
 | Importers | `llm_discovery_client.py` is the one importer this step adds. All importers stand in one list, `LLM_CLIENT_IMPORTERS` in `test_freshness_coverage_guards.py`, created by O-1 (`step-O-audit-amendments_22-12-26.md`). |
 | Second audit: laptop | `discover_propose`, `run_pysr` and `discovery_setup` run through `deploy/linux/owner-run` (ops (k)), never as root. |
+| Step Q (approved 23-12-26): page | The page question of `/research`: "Which hypotheses wait for me, and where did they fail?" Its main surface is the dossier list. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
