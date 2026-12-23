@@ -15,16 +15,35 @@ from api.data.telegram_notifier import redact_secrets, suppress_httpx_info_logs
 _CONFIG_LOCK = threading.Lock()
 
 
+def _redacted_args(record: logging.LogRecord, safe: str) -> tuple | None:
+    """The record's arguments with every text redacted, or None when the message they build is not exactly `safe`
+    (a secret in the message itself, spread over two arguments, or passed as a number)."""
+    if not isinstance(record.args, tuple):
+        return None
+    args = tuple(a if a is None or isinstance(a, (int, float)) else redact_secrets(a) for a in record.args)
+    try:
+        return args if str(record.msg) % args == safe else None
+    except (TypeError, ValueError):
+        return None
+
+
 class SecretRedactingFilter(logging.Filter):
-    """Redact bot tokens, chat IDs, API keys, Telegram URLs, and OS paths from log records."""
+    """Redact bot tokens, chat IDs, API keys, Telegram URLs, and OS paths from log records.
+
+    The arguments stay on the record, redacted, whenever they build the redacted message: uvicorn's access formatter
+    unpacks five of them, and without them it wrote a traceback for every request."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         try:
             rendered = record.getMessage()
         except Exception:
             rendered = str(record.msg)
-        record.msg = redact_secrets(rendered)
-        record.args = ()
+        safe = redact_secrets(rendered)
+        args = _redacted_args(record, safe)
+        if args is None:
+            record.msg, record.args = safe, ()
+        else:
+            record.args = args
 
         if record.exc_info:
             try:
