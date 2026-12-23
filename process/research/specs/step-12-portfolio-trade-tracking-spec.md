@@ -534,3 +534,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Nav | `/portfolio` has the chord `g l` (Step 4). |
 | Shadow fills in 12C (found 23-12-26) | They could not "arrive the same way", because the signed message had no field for them and refuses unknown fields. Two message kinds added in (j), a join on `client_id`, and a separate key for the paper process. |
 | Shortfall formula in 12C (23-12-26) | Side sign added to every term; the last term is named `opportunity_at_horizon`, because Step 11 measures it at cancel. |
+| Step Q (approved 23-12-26): page | The page question of `/portfolio`: "What do I hold, and what did it make or lose?" Its main surface is positions and net value. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
