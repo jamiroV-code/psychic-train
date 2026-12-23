@@ -1,34 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createRouteInventory, type AuditRoute } from "./route-inventory";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-
-function unvisitedAppPages(appRoot: string, browserPaths: readonly string[]): string[] {
-  const missing: string[] = [];
-  function visit(directory: string, segments: string[]): void {
-    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-      if (entry.isDirectory() && !entry.name.startsWith("_")) {
-        const urlSegment = entry.name.startsWith("@") || /^\(.+\)$/.test(entry.name)
-          ? [] : [entry.name];
-        visit(path.join(directory, entry.name), [...segments, ...urlSegment]);
-      } else if (entry.isFile() && /^page\.(?:tsx|ts|jsx|js)$/.test(entry.name)) {
-        const pattern = segments.map((segment) => {
-          if (/^\[\[\.\.\.[^\]]+\]\]$/.test(segment)) return "(?:/.*)?";
-          if (/^\[\.\.\.[^\]]+\]$/.test(segment)) return "/.+";
-          if (/^\[[^\]]+\]$/.test(segment)) return "/[^/]+";
-          return `/${segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`;
-        }).join("");
-        const route = new RegExp(`^${pattern || "/"}$`);
-        if (!browserPaths.some((url) => route.test(url))) {
-          missing.push(`/${segments.join("/")}`);
-        }
-      }
-    }
-  }
-  visit(appRoot, []);
-  return missing.sort();
-}
 
 // The owner-approved direction landmark is the only homepage exception.
 // Its siblings, headers and other routes remain fully scanned.
@@ -51,27 +22,13 @@ async function visibleLabelOffenders(page: Page): Promise<string[]> {
 }
 
 async function visitReady(page: Page, route: AuditRoute): Promise<void> {
-  await page.goto(route.path);
+  await page.goto(route.resolvePath ? route.resolvePath() : route.path);
   if (route.ready) await page.waitForSelector(route.ready, { timeout: 30_000 });
   await expect(page.locator("body")).toBeVisible();
 }
 
 const allRoutes = createRouteInventory();
 const nonPerpRoutes = allRoutes.filter((route) => route.path !== "/perp");
-
-test("browser inventory covers app pages and detects a planted new route", () => {
-  const paths = allRoutes.map((route) => route.path);
-  expect(unvisitedAppPages(path.join(__dirname, "../app"), paths)).toEqual([]);
-  const planted = fs.mkdtempSync(path.join(os.tmpdir(), "perp-route-scope-"));
-  try {
-    const page = path.join(planted, "(group)", "unvisited-scope-proof");
-    fs.mkdirSync(page, { recursive: true });
-    fs.writeFileSync(path.join(page, "page.tsx"), "");
-    expect(unvisitedAppPages(planted, paths)).toEqual(["/unvisited-scope-proof"]);
-  } finally {
-    fs.rmSync(planted, { recursive: true, force: true });
-  }
-});
 
 for (const route of nonPerpRoutes) {
   test(`${route.name}: rendered labels stay inside approved Perp/direction boundaries`, async ({ page }) => {

@@ -49,8 +49,36 @@ export function createRouteInventory(): AuditRoute[] {
     { name: "pair trading", path: "/pair-trading", ready: '[data-testid="pt-chart"]' },
     { name: "pair trading pair (no legs)", path: "/pair-trading/pair", ready: '[data-testid="pt-pair-empty"]' },
     { name: "pair trading pair", path: "/pair-trading/pair?long=AVAX&short=HBAR", ready: '[data-testid="pt-ratio-chart"] path' },
+    { name: "pair trading timeline", path: "/pair-trading/timeline", ready: '[data-testid="pt-tl-lanes"]' },
     { name: "onchain", path: "/onchain", ready: '[data-testid="onchain-chart-ethereum"] canvas' },
     { name: "perp", path: "/perp", ready: '[data-testid="perp-pane-price"] canvas' },
     { name: "system", path: "/system", ready: '[data-testid="system-status-view"]' },
   ];
+}
+
+/** App pages that no path of the inventory opens. Route groups, slots and dynamic segments are understood. */
+export function unvisitedAppPages(appRoot: string, browserPaths: readonly string[]): string[] {
+  const missing: string[] = [];
+  function visit(directory: string, segments: string[]): void {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      if (entry.isDirectory() && !entry.name.startsWith("_")) {
+        const urlSegment = entry.name.startsWith("@") || /^\(.+\)$/.test(entry.name)
+          ? [] : [entry.name];
+        visit(path.join(directory, entry.name), [...segments, ...urlSegment]);
+      } else if (entry.isFile() && /^page\.(?:tsx|ts|jsx|js)$/.test(entry.name)) {
+        const pattern = segments.map((segment) => {
+          if (/^\[\[\.\.\.[^\]]+\]\]$/.test(segment)) return "(?:/.*)?";
+          if (/^\[\.\.\.[^\]]+\]$/.test(segment)) return "/.+";
+          if (/^\[[^\]]+\]$/.test(segment)) return "/[^/]+";
+          return `/${segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`;
+        }).join("");
+        const route = new RegExp(`^${pattern || "/"}$`);
+        if (!browserPaths.some((url) => route.test(url))) {
+          missing.push(`/${segments.join("/")}`);
+        }
+      }
+    }
+  }
+  visit(appRoot, []);
+  return missing.sort();
 }
