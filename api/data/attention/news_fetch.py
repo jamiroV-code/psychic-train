@@ -155,6 +155,51 @@ def _entry_host_ok(entry: Mapping[str, object], url: str) -> bool:
     return ov._host_matches_terms(host, terms_host)
 
 
+# A feed whose first page does not reach back to the day start (busy sites list ~10-20 items) reads further pages
+# with WordPress's `?paged=N` (PC night 23-12-26: 6 of 54 feeds were shallow, under the 90 % coverage bar).
+MAX_FEED_PAGES = 5
+
+
+def _read_feed_page(bounded, url, pacer, marker, now_dt, sleep, max_bytes):
+    """One feed page: the parsed feed, or a FeedRead with the state that ends the read."""
+    try:
+        resp = http_retry.get_with_retry(
+            bounded,  # type: ignore[arg-type]
+            url,
+            sleep=sleep,
+            retries=1,
+            base=1.0,
+            timeout=15.0,
+            pacer=pacer,
+            headers={"User-Agent": USER_AGENT},
+            retry_statuses=_RETRY_STATUSES,
+            follow_redirects=False,
+        )
+    except LedgerRefused as exc:
+        raise SourceStopped("budget") from exc
+    except (OversizedBodyError, httpx.HTTPError):
+        return FeedRead("failed", ())
+    if resp.status_code in (301, 308):
+        target = _moved_target(resp.headers.get("location"))
+        if target is not None:
+            return FeedRead("moved", (), moved_to=target)
+        return FeedRead("failed", ())
+    if resp.status_code in (404, 410):
+        return FeedRead("gone", ())
+    if resp.status_code in (403, 418, 429):
+        source_halt.halt(marker, now_dt, reason=f"http_{resp.status_code}")
+        return FeedRead("blocked", ())
+    if resp.status_code != 200:
+        return FeedRead("failed", ())
+    ctype = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
+    if ctype not in XML_CONTENT_TYPES:
+        return FeedRead("failed", ())
+    parsed = news_parse.parse_feed(resp.content, max_bytes=max_bytes, now=now_dt)
+    if parsed is None:
+        return FeedRead("failed", ())
+    return parsed
+
+
 def fetch_feed(
     entry: Mapping[str, object],
     day: date,
@@ -183,53 +228,31 @@ def fetch_feed(
         if source_halt.is_halted(marker, now_dt)[0]:
             return FeedRead("blocked", ())
 
-        _check_deadline(deadline, monotonic)
         pacer = FeedPacer(FEED_LEDGER_KEY, weight=1, caller="news_gov", timeout_s=60.0, clock=clock)
         bounded = BoundedClient(gated, max_bytes=max_bytes)
-        try:
-            resp = http_retry.get_with_retry(
-                bounded,  # type: ignore[arg-type]
-                url,
-                sleep=sleep,
-                retries=1,
-                base=1.0,
-                timeout=15.0,
-                pacer=pacer,
-                headers={"User-Agent": USER_AGENT},
-                retry_statuses=_RETRY_STATUSES,
-                follow_redirects=False,
-            )
-        except LedgerRefused as exc:
-            raise SourceStopped("budget") from exc
-        except (OversizedBodyError, httpx.HTTPError):
-            return FeedRead("failed", ())
-
-        if resp.status_code in (301, 308):
-            target = _moved_target(resp.headers.get("location"))
-            if target is not None:
-                return FeedRead("moved", (), moved_to=target)
-            return FeedRead("failed", ())
-        if resp.status_code in (404, 410):
-            return FeedRead("gone", ())
-        if resp.status_code in (403, 418, 429):
-            source_halt.halt(marker, now_dt, reason=f"http_{resp.status_code}")
-            return FeedRead("blocked", ())
-        if resp.status_code != 200:
-            return FeedRead("failed", ())
-
-        ctype = (resp.headers.get("content-type") or "").split(";")[0].strip().lower()
-        if ctype not in XML_CONTENT_TYPES:
-            return FeedRead("failed", ())
-
-        parsed = news_parse.parse_feed(resp.content, max_bytes=max_bytes, now=now_dt)
-        if parsed is None:
-            return FeedRead("failed", ())
-
         day_start, day_end = density.window(day)
-        if parsed.oldest_time is None or parsed.oldest_time >= day_start:
-            return FeedRead("shallow", ())
-        day_items = tuple(it for it in parsed.items if day_start <= it.time < day_end)
-        return FeedRead("reached", day_items)
+        items: dict[tuple, news_parse.FeedItem] = {}
+        oldest: datetime | None = None
+        for page in range(1, MAX_FEED_PAGES + 1):
+            _check_deadline(deadline, monotonic)
+            page_url = url if page == 1 else str(httpx.URL(url).copy_merge_params({"paged": page}))
+            got = _read_feed_page(bounded, page_url, pacer, marker, now_dt, sleep, max_bytes)
+            if isinstance(got, FeedRead):
+                # The first page decides the feed's state; a later page that fails only ends the paging.
+                if page == 1:
+                    return got
+                break
+            if got.oldest_time is None:
+                break
+            if oldest is not None and got.oldest_time >= oldest:
+                break                      # the site ignores `paged` (same page again): no older items exist here
+            oldest = got.oldest_time
+            for it in got.items:
+                items.setdefault((it.time, it.link, it.title), it)
+            if oldest < day_start:
+                day_items = tuple(it for it in items.values() if day_start <= it.time < day_end)
+                return FeedRead("reached", day_items)
+        return FeedRead("shallow", ())
     finally:
         if own:
             gated.close()

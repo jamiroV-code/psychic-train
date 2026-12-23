@@ -129,14 +129,15 @@ def test_subreddit_list_is_owner_first_and_capped_at_50():
 
 
 def test_night_calls_fill_the_free_monid_day_with_tiktok():
-    """Owner 22-12-26: use the free quota. 40 x 2 views + 10 x newest = 90; with TikTok (<= 100) under 200."""
+    """Owner 22-12-26: use the free quota. 34 x 2 views + 16 x newest = 84; with TikTok (<= 100) ~6 retries spare."""
     from api.data.attention import monid_parse
     subs = reddit_monid.subreddits()
     calls = sum(len(reddit_monid.views_for(i)) for i in range(len(subs)))
-    assert len(subs) == 50 and calls == 90
-    assert calls + monid_parse.MAX_CALLS_PER_DAY <= 190                # ~5% under Monid's 200 a day
-    assert reddit_monid.views_for(39) == reddit_monid.VIEWS
-    assert reddit_monid.views_for(40) == reddit_monid.VIEWS[:1]
+    assert len(subs) == 50 and calls == 84
+    assert calls + monid_parse.MAX_CALLS_PER_DAY <= 190 - 6            # ~5% under Monid's 200, room for retries
+    assert reddit_monid.views_for(33) == reddit_monid.VIEWS
+    assert reddit_monid.views_for(34) == reddit_monid.VIEWS[:1]
+    assert reddit_monid.ACQUIRE_WAIT_S >= 60                          # waits for the last pass's calls to age out
 
 
 def test_second_page_failure_is_partial_and_keeps_monid_reason(isolated_cache, tmp_path, monkeypatch):

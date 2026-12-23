@@ -31,7 +31,7 @@ def test_voices_launcher_has_exactly_the_two_steps_in_order_both_non_fatal_and_g
     names = re.findall(r"Name\s*=\s*'([^']+)'", text)
     assert names == [
         "telegram_channels", "news_gov",
-        "github_dev", "youtube_channels", "farcaster", "tiktok_rotated", "reddit_monid",
+        "github_dev", "youtube_channels", "farcaster", "reddit_monid", "tiktok_rotated",   # Reddit first (23-12-26)
     ]
     systems = re.findall(r"System\s*=\s*'([^']+)'", text)
     assert systems == [

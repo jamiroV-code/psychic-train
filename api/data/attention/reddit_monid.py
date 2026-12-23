@@ -1,7 +1,7 @@
 """Reddit voices through Monid's free Reddit tool for the v4 `reddit` source (SPEC Q6 B, owner 20-12-26).
 
 Once a day it reads 50 subreddits (owner 22-12-26): the general crypto subreddits, then the coins' own. Each read
-gives the 25 newest posts; the first 40 also read the top 25 of the past day (90 Monid calls) (Monid's free tool has no cursor and returns at most 25 posts a call), through
+gives the 25 newest posts; the first 34 also read the top 25 of the past day (84 Monid calls) (Monid's free tool has no cursor and returns at most 25 posts a call), through
 `monid_client` (`POST https://api.monid.ai/v1/run`). It never calls a Reddit host itself (PL-13, guard 12 narrow
 exemption). Posts created on the scored UTC day are matched to coins with the Reddit matching rules
 (`reddit_metrics`), and the value for a coin is the number of distinct hashed authors that mentioned it.
@@ -58,8 +58,8 @@ SUBREDDIT_COUNT = 50
 # Owner 22-12-26 (card "Yes, up to 50 subreddits"; "use the free daily quota to the full"): the coins' own
 # subreddits join the sweep. Monid's free tier is 200 calls a day shared with TikTok (~99 a night), and the night job
 # runs hourly, so the first TOP_PAGE_COUNT subreddits read both views and the rest the newest posts only:
-# 40 x 2 + 10 x 1 = 90 calls a night.
-TOP_PAGE_COUNT = 40
+# 34 x 2 + 16 x 1 = 84 calls a night (TikTok retries take the rest of the 190).
+TOP_PAGE_COUNT = 34
 DEFAULT_SUBREDDITS = (
     "CryptoCurrency", "CryptoMarkets", "altcoin", "CryptoMoonShots", "SatoshiStreetBets", "defi",
     "CryptoTechnology", "ethtrader", "ethereum", "solana", "Bitcoin", "binance", "BitcoinMarkets", "ethfinance",
@@ -80,6 +80,9 @@ def views_for(index: int) -> tuple[dict, ...]:
 
 
 TIME_BUDGET_S = 900.0
+# The night passes are an hour apart, so the previous pass's calls leave the rolling hour a few minutes into this
+# one: wait for them rather than give up after 5 s (PC night 23-12: the 02:30 and 04:30 passes got 0 and 1 calls).
+ACQUIRE_WAIT_S = 120.0
 
 
 def subreddits(q_subs: Iterable[str] = ()) -> list[str]:
@@ -235,7 +238,8 @@ def run(symbols: Iterable[str], client: httpx.Client, today: date, sleep: Callab
             if clk() >= deadline:
                 _save_day(day, doc)
                 return f"partial time calls={calls} errors={errors}"
-            grant = budget.acquire(BUDGET_HOST, 1, caller="reddit_monid", timeout_s=5.0, clock=clk, sleep=sleep)
+            grant = budget.acquire(BUDGET_HOST, 1, caller="reddit_monid", timeout_s=ACQUIRE_WAIT_S, clock=clk,
+                                   sleep=sleep)
             if isinstance(grant, budget.Refused):
                 _save_day(day, doc)
                 return f"partial budget calls={calls} errors={errors}"
