@@ -33,7 +33,7 @@ Step 1 r5, Step 5 r3, Step 9 r2; (4) roadmap §6.1–§6.3 and §8.2 (the upload
 |---|---|---|---|
 | X1 | Request: roadmap "§6.4 Phases 1–2". | The roadmap has no §6.4; the rollout is §6.3 "Stage 1 Live Shadow Paper (30–60 d)", "Stage 2 Testnet (14–30 d)". | Request order kept: **Phase 1 testnet** (proves signing, failsafes and drills first), **Phase 2 shadow** (6 weeks = 42 d, inside §6.3's 30–60 d). |
 | X2 | §6.1: `scheduleCancel` "auto-refreshed … 15 s floor"; Step 9 r2: a refused Tier 3 call ⇒ Tier 2. | NautilusTrader docs: the venue requires **$1,000,000 traded volume** before `scheduleCancel` can be set, caps triggers at **10 per UTC day**, Nautilus "shutdown leaves the last deadline armed", and live arming is "unverified" (mainnet requests were rejected for volume). Hyperliquid's own docs state the 5 s minimum and 10/day cap but not the volume rule. | A fresh account cannot satisfy Step 9's Tier 3 as written. Capability-gated Tier 3 (a5) `[STEP-9 SYNC]`; **owner decision Q1 = A**. |
-| X3 | Request: key slots `HL_TESTNET_AGENT_KEY`, `HL_MAINNET_AGENT_KEY`. | Corrected 23-12-26 on the installed 1.231.0 wheel: the Python class for a `TradingNode` is `HyperliquidExecClientConfig` and it **has** `private_key`; only when that is `None` does the client read `HYPERLIQUID_TESTNET_PK` / `HYPERLIQUID_PK` from the environment. Nautilus docs recommend a **separate API wallet for manual scheduled-cancel calls** (nonce collisions). | Our slot names are the stored secrets; `keys.py` passes the testnet value as `private_key` (b); no `HYPERLIQUID_*` variable is ever set. A second slot `HL_TESTNET_CONTROL_KEY` signs only `scheduleCancel` set/clear. |
+| X3 | Request: key slots `HL_TESTNET_AGENT_KEY`, `HL_MAINNET_AGENT_KEY`. | Corrected 23-12-26 on the installed 1.231.0 wheel: the Python class for a `TradingNode` is `HyperliquidExecClientConfig` and it **has** `private_key`; only when that is `None` does the client read `HYPERLIQUID_TESTNET_PK` / `HYPERLIQUID_PK` from the environment. Nautilus docs recommend a **separate API wallet for manual scheduled-cancel calls** (nonce collisions). | Our slot names are the stored secrets; `keys.py` passes the testnet value as `private_key` (b); no `HYPERLIQUID_*` variable is ever set. A second slot `HL_TESTNET_CONTROL_KEY`, only for `scheduleCancel` set/clear, comes with a later version that has that call (a5). |
 | X4 | §6.1: ALO maker-first, IOC on urgency, native TWAP. | Nautilus maps `post_only` → `Alo`, supports `GTC` / `IOC` only (no `FOK`/`GTD`); `MARKET` is an IOC limit from the cached quote + `market_order_slippage_bps` (default 50). | Step 9 urgency → `patient` = `LIMIT post_only` (ALO), `normal` / `urgent` = `LIMIT IOC` at the collar-bounded price; never `MARKET`; native TWAP is a non-goal. |
 | X5 | Step 9 "leverage cap" assumes the gateway sets leverage. | Nautilus: "Leverage must be set on Hyperliquid directly, not through the adapter." | Leverage and isolated margin are set once by the owner; the gateway **verifies** them at arm (a2). |
 | X6 | §6.1: one subaccount per sleeve. | Step 9 nets sleeves per instrument into one order (r2 (b)4). | One testnet (sub)account, one trading agent wallet, one process. Per-sleeve subaccounts `[STEP-11]`. |
@@ -169,28 +169,28 @@ and its first check is whether the binding exists.
   (new nullable column in the `1 → 2` migration). Every approved target still executes and no entry order ever rests;
   protective `reduce_only` stops still rest and still count as Tier 3, so Step 9's "refused Tier 3 call ⇒ Tier 2"
   applies to the stops only. With `dms_policy = require_dms`, arm is rejected `dms-unavailable`.
-- Agent wallets: `valid_until` of both wallets read from `extraAgents` at arm; `< 3 days` ⇒ arm rejected; `< 14 days` ⇒
+- Agent wallets: `valid_until` of the wallet (of both, when `dms = available`) read from `extraAgents` at arm; `< 3 days` ⇒ arm rejected; `< 14 days` ⇒
   daily `info` alert.
 
 ## (b) Key and wallet isolation (`api/execution/keys.py`)
 
-- **Agent wallets only.** The owner creates two named agent wallets for the testnet (sub)account in the Hyperliquid
+- **Agent wallets only.** The owner creates one named agent wallet (a second one only when `dms = available`, a5) for the testnet (sub)account in the Hyperliquid
   web app with the master wallet (approveAgent); the master private key is never typed into, stored on, or read by
   any my_site machine or script. Agents can sign orders, cancels and leverage updates and cannot withdraw (§6.1). At
   arm the gateway checks that the signer address appears in `extraAgents(account_address)` and differs from
   `account_address`; equality ⇒ arm rejected `master-key-detected`.
-- **Slots:** `HL_TESTNET_AGENT_KEY` (trading), `HL_TESTNET_CONTROL_KEY` (only `scheduleCancel` set/clear, X3),
+- **Slots:** `HL_TESTNET_AGENT_KEY` (trading), `HL_TESTNET_CONTROL_KEY` (only `scheduleCancel` set/clear; not created or stored on 1.231.0, X3),
   `HL_MAINNET_AGENT_KEY` (defined, unreachable). `keys.MAINNET_ENABLED = False`; `keys.load(MAINNET)` raises
   `MainnetDisabled`; a guard asserts the constant is `False` and that no module but `keys.py` names the mainnet slot.
   `shadow_paper` never calls `keys.load` (E8).
 - **Storage:** Windows: `deploy/set-hl-agent-key.ps1` (same shape as `set-telegram-key.ps1`: clipboard or hidden
   prompt, `-Status`, `-Remove`) writes DPAPI blobs `%LOCALAPPDATA%\my_site\hl-testnet-agent.dat` and
-  `hl-testnet-control.dat`; `-Mainnet` exits with "not available in Step 10". `deploy/start-exec.ps1` decrypts them into
+  `hl-testnet-control.dat` (the second one only when `dms = available`); `-Mainnet` exits with "not available in Step 10". `deploy/start-exec.ps1` decrypts them into
   the **exec child process environment only**, and **only when `-Testnet` is passed**; `dry_run` and `shadow_paper`
   launches decrypt nothing. At startup `mysite-exec` exits 4 (`unexpected-key-env`) if any `HL_*` or `HYPERLIQUID_*`
   variable is set in `dry_run` or `shadow_paper`. Linux: `0600 EnvironmentFile=` `[STEP-11]`. `start-api.ps1`,
   `start-collector.ps1` and every other launcher never reference `HL_` names (text guard).
-- **In process:** `keys.load(TESTNET)` pops both variables from `os.environ` on startup, validates 32-byte hex, wraps
+- **In process:** `keys.load(TESTNET)` pops its variables from `os.environ` on startup, validates 32-byte hex, wraps
   them in `Secret` objects whose `repr`/`str` are `Secret(****)`. A key with a typing mistake is refused here, before anything else happens;
   the message names the variable and never the value, because the filter below would not recognise such a value as a key.
 - **Answered on the wheel, 23-12-26:** (i) yes, `HyperliquidHttpClient` and the exec config both take `private_key`. (ii) Order status and fills are there
@@ -260,7 +260,8 @@ Daily Step 9 decisions trade testnet BTC (and ETH if in the rule set) through `N
 | D8 Idempotency | Resubmit an intent with a used `client_id` after a simulated crash between send and ack | One venue order (`orderStatus` by `cloid`), one ack row. |
 | D9 Dust close | Leave a 1-lot position worth < $10 and target 0 | `reduce_only` full close accepted, or the exemption is recorded as false and Step 9's dust rule is amended `[STEP-9 SYNC]`. |
 
-**Phase 1 report** (`python -m api.execution.soak_report --phase 1`, read-only over the ledger): every drill `pass`; over
+**Phase 1 report** (`python -m api.execution.soak_report --phase 1`, read-only over the ledger): every drill `pass`, and D7 recorded as `not-applicable` while
+`dms = unavailable-binding`; over
 the ≥ 14 days: **0** unexplained reconciliation drifts, **0** duplicate venue orders, **0** missed DMS refreshes when
 `dms = available` (a refresh gap > 40 s while armed and the exec WS was connected), every submit `ack` p95 ≤ 2 s from
 decision, every alert redaction-clean.
@@ -330,8 +331,8 @@ backtesting inside Nautilus, any page showing size, leverage or levels (D-33).
 | E7 Isolation | `test_execution_boundary.py` | Nautilus/keys import rules pass; planted `import nautilus_trader` in `api/routers/system.py`, `api/analytics/direction.py` or `api/scripts/research_worker.py`, and `from api.execution import keys` in `gateway_shadow.py` each fail red; subprocess checks of `api.main` and `research_worker` are clean; no launcher other than the exec scripts names an `HL_` variable. |
 | E8 Shadow never trades | `test_sim_fills.py`, Phase 2 capture | In CI against the stub in `shadow_paper`: zero `post` messages of type `action` on the WebSocket, zero `exchange` and zero `userRateLimit` requests over HTTP, zero `keys.load` calls, and no `HyperliquidExecClientConfig` or client with a `private_key` is built; planted violation: a shadow node with an execution client that sends one order fails red; simulated IOC VWAP, ALO queue (from `TradeTick`) and mark-triggered stop rules match goldens; a shadow ledger folds `sim_fill` rows, a planted `fill` row ⇒ `mode-ledger-mismatch`; a shadow trade followed by reconciliation raises no drift. |
 | E9 Mode progression | `test_state_machine.py`, `test_commands.py` | `live` rejected; `testnet` arm rejected without Step 9 gate evidence, keys or capability; `arm(shadow_paper)` rejected without `gate_report`, with a wrong SHA-256, a `status` other than `pass` or `phase ≠ 1`, and `target` remains the `rule_version`; ledger `1 → 2` migration sequential and idempotent. |
-| E10 Phase 1 | Phase 1 report (owner PC, manual) | Status `pass` per (c), all nine drills recorded. |
-| E11 Phase 2 | Phase 2 report (owner PC, manual) | Status `pass` per the Phase 2 table over 42 days. |
+| E10 Phase 1 | Phase 1 report (manual, on the host that runs it: PC or laptop) | Status `pass` per (c), all nine drills recorded; on Nautilus 1.231.0 eight pass and D7 is `not-applicable`. |
+| E11 Phase 2 | Phase 2 report (manual, on the same host) | Status `pass` per the Phase 2 table over 42 days. |
 | E12 Cross-check | Phase 2 report | Mark/oracle agreement with `lake_perp_mirror` within the table's bounds. |
 | E13 Guards | full `api/tests/tooling_guards/` + web tests | All green; only the guard diffs under Touched. |
 | E14 CI split | `test_exec_dependency_group.py` | `nautilus-trader` appears only in group `execution`; the `api` CI job's install step has no `--group execution`; the `exec-gateway` job runs with network denied. |
@@ -394,9 +395,10 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Point | Fix |
 |---|---|
 | Openers | This step adds 0 SQLite openers; it uses Step 9's `ledger.py`. |
-| Data root on the laptop | `/var/lib/my_site_exec_paper`. `testnet` and `shadow_paper` each get their own subfolder under it. Site data comes only over HTTP through Step 11's `RemoteSnapshotProvider` (ops c4). |
+| Data root on the laptop | `/var/lib/my_site_exec_paper`. `testnet` and `shadow_paper` each get their own subfolder under it. Site data comes only over HTTP through Step 11's `RemoteSnapshotProvider` (ops c4). **Who builds it:** Step 11 comes later, so the first PR that runs this step on the laptop builds that part early: `api/data/exec_feed.py` with both parts of its route (Step 11 a4) and the `RemoteSnapshotProvider`. On the PC the in-process reads of Step 9 are enough, and the part comes with Step 11. |
 | Shadow fills on `/portfolio` (found 23-12-26) | Step 12 (j) defines the signed messages `sim_fill` and `sim_funding`. This step only makes sure that its ledger rows carry what they need: `client_id`, price, size, fee, book time and the `sim_stop_trigger` that caused a stop fill; and one `sim_funding` row per funding hour. The sender is built in 12C. |
 | Nautilus 1.231.0 as installed (23-12-26) | The spec followed the online docs. The wheel was installed and read; X3, V4, a1, a4, a5, (b) and E5 are corrected. No order or request was sent to Hyperliquid. |
 | Orders travel over the WebSocket (23-12-26) | E8 and the Phase 2 check looked at HTTP only, so they would have passed even if shadow mode had sent orders. Both corrected, and the stub answers orders on its stream (a4). |
 | Step Q (approved 23-12-26): keys in the output | (b) and E6: the filter moves from Python's logging to the whole output of the program, must survive its own failure, and gets CI cases with planted mistakes (Step Q F32, F37). |
 | Step V (approved 23-12-26) | During the 42 days of the shadow, confirmed and calculated readings run side by side, and the Phase 2 report shows how often they differ and what the difference would have cost. Only one of them, `lane_source`, drives the simulated orders. The evaluations come over HTTP in the decision bundle, like all site data. If a brake was built, the report also shows weekly how often it changed an order and what its trades cost; above 1 % of the account a year the owner decides again. |
+| Consistency check (23-12-26) | One agent wallet everywhere, not "two" or "both"; D7 is recorded as not applicable on the installed version, because the report could otherwise never pass; the feed over HTTP that the laptop needs has a builder. |

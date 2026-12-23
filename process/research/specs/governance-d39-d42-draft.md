@@ -1,27 +1,27 @@
 ---
 name: research:governance-d39-d42-draft
-description: "DRAFT decision text for D-39..D-42 (deep bitemporal retention + DuckLake allowlist, Backtesting/Quant Mode exception, sandboxed AI Discovery, isolated deterministic execution + Tailscale-only Linux host), with the North Star non-goals and CI guards each one touches and the invariants that must not be weakened."
+description: "Approved decision text for D-39 to D-52; D-43 stands in the ops spec, D-49 in the Step O spec (D-39 to D-42: deep bitemporal retention + DuckLake allowlist, Backtesting/Quant Mode exception, sandboxed AI Discovery, isolated deterministic execution + Tailscale-only Linux host), with the North Star non-goals and CI guards each one touches and the invariants that must not be weakened."
 keywords: governance, decisions, d-39, d-40, d-41, d-42, ducklake, bitemporal, retention, quant mode, backtesting, ai discovery, execution, tailscale, linux host, guards, north star
 date: 09-12-26
 revision: r3 (09-12-26) — owner decisions on FRED key, extension install and experiments_queue applied after validator r2 PASS; syncs 10-12-26: D-40/D-41 with Step 8 r2.1, D-42 with Step 9 r2, Step 10 r2 and Step 11 r2.1
 status: APPROVED 21-12-26 (owner decisions brief): D-39, D-40, D-41, D-42, D-45, D-48 approved (D-43 in the ops spec); D-44, D-46, D-47 approved earlier; D-49, D-50 approved 22-12-26; D-51 and D-52 approved 23-12-26. Not yet recorded in decisions.md or north-star.md: each is recorded with the first PR of its step.
 ---
 
-# Governance draft: D-39 .. D-42
+# Governance: D-39 .. D-52 (approved)
 
 **STATUS: APPROVED 21-12-26** — every decision in this file is approved by the owner (D-39 to D-42, D-45, D-48 on 21-12-26 with the syncs in each status line; D-44 on 14-12-26; D-46 on 18-12-26; D-47 on 19-12-26; D-49, Step O, on 22-12-26, text in the Step O spec; D-50, Step C, on 22-12-26, D-51, Step Q, and D-52, Step V, on 23-12-26, at the end of the decisions below). Validator r2 PASS; owner decisions of 09-12-26 applied.
 The former POST-MERGE SYNC tags were re-checked against main 40987387 on 22-12-26 and are closed.
 
 ## Summary
 
-Four proposed owner decisions the quant-platform roadmap needs before feature code lands (roadmap §1.5). Each entry is
+The owner's decisions for the big upgrade, all approved. The file name still says "draft"; it stays, because other documents link to it. D-39 to D-42
+come from the roadmap (§1.5), the later ones from the step that needed them. Each entry is
 written in the exact `decisions.md` shape (Decision / Date / Reason / Alternatives / Consequences / Status) so an
-approved entry can be appended verbatim. `decisions.md` is append-only: old entries are never edited except to mark
+entry can be appended verbatim. `decisions.md` is append-only: old entries are never edited except to mark
 them superseded. North Star amendments are recorded as dated "Exception (D-n, …)" paragraphs, the pattern already used
 for D-33 and D-34.
 
-Only **D-39** gates Step 1 (bitemporal lakehouse). D-40..D-42 are drafted now so Step 1 does not close doors later;
-Step 1 implements nothing under them.
+Only **D-39** gates Step 1 (bitemporal lakehouse). Step 1 implements nothing under D-40 to D-42.
 
 **Sources and conflict order** (owner's brief): (1) code on `main` at `8b406b99` (09-12-26); (2)
 `process/context/{decisions,north-star,architecture}.md` and `api/tests/tooling_guards/`; (3)
@@ -36,7 +36,7 @@ draft do not settle the point; the owner or a later roadmap section must.
 |---|---|---|
 | D-39 "amends D-3's ~200-bar 15m storage cap" | D-3 is the **30-coin screener cap** (`decisions.md`). The ~200-bar retention is the North Star "Data choices → Storage: Lean retention" line, implemented by `freshness.RETAIN_BARS` and `cache.write_ohlcv(retain_bars=…)`. | D-39 amends the North Star data-choice line; **D-3 is untouched**. |
 | D-40 "D-2 intact on all 10 monitoring pages" | `architecture.md` lists 11 app pages + `/system` (plus `/pairs/[a]/[b]` and `/pair-trading/pair`); the web guard expects ≥12 `page.tsx`. | Monitoring pages are enumerated by route below, not counted. |
-| D-41 client at `api/data/research/llm_discovery_client.py` | `test_provider_hosts_only_in_llm_client` allows provider hosts **only** in `api/data/attention/llm_client.py`. | `llm_discovery_client.py` sends through `llm_client.py`, so `test_provider_hosts_only_in_llm_client` stays unchanged (one provider-host home) and a new importer guard allows `llm_discovery_client.py` as the single named added importer. |
+| D-41 client at `api/data/research/llm_discovery_client.py` | `test_provider_hosts_only_in_llm_client` allows provider hosts **only** in `api/data/attention/llm_client.py`. | `llm_discovery_client.py` sends through `llm_client.py`, so `test_provider_hosts_only_in_llm_client` stays unchanged (one provider-host home) and the guard on importers names `llm_discovery_client.py` as the one that Step 8 adds (shared list `LLM_CLIENT_IMPORTERS`, Step O phase O-1). |
 | D-42 code under `api/execution/` | `test_tooling_isolation.py::test_api_wheel_packages_unchanged` pins wheel packages to `analytics, data, models, routers`; every storage/DB guard scans only `data, analytics, routers, scripts`. | **Resolved (Step 9 r2 X1): `api/execution/`.** The wheel list and both scan tuples (`find_storage_and_db_violations`, `find_raw_atomic_write_violations`) gain `execution` in the same change. |
 | "supervisor.sqlite3 … 8 tables" (`architecture.md`) vs "9 tables" (roadmap §1.2) | `supervisor_store.EXPECTED_TABLES` has 9 (adds `supervisor_events`). | 9 (code wins; `architecture.md` is stale on this line). |
 
@@ -45,7 +45,7 @@ draft do not settle the point; the owner or a later roadmap section must.
 ## D-39 Deep bitemporal retention and DuckLake allowlist
 
 ### D-39 Deep bitemporal retention and DuckLake allowlist
-- **Decision:** (owner, DD-MM-26) my_site keeps a canonical, append-only **bitemporal lakehouse** at
+- **Decision:** (owner, 21-12-26) my_site keeps a canonical, append-only **bitemporal lakehouse** at
   `<SCREENER_DATA_ROOT>/lake/`: DuckDB + the DuckLake extension, a **SQLite catalog in WAL mode**, and **immutable,
   partitioned Parquet** data files. Every stored observation is one row
   `(series_id, event_ts_utc, knowledge_ts_utc, value, quality_flag, source_version)`; every series has exactly one
@@ -62,7 +62,7 @@ draft do not settle the point; the owner or a later roadmap section must.
   API, each only while the writer lock is held and every DuckDB lake connection in that process is closed) and
   += `api/data/experiments_queue.py` (the only connection to `<SCREENER_DATA_ROOT>/state/research/experiments.sqlite3`; a
   separate named entry, approved by the owner 09-12-26).
-- **Date:** DD-MM-26. **Reason:** research is valid only on data as it was knowable at the time (roadmap §1.1).
+- **Date:** 21-12-26. **Reason:** research is valid only on data as it was knowable at the time (roadmap §1.1).
   Today FRED is cached latest-vintage only (keyless `fredgraph.csv`, overwrite per refresh), sub-daily OHLCV is trimmed
   to 200 bars and gap-replaced, `onchain` keeps one `previous_value` per date inside a 14-day window, DefiLlama and
   Farside are overwrite-merged, `first_seen_audit` stores only a value hash, and the narrative exchange snapshot drops
@@ -84,7 +84,7 @@ draft do not settle the point; the owner or a later roadmap section must.
   `process/research/specs/step-01-bitemporal-lakehouse-spec.md`.
 - **Status:** **APPROVED 21-12-26 by the owner** (decisions brief, option A). Recorded in `decisions.md` with the Step 1 PR.
 
-**North Star paragraph to add on approval:** "Exception (D-39, DD-MM-26): the lean-retention data choice applies to
+**North Star paragraph to add on approval:** "Exception (D-39, 21-12-26): the lean-retention data choice applies to
 page caches only. A separate append-only bitemporal lake under the data root keeps full history for research; it shows
 nothing on any page by itself and never rewrites an archived value."
 
@@ -126,7 +126,7 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
 ## D-40 Empirical backtesting and Quant Mode (D-2 kept on monitoring pages)
 
 ### D-40 Backtesting and Quant Mode exception to D-2, confined to research routes
-- **Decision:** (owner, DD-MM-26) three research routes, **`/backtest`**, **`/research`** and **`/workbench`**
+- **Decision:** (owner, 21-12-26) three research routes, **`/backtest`**, **`/research`** and **`/workbench`**
   (the cross-domain stacker) (`/backtest` and `/research` confirmed by the Step 6 and Step 8 SPECs; `[RESOLVED 21-12-26 by Step 3 r1 (c): /workbench is the catalog stacker,
   data and verdict-free transforms only]`), are research workspaces:
   for them only, the North Star non-goals "A standalone charts/indicators page" and "Signal generation, scoring…" are
@@ -140,12 +140,12 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
   computed in Python and shown as data with units; it never adds a directional label, signal score, ranking or
   backtest statistic there. **D-2 stays in full force on every monitoring page:** `/`, `/screener`, `/equities`,
   `/regime`, `/bitcoin-context`, `/narrative`, `/pairs` (+`/pairs/[a]/[b]`), `/onchain`, `/perp`, `/pair-trading`
-  (+`/pair-trading/pair`, `/pair-trading/timeline`) and `/system` `[SYNCED 22-12-26]` `[SYNCED 14-12-26: slice A and slice B add no route or page; CONFLICT, the existing /pair-trading/timeline page is missing from this list, log G-01]`, apart from the label areas already approved (D-14, D-32, D-33 `/perp`, D-34
+  (+`/pair-trading/pair`, `/pair-trading/timeline`) and `/system` `[SYNCED 22-12-26: the list is complete for main 40987387; log G-01 is closed]`, apart from the label areas already approved (D-14, D-32, D-33 `/perp`, D-34
   `DirectionWorkbench.tsx`/`DirectionDial.tsx`). Nothing from the research routes feeds the D-33 Perp hand-over or the
   D-34 direction engine except through those flows' existing owner confirmation. (D-52, 23-12-26, amends D-34: a calculated reading may stand beside the confirmed one, and never replaces it.) Quant Mode collapses chrome visually
   but never unmounts `<FreshnessStrip />` or `<ChartStatus />`. `perp/registry.py`'s ban on unverified probability and
   leverage claims stays.
-- **Date:** DD-MM-26. **Reason:** the owner wants to test ideas against history (roadmap §2) without test output
+- **Date:** 21-12-26. **Reason:** the owner wants to test ideas against history (roadmap §2) without test output
   nudging the monitoring pages; confinement is the same mechanism as D-14/D-32/D-33/D-34.
 - **Alternatives:** backtests on monitoring pages (rejected: widens D-2); a hide-toggle (rejected for D-2's reason:
   hidden logic survives); no backtesting (rejected by the roadmap).
@@ -190,7 +190,7 @@ monitoring-page module imports research/backtest modules; every backtest data re
 ## D-41 Sandboxed AI hypothesis discovery (extends D-38)
 
 ### D-41 Sandboxed AI hypothesis discovery, extending D-38
-- **Decision:** (owner, DD-MM-26) an LLM may **propose** hypotheses only as constrained, schema-validated causal
+- **Decision:** (owner, 21-12-26) an LLM may **propose** hypotheses only as constrained, schema-validated causal
   expressions (data, not code), with a mechanism statement and falsification criteria. Discovery LLM calls happen only
   in a short-lived, owner-started **proposer process** (`api/scripts/discover_propose.py`, launched by
   `deploy/run-discover-propose.ps1`, which loads only `GROQ_API_KEY`); it sends through
@@ -199,7 +199,7 @@ monitoring-page module imports research/backtest modules; every backtest data re
   results, prior expressions and the zone plan's series-metadata snapshot. **Provider:** the D-38 Cloudflare free
   plan does not fit iterative search (about 500 neurons/day of headroom next to narrative's 9,000, below
   `llm_client`'s 1,600-neuron default reserve), so discovery uses the **Groq free plan** by default (or a provider approved under D-46 within its 5 USD/month cap; owner sync 21-12-26) (`openai/gpt-oss-120b`,
-  already in `PROVIDER_HOSTS`; ≤ 18 calls/day on gpt-oss-120b (+ shared ≤ 10 overflow on qwen3.8-27b; Step O r2.2 A6, 22-12-26), ≤ ~4K tokens per call, ≥ 60 s
+  already in `PROVIDER_HOSTS`; ≤ 18 calls/day on gpt-oss-120b (+ shared ≤ 10 overflow on qwen3.8-27b; Step O r2.3 A6, 22-12-26), ≤ 5.5K tokens per call, ≥ 60 s
   apart); Cloudflare is refused for discovery, so narrative onboarding's neurons and 14-call reserve are never
   touched. An optional **offline symbolic-regression runner** (PySR 2.7.x in `--group discovery`, Julia
   pre-provisioned and run offline) is a separate owner-started CLI (`api/scripts/run_pysr.py`) on Zone 1 only, never
@@ -214,15 +214,15 @@ monitoring-page module imports research/backtest modules; every backtest data re
   nothing else (`step-08-ai-discovery-dossiers-spec.md` r2.1). Approval records, ledgers and dossiers live outside the
   repository and are git-ignored. Nothing machine-proposed reaches a monitoring page, a hand-over or an owner file
   without explicit owner approval. Recorded in `decisions.md` before Step 7 EXECUTE (owner, 09-12-26 and 10-12-26).
-- **Date:** DD-MM-26. **Reason:** discovery is safe only if a proposal cannot touch code, network, holdout data or
+- **Date:** 21-12-26. **Reason:** discovery is safe only if a proposal cannot touch code, network, holdout data or
   pages by itself; D-38 and architecture pattern 7 already say "the model only drafts; the owner approves".
 - **Alternatives:** model-written Python in a subprocess sandbox (rejected: code-execution surface; conflicts with the
   `llm_*` no-subprocess guard); paid provider (rejected: D-38); Cloudflare sub-budget (rejected: does not fit the free
   plan next to narrative); a second provider-host home (rejected: weaker than routing through `llm_client.py`);
   PySR inside the worker (rejected: Julia memory and native sockets in a long-lived service); auto-promotion
   (rejected: D-2, D-31).
-- **Consequences:** one provider-host home (`llm_client.py`); `llm_discovery_client.py` is the one added importer of
-  it; Groq is the second provider use after D-38; zone separation is enforced in CI.
+- **Consequences:** one provider-host home (`llm_client.py`); `llm_discovery_client.py` is the one importer that Step 8 adds
+  to it; Groq is the second provider use after D-38; zone separation is enforced in CI.
 - **Status:** **APPROVED 21-12-26 by the owner** (decisions brief, option A), with one owner sync: the provider clause reads "Groq free plan by default, or any provider approved under D-46 within its 5 USD/month cap, through `llm_client.py`, keys only in `/etc/my_site/discovery.env`", so D-41 and D-46 agree.
 
 | Touched rule | Effect | Must NOT be weakened |
@@ -231,8 +231,8 @@ monitoring-page module imports research/backtest modules; every backtest data re
 | D-2, D-40 | Proposals and results are research-route only. | Nothing machine-proposed on monitoring pages. |
 | D-31 / architecture pattern 7 | Applied to discovery. | Owner files in `api/data/` never edited by software. |
 
-**Guards:** `test_provider_hosts_only_in_llm_client` / `LLM_CLIENT` / `PROVIDER_HOSTS`: unchanged; a new importer
-guard allows exactly one added importer of `llm_client` (`llm_discovery_client.py`); `openrouter.ai` stays banned
+**Guards:** `test_provider_hosts_only_in_llm_client` / `LLM_CLIENT` stay; Step 8 does not touch `PROVIDER_HOSTS` (Step R4a adds the Gemini host, Step 8A
+Anthropic's). One guard with the list `LLM_CLIENT_IMPORTERS` (built in O-1) names every importer of `llm_client`; Step 8 adds one, `llm_discovery_client.py`; `openrouter.ai` stays banned
 everywhere. `test_llm_modules_no_subprocess_no_git` (today globs `api/data/attention/llm_*.py` only): extended to
 `api/data/research/**`, `discover_propose.py` and `run_pysr.py`.
 `test_llm_test_modules_apply_deny_network`: extended to discovery tests. `test_approval_store_guard.py`
@@ -250,7 +250,7 @@ and zone modules import none of them. New: Zone 3 path never readable by Zone 1 
 > the roadmap sections read.
 
 ### D-42 Isolated deterministic execution; optional private Tailscale-only Linux host
-- **Decision:** (owner, DD-MM-26)
+- **Decision:** (owner, 21-12-26)
   1. **Scoped exception** to the North Star non-goal "Trade execution or order placement": orders may be placed only
      by a dedicated **`mysite-exec`** process with its own ledger **`<SCREENER_DATA_ROOT>/state/exec_ledger.sqlite3`**,
      never by `mysite-api`, the FreshnessSupervisor, `mysite-research-worker`, a web route or an LLM.
@@ -269,7 +269,7 @@ and zone modules import none of them. New: Zone 3 path never readable by Zone 1 
      port forwarding/dynamic DNS/subnet router/exit node, no bind to `0.0.0.0`. D-1 and "no public endpoint" unchanged.
      `mysite-exec` binds no IP socket and reaches only Hyperliquid, Telegram and the laptop's tailnet address. The
      Windows PC may run `live` for the Phase 3 tranche only (Step 11 r2.1, Q2).
-- **Date:** DD-MM-26. **Reason:** roadmap §1.3/§6; isolation keeps a fault in research or display from reaching an
+- **Date:** 21-12-26. **Reason:** roadmap §1.3/§6; isolation keeps a fault in research or display from reaching an
   order; determinism makes every order auditable.
 - **Alternatives:** execution inside the API (rejected: blast radius; "CORS is not authentication", Perp S3 note);
   public cloud host (rejected: D-1, North Star); no execution (keeps the non-goal; owner's choice).
@@ -291,7 +291,7 @@ and zone modules import none of them. New: Zone 3 path never readable by Zone 1 
 | Item | Resolution |
 |---|---|
 | Venues | Hyperliquid perps only, BTC and ETH. HIP-3, spot and other venues need a new decision. |
-| Wallets | One isolated subaccount; two agent wallets per environment (trading; `scheduleCancel` control); the master key never on a my_site machine; agents cannot withdraw. |
+| Wallets | One isolated subaccount; one agent wallet per environment while the installed `nautilus_trader` (1.231.0) has no `scheduleCancel` call (Step 10 a5; a second wallet for that call only with a later version); the master key never on a my_site machine; agents cannot withdraw. |
 | Sleeves | `htf` / `mtf` / `ltf`, long-only (`allow_short = false`, D-33). A live sleeve needs a Step 6 `clears` report or a Step 8 `approved_for_paper` dossier, carried into a signed `approve_rule_set` by hand (never automatic), plus a passing 42-day Phase 2 shadow report for the same strategy. |
 | Limits | Firewall F1–F7; kill switches at 2 % / 4 % daily loss and 10 % drawdown on flow-neutral NAV units; capital tranches hard-coded in code: Phase 3 $500–$2,000 equity, $2,000 gross notional cap, 1.0×; Phase 4 $5k → $12.5k → $25k at 1.0×, one signed step at a time after ≥ 30 days, ≥ 20 fills, zero incidents and a passing 30-day TCA. Raising a ceiling is a code PR. |
 | Rollout phases | Dry run (Step 9) → Phase 1 testnet ≥ 14 days + drills → Phase 2 mainnet-data shadow 42 days (Step 10) → Phase 3 micro-live → Phase 4 tranches (Step 11). |
@@ -327,7 +327,7 @@ that the D-39..D-42 guard tables and the step specs rely on:
 ## Open questions (owner: j)
 
 Resolved 09-12-26 and removed: the FRED API key (approved, DPAPI) and the separate `experiments_queue.py` allowlist
-entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/execution/`) and paid host (superseded 14-12-26 by Ops Q1 = B: single home Linux laptop for `P3` and `P4*`), see the D-42 execution scope table. Still open, does not block Step 1:
+entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/execution/`) and paid host (superseded 14-12-26 by Ops Q1 = B: single home Linux laptop for `P3` and `P4*`), see the D-42 execution scope table. Closed since:
 
 1. ~~D-40: roadmap counts "10 monitoring pages"; this draft enumerates 11 routes + `/system`. Confirm the list.~~ Closed 21-12-26: monitoring pages are every route except `/backtest`, `/research/*` and `/workbench` (D-40 status).
 
@@ -378,9 +378,9 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Touches:** ops spec (j), a1, a2, d6, d7, e1, g3, i1 to i5; Step 11 a1, a6 and Hard Exit Gate L14; D-42 item 4 wording.
 - **Supersedes:** `process/general-plans/active/external-heartbeat_10-12-26/` (Windows drafts on `main`).
 
-## D-46 Scheduled research agent and capped paid LLM spend (APPROVED 18-12-26 by the owner; specified in `step-08a-research-agent-spec.md` r1.3)
+## D-46 Scheduled research agent and capped paid LLM spend (APPROVED 18-12-26 by the owner; specified in `step-08a-research-agent-spec.md` r1.3.1)
 
-- **Decision (draft):** the Step 8 proposer may also run as a scheduled, budget-capped research agent
+- **Decision:** the Step 8 proposer may also run as a scheduled, budget-capped research agent
   (`mysite-research-agent`, Step 8A) on the Linux production laptop. It proposes only: Zone 1 only, no lake access,
   no Zone-2/3 outcome, no third-party names in prompts; Zone-2 validations and Zone-3 unlocks stay owner-run, with a
   fixed Zone-2 budget per zone plan. Paid LLM use is allowed for research only, through `llm_client.py` with
@@ -400,7 +400,7 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
   Groq Developer Plan not adopted (optional). Approval does not start a build: Step 8A PLAN and the builder brief wait
   until the owner asks, and Step 8A lands after Step 8 merges.
 
-## D-47 Own-account portfolio page (APPROVED 19-12-26 by the owner, as drafted; specified in `step-12-portfolio-trade-tracking-spec.md` r1.1)
+## D-47 Own-account portfolio page (APPROVED 19-12-26 by the owner, as drafted; specified in `step-12-portfolio-trade-tracking-spec.md` r1.1.1)
 
 - **Decision:** a `/portfolio` page shows the owner's own account facts: positions, sizes, leverage, entry and
   exit prices, fills, PnL, costs and performance, read from the venue's public info API by address (no key), from
@@ -413,7 +413,7 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Must not be weakened:** D-2, D-31, D-33, D-40, D-42; the exec air gap; no keys on the site host.
 - **Status:** approved 19-12-26 (owner review of Step 12 r1, "approve D-47 now"); r1.1 applies that review. PLAN only when the owner asks.
 
-## D-48 Data reliability layer and 0 USD repair agent (APPROVED 21-12-26 by the owner; specified in `step-R-data-reliability-layer-spec.md` r3.4)
+## D-48 Data reliability layer and 0 USD repair agent (APPROVED 21-12-26 by the owner; specified in `step-R-data-reliability-layer-spec.md` r3.5)
 
 - **Decision:** software may quarantine bad batches before they are stored, fail over to a pre-verified second
   source written to its own series (never mixed, never rebased), run deterministic self-repair (dependency-upgrade
@@ -428,13 +428,13 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Must not be weakened:** D-2, D-31, D-38, D-41, D-42, D-46; Step 1's six lake columns and closed `quality_flag` set;
   "no live provider calls from tests".
 - **Status:** **APPROVED 21-12-26 by the owner** (decisions brief, option A): build order R1-R3 (deterministic quarantine, badged fallback series, deterministic fixes) first; LLM Draft PRs (R4b) only after the read-only diagnostician (R4a) is ≥ 60 % right; no GitHub token on the laptop before R4b. R1 comes before Step 1 EXECUTE.
-- **Amendment (owner, 22-12-26):** (1) Step R's Groq budget follows Step O r2.2 A6: gpt-oss-120b Step R 18 / Step 8 18 /
+- **Amendment (owner, 22-12-26):** (1) Step R's Groq budget follows Step O r2.3 A6: gpt-oss-120b Step R 18 / Step 8 18 /
   Step 8A 12; gpt-oss-20b Step R 20 / Step O 50; qwen3.8-27b Step R 12 / Step O 25 / Step 8-8A overflow 10 / reserve 8;
-  one shared ledger in `llm_client.py` enforces it; Step R L2 has queue priority P1 and may borrow Step O's Cloudflare
+  one shared ledger, `llm_buckets.sqlite3` (Step O phase O-1), enforces it; Step R L2 has queue priority P1 and may borrow Step O's Cloudflare
   share on outage days. (2) The Gemini host is added to `llm_client.py` for Step R only, disabled until the owner has
   checked the AI Studio free limits and EEA terms. (3) The R1 PLAN is written before Step 1 PLAN.
 
-## D-50 What may be removed, and how (APPROVED 22-12-26 by the owner; specified in `step-C-repository-cleanup-spec.md` r3.1)
+## D-50 What may be removed, and how (APPROVED 22-12-26 by the owner; specified in `step-C-repository-cleanup-spec.md` r3.2)
 
 > **Decision:** Nothing on the protected list is removed, and no protected record is changed. Removal needs the four proofs and an approved
 > deletion list. Every temporary item gets a row in the retirement ledger with a condition one can check. Git history is not
@@ -537,3 +537,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | D-39 | Path of the queue file corrected to `state/research/` (Step 1). |
 | Importers of `llm_client.py` (D-41, D-46, D-48, D-49) | One shared list, `LLM_CLIENT_IMPORTERS` in `test_freshness_coverage_guards.py`, created by Step O phase O-1. Each later step adds only its own line. |
 | New top-level packages | `api/execution/` (Step 9), `api/site_operator/` (Step O) and `api/research_agent/` (Step 8A) each join the wheel list and both guard scans in the PR that creates them. |
+| Consistency check (23-12-26) | The text said "draft", "proposed" and "DD-MM" for decisions approved on 21-12-26. D-42 named two agent wallets where Step 10 has one; D-41 named 4K tokens per call (Step 8: 5.5K) and one importer of `llm_client.py` (each step adds its own). No decision changed. |

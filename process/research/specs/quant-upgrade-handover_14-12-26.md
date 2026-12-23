@@ -4,9 +4,9 @@ description: "Start here for the quant platform upgrade (Steps G, R, O, 1-12, V,
 date: 14-12-26
 ---
 
-# Handover: quant platform upgrade (Steps 1-11 + governance)
+# Handover: quant platform upgrade (Steps G, R, O, 1-12, V, Q, C, ops, momentum factor)
 
-Written 14-12-26, final step plan 22-12-26, Steps Q and V added 23-12-26. Repo `jamiroV-code/psychic-train` (public), owner j. Only MF-1a is
+Written 14-12-26, final step plan 22-12-26, Steps Q and V added 23-12-26, every spec checked against all the others the same day (section 17). Repo `jamiroV-code/psychic-train` (public), owner j. Only MF-1a is
 live; every document below is a validated spec. Read the repo's `CLAUDE.md` first.
 
 ## 0. Sequencing and status (read this first)
@@ -46,7 +46,7 @@ EXECUTE tests-first > EVL > owner preview > merge.
 | 4 | **Step 5** + MF-4 | Step 3, then Step 4 (web only); O-2 | Both sides need only Step 2 |
 | 5 | **Step 6** + MF-5, then MF-6 | O-3 (after O-2 and R4a); Step V phase V-1 (needs Step 5 and V-0) | MF-6 reuses Step 6's `/backtest` components |
 | 6 | **Step 7** + MF-7a | Step 9 (needs Steps 1, 5, 6); Step V phase V-2 (needs V-1 and Step Q's early part) | Different packages |
-| 7 | **Step 8** + MF-7b | Step 10 (needs Step 9); Step V block 2, after its own go: V-3, then V-4; V-5 beside Step 10 | |
+| 7 | **Step 8** + MF-7b | Step 10 (needs Step 9; if it runs on the laptop, its first PR also builds the feed over HTTP of Step 11 a4); Step V block 2, after its own go: V-3, then V-4; V-5 beside Step 10 | |
 | 8 | **Laptop cutover** (ops) | | May move earlier, as soon as the laptop is there; at the latest here |
 | 9 | **Step 8A** | R4b, R5; O-4 | All of them run only on the laptop |
 | 10 | **Step 11**, then **12C** | | Needs Step 10's soak and the laptop |
@@ -104,8 +104,8 @@ fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE test
 
 ## 3. Where every file lives
 
-**GitHub (source of truth).** Folder `process/research/specs/` on each of these 11 branches. All carry the same full set
-(tree `a0856fd0` before this handover was added), with `README.md` as the index:
+**GitHub (source of truth).** Folder `process/research/specs/` on each of these 11 branches. All carry the same full set,
+with `README.md` as the index:
 `claude/quant-step1-specs`, `claude/quant-step2-catalog-spec`, `claude/quant-step5-backtest-spec`,
 `claude/quant-step6-validation-spec`, `claude/quant-step7-ai-firewall-spec`, `claude/quant-step8-ai-discovery-spec`,
 `claude/quant-step9-exec-core-spec`, `claude/quant-step10-nautilus-hl-spec`, `claude/quant-step11-live-tca-decay-spec`,
@@ -171,7 +171,7 @@ There is no Q-D6; it was withdrawn.
 | Say "go" for the build | R1, then each step's PLAN and EXECUTE | that step |
 | Run the DuckDB extension install once on the PC | Step 1 going live (not its build) | the lake on the PC |
 | Free FRED key | Step 1's FRED history dataset | that one dataset |
-| Read the CoinGecko, Gate and Coinbase terms | O-2 | hourly prices for the few coins those venues serve; they keep a daily price |
+| Read the CoinGecko, Gate and Coinbase terms, and those of the open interest venues that pass probe S9 (Bitget, Bitfinex, WhiteBIT, Gate); one card for all of them, after the probe (Step O A13b) | O-2 | hourly prices for the few coins those venues serve (they keep a daily price), and open interest for the coins that no other venue has |
 | Buy the laptop, NVMe drive and router mini-UPS with cable; router and Tailscale settings; heartbeat accounts | ops cutover | 8A, R4b, R5, O-4, Step 11 |
 | Create the signing key and approve the rule set | Step 9 dry-run | running it, not building it |
 | Hyperliquid testnet deposit and test keys | Step 10 | the test soak, not the build |
@@ -233,7 +233,7 @@ There is no Q-D6; it was withdrawn.
 
 ## 7. Standing rules from j
 
-- **Sync rule:** any change that matters for the quant upgrade (Steps 1-11, governance) updates the affected step specs,
+- **Sync rule:** any change that matters for the quant upgrade (any step, G, R, O, 1-12, V, Q, C, ops, the momentum factor) updates the affected step specs,
   the governance draft and the step order together, in the same piece of work, then pushes the updated documents to
   **every** branch in section 3 (`process/research/specs/`, plus the README index). Other threads (momentum, Pair
   Trading, ops, narrative) edit the same files: re-read the branch before writing, check all 11 branches share one
@@ -253,6 +253,9 @@ There is no Q-D6; it was withdrawn.
 - **No strategy return on real prices, nor one per state, before Step V's campaigns run** (Step V section (g)). Looking early spoils them. Made-up prices and counts are fine.
 - **The site's private address stays out of files.** Write `<private-address>`.
 - Keep token use low: short replies, few subagents.
+
+**Sections 8 to 11 are history.** What they call a draft, proposed or open is closed: D-46, D-47 and D-48 are approved, the probe from the PC and the narrative sign-off are done, and
+Steps 3 and 4 are validated (r1.2). Sections 0 to 7 say how things stand now.
 
 ## 8. Addendum 15-12-26: Step 8A research agent
 
@@ -293,7 +296,7 @@ No open owner item; PLAN only when j asks.
 j asked (19-12-26) why feeds look switched off and for a self-healing data layer with an unsupervised repair agent on a
 Groq key, at 0 USD. Gemini Deep Research → `step-R-data-reliability-layer-spec.md` r1, owner audit (PASS WITH MAJOR
 PATCHES) → r2, spikes + inline validation → r3 (Gate PASS), decision renumbered D-48 (D-47 is Step 12) → r3.1. Owner
-answers Q1-Q4 are in the spec (j). Local model dropped by j. Open: D-48, the S1 reachability probe on the PC (the cloud
+answers Q1-Q4 are in the spec (j). Local model dropped by j. Open at that time, closed since: D-48, the S1 reachability probe on the PC (the cloud
 container cannot reach providers; Bybit is limiting EEA access), narrative sign-off for the Gemini host, the names: governance is "Step G", data reliability "Step R" (owner, 21-12-26). 21-12-26: Step 8A (r1.3.1) and Step 12 (r1.1.1) validated against `main`
 5f330572, both PASS (`validation-step08a-step12_21-12-26.md`). One-text list of every open decision for j:
 project file `briefs/big-upgrade-open-decisions_21-12-26.md`.
@@ -428,3 +431,32 @@ block needs a go of its own.
   the PR that builds Step 11's decision feed; then V-5 delivers the block as a function, and that PR adds it to the feed.
 - **The AI search gets nothing from Step V:** no state, no table per state and no result of campaign T, because that campaign reads days which Step 7 seals.
 - **The site's private address** stood in the ops spec. It is masked there now, and in every file of the zip from revision 8 on.
+
+## 17. Addendum 23-12-26: every spec checked against all the others
+
+j asked for one check of the whole set, step by step, for mistakes, contradictions, duplicates and old references. Every document was read in full and compared with the others, with this
+handover and with main `f6bd9a94`. All 53 versions of this folder were also searched for text that had fallen out by accident. **No decision, scope or order changed, and nothing new is open for j.**
+No PLAN and no build follows from it.
+
+**Mistakes that would have hurt a PLAN**
+
+| Where | What was wrong | Now |
+|---|---|---|
+| Step 8A (c) | Four rules (how inspections count, their caps, the short summaries a model sees, never a sealed day) had fallen out between r1.2 and r1.3 | Back in the text, with today's limit of 2,500 completion tokens |
+| Steps 1, 2 | The id grammar did not know `8h`, so the 8-hour funding series of addendum A3 would have been refused | `8h` in both |
+| Steps 10, 11, D-42 | "Two agent wallets" beside "one, not two" | One, until a later version of the exchange library can use a second |
+| Step 10 | Its phase 1 report asked for nine passed drills, while drill D7 cannot run on the installed version: it could never pass | D7 is recorded as not applicable, the other eight pass |
+| Step 10 on the laptop | It reads site data through a part that Step 11 builds later | The first PR that runs Step 10 (or V-5) on the laptop builds that part |
+| Step 11 a1 | Described a second machine for the order program | The one laptop (Ops Q1 = B); the units stay separated |
+| Ops c4, e1 | Two rows allowed only tranche `P3` on the laptop | `P3` and `P4*` |
+| Momentum 8.4, AC-MF-24, AC-MF-4 | Another decision time and flag than 5.1, and 60 seconds missing | As in 5.1 and 4.2 |
+| Step R | R4a named beside Step 1, before the shared ledger it needs; Gemini starting at 20 requests a day, while j has it switched off | After O-1; off until j has read the limits |
+| Steps 5, 7 | Polars and a registry of transforms claimed by two steps; the calendar table missed the momentum funding series; `panel_dag` missing in the file list | Step 2 owns both; added |
+| Steps 6, V | One field under two names; a job status of Step 2 missing | `carried_looks`; `pending_input` stays |
+| Section 4 | The terms of the open interest venues were missing among the owner's actions | Added, on the same card |
+
+**Words that lagged behind the decisions.** D-39 to D-48 were still called draft or proposed in the governance file and in Steps 1, 2, 5 to 9, 11, R, ops and the momentum spec, as were
+the addenda A3, MF-3 to MF-7b and S34. The Groq ledger is Step O's `llm_buckets.sqlite3` everywhere, the split is that of Step O r2.3 A6, and the pin on SQLite openers is 7 on main. Wave 0 of Step C and
+the changes that Step Q asked of Steps 10 and 11 are marked as done. Step Q's list of pages has `/research/direction`. The Step 8A settings table names six settings that stood in the text only.
+
+Each changed spec has a row "Consistency check (23-12-26)" in its table "Audit fixes"; Steps 5, 7, V, Q and C, which have no such table, are listed here only.
