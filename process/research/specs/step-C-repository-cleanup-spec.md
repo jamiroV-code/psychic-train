@@ -3,8 +3,8 @@ name: research:step-C-repository-cleanup-spec
 description: "Step C SPEC of the quant-platform roadmap, the last step: retire what the upgrade left behind, remove dead code and unrelated files, shrink the documents agents load, retire the Windows deployment, compact runtime storage where it is safe, and lock the result with guards. Nothing is deleted without proof and owner approval, and a protected list comes first."
 keywords: step c, cleanup, repository hygiene, retirement ledger, protected list, dead code, ruff, vulture, knip, deptry, unused dependencies, secret scan, context files, CLAUDE.md, AGENTS.md, archive tags, branches, git history, sqlite vacuum, ducklake maintenance, windows retirement, pc-sync, size guard, planted violation, d-50
 date: 22-12-26
-revision: r3.1 (22-12-26), records the owner's answers to C-Q2 to C-Q6, all A. r3 applied the owner's agent's review of r2 (section (k)). r2 merged two rival drafts after two independent reviews.
-status: FINAL as a spec, no open owner question (all answered 22-12-26, 18:06). Each review point was checked against the code; the VALIDATE step comes with its PLAN. No PLAN, no code. Only Wave 0 runs now. Depends on Step 11 and Step 12C; phase C6 also on ops h8.
+revision: r3.2 (23-12-26), follows the approval of Step Q (row 12 in the build order, E1, C0, C8; no question changed). r3.1 (22-12-26) records the owner's answers to C-Q2 to C-Q6, all A. r3 applied the owner's agent's review of r2 (section (k)). r2 merged two rival drafts after two independent reviews.
+status: FINAL as a spec, no open owner question (all answered 22-12-26, 18:06). Each review point was checked against the code; the VALIDATE step comes with its PLAN. No PLAN, no code. Only Wave 0 runs now. Depends on Step 11, Step 12C and Step Q; phase C6 also on ops h8.
 ---
 
 # Step C: Repository cleanup
@@ -12,13 +12,13 @@ status: FINAL as a spec, no open owner question (all answered 22-12-26, 18:06). 
 ## Summary
 
 Step C is the last step of the big upgrade. It runs on the repository as it will be after Steps R, O, 1 to 12, the
-momentum factor and the laptop cutover. It adds no feature. When it is done, the site behaves the same, and the
+momentum factor, the laptop cutover and Step Q. It adds no feature. When it is done, the site behaves the same, and the
 repository holds only what is used, what is protected, and what is history filed as history.
 
 | Phase | What | Needs |
 |---|---|---|
 | Wave 0 | Three small jobs that pay off during the whole upgrade, before Step 1 | Approved 22-12-26 |
-| C0 | Measure, back up, check security, write the deletion list for the owner | Step 11, 12C |
+| C0 | Measure, back up, check security, write the deletion list for the owner | Step 11, 12C, Step Q |
 | C1 | Close security findings; end every temporary exception | C0 |
 | C2 | Dead code, dependencies and test hygiene, one subsystem per PR | C1 |
 | C3 | Unrelated files, the two skill folders, large evidence files | C0, owner's list |
@@ -220,7 +220,8 @@ The owner's yes to C-Q6 is also the approval to delete the 106 screenshot files.
   `twscrape` is pinned to a commit, which no advisory list covers: read its changes by hand. `[PLAN VERIFY: use uv audit if it is out of
   preview by then. Dependabot gave a first list on 22-12-26, F16; it does not cover `twscrape`]`
 
-**Snapshot script for C-G1.** C0 commits one script and its first output:
+**Snapshot script for C-G1.** The script exists: Step Q phase Q-0 made it, on this seed. C0 checks it against the list below and commits a new first output, the
+baseline, taken **after** Step Q is closed:
 - the seeded E2E data with a fixed `E2E_EPOCH`, which `seed_e2e_cache.py` already accepts;
 - a written list of GET addresses with their parameters, at least one per route in the inventory of C8, `/api/pairs/{a}/{b}` and the Pair
   Trading routes included;
@@ -424,25 +425,27 @@ Host:
 ### C8. Lock and close
 
 **In CI, blocking, as steps of `ci.yml`.** Pytest guards go in `api/tests/tooling_guards/test_repo_hygiene.py` and run without a new job.
+Step Q already brought three of them: the build step, the guard on the list of routes and the guard on the steps of `ci.yml`. Step C adds its own rules to those and makes no
+second copy. It weakens none of Step Q's checks (D-51 rule 6).
 
 | Check | Form |
 |---|---|
-| No tracked file above 500 KB, and no new archive, video, PDF or database file | pytest guard over `git ls-files`, with a short list of allowed files by exact path. Today that is only `api/uv.lock` (567 KB). `web/pnpm-lock.yaml` is 135 KB and the largest committed cache file 186 KB; either joins the list when it gets there, in the PR that does it |
+| No tracked file above 500 KB, and no new archive, video, PDF or database file | pytest guard over `git ls-files`, with a short list of allowed files by exact path. Today that is only `api/uv.lock` (567 KB). `web/pnpm-lock.yaml` is 135 KB and the largest committed cache file 186 KB; either joins the list when it gets there, in the PR that does it. The files of Step Q section (f) are known to it: up to 20 reference pictures of at most 150 KB each |
 | Protected repository paths exist | pytest guard on `protected-paths.json` |
 | Retired names do not come back | pytest guard: module paths and unit names of closed ledger rows. Ruff's `TID251` would see only Python imports |
 | Ledger is honest | pytest guard: every row has a condition; no row marked "gone" still has its file |
-| Every route is known | pytest guard: every method and path in the running app is on a written list, the way `route-inventory.ts` does it for pages; a new or forgotten route fails. Walk the routes with FastAPI's own iterator, so nested routers count. Also no `include_in_schema=False`: the "no verdict" tests read `app.openapi()`, and a hidden route would escape them |
+| Every route is known (exists since Step Q; add what is missing) | pytest guard: every method and path in the running app is on a written list, the way `route-inventory.ts` does it for pages; a new or forgotten route fails. Walk the routes with FastAPI's own iterator, so nested routers count. Also no `include_in_schema=False`: the "no verdict" tests read `app.openapi()`, and a hidden route would escape them |
 | Document ceilings and `@AGENTS.md` | pytest guard on the tables in C4, `AGENTS.md` and `CLAUDE.md` counted together, the trimmed agent prompts, and on the 56,000 bytes a planner loads (D-12) |
 | Relative links and heading links in `process/context/`, `AGENTS.md`, `README.md`, `deploy/README.md` | pytest guard, offline. No link-checking service |
 | The two skill folders are identical | pytest guard |
 | Secrets in the commits of the PR | gitleaks, pinned version and checksum, with the `.gitleaksignore` of C0, over `base..head` of the PR. Its checkout step sets `fetch-depth: 0`: `ci.yml` uses the default of one commit, and the scan would then miss the earlier commits of the PR |
-| Unused Python imports and variables | Ruff with `select = ["F401", "F841"]`, pinned version. Not `extend-select`: on top of the defaults that gives more than 3,000 findings. No formatter |
-| Unused files, exports and packages in `web/` | Knip, pinned as a dev dependency, with `COMPARISON_E2E=1` and the configuration of C2. No suppressions file: the list is empty after C2 or an entry has a reason in the config |
-| The web app builds | `pnpm build` in place of the island build alone, without `NEXT_PUBLIC_API_BASE_URL` (the code then uses `http://127.0.0.1:8000`), followed by `git diff --exit-code`. Tried on 22-12-26 on the head of PR #345: about 1 minute, no API and no proxy, no tracked file changed |
+| Unused Python imports and variables | Ruff with `select = ["F401", "F841"]`, pinned version. Not `extend-select`: on top of the defaults that gives more than 3,000 findings. The two rules join the list of bug rules that Step Q selected; they do not replace it. No formatter |
+| Unused files, exports and packages in `web/` | Knip, pinned as a dev dependency, with `COMPARISON_E2E=1` and the configuration of C2. No suppressions file: the list is empty after C2 or an entry has a reason in the config. It knows the files of Step Q section (f): the browser tests, their shared base, `budgets/` and `capabilities/` |
+| The web app builds (exists since Step Q; add the last part) | `pnpm build` in place of the island build alone, without `NEXT_PUBLIC_API_BASE_URL` (the code then uses `http://127.0.0.1:8000`), followed by `git diff --exit-code`. Tried on 22-12-26 on the head of PR #345: about 1 minute, no API and no proxy, no tracked file changed |
 | Harness validators | `validate-skills`, `validate-context-discovery`, `validate-skill-cross-refs`, `validate-agent-parity`, `validate-plan-inventory` |
 
-Each check lands green first and becomes blocking in the same PR. A change under `.github/` needs a guard test: one test names the steps
-that `ci.yml` must keep, so a later edit cannot drop one unseen.
+Each check lands green first and becomes blocking in the same PR. A change under `.github/` needs a guard test: the test of Step Q that names the
+steps `ci.yml` must keep gets the steps of Step C, so a later edit cannot drop one unseen.
 
 **Security warnings.** A CI job that fails on a newly published advisory would turn every open PR red for a reason that has
 nothing to do with it. So:
@@ -465,7 +468,7 @@ final numbers stand next to the baseline.
 
 | # | Condition |
 |---|---|
-| E1 | Step 11 is live and signed off by the owner, and 12C is merged. A step that was not built counts as done only when the owner has said it is parked; its spec and branches then fall under K7 and K9. **Steps 12A and 12B may still be parked at that time. Then 12C is parked with them, and Step C may start** |
+| E1 | Step 11 is live and signed off by the owner, 12C is merged, **and Step Q is closed**. A step that was not built counts as done only when the owner has said it is parked; its spec and branches then fall under K7 and K9. **Steps 12A and 12B may still be parked at that time. Then 12C is parked with them, and Step C may start** |
 | E2 | No other upgrade PR is open, apart from parked ones |
 | E3 | 14 days without a quarantined dataset caused by our own code and without an unplanned executor stop |
 | E4 | C6 and C7 only: ops h8 signed, 14-day hold over. The other phases do not wait for it |
@@ -526,7 +529,7 @@ The sync rule (handover section 7) asks for this together with the spec, on ever
 
 | Document | Change | When |
 |---|---|---|
-| Handover section 2 | Row 11: "Step C, after Step 11 and 12C; C6 and C7 after ops h8" | With this spec |
+| Handover section 2 | "Step C, after Step 11 and 12C; C6 and C7 after ops h8". Row 11 at first, **row 12 since 23-12-26**, after Step Q | Done |
 | Handover section 7 | "Every PR that adds something temporary adds a row to the retirement ledger" | Before the first build (C-Q4 approved) |
 | Ops g2 | Backup covers the lake, `archive/` and `cache/attention/`; the drill opens the lake and compares trials | Done 22-12-26 (specs tree `741cf4ed`) |
 | Governance draft and specs `README.md` | D-50; this file in the index | With this spec |
