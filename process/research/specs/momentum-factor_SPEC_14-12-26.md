@@ -287,7 +287,7 @@ same write rules W1–W6, read rules and canary. New provider calls live in new 
 | `lake_hl_perp_bars` | `api/data/hl_perp_bars_adapter.py` | every 4 h at :01 (4h, then 1h, 4-hour windows), daily 00:30 (1d) | `ohlcv:hyperliquid-perp-all:<name>:{1h,4h,1d}:{open,high,low,close,volume}` for every U1 name incl. delisted (`volume` = HL candle base volume, the b2 field name) | `raw_exchange` |
 | `lake_hl_funding_all` | `api/data/hl_funding_all_adapter.py` | every 4 h, right after the 4h bars | `funding:hyperliquid-perp-all:<name>:1h:rate` (see 4.2) | `raw_exchange` |
 | `lake_hl_ctx_hourly` | `api/data/hl_ctx_hourly_adapter.py` | hourly at :03 (one `metaAndAssetCtxs` call per DEX) | `perp:hyperliquid-ctx:<name>:1h:{impact_spread_bps,open_interest_usd,premium,oracle_px,mark_px,funding_pred,max_leverage}` | `immutable_snapshot` |
-| `lake_xv_binance_usdm` | `api/data/binance_usdm_xv_adapter.py` | daily 00:20 | `ohlcv:binance-usdm:<SYM>:1d:{open,high,low,close,volume_quote}`, `funding:binance-usdm:<SYM>:8h:rate` | `raw_exchange` |
+| `lake_xv_binance_usdm` | `api/data/binance_usdm_xv_adapter.py` | daily 00:20 | `ohlcv:binance-usdm:<SYM>:1d:{open,high,low,close,volume_quote,volume,taker_buy_volume}` (the last two for Step V, 23-12-26), `funding:binance-usdm:<SYM>:8h:rate` | `raw_exchange` |
 
 **Series ownership (one series, one dataset).** b2's `lake_ohlcv_mirror` keeps `ohlcv:hyperliquid-perp:*` for the
 screener tickers; b5 keeps `funding:{hyperliquid,binance,bybit}:<COIN>:-:rate` and `perp:hyperliquid:<COIN>:*`. MF
@@ -1259,3 +1259,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Nav | `/research/momentum` has the chord `g m` (Step 4). |
 | Queue path | `experiments.sqlite3` and `job_blobs/` live in `state/research/` (Steps 1 and 2). |
 | Step Q (approved 23-12-26): page | The page question of `/research/momentum`: "What did the factor do, and how sure can one be?" Its main surface is the factor chart. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
+| Step V (approved 23-12-26) | `lake_xv_binance_usdm` stores two more fields of a file it already reads, and `lake_hl_perp_bars` also 15-minute bars for BTC, ETH and SOL (Step 1 A3-8). The rules of M2's long leg stand in functions that Step V's `api/analytics/backtest/trend/panel.py` imports, so that its trial T6 uses the same code. No change to a trial, a count or a decision of this spec. |
