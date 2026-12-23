@@ -44,7 +44,7 @@ disagrees with a higher source, the higher source wins and the row below says so
 
 | # | Research says | Higher source / verified fact says | Used |
 |---|---|---|---|
-| K1 | One laptop runs production **and** Steps 9–11 including `mysite-exec` live, isolated by `exec-isolated.slice`. | D-42 item 4 (draft) and Step 11 a1: the live exec host "runs only the `mysite-exec*` units"; default host a home mini-PC on UPS. Step 11 Q2 allows a co-hosted host for `P3` only; `P4*` needed a dedicated box under Q1 = A. | **Owner Q1 = B (14-12-26, supersedes 10-12-26 A):** one Linux laptop (`justowling`) runs Steps 1–11 including **`P3` and `P4*` live**, isolated by `exec-isolated.slice`, separate `/var/lib/my_site_exec*` roots, and Healthchecks.io off-host alerting (Q6), amending D-42 and Step 11 `[STEP-11 SYNC]`. |
+| K1 | One laptop runs production **and** Steps 9–11 including `mysite-exec` live, isolated by `exec-isolated.slice`. | The first draft of D-42 item 4 and of Step 11 a1: the live exec host "runs only the `mysite-exec*` units"; default host a home mini-PC on UPS. Step 11 Q2 allows a co-hosted host for `P3` only; `P4*` needed a dedicated box under Q1 = A. | **Owner Q1 = B (14-12-26, supersedes 10-12-26 A):** one Linux laptop (`justowling`) runs Steps 1–11 including **`P3` and `P4*` live**, isolated by `exec-isolated.slice`, separate `/var/lib/my_site_exec*` roots, and Healthchecks.io off-host alerting (Q6), amending D-42 and Step 11 `[STEP-11 SYNC]`. |
 | K2 | Inventory: api, web, watch-api, pair-collector + archive, narrative-bot, attention-refresh, collector, sync-main. | `main`: also `mysite-collector-doctor` (daily, offline) and the Windows Firewall rule `mysite-collector-browser-block`; `mysite-htf-refresh`, `mysite-perp-collector`, `mysite-route-feeder` were **retired** into the supervisor at the RFC-005 cutover (06-12-26) and must not come back as units. | Full inventory in a2 from `register-*.ps1`, `current-state.md` and the live task list (h1 reads it from the PC, never from docs). |
 | K3 | `mysite-sync-main.timer` runs `git pull --ff-only`. | `scripts/pc-sync/sync-main.ps1` also stages a web build under a lock, swaps and smoke-checks it with rollback, runs `uv sync --frozen --group xreader` only when the lock changed, restarts only after success, keeps per-step progress files, backs off 15 m / 1 h / 4 h / daily and alerts once a day; `test_live_checkout_safeguards_shape.py` pins all of it. D-28 and D-37 name the script and the Windows path. | A Linux port with the **same contract** (d5) and its own guard; D-28 / D-37 amended to name both (i1). A bare `git pull` timer is rejected. |
 | K4 | `mysite-api.service` gets `WatchdogSec=`. | `WatchdogSec=` kills a service that never calls `sd_notify(WATCHDOG=1)`; uvicorn and `api.main` do not. | No `WatchdogSec=`. Liveness stays `probe_api_health.py` + a timer (d6), as on Windows. |
@@ -55,7 +55,7 @@ disagrees with a higher source, the higher source wins and the row below says so
 | K9 | OpenSSH on `tailscale0:22` with keys only. | Step 11 a1: owner access to the exec host is Tailscale SSH only. | Tailscale SSH on this host too; no `sshd` listener (f2). Local console + HDMI is the break-glass path. |
 | K10 | Exec feed between "API" and "exec" is a Tailscale HTTP pull. | Step 11 a4: `feed_client.py` accepts only `100.64.0.0/10` or `*.ts.net`. On a shared host the exec pulls from the laptop's own tailnet address. | Allowed unchanged; the self-pull path is a `[SPIKE]` (loopback routing of the own 100.x address under the nftables table, f3). |
 | K11 | Ubuntu 26.04 mounts `/tmp` as a RAM `tmpfs`. | Not stated in Canonical's 26.04 release notes (checked 10-12-26). | Unverified; irrelevant on Debian 13. Every DuckDB/Polars temp path is explicit anyway (d3). |
-| K12 | Groq key belongs to the narrative env. | `deploy/_common.ps1` loads an **optional** `groq_api_key` for the narrative bot; D-41 draft gives discovery its own Groq budget through `llm_client.py`. | Narrative env may hold an optional Groq key `[SYNCED 22-12-26]`; the discovery CLI gets a separate env file `[STEP-8 SYNC]` (e1). |
+| K12 | Groq key belongs to the narrative env. | `deploy/_common.ps1` loads an **optional** `groq_api_key` for the narrative bot; D-41 (approved 21-12-26) gives discovery its own Groq budget through `llm_client.py`. | Narrative env may hold an optional Groq key `[SYNCED 22-12-26]`; the discovery CLI gets a separate env file `[STEP-8 SYNC]` (e1). |
 | K13 | Existing units are ready to copy. | `deploy/systemd/mysite-{api,web,collector}.service` have **no `User=`** (they would run as root), use `uv run` (writes caches), bind `100.x.y.z` with no wait for the Tailscale address, and the web unit has no writable `.next/cache`. | The three units are hardened in place (d4) `[STEP-11 SYNC: Y9 and "strictly untouched" lifted for this spec]`; `test_deploy_config_shape.py`'s existing assertions stay true. |
 | K14 | Several POSIX defaults "just work". | `refresh_htf.py` and `supervisor_store.migrate_legacy_etf_budget()` resolve the ETF budget ledger under `LOCALAPPDATA` or **`~/.local/share/my_site/htf-budget`**; with `ProtectHome=yes` and a system user that path is wrong or unreadable, and the README says never reset that ledger. | No store may resolve under `$HOME` on the server: a new guard and an explicit data-root path for the budget ledger (g1, i3). |
 | K16 | Every service writes under one `SCREENER_DATA_ROOT`; co-hosted exec shares it. | Step 11 a2 gives `mysite-exec` `ReadWritePaths=/var/lib/my_site/state` and a local `state/exec_inbox/`, while the API keeps its own `state/exec_inbox/` and `state/exec_heartbeat.json` there: on one host the paths collide and exec could write prod databases. | Separate roots `/var/lib/my_site_exec` and `/var/lib/my_site_exec_paper`; exec talks to the API only over HTTP (c4) `[STEP-10/11 SYNC]`. |
@@ -236,7 +236,7 @@ Three data roots, so no mutable directory is shared between the prod side and an
 | Root | Holds | Used by |
 |---|---|---|
 | `/var/lib/my_site` | site and research data (`SCREENER_DATA_ROOT` of every prod and batch unit) | prod units, research worker, backup |
-| `/var/lib/my_site_exec` | Step 11 `live` state: `state/exec_ledger.sqlite3`, `state/exec_inbox/` (local fallback), `state/hb/`, `state/watch_hb/`, `state/exec_reports/`, `state/exec_host_key` | `mysite-exec*` only (`P3` here; same path on a dedicated host) `[STEP-11 SYNC]` |
+| `/var/lib/my_site_exec` | Step 11 `live` state: `state/exec_ledger.sqlite3`, `state/exec_inbox/` (local fallback), `state/hb/`, `state/watch_hb/`, `state/exec_reports/`, `state/exec_host_key` | `mysite-exec*` only (`P3` and `P4*`, Q1 = B) `[STEP-11 SYNC]` |
 | `/var/lib/my_site_exec_paper` | Step 10 testnet / shadow ledger and state; from 12C its own `state/exec_host_key` (Step 12 (j)) | `mysite-exec-paper` only `[STEP-10 SYNC]` |
 
 The exec side reaches the prod side **only over HTTP**, exactly as it would from a remote box (Step 11 a4–a5): it pulls
@@ -457,7 +457,7 @@ A guard checks the polkit rules file against this table (i3).
 | `exec-paper.env` | Step 10 testnet agent key (no control key while Step 10 a5 says `unavailable-binding`) | `mysite-exec-paper` only | `hl-testnet-agent.dat` | `[STEP-10 SYNC]` |
 | `heartbeat.env` | `HEARTBEAT_PING_KEY` (bearer secret for the external dead-man's-switch) | systemd `EnvironmentFile=` for `mysite-watch-api`, `mysite-power-watch`, `mysite-boot-report` only | none (new) | `[STEP-11 SYNC]` (j) |
 | `operator-llm.env`, `operator-apply.env`, `repair-pr.env`, `agent.env` | section (k) and Step 8A (i) | Steps O, R, 8A | re-entered by hand | `[STEP-O SYNC]` `[STEP-R SYNC]` |
-| `exec.env`, `exec-watch.env` | Step 11 a2 | Step 11 units | DPAPI `-Mainnet` | `P3` only on this host |
+| `exec.env`, `exec-watch.env` | Step 11 a2 | Step 11 units | DPAPI `-Mainnet` | `P3` and `P4*` (Q1 = B) |
 
 The isolation rules of `operating-instructions.md` / `deploy/README.md` carry over 1:1: the web never sees a secret;
 `PAIR_TRADING_COINGECKO_DEMO_KEY` is never in the API, web or watch environment; only the API and watch paths see
@@ -510,7 +510,7 @@ reset; the code reads environment variables. Revisit as its own decision after `
 - Hostname `justowling` (final) / `justowling-staging` during h1–h5. MagicDNS on. Device approval and two-factor on the
   tailnet stay as `deploy/README.md` requires.
 - ACL tags `[OWNER]`: `tag:mysite-prod` (laptop): owner devices may reach `:3000`, `:8000` and Tailscale SSH;
-  `tag:mysite-exec` (future dedicated host, Step 11) may reach `tag:mysite-prod:8000` only.
+  `tag:mysite-exec` (not used under Q1 = B; kept in case a separate host ever comes) may reach `tag:mysite-prod:8000` only.
 - No Funnel, no `tailscale serve`, no subnet router, no exit node, no advertised routes, no port forwarding, no dynamic
   DNS. Tailscale SSH replaces `sshd` (K9).
 - Keep the phone working (Q5 decided): `NEXT_PUBLIC_API_BASE_URL` is baked into the web build and the phone bookmark
@@ -657,7 +657,7 @@ uplink all fail, the owner's phone is still alerted by the provider when the pin
 
 ## (i) Governance, sync amendments, files, non-goals and the Hard Exit Gate
 
-### i1. Governance (drafted here, recorded at UPDATE PROCESS after owner approval)
+### i1. Governance (approved 21-12-26; written into `decisions.md` with the first ops PR)
 
 | Item | Change |
 |---|---|
@@ -940,20 +940,20 @@ Windows tasks of O-0 to O-3 and R4a move over as `mysite-operator-llm` and `mysi
 
 ## Note: Step 8A (15-12-26)
 
-`step-08a-research-agent-spec.md` (draft r1.1) section (i) adds, if D-46 is approved: user `mysite-agent` (group
+`step-08a-research-agent-spec.md` (r1.3.1, D-46 approved 18-12-26) section (i) adds: user `mysite-agent` (group
 `mysite-research`), `mysite-research-agent.service` + `.timer` under `research-batch.slice`, env file
 `/etc/my_site/agent.env` (Anthropic and Groq keys), and an AGENT profile in `test_systemd_units_guard.py`. Outbound
 stays unfiltered as in (f).
 
 r1.2 (16-12-26, owner review) found a defect that exists here today: `state/research/` (`2770`) is written by
 `mysite-api` and the research worker, both with `UMask=0027`, so a ledger database created by one of them is `0640`
-and the other gets `SQLITE_READONLY`. Step 8A (i) proposes: the install step pre-creates `experiments.sqlite3`,
+and the other gets `SQLITE_READONLY`. Step 8A (i) settles it: the install step pre-creates `experiments.sqlite3`,
 `experiments_placebo.sqlite3` and `experiments_shadow.sqlite3` as `mysite:mysite-research 0660`
 (missing file = startup failure); the worker and the agent run with `UMask=0007`; `mysite-api` keeps `0027`
 (SQLite gives `-wal`/`-shm` the database file's mode `[SPIKE]`; fallback `chmod 0660` in `experiments_queue.py`).
 The agent unit takes the full Base set B and the nesting pattern `TemporaryFileSystem=/var/lib/my_site:ro` +
 `BindPaths=/var/lib/my_site/state/research /var/lib/my_site/state/llm`, with no path globs. The ops PLAN applies the umask and pre-created files
-even if D-46 is not approved, since the API + worker pair needs them.
+even when Step 8A comes later, since the API + worker pair needs them.
 
 r1.3 (18-12-26, owner audit; corrected 22-12-26: Python cannot set persistent WAL) adds: a first open that fails with
 `SQLITE_READONLY` or `SQLITE_CANTOPEN` is retried 3 times, 50 ms apart; a `tmpfiles.d` line creates
@@ -962,7 +962,7 @@ write/`EROFS`/`ENOENT` checks for the agent unit.
 
 ## Note: Step 12 (18-12-26)
 
-`step-12-portfolio-trade-tracking-spec.md` (draft r1) adds `<DataRoot>/state/portfolio/portfolio.sqlite3` (owned by
+`step-12-portfolio-trade-tracking-spec.md` (r1.1.1, D-47 approved 19-12-26) adds `<DataRoot>/state/portfolio/portfolio.sqlite3` (owned by
 `mysite`, written by `mysite-api`'s supervisor job) and the owner file `<DataRoot>/portfolio/accounts.json`; both go
 into the c4 directory table and the weekly backup (g2), since the venue serves only the latest 10,000 fills.
 
@@ -1013,3 +1013,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Step Q (approved 23-12-26) | `mysite-exec-paper.service` gets `KillMode=mixed`, like `mysite-exec.service` (Step 11 a2), so that a stop reaches the order program and not the filter on its output. The unit guard checks both. |
 | Step V (approved 23-12-26) | c4 has two new directories, the unit guard one new rule. Both directories are in the weekly backup, because g2 takes everything that is not excluded. The option price archive falls under `archive/`. |
 | The site's private address (23-12-26) | Written as `<private-address>` from now on. It is the PC's present Tailscale address, which moves to the laptop at h6; the owner reads it in the Tailscale app. |
+| Consistency check (23-12-26) | Two table rows still said that only tranche `P3` runs on the laptop; under Q1 = B `P4*` does too. D-41, D-43, D-45, D-46 and D-47 are marked approved. |

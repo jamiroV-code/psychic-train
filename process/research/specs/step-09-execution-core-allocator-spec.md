@@ -33,12 +33,12 @@ Order: (1) code on `main` (`96121ac`, 09-12-26); (2) `process/context/{decisions
 
 | # | Lower source says | Higher source says | Used |
 |---|---|---|---|
-| X1 | D-42 / §1.5: package `api/execution/`. | `test_api_wheel_packages_unchanged` pins `["analytics", "data", "models", "routers"]`; `find_storage_and_db_violations` and `find_raw_atomic_write_violations` scan only `data, analytics, routers, scripts` (governance open question 1). | **Resolved: `api/execution/`** (a). One top-level prefix makes the air gap a one-line AST rule; under `api/data/` the routers' normal `api.data.*` imports would need a per-path carve-out. Cost: the wheel list gains `"execution"` and both scan tuples gain `"execution"` in the same change (E15). **Governance sync:** the D-42 package-location open question in `governance-d39-d42-draft.md` is updated to `api/execution/` at governance sync, before D-42 approval. |
+| X1 | D-42 / §1.5: package `api/execution/`. | `test_api_wheel_packages_unchanged` pins `["analytics", "data", "models", "routers"]`; `find_storage_and_db_violations` and `find_raw_atomic_write_violations` scan only `data, analytics, routers, scripts` (governance open question 1). | **Resolved: `api/execution/`** (a). One top-level prefix makes the air gap a one-line AST rule; under `api/data/` the routers' normal `api.data.*` imports would need a per-path carve-out. Cost: the wheel list gains `"execution"` and both scan tuples gain `"execution"` in the same change (E15). **Governance sync:** the D-42 package-location open question in `governance-d39-d42-draft.md` says `api/execution/` since 10-12-26. |
 | X2 | §6.3: block on `stale` / `unreachable` / `quarantined` feeds. | `freshness_supervisor._normalize_status` stores `current` / `warning` / `unavailable` plus `breaker_open`, `upstream_blocked`, `bootstrapping`, `error` and toggle states; quarantines live in `quarantine_log` (`staging_quarantine.quarantine_payload`). | Mapping in (c) F5; an unmapped value counts as `unreachable`. |
 | X3 | Firewall reads FreshnessSupervisor "read-only". | `SupervisorStore.__init__` runs `ensure_schema()` (DDL); only `supervisor_store.py` may `sqlite3.connect`. | New `supervisor_store.read_health_snapshot()`: `?mode=ro` URI, no DDL (same pattern as `direction_store.read_events`). |
 | X4 | Tier 1 Telegram "bypassing quiet hours". | `TelegramNotifier.record_fault` suppresses only `severity == "warning"` 23:00–07:00 Brussels and persists alert rows in `supervisor.sqlite3`; `find_telegram_leaks` allows `api.telegram.org` only in `telegram_notifier.py`. | Exec never uses `TelegramNotifier` (it would write `supervisor.sqlite3`); it calls the stateless `TelegramBotApi.send_message` + `redact_secrets` after a ledger outbox row, with no quiet-hour check for `urgent`. |
-| X5 | §6.2 / request: Bear net `[−1.00x, +0.25x]` (shorts). | D-33 PERP scope is long-only; D-42 draft: "any execution beyond D-33's long-only scope needs its own decision". | Bounds kept as specified; shorts gated by rule-set flag `allow_short` (default `false`, Q1). With `false`, negative targets clamp to 0. |
-| X6 | §6.2: Perp ~10 % "standalone or modulator". | Request: Perp modulates urgency only; Perp history is BTC-only (D-33). | Modulator only; the 10 % budget stays an unallocated reserve; there are no Narrative or Pair sleeves in this plan `[SYNCED 22-12-26]`. |
+| X5 | §6.2 / request: Bear net `[−1.00x, +0.25x]` (shorts). | D-33 PERP scope is long-only; D-42: "any execution beyond D-33's long-only scope needs its own decision". | Bounds kept as specified; shorts gated by rule-set flag `allow_short` (default `false`, Q1). With `false`, negative targets clamp to 0. |
+| X6 | §6.2: Perp ~10 % "standalone or modulator". | Request: Perp modulates urgency only; Confirmed Perp readings are BTC only (D-33); the collected perp history has BTC and ETH. | Modulator only; the 10 % budget stays an unallocated reserve; there are no Narrative or Pair sleeves in this plan `[SYNCED 22-12-26]`. |
 | X7 | §6.3: Linux systemd host, `deploy/systemd/` templates. | Three units exist (`mysite-api/-web/-collector.service`); host rollout is Step 11. | Step 9 runs as a foreground CLI on the PC in `dry_run`; no unit, task or deploy change. |
 | X8 | Direction labels for urgency (§6.2 "aggressive"). | `test_perp_label_scope.py` LABEL_PATTERN bans `aggressive`, `passive`, `delta neutral`, `bullish`, `bearish` in scanned trees. | Urgency values `patient` / `normal` / `urgent`; `api/execution/` is added to that guard's scan list (E15). |
 
@@ -47,7 +47,7 @@ Order: (1) code on `main` (`96121ac`, 09-12-26); (2) `process/context/{decisions
 | # | Fact | Consequence |
 |---|---|---|
 | F1 | `direction.evaluate(state, catalogue, now)` is pure apart from `store.digest`; `direction.snapshot()` reads `direction_store.read_events()` (`?mode=ro`) and `direction_sources.build_catalogue()`. Cycle reading `0` ⇒ status `conflicted`, reading `None`. | Exec captures `direction.snapshot()` once per decision and records it verbatim; the allocator consumes the recorded dict, so replay never re-reads history. |
-| F2 | Perp readings: `confirmation_log.read()` (hash-chained JSONL, 2 s lock wait, `LogLockError` / `LogUnreadableError`); BTC only, long-only, closed daily UTC (D-33). | Perp input = latest confirmed reading or `unavailable`; never an error path. |
+| F2 | Perp readings: `confirmation_log.read()` (hash-chained JSONL, 2 s lock wait, `LogLockError` / `LogUnreadableError`); BTC only (the collected history has ETH too), long-only, closed daily UTC (D-33). | Perp input = latest confirmed reading or `unavailable`; never an error path. |
 | F3 | `perp/volatility.py`: `rv10` = stdev(ddof 1) of 10 daily log returns × √365 (decimal); `rv30` over 30 returns. | `σ̂ = max(rv10, rv30)` is computed outside the allocator with these definitions and passed in. |
 | F4 | `supervisor_store.write_tx`: WAL, `busy_timeout=15000`, `BEGIN IMMEDIATE`, 8 jittered retries; 9 tables incl. `supervisor_heartbeat`. | Same connection discipline for `exec_ledger.sqlite3`; exec never writes `supervisor.sqlite3`. |
 | F5 | `cryptography 50.0.1` is already in `api/uv.lock` (transitive). | Ed25519 for owner commands with no new package; it becomes a direct dependency at the same version. |
@@ -422,7 +422,7 @@ Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de4
 
 | ID | Where (section, line) | Class | Fact on main | Effect on this step |
 |---|---|---|---|---|
-| S9-01 | Rule set l.191 reserve `0.10 unallocated [SYNCED 22-12-26]`; Facts X6, l.42 | 2 | No Narrative or Pair Trading sleeve code exists on main. Perp history is BTC and ETH only (`perp.paths.SYMBOLS`). | Closed 22-12-26: the 10 % reserve stays unallocated; sleeves are BTC and ETH. A Narrative or Pair sleeve would be a new spec. |
+| S9-01 | Rule set l.191 reserve `0.10 unallocated [SYNCED 22-12-26]`; Facts X6, l.42 | 2 | No Narrative or Pair Trading sleeve code exists on main. Collected perp history is BTC and ETH only (`perp.paths.SYMBOLS`); confirmed Perp readings are BTC only. | Closed 22-12-26: the 10 % reserve stays unallocated; sleeves are BTC and ETH. A Narrative or Pair sleeve would be a new spec. |
 | S9-02 | Cycle bounds, l.206 beta-neutral sleeves add to gross only `[SYNCED 22-12-26]` | 2 | Beta definition lives in `co_movement.py` and `pair_context.btc_exposure` (pair_context.py:60), unchanged. | Closed 22-12-26: definitions unchanged; no beta-neutral sleeve exists in this plan, so the rule is only a bound. |
 | S9-03 | Non-goals, l.372 `Narrative / Pair Trading sleeve logic (slot and reserve only)` | 3 | Slice B makes pair activation zero-touch (approved overlay identity rows, rolling probation) and changes which coins enter the Pair Trading list, but keeps `hyperliquid-perp` bars `pending` and adds no Hyperliquid mapping or execution field. | Still slot and reserve only. A future Pair sleeve must read membership from `attention/universe_pit` (point in time) and map coin id to a Hyperliquid name through Step 1's universe, not the identity registry. Recheck OD-B14 at slice B merge. |
 
@@ -460,7 +460,7 @@ Step 5 r3; Step 7 (`3f1d744`, paths and schema only); roadmap §1.3, §1.5, §6.
 
 ---
 
-## Addendum MF: factor results never reach the allocator (PROPOSED 14-12-26, validated with the MF spec r1.2)
+## Addendum MF: factor results never reach the allocator (approved with D-42, validated with the MF spec r1.2)
 
 Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 12. `rules.py` rejects a
 rule set whose `mu_source = step6_report` references a report of kind `xs_factor` (code `xs-factor-not-executable`);
@@ -468,7 +468,7 @@ test AC-MF-29. Execution scope stays D-42 (BTC, ETH, long-only); a live factor n
 
 ## Note: Step 12 (18-12-26)
 
-`step-12-portfolio-trade-tracking-spec.md` (draft r1) slice 12C reuses `GET /api/system/exec` and
+`step-12-portfolio-trade-tracking-spec.md` (r1.1.1, D-47 approved 19-12-26) slice 12C reuses `GET /api/system/exec` and
 `POST /api/system/exec/kill` unchanged for a kill-request dialog on `/portfolio`, and asks that the import boundary list
 the pure module `api/analytics/portfolio/nav_units.py` if Step 11 reuses it `[STEP-9 SYNC]`.
 
@@ -503,3 +503,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Step V (approved 23-12-26): never with real money | `computed` and every brake are refused with `mode = live` at `approve_rule_set`, at `arm` and at each decision (`computed-not-allowed-live`). |
 | Step V (approved 23-12-26): a brake, only if campaign T finds one (T5) | One PR more, and not before that pass: field `sleeves[].brake`, a factor from 0 to 1; the line `A_{s,i} ← f_s · A_{s,i}` after step 2 and before the clamp; a lower factor is followed in one step, before the deadband (origin `brake`); the last valid factor and the time of its evaluation stand in every decision row; codes `factor-range`, `brake-missing` (nothing is bought) and `brake-expired` (after 72 hours the lowest factor). A brake can only lower exposure (D-52). |
 | Step V (approved 23-12-26): Binance | It does **not** join `required_feeds`: a missing required feed closes every position after 300 seconds, and a late reading may not do that. |
+| Consistency check (23-12-26) | "BTC only" (confirmed Perp readings) and "BTC and ETH" (collected history) stood side by side without saying that they are two things. They now do. |
