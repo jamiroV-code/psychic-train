@@ -33,7 +33,7 @@ Step 1 r5, Step 5 r3, Step 9 r2; (4) roadmap §6.1–§6.3 and §8.2 (the upload
 |---|---|---|---|
 | X1 | Request: roadmap "§6.4 Phases 1–2". | The roadmap has no §6.4; the rollout is §6.3 "Stage 1 Live Shadow Paper (30–60 d)", "Stage 2 Testnet (14–30 d)". | Request order kept: **Phase 1 testnet** (proves signing, failsafes and drills first), **Phase 2 shadow** (6 weeks = 42 d, inside §6.3's 30–60 d). |
 | X2 | §6.1: `scheduleCancel` "auto-refreshed … 15 s floor"; Step 9 r2: a refused Tier 3 call ⇒ Tier 2. | NautilusTrader docs: the venue requires **$1,000,000 traded volume** before `scheduleCancel` can be set, caps triggers at **10 per UTC day**, Nautilus "shutdown leaves the last deadline armed", and live arming is "unverified" (mainnet requests were rejected for volume). Hyperliquid's own docs state the 5 s minimum and 10/day cap but not the volume rule. | A fresh account cannot satisfy Step 9's Tier 3 as written. Capability-gated Tier 3 (a5) `[STEP-9 SYNC]`; **owner decision Q1 = A**. |
-| X3 | Request: key slots `HL_TESTNET_AGENT_KEY`, `HL_MAINNET_AGENT_KEY`. | Nautilus 1.231 Python `HyperliquidExecutionClientConfig` has **no private-key field**; the Rust client reads `HYPERLIQUID_TESTNET_PK` / `HYPERLIQUID_PK` from the environment. Nautilus docs recommend a **separate API wallet for manual scheduled-cancel calls** (nonce collisions). | Our slot names are the stored secrets; `keys.py` moves the testnet value into `HYPERLIQUID_TESTNET_PK` only around client construction (b). A second slot `HL_TESTNET_CONTROL_KEY` signs only `scheduleCancel` set/clear. |
+| X3 | Request: key slots `HL_TESTNET_AGENT_KEY`, `HL_MAINNET_AGENT_KEY`. | Corrected 23-12-26 on the installed 1.231.0 wheel: the Python class for a `TradingNode` is `HyperliquidExecClientConfig` and it **has** `private_key`; only when that is `None` does the client read `HYPERLIQUID_TESTNET_PK` / `HYPERLIQUID_PK` from the environment. Nautilus docs recommend a **separate API wallet for manual scheduled-cancel calls** (nonce collisions). | Our slot names are the stored secrets; `keys.py` passes the testnet value as `private_key` (b); no `HYPERLIQUID_*` variable is ever set. A second slot `HL_TESTNET_CONTROL_KEY` signs only `scheduleCancel` set/clear. |
 | X4 | §6.1: ALO maker-first, IOC on urgency, native TWAP. | Nautilus maps `post_only` → `Alo`, supports `GTC` / `IOC` only (no `FOK`/`GTD`); `MARKET` is an IOC limit from the cached quote + `market_order_slippage_bps` (default 50). | Step 9 urgency → `patient` = `LIMIT post_only` (ALO), `normal` / `urgent` = `LIMIT IOC` at the collar-bounded price; never `MARKET`; native TWAP is a non-goal. |
 | X5 | Step 9 "leverage cap" assumes the gateway sets leverage. | Nautilus: "Leverage must be set on Hyperliquid directly, not through the adapter." | Leverage and isolated margin are set once by the owner; the gateway **verifies** them at arm (a2). |
 | X6 | §6.1: one subaccount per sleeve. | Step 9 nets sleeves per instrument into one order (r2 (b)4). | One testnet (sub)account, one trading agent wallet, one process. Per-sleeve subaccounts `[STEP-11]`. |
@@ -47,7 +47,7 @@ Step 1 r5, Step 5 r3, Step 9 r2; (4) roadmap §6.1–§6.3 and §8.2 (the upload
 | V1 | `uv lock` spike on a copy of `api/pyproject.toml` + `api/uv.lock` with group `execution = ["nautilus_trader==1.231.0; python_full_version < '3.15'"]` (uv 0.11.32, 09-12-26): resolves; **adds exactly 7 packages** (`nautilus-trader 1.231.0`, `fsspec 2026.2.0`, `msgspec 0.23.0`, `portion 2.6.3`, `pytz 2026.6`, `sortedcontainers 2.4.0`, `tqdm 4.70.1`); `uv.lock` +157 lines, **0 changed lines**. Without the `< 3.15` marker the universal lock (`requires-python >= 3.12`) cannot resolve. | Exact lock diff gate (E15). Licences: LGPL-3.0+ (nautilus-trader, portion), BSD-3 (fsspec, msgspec), MIT (pytz), Apache-2.0 (sortedcontainers), MPL-2.0 AND MIT (tqdm). Used unmodified in a private, undistributed deployment; any redistribution needs a licence review. |
 | V2 | Hyperliquid rate limits (official docs): IP 1,200 weight/min; exchange action weight `1 + floor(batch_length / 40)`; `l2Book`, `allMids`, `clearinghouseState`, `orderStatus` weight 2; most other info 20; WS ≤ 10 connections, ≤ 1,000 subscriptions, ≤ 2,000 sent msgs/min, ≤ 100 in-flight posts. Address: 1 request per 1 USDC traded since inception + **10,000 initial buffer**, then 1 per 10 s; a batch of `n` orders counts `n`; cancels `min(limit + 100000, 2·limit)`; stale `expiresAfter` costs 5×. | `rate_limit_headroom()` (a2). |
 | V3 | Hyperliquid order wire: `cloid` is an optional 128-bit hex string; `tif ∈ {Alo, Ioc, Gtc}`; trigger orders `{isMarket, triggerPx, tpsl}`; `r` = reduceOnly; minimum order value $10 (error text). Agent wallets: 1 unnamed + 3 named per account (+2 per subaccount), `valid_until` ≤ 180 days. | (a2), (b). |
-| V4 | Nautilus adapter: perps **Stable**; Python `HyperliquidExecutionClientConfig` fields incl. `environment`, `account_address`, `vault_address`, `scheduled_cancel_timeout_secs` (≥ 15, refresh every third, pauses while the exec WS is down), `include_builder_attribution` (mainnet default on), `normalize_prices` (5 significant figures), `reconciliation_instrument_ids`, `product_types`; data config has stale-stream recovery settings. CLOIDs are **hashes of Nautilus client order IDs**; cancels use `cancelByCloid`. Stops: native triggers on mark price, resting until fired regardless of `reduce_only`. Reconciled fills carry no commission. Testnet faucet needs a prior mainnet deposit. | (a), (b), owner prerequisites (c). |
+| V4 | Nautilus adapter: perps **Stable**; Python `HyperliquidExecClientConfig` fields (read from the wheel 23-12-26): `environment`, `private_key`, `account_address`, `vault_address`, `product_types`, `base_url_ws`, `proxy_url`, `normalize_prices` (5 significant figures), `include_builder_attribution` (mainnet default on), retry and timeout fields. It has **no** `base_url_http`, `base_url_exchange` or `scheduled_cancel_timeout_secs`; those of the docs belong to the Rust configuration or to a later version. `reconciliation_instrument_ids` is a field of `LiveExecEngineConfig`. The data config has no stale-stream settings either. CLOIDs are **hashes of Nautilus client order IDs**; cancels use `cancelByCloid`. Stops: native triggers on mark price, resting until fired regardless of `reduce_only`. Reconciled fills carry no commission. Testnet faucet needs a prior mainnet deposit. | (a), (b), owner prerequisites (c). |
 | V5 | `api/data/perp/hl_snapshot.py` polls `metaAndAssetCtxs` (`markPx`, `oraclePx`, `midPx`, `impactPxs`, `funding`) for BTC/ETH through `httpx`, mirrored into the lake by Step 1 A1. | Independent cross-check of Nautilus mark/oracle in Phase 2 (E12); file untouched. |
 
 ## (a) `NautilusHyperliquidGateway` (`api/execution/gateway_nautilus.py`)
@@ -65,9 +65,10 @@ thread-safe command queue and 5 s call timeouts]`. Exec starts no subprocess (AS
 Execution client config (testnet): `environment = TESTNET`, `account_address` = the (sub)account address from the rule
 set (never the agent address, which returns empty state), `vault_address` when trading a subaccount,
 `product_types = [PERP]`, `normalize_prices = True`, `include_builder_attribution = False`,
-`reconciliation_instrument_ids = rules.instruments`, **`scheduled_cancel_timeout_secs = None` always** (Nautilus never
-touches the dead-man's switch; `ExecDriverActor` owns it, a5). Data client: subscriptions to `l2Book` (book), **`trades`
-(`TradeTick`)**, quote ticks and `activeAssetCtx` (mark, index, funding); stale-stream recovery enabled.
+`private_key` = the agent key (b); `reconciliation_instrument_ids = rules.instruments` in `LiveExecEngineConfig`. **Nautilus never touches the
+dead-man's switch:** on 1.231.0 its Python config has no field for it, and a test fails when a later version adds one (E5). Data client: subscriptions to `l2Book` (book), **`trades`
+(`TradeTick`)**, quote ticks and `activeAssetCtx` (mark, index, funding). The Python data config offers no stale-stream recovery, so `ExecDriverActor` does it:
+a stream silent for 60 s makes the snapshot `unavailable` (a2), and the actor unsubscribes and subscribes again once a minute until it is back.
 
 ### a2. Method mapping (Step 9 r2 `VenueGateway`)
 
@@ -126,11 +127,19 @@ and no key**. Fills are simulated by `sim_fills.py` from live data and appended 
 
 Step 9's `test_gateway_contract.py` is parametrised over `DryRunGateway`, `FakeGateway`, `ShadowGateway` and
 `NautilusHyperliquidGateway`. The Nautilus cases run in CI against **`fake_hl_venue.py`**, a local Hyperliquid stub
-(`info`, `exchange`, WS on `127.0.0.1`, recorded testnet fixtures) wired through the config's `base_url_http`,
-`base_url_ws`, `base_url_exchange`, with outbound network denied. No pytest test ever calls Hyperliquid (CLAUDE.md);
+(`info`, `exchange`, WS on `127.0.0.1`, recorded testnet fixtures), with outbound network denied. The config has no HTTP address to change, so the
+client is led there by `proxy_url`: a small local proxy answers for `api.hyperliquid-testnet.xyz` with a certificate made for the test run, trusted
+through `SSL_CERT_FILE` in the test process only. The Step Q thread tried this way on 23-12-26 and it works `[PLAN VERIFY: repeat it on the pinned version]`. A guard rejects `proxy_url`
+and `SSL_CERT_FILE` in `api/execution/` and in every unit and launcher, because on a real host they could redirect orders. No pytest test ever calls Hyperliquid (CLAUDE.md);
 real testnet runs are the manual drills in (c).
 
 ### a5. Tier 3 on Hyperliquid (capability-gated, Q1 = A) `[STEP-9 SYNC]`
+
+**On `nautilus_trader` 1.231.0 the answer is known (23-12-26): `dms = unavailable-binding`.** No Python class of the wheel can send `scheduleCancel`,
+and signed actions are never written by hand. So the last bullet block of this section is what runs, exactly as j chose in Q1: no resting entry orders, and
+protective stops that do rest. Not built on this version: the control client, `HL_TESTNET_CONTROL_KEY`, the refresh timer and drill D7. **The owner creates
+one agent wallet, not two.** The text for `dms = available` stays as the contract for a later version, tested with `FakeGateway` only. A version bump is its own PR,
+and its first check is whether the binding exists.
 
 - **Ownership:** only `ExecDriverActor` sets, refreshes and clears `scheduleCancel`, through the dedicated **control
   client** (`HL_TESTNET_CONTROL_KEY`); Nautilus's own timer is disabled (a1). The switch is set only while
@@ -181,15 +190,14 @@ real testnet runs are the manual drills in (c).
   `start-collector.ps1` and every other launcher never reference `HL_` names (text guard).
 - **In process:** `keys.load(TESTNET)` pops both variables from `os.environ` on startup, validates 32-byte hex, wraps
   them in `Secret` objects whose `repr`/`str` are `Secret(****)`.
-- **`[SPIKE]` before PLAN freezes, on Nautilus 1.231.0:** (i) whether `HyperliquidHttpClient` (Python) accepts an
-  explicit private key; whether the Rust exec and HTTP clients read `HYPERLIQUID_TESTNET_PK` **only once at
-  construction** (never on reconnect); (ii) whether the Python bindings expose `userRateLimit`, `extraAgents`,
-  `orderStatus`, `userFillsByTime` and `scheduleCancel` (set and clear); (iii) a Nautilus logging configuration (Rust
+- **Answered on the wheel, 23-12-26:** (i) yes, `HyperliquidHttpClient` and the exec config both take `private_key`. (ii) Order status and fills are there
+  (`request_order_status_report`, `request_fill_reports`), and so is `hyperliquid_cloid_from_client_order_id` (V4, a2). `userRateLimit`, `extraAgents`
+  and `scheduleCancel` are not: the first two go through `hl_info.py`, which is therefore needed, and the third gives a5. (iii) is still open.
+- **`[SPIKE]` before PLAN freezes, on Nautilus 1.231.0:** (iii) a Nautilus logging configuration (Rust
   log level, no request-payload debug logging, file output off) under which no key or signed payload is printed.
-- **Key hand-off:** if (i) allows explicit keys, both clients get them directly and the environment is never used. If
-  not, and only if read-once is confirmed: in one startup sequence, set `HYPERLIQUID_TESTNET_PK` = control key, build
-  the control client, delete; set it = agent key, build the exec client, delete; reconnects never rebuild clients. If
-  read-once is **not** confirmed, the control client is not built and `dms = unavailable-binding` (a5).
+- **Key hand-off:** the exec client gets its key as `private_key` in the config; `HYPERLIQUID_*` variables are never set. The `Secret` is unwrapped only in the
+  call that builds the config. The config's `repr` **shows the key in clear** (tried 23-12-26 with a made-up value), so it is never logged, printed, put in an
+  exception text or in the ledger, and is dropped after the node is built. E6 builds a node with a planted key and searches every log and the ledger for it, a failed start included.
 - **Missing bindings fallback:** an info endpoint absent from the Python bindings is served by **one** allowlisted
   module, `api/execution/hl_info.py`: `httpx`, unsigned `POST /info` only, hosts pinned to the Hyperliquid testnet and
   mainnet API hosts, no `/exchange` string and no key import (Step 9 boundary rule 2 gets this single named exception,
@@ -221,7 +229,7 @@ sequential `user_version 1 → 2` migration (Step 6 r2.2 pattern). One process, 
 never mix.
 
 Owner prerequisites (not code): a mainnet deposit so the testnet faucet works (V4), testnet USDC, an isolated-margin
-testnet (sub)account with leverage set per X5, the two agent wallets, and `deploy/register-exec-task.ps1` registered
+testnet (sub)account with leverage set per X5, one agent wallet (a5), and `deploy/register-exec-task.ps1` registered
 for logon start (no admin; same shape as `register-collector-tasks.ps1`; `testnet` / `shadow_paper` only).
 
 ### Phase 1: Hyperliquid testnet (≥ 14 days, then drills)
@@ -306,7 +314,7 @@ backtesting inside Nautilus, any page showing size, leverage or levels (D-33).
 | E2 Mapping goldens | `api/tests/execution/nautilus/test_mapping.py` | `meta`, `market_snapshot`, `account_snapshot`, `rate_limit_headroom` decode recorded testnet fixtures exactly; a 61 s-old field ⇒ `unavailable`; crossed book ⇒ `unavailable`; leverage not isolated ⇒ arm rejected. |
 | E3 Idempotent submit | same | `client_id → ClientOrderId → cloid` (`hl_params.cloid_for`) matches Nautilus on a golden table of 1,000 ids on the pinned version; a crash between send and ack never yields a second order; ALO and IOC never share a batch; reconciled fills carry fees or a later `fill_fee_adjustment` row, never an update. |
 | E4 Price rounding | `test_hl_params.py` (property, 100,000 cases incl. prices around `100,000` and both collar edges) | Every placed price `is_valid_px` (integers always valid; otherwise ≤ 5 significant figures and ≤ `6 − sz_decimals` decimals) and lies in `[ceil_tick(lo), floor_tick(hi)]`, hence passes F4 by construction; `100,001` is accepted; an interval with no valid tick ⇒ `no-valid-tick`; `submit` rejects any non-tick price. |
-| E5 Tier 3 | contract + `fake_hl_venue` | `scheduled_cancel_timeout_secs is None` in every built config. `dms = available`: the actor sets the switch only in `ARMED` / `THROTTLED`, deadlines in `[now + 60, now + 90]`, refresh every 30 s, skipped during WS loss; clean disarm cancels the timer before `clear_schedule_cancel()` and no refresh follows (stub sees zero set calls after the clear); `LOCKED` clears; `process_start` clears before re-placing stops; `exec-ws-down` alert at 45 s. `dms = unavailable-*` + `no_resting_entries`: every `patient` intent is submitted as `IOC` with `note = dms-downgraded-to-ioc`, none dropped, no ALO ever sent, stops placed; + `require_dms`: arm rejected. A rejected stop replace ⇒ Tier 2. |
+| E5 Tier 3 | contract + `fake_hl_venue` | No field of `HyperliquidExecClientConfig` has `scheduled_cancel` in its name (a version that adds one fails red and needs a decision). `dms` is `unavailable-binding` on 1.231.0; the `available` cases run on `FakeGateway`. `dms = available`: the actor sets the switch only in `ARMED` / `THROTTLED`, deadlines in `[now + 60, now + 90]`, refresh every 30 s, skipped during WS loss; clean disarm cancels the timer before `clear_schedule_cancel()` and no refresh follows (stub sees zero set calls after the clear); `LOCKED` clears; `process_start` clears before re-placing stops; `exec-ws-down` alert at 45 s. `dms = unavailable-*` + `no_resting_entries`: every `patient` intent is submitted as `IOC` with `note = dms-downgraded-to-ioc`, none dropped, no ALO ever sent, stops placed; + `require_dms`: arm rejected. A rejected stop replace ⇒ Tier 2. |
 | E6 Keys | `test_keys.py`, Phase 1 log scan | Secrets popped from the environment, `repr` redacted; `HYPERLIQUID_TESTNET_PK` absent after client construction; `MAINNET_ENABLED is False` and `load(MAINNET)` raises; signer == account ⇒ `master-key-detected`; startup in `dry_run` / `shadow_paper` with any `HL_*` or `HYPERLIQUID_*` variable exits 4; `start-exec.ps1` decrypts only with `-Testnet` (text guard); a log record and an alert containing a planted key come out redacted; the Phase 1 exec log (Python and captured Rust output), ledger and alerts contain zero key or signature material. |
 | E7 Isolation | `test_execution_boundary.py` | Nautilus/keys import rules pass; planted `import nautilus_trader` in `api/routers/system.py`, `api/analytics/direction.py` or `api/scripts/research_worker.py`, and `from api.execution import keys` in `gateway_shadow.py` each fail red; subprocess checks of `api.main` and `research_worker` are clean; no launcher other than the exec scripts names an `HL_` variable. |
 | E8 Shadow never trades | `test_sim_fills.py`, Phase 2 capture | In CI with a patched transport: zero `exchange` and zero `userRateLimit` requests and zero `keys.load` calls in `shadow_paper`; simulated IOC VWAP, ALO queue (from `TradeTick`) and mark-triggered stop rules match goldens; a shadow ledger folds `sim_fill` rows, a planted `fill` row ⇒ `mode-ledger-mismatch`; a shadow trade followed by reconciliation raises no drift. |
@@ -377,3 +385,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Openers | This step adds 0 SQLite openers; it uses Step 9's `ledger.py`. |
 | Data root on the laptop | `/var/lib/my_site_exec_paper`. `testnet` and `shadow_paper` each get their own subfolder under it. Site data comes only over HTTP through Step 11's `RemoteSnapshotProvider` (ops c4). |
 | Shadow fills on `/portfolio` (found 23-12-26) | Step 12 (j) defines the signed messages `sim_fill` and `sim_funding`. This step only makes sure that its ledger rows carry what they need: `client_id`, price, size, fee, book time and the `sim_stop_trigger` that caused a stop fill; and one `sim_funding` row per funding hour. The sender is built in 12C. |
+| Nautilus 1.231.0 as installed (23-12-26) | The spec followed the online docs. The wheel was installed and read; X3, V4, a1, a4, a5, (b) and E5 are corrected. No order or request was sent to Hyperliquid. |
