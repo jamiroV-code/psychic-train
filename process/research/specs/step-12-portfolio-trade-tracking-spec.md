@@ -389,12 +389,16 @@ account and venue:
 - **Testnet fills** are real venue data: 12A reads them by address from the testnet API when the owner lists that account. No `sim_fill`.
 - **Key per process.** `mysite-exec-paper` cannot read the live exec's host key. It gets its own, made the same way, and the site accepts that key only with
   `mode = shadow_paper | testnet`, and the live key only with `mode = live`. `seq` counts per key.
-- **Decision-level TCA** for exec trades: Perold implementation shortfall split into delay (`arrival − decision`),
-  impact (`fill − arrival`), fees, and opportunity cost of the unfilled part (`(intended − filled) × (P_n − P_d)`, with
+- **Decision-level TCA** for exec trades: Perold implementation shortfall with side `s = +1` buy / `−1` sell (corrected 23-12-26: the sign was
+  missing, so a sell came out reversed), split into delay (`s · (arrival − decision) · filled`), impact (`s · (fill − arrival) · filled`), fees, and the cost of the unfilled part
+  `opportunity_at_horizon = s · (intended − filled) · (P_n − P_d)`, with
   `P_n` the close of the PC's archived 1-minute candle containing `decision_ts_utc + horizon_minutes`; the collector
   archives 1m candles for every coin with an annotation; before the horizon the cost is `pending`, without the candle
   `pn-missing` and not shown; partially filled IOC orders count their unfilled size, F1); markouts at 5 min and 1 h,
   raw and BTC-adjusted; averaged over rolling windows of ≥ 30 orders, never shown per single order as a result.
+- **Two totals, two names.** Step 11's TCA report prices the unfilled part at the mid at cancel (`opportunity_at_cancel`), this page at the end of the horizon. Delay,
+  impact, fees and funding must be equal to the micro-USDC in both; the last term and so the total differ by design. The page writes "Shortfall, unfilled part
+  priced after <horizon>", never just "implementation shortfall", and shows no figure from the TCA report beside it without its own label.
 - **Blocked and skipped intents:** `kind = intent_blocked` annotations (rule, decision id, reason code from Step 9's
   firewall / kill state) form an intents log next to the fills, so the page shows what the system did **not** trade.
 - **Decay tracks:** `kind = decay_state`, one per rule set per day, carries Step 11's CUSUM and SPRT statistics and
@@ -456,7 +460,7 @@ slice); social sharing; a second chart library; anything on `/perp` (D-33 stays 
 | PF-G6 UI | Vitest for formatters and unit switch (no maths in the browser: a planted calculation fails a lint rule); Playwright on fixture data: four tabs, drawer, privacy mask hides every `$` amount, size, notional, margin and `$` axis tick and survives a reload (sessionStorage), header is two rows at 1023 px and one at 1024 px, a vertical swipe on a chart scrolls the page at 375 px, short and liquidation badges carry text + glyph, 375 px with 0 px horizontal overflow, `contrast.spec.ts` both themes, keyboard-only path through table → drawer → journal. |
 | PF-G7 Guards | Guards 1-6 green with planted violations red (12C: 7). |
 | PF-G8 No regression | Existing api and web suites green; `PAGE_ROUTER_CONTRACTS` and freshness guards include `portfolio`. |
-| PF-G9 12C | A `sim_fill` joins by `client_id`, shows under `shadow_paper` only and changes no real figure; the same message with `mode = live`, or signed with the other process's key, is refused; a fill made 2 hours before sending is stored with its own time. Signed annotation fixture joins by `oid`; an identical re-send returns `duplicate`, a changed payload with the same `seq`, a stale `ts_utc` (> 300 s) or an unsigned annotation is refused; `P_n` read from the archived 1m candle, `pending` before the horizon; `intent_blocked` and `decay_state` fixtures render; IS golden case: intended 0.050 BTC, filled 0.035 at decision mid 100,000 → horizon mid 100,150 gives opportunity cost 2.25 USDC; kill dialog posts only to Step 9's route. |
+| PF-G9 12C | A `sim_fill` joins by `client_id`, shows under `shadow_paper` only and changes no real figure; the same message with `mode = live`, or signed with the other process's key, is refused; a fill made 2 hours before sending is stored with its own time. Signed annotation fixture joins by `oid`; an identical re-send returns `duplicate`, a changed payload with the same `seq`, a stale `ts_utc` (> 300 s) or an unsigned annotation is refused; `P_n` read from the archived 1m candle, `pending` before the horizon; `intent_blocked` and `decay_state` fixtures render; IS golden case: intended 0.050 BTC, filled 0.035 at decision mid 100,000 → horizon mid 100,150 gives `opportunity_at_horizon` 2.25 USDC, and −2.25 USDC for the same order as a sell; kill dialog posts only to Step 9's route. |
 
 Test runs follow the owner rule (15-12-26): during each build step only the touched tests; the full suites once before
 the PR; CI runs both pytest halves. Pytest output with `--tb=short --no-header -rfE 2>&1 | tail -n 60`.
@@ -529,3 +533,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | PR #339 and the guard count | #339 (the archive half of 12A) was merged on 22-12-26. The pin on main is now 7; Steps 1, 9 and O-1 count from there. 12A's accounting and routes, and 12B, are not built. |
 | Nav | `/portfolio` has the chord `g l` (Step 4). |
 | Shadow fills in 12C (found 23-12-26) | They could not "arrive the same way", because the signed message had no field for them and refuses unknown fields. Two message kinds added in (j), a join on `client_id`, and a separate key for the paper process. |
+| Shortfall formula in 12C (23-12-26) | Side sign added to every term; the last term is named `opportunity_at_horizon`, because Step 11 measures it at cancel. |
