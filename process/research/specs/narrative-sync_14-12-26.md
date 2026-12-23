@@ -1,5 +1,7 @@
 # Narrative sync summary (14-12-26)
 
+> **History (note of 23-12-26).** The Pair Trading items that this file calls pending or left open were closed on 22-12-26, when both sections had been merged (handover section 6).
+
 Checked against `origin/main` **5d4b4b7e** (`5d4b4b7e4ab030b571f1b6d952a4dd00de466750`). Narrative slice A = PR #289, merge commit `91eb1ed5` (pre-slice-A parent `5c391563`). Slice B was planned, not built, when this sync was written (now merged, see the section 'Slice B merged (14-12-26, 1c6bb9fd)' at the end; branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26, read for Overview, Touchpoints and Public Contracts). Everything merged to main after slice A is Pair Trading Timetable v2 (PRs #291, #292): timeline router, seed script, web, tests; nothing in `api/data/pair_trading/**`, `api/analytics/**`, `dataset_registry.py`, `freshness_supervisor.py`, `cache.py` or the guard suites.
 
 Row ids (S1-xx, S2-xx, ...) refer to the `## Narrative sync log (14-12-26)` section in each spec. The `l.NNN` references in the logs are line numbers of the files before this sync edit (three multi-line tags were collapsed to one line, so later lines shifted by up to 3). Status lines were not changed.
