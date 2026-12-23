@@ -634,7 +634,7 @@ This is what the research is about, so it gets its own table on `/research/direc
   3. below it, smaller and lighter, the mean pulled toward the strategy's own overall mean. The plain mean is not shown. No cell is coloured by its result.
 - **Three rows more for what lies outside crypto:** the S&P 500, the Nasdaq-100 and cash (three-month US bills), from the close of the session on which the state was known to the next close. They answer the research's question "what did shares do while crypto was falling?" without a broker, a rule or a trial.
 - **What the table may not do.** No sorting by result, no "best strategy" per state, no button to use anything. The order program and the AI do not read it.
-- **What it may lead to:** a hypothesis, written down before it is tested. Its first Step 6 campaign starts with as many looks spent as the table has cells, because all of them were seen (`looks_carried`). That keeps the research's danger, seven states times many strategies, inside the count.
+- **What it may lead to:** a hypothesis, written down before it is tested. Its first Step 6 campaign starts with as many looks spent as the table has cells, because all of them were seen (`carried_looks`, Step 6 MF-5). That keeps the research's danger, seven states times many strategies, inside the count.
 
 US shares per state stay a description for good reason: section (b), E27. Shares would have to gain 32 % a year in that state, more than four times their usual return, before 76 stretches could show it.
 
