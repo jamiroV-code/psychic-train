@@ -193,6 +193,18 @@ tightened); `limits` (c); `required_feeds` (dataset ids); `decision_time_utc` (s
 SYNC]`). `mu_source ∈ {step6_report, manual}`; `step6_report` references a Step 6 report with `confidence_gate =
 clears` `[STEP-6 SYNC]`; `manual` is allowed only in `dry_run` and is recorded as `unvalidated`.
 
+**How a Step 6 report reaches exec (added 23-12-26).** Exec never opens `experiments.sqlite3`, so the report travels as a file, the same way as
+a dossier in Step 11 b5:
+1. On the site side the owner runs `python -m api.scripts.research_worker export-report --report <report_id> --trial <trial_id>`. It refuses unless the ledger
+   verifies, `confidence_gate = clears`, the trial is in the report, and the report is the **newest** of its campaign (a campaign that grew can lose its gate). It writes `report_proposal-<report_id>.json` (exclusive create): `report_id`,
+   report digest, campaign id and `kind`, trial id with `spec_hash` and `run_digest`, instrument, cadence, `ingest_cutoff`, `confidence_gate` and `θ0` (Step 11 (d)).
+   It imports nothing from `api.execution`.
+2. The owner copies the file to the exec data root's `state/exec_reports/`. `owner_cli compose-rule-set` reads it as plain JSON, and the signed rule set
+   carries per sleeve `provenance = {source: "step6_report", report_id, report_digest, trial_id, report_proposal_sha256}`.
+3. On `approve_rule_set`, exec hashes the file and `rules.py` checks its content. Codes: `report-file-missing`, `report-hash-mismatch`,
+   `report-not-clears`, `report-instrument-mismatch`, `xs-factor-not-executable` (from `kind`). A sleeve with `step6_report` and no provenance is
+   rejected in every mode, `dry_run` included.
+
 ### 1. Cycle bounds (hard, portfolio-wide)
 
 | `lanes.cycle` | Net exposure (× equity) | Gross cap |
@@ -480,3 +492,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 |---|---|
 | Openers | This step adds one SQLite opener, `api/execution/ledger.py`. |
 | Data root | `<SCREENER_DATA_ROOT>` of the exec units is `/var/lib/my_site_exec` (live) or `/var/lib/my_site_exec_paper` (Step 10), never the site's own data root (ops c4). |
+| Step 6 report without a dossier (found 23-12-26) | The spec allowed `mu_source = step6_report` but did not say how exec sees the proof. Now a file whose hash is in the signed rule set. New: `export-report` in `research_worker.py`; tests in `test_commands.py` for each code, with one changed byte in the file as the planted violation. |
