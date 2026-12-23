@@ -189,7 +189,7 @@ definitions on lake daily bars `as_of(t_decision, ingest_cutoff)` and recorded a
 `b = 0.30`, `φ = 0.90`; `ltf` `b = 0.20`, `φ = 0.75`; `δ_s = 0.075` (allowed `[0.05, 0.10]`); reserve `0.10`
 unallocated `[SYNCED 22-12-26]`; `sigma_target σ* = 0.15` (annualised); `kelly_fraction κ = 0.25` (max 0.25);
 `shrink_T0 = 1000` days; `trade_rate a = 0.5`; `allow_short = false` (Q1); `cycle_bounds` (table below, may only be
-tightened); `limits` (c); `required_feeds` (dataset ids); `decision_time_utc` (same `t_k` rule as Step 5 `[STEP-5
+tightened); `limits` (c); `required_feeds` (dataset ids); `lane_source` and `profile_id` (Step V, see "Audit fixes"); `decision_time_utc` (same `t_k` rule as Step 5 `[STEP-5
 SYNC]`). `mu_source ∈ {step6_report, manual}`; `step6_report` references a Step 6 report with `confidence_gate =
 clears` `[STEP-6 SYNC]`; `manual` is allowed only in `dry_run` and is recorded as `unvalidated`.
 
@@ -497,3 +497,9 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Data root | `<SCREENER_DATA_ROOT>` of the exec units is `/var/lib/my_site_exec` (live) or `/var/lib/my_site_exec_paper` (Step 10), never the site's own data root (ops c4). |
 | Step 6 report without a dossier (found 23-12-26) | The spec allowed `mu_source = step6_report` but did not say how exec sees the proof. Now a file whose hash is in the signed rule set. New: `export-report` in `research_worker.py`; tests in `test_commands.py` for each exec code, with one changed byte in the file as the planted violation, and in `test_research_worker.py` for `export-report`: a failed try added after the report gives `report-outdated`, a queued job gives `campaign-busy`. |
 | F5 and Step R's states (found 23-12-26) | F5 knew only today's status words, so with Step R's new words every healthy feed would have read as `unreachable` and Tier 2 would have closed the positions after 300 s. Both fields are mapped now. |
+| Step V (approved 23-12-26): two fields | Phase V-5 adds `lane_source` (`confirmed`, the default, or `computed`) and `profile_id` (needed with `computed`) to the rule set. With `confirmed` the block of calculated readings is ignored and nothing in it can change an order. |
+| Step V (approved 23-12-26): statuses | With `computed`, `calculated` counts as this step's `confirmed`, `open` as `conflicted`, everything else as `insufficient`. Then the rules of (b) do the rest. |
+| Step V (approved 23-12-26): fails closed | No block, an evaluation older than 8 hours, another profile (`profile-mismatch`) or a block that does not fit the schema: every lane is `insufficient` (`computed-unavailable`). The program never falls back to the confirmed readings by itself. With `computed`, `decision_time_utc` is 00:45 or later (`decision-before-evaluation`). |
+| Step V (approved 23-12-26): never with real money | `computed` and every brake are refused with `mode = live` at `approve_rule_set`, at `arm` and at each decision (`computed-not-allowed-live`). |
+| Step V (approved 23-12-26): a brake, only if campaign T finds one (T5) | One PR more, and not before that pass: field `sleeves[].brake`, a factor from 0 to 1; the line `A_{s,i} ← f_s · A_{s,i}` after step 2 and before the clamp; a lower factor is followed in one step, before the deadband (origin `brake`); the last valid factor and the time of its evaluation stand in every decision row; codes `factor-range`, `brake-missing` (nothing is bought) and `brake-expired` (after 72 hours the lowest factor). A brake can only lower exposure (D-52). |
+| Step V (approved 23-12-26): Binance | It does **not** join `required_feeds`: a missing required feed closes every position after 300 seconds, and a late reading may not do that. |
