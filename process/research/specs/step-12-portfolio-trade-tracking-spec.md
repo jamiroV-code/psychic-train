@@ -9,7 +9,7 @@ status: VALIDATED-DRAFT r1.1.1 (validation 21-12-26 PASS); was DRAFT r1.1 (owner
 
 # Step 12: `/portfolio`, the owner's trade tracker
 
-**STATUS: DRAFT r1.1 (owner review 19-12-26 applied; D-47 approved 19-12-26).** No PLAN, no code. Tags: `[STEP-n SYNC]` = must match that step's merged
+**STATUS: VALIDATED-DRAFT r1.1.1 (validation 21-12-26 PASS; D-47 approved 19-12-26).** No PLAN, no code. Tags: `[STEP-n SYNC]` = must match that step's merged
 code; `[PLAN VERIFY]` = a fact PLAN confirms before relying on it; `[OWNER]` = an owner decision; `[OPS SYNC]` = an
 addition to `ops-linux-laptop-server-spec.md`; `[P0 GUARD]` = the narrative P0 frozen-allowlist test.
 
@@ -66,7 +66,7 @@ Order: (1) `main` @ `2133073` (fetched 18-12-26); (2) `process/context/*`, `api/
 | F5 | `candleSnapshot` (probed 18-12-26): only the latest 5,000 candles per interval (1m 3.47 days, 15m 52.1 days). | 1-minute archive job, at least every 24 h (section (c)). |
 | F6 | ECB SDMX `https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?format=csvdata` answered from the cloud 18-12-26 without a key; values are USD per 1 EUR on TARGET business days only. | EUR conversion for the export uses the last published rate on or before the day (section (i)). |
 | F7 | `main`: LayerChart 2.5 + Svelte 5 islands; `ChartStatus.tsx`, `FreshnessStrip.tsx`, Pair Trading `epoch-sync.ts`, `keymap.ts`, `quant-mode.ts`; `api/middleware/server_timing.py`; `test_freshness_coverage_guards.py` with `PAGE_ROUTER_CONTRACTS` and a verdict-word regex; tokens `--brand-paper #fffdf8`, dark `#1d1b18` in `globals.css`; routes have no `/portfolio`. | Reuse all of them (section (h)); new router row in `PAGE_ROUTER_CONTRACTS`. |
-| F8 | Narrative P0 `test_p0_guards.py` pins `len(SQLITE_CONNECT_ALLOWLIST) == 6`. | 12A adds one SQLite opener (`api/data/portfolio/store.py`) and raises the pin in the same change `[P0 GUARD]`; Steps 1, 9 and O-1 bump it too, so PLAN uses the value on `main` at build time. |
+| F8 | Narrative P0 `test_p0_guards.py` pinned `len(SQLITE_CONNECT_ALLOWLIST) == 6`; 7 on main since PR #339, which holds 12A's opener. | 12A's opener (`api/data/portfolio/store.py`) and its raise of the pin are merged, so the rest of this step adds none `[P0 GUARD]`; Steps 1, 9 and O-1 bump it too, so PLAN uses the value on `main` at build time. |
 | F9 | `cache._atomic_write_bytes` (cache.py:233; :268 on `main` 5f330572) writes via `mkstemp`, sets `0o644`, then `os.replace`. | JSON state files are readable by other site users; no extra mode handling. |
 | F10 | Step 11 already specifies flow-neutral NAV units (`equity_marks.units_micro`, `capital_flows`, `ΔU = CF / NAV_{t−}`). | One pure module, `api/analytics/portfolio/nav_units.py`, owned here; Step 11 PLAN may import it instead of a second copy `[STEP-9/11 SYNC: Step 9's import boundary must list this pure module]`. |
 
@@ -416,12 +416,12 @@ account and venue:
 
 ## (k) Files, guards, non-goals and the Hard Exit Gate
 
-**New (12A/12B):** `api/data/portfolio/{__init__,store,hl_account,ecb_rates,csv_import}.py`;
+**New (12A/12B):** `api/data/portfolio/{__init__,store,hl_account,ecb_rates,csv_import}.py` (`__init__`, `store` and `hl_account` are merged with PR #339);
 `api/analytics/portfolio/{roundtrip,spot_lots,equity,nav_units,stats,excursion,costs,export}.py`; `api/routers/portfolio.py`;
 `api/models/portfolio.py`; `web/app/portfolio/page.tsx`; `web/components/portfolio/*` (+ LayerChart islands);
 `api/tests/portfolio/*`; `web/components/portfolio/__tests__/*`; `web/e2e/portfolio.spec.ts`.
 **Modified:** `dataset_registry` + supervisor handler (`portfolio_hl`); `PAGE_ROUTER_CONTRACTS`; the web
-freshness-coverage guard; navigation (one entry); `test_p0_guards.py` SQLite pin +1 `[P0 GUARD]`.
+freshness-coverage guard; navigation (one entry); `test_p0_guards.py` SQLite pin +1 `[P0 GUARD]` (dataset, handler and pin are merged with PR #339).
 **12C adds:** `exec_annotations` table, the annotation route in `api/routers/system.py`, the exec-side sender
 `[STEP-11 SYNC]`.
 
@@ -535,3 +535,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Shadow fills in 12C (found 23-12-26) | They could not "arrive the same way", because the signed message had no field for them and refuses unknown fields. Two message kinds added in (j), a join on `client_id`, and a separate key for the paper process. |
 | Shortfall formula in 12C (23-12-26) | Side sign added to every term; the last term is named `opportunity_at_horizon`, because Step 11 measures it at cancel. |
 | Step Q (approved 23-12-26): page | The page question of `/portfolio`: "What do I hold, and what did it make or lose?" Its main surface is positions and net value. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
+| Consistency check (23-12-26) | The status said draft r1.1; the file list and F8 now say which part PR #339 has already brought to main. |

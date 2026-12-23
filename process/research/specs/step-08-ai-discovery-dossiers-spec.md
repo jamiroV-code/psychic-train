@@ -47,13 +47,13 @@ r2.1 (`962d3079`); (4) roadmap §5.2, §5.3, §5.4, §8.3 only.
 
 | # | Lower source says | Higher source says | Spec follows |
 |---|---|---|---|
-| C1 | D-41 draft and brief: `llm_discovery_client.py` is the one named addition to `test_provider_hosts_only_in_llm_client` ("two provider-host homes"). | `main`: `llm_client.py` is "the only module that talks to LLM providers (D-PLAN-7; provider-host invariant)" and `LlmClient` already takes an injected `Budget` (`llm_client.py:1, 257-268`). | `llm_discovery_client.py` sends **through** `llm_client.LlmClient` with its own settings and budget. Provider hosts stay in `llm_client.py` only, so the host guard is **unchanged**. The one named D-41 addition is an importer allowance: `llm_discovery_client.py` is the only new module allowed to import `api.data.attention.llm_client` ((a), S8-G2). Owner answer 1. |
-| C2 | D-41 draft: discovery shares D-38's Cloudflare free plan with "a separate daily sub-budget". | `main`: `FREE_NEURONS_PER_DAY = 10_000` per account (`llm_onboarding_settings.py:25`); narrative `daily_neuron_cap = 9000`; `Budget.refusal` refuses when `spent + reserve > cap`, with `reserve = 1,600` while a model has no measured history (`llm_client.py:148-162`). | Cloudflare headroom is at most 500 neurons/day, below the 1,600 default reserve, so a discovery Cloudflare call would always be refused. Iterative search does **not** fit the free plan. Discovery uses **Groq free** (already in `PROVIDER_HOSTS`, disabled for narrative); Cloudflare providers are refused in discovery settings. Owner answer 2 (D-41 amendment). |
+| C1 | D-41's first draft and the brief: `llm_discovery_client.py` is the one named addition to `test_provider_hosts_only_in_llm_client` ("two provider-host homes"). | `main`: `llm_client.py` is "the only module that talks to LLM providers (D-PLAN-7; provider-host invariant)" and `LlmClient` already takes an injected `Budget` (`llm_client.py:1, 257-268`). | `llm_discovery_client.py` sends **through** `llm_client.LlmClient` with its own settings and budget. Provider hosts stay in `llm_client.py` only, so the host guard is **unchanged**. The one named D-41 addition is an importer allowance: `llm_discovery_client.py` is the only new module allowed to import `api.data.attention.llm_client` ((a), S8-G2). Owner answer 1. |
+| C2 | D-41's first draft: discovery shares D-38's Cloudflare free plan with "a separate daily sub-budget". | `main`: `FREE_NEURONS_PER_DAY = 10_000` per account (`llm_onboarding_settings.py:25`); narrative `daily_neuron_cap = 9000`; `Budget.refusal` refuses when `spent + reserve > cap`, with `reserve = 1,600` while a model has no measured history (`llm_client.py:148-162`). | Cloudflare headroom is at most 500 neurons/day, below the 1,600 default reserve, so a discovery Cloudflare call would always be refused. Iterative search does **not** fit the free plan. Discovery uses **Groq free** (already in `PROVIDER_HOSTS`, disabled for narrative); Cloudflare providers are refused in discovery settings. Owner answer 2 (D-41 amendment). |
 | C3 | Roadmap §5.3: ledger at `<root>/experiments/trials.sqlite3`. | Step 6 r2.2: `experiments.sqlite3`, `experiments_queue.py` sole opener. | Step 6. |
 | C4 | Roadmap §5.4: human transitions in `<root>/research/promotions.jsonl`, replicating `confirmation_log.py`. | Brief: dossiers under `<root>/research/dossiers/` and `experiments.sqlite3` 4 → 5 via `experiments_queue.py`. | Brief. The chain semantics are Step 6's (per-table `prev_digest`/`digest`, triggers, `verify()`); the dossier body is a write-once file whose SHA-256 is chained ((c)). |
 | C5 | Roadmap §5.2: PySR over "nonlinear combinations of 3–6 pre-screened features". | Step 7: DSL has 9 operators, no `+ − ×`; `ratio` and `clip` give a `generic` type, and a `generic` root cannot be traded (`untyped-signal-root`); values off the grids are never snapped silently. | PySR operators are only `ratio` and `clip`, over inputs of ≤ 2 nodes, and every `generic` root is wrapped in `rob_z(·, 90)`. Off-grid constants are rejected, or re-proposed as a **separate**, flagged rounded candidate ((b)). |
 | C6 | r1 cited a stale mirror (`1.5.9`); roadmap §8.3: "v2.7.2 Oct 2026". | Validator r1 and r2: PyPI stable `pysr 2.7.3` (23-11-26), Apache-2.0, pure-Python `pysr-2.7.3-py3-none-any.whl` (confirmed on official PyPI by the validator). | Pin `pysr==2.7.3` (or the newest 2.7.x at PLAN); no alpha. `[PLAN VERIFY: PyPI page, requires_dist, juliacall pin, SymbolicRegression.jl depot layout for offline precompile]` |
-| C7 | D-40 draft: `test_perp_label_scope.py` gains a `/research` allowance. | Brief and Step 6 precedent: zero allowance if avoidable. | No allowance. Page code uses positive / negative, long / short; model-written text is runtime data, not source ((d)). |
+| C7 | D-40's first draft: `test_perp_label_scope.py` gains a `/research` allowance. | Brief and Step 6 precedent: zero allowance if avoidable. | No allowance. Page code uses positive / negative, long / short; model-written text is runtime data, not source ((d)). |
 | C8 | Step 7 r2.1: `N_eff_z1 = K_onc + n_unknown + n_excluded`; prescreen accounting deferred to Step 8. | Brief: specify how prescreen runs count. | `N_eff_z1` adds `n_prescreen_runs` (each run is one unseen look); prescreen runs are not in Romano–Wolf families (no return series) ((c)). `[STEP-7 SYNC]` |
 | C9 | Step 7: `zone3_unlock` requires a completed `zone2` trial. | Roadmap §5.4: "Approve to Zone-3 Holdout" is a human state transition on the dossier. | `zone3_unlock` additionally requires an `approve_zone3` dossier decision for the candidate. `[STEP-7 SYNC]` |
 | C10 | Step 7: only `research_worker.py` calls `zone_gateway.open_for_job`; zone plans store boundaries and `ingest_cutoff` only. | Step 8 needs PySR outside the worker and series metadata without a lake import. | `api/scripts/run_pysr.py` becomes the second allowed caller, for its own `pysr_search` job row only. `zone_plans` gains `series_meta_snapshot_json` + `series_meta_sha256`, written by `zone_plan.py create` (registry metadata only, no observations). `ZoneGateway.narrow('zone1')` returns a Zone-1-bounded view of a later-zone gateway (narrowing only). `[STEP-7 SYNC]` |
@@ -408,7 +408,7 @@ candidates by a statistic; the default order is `created_utc`. Responses carry `
 | D-41 `[ROADMAP CHECK §5.2–5.3, §8.3: whether iterative search fits the D-38 free-plan ceiling…]` | It does not (C2). Discovery uses Groq free (`openai/gpt-oss-120b`), already allowlisted; Cloudflare is refused for discovery (owner answer 2). |
 | D-41 `[ROADMAP CHECK §5.2, §8.3]` (PySR) | Optional `--group discovery` (`pysr` 2.7.x), separate owner CLI, offline pre-provisioned Julia, Zone 1, typed DSL mapping ((b)); install deferred (owner answer 3). |
 | D-41 `[ROADMAP CHECK §5.3]` (trial ledger) | Step 6 `experiments.sqlite3`; RW and prescreen accounting per (c). |
-| D-41 `[ROADMAP CHECK]` sub-budget size | Groq: ≤ 18 calls/day on gpt-oss-120b plus a shared ≤ 10 overflow on qwen3.8-27b (Step O r2.2 A6, owner 22-12-26; was ≤ 20, ≤ 40 if shared with narrative), ≤ 5.5K tokens/call and ≤ 63K tokens/day, ≥ 60 s apart; zero Cloudflare neurons. |
+| D-41 `[ROADMAP CHECK]` sub-budget size | Groq: ≤ 18 calls/day on gpt-oss-120b plus a shared ≤ 10 overflow on qwen3.8-27b (Step O r2.3 A6, owner 22-12-26; was ≤ 20, ≤ 40 if shared with narrative), ≤ 5.5K tokens/call and ≤ 63K tokens/day, ≥ 60 s apart; zero Cloudflare neurons. |
 | D-41 "Consequences: two provider-host homes" | One host home (`llm_client.py`); `llm_discovery_client.py` is the one added importer (owner answer 1). |
 | D-41 "Alternatives: paid provider (rejected: D-38)" | Unchanged; Groq free is not paid. D-41 records Groq as the discovery provider (amendment approved, owner answer 2). |
 | D-40 `[ROADMAP CHECK §4.3: route names and the workbench's scope]` | `/research` confirmed by roadmap §5.4 and this SPEC; `/workbench` is defined by the Step 3 spec (resolved 21-12-26). |
@@ -492,7 +492,7 @@ Each check has a planted violation that fails red.
 ### Strictly untouched
 
 `api/data/attention/llm_client.py`, `llm_onboarding_settings.py`, `api/data/llm_onboarding.json` and every narrative
-module; `PROVIDER_HOSTS`, `LLM_CLIENT`; every monitoring router, page and component; `api/data/catalog_store.py`, lake
+module; `PROVIDER_HOSTS`, `LLM_CLIENT` (other steps do add hosts: R4a and 8A); every monitoring router, page and component; `api/data/catalog_store.py`, lake
 writers and datasets; the worker's service registration and lifecycle; `direction/history.sqlite3` code paths;
 `SQLITE_CONNECT_ALLOWLIST`, `DUCKDB_CONNECT_ALLOWLIST`; `test_perp_label_scope.py`, `test_approval_store_guard.py`,
 `test_import_boundary.py`; `.github/**`.
@@ -582,13 +582,13 @@ Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the 
 
 ---
 
-## Addendum MF-7b: momentum discovery and `/research/momentum` (PROPOSED 14-12-26, validated with the MF spec r1.2)
+## Addendum MF-7b: momentum discovery and `/research/momentum` (approved with D-41 and D-44, validated with the MF spec r1.2)
 
-Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) sections 10 and 11. Status: PROPOSED;
+Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) sections 10 and 11. Status: approved;
 owner Q2 = A (14-12-26); D-44 approved 14-12-26.
 - A discovery campaign may name the momentum campaign's universe as its basket source; its trials count in that
   campaign's `N_eff`, never in a fresh one. CTREND-style composites are an allowed domain under Step 7's caps.
-- `/research/momentum` is a sub-route of this step's `/research` (D-40, proposed D-44), with its own router
+- `/research/momentum` is a sub-route of this step's `/research` (D-40, D-44), with its own router
   `api/routers/research_momentum.py` registered under the `research_lake` domain. If Step 8 has not merged when MF-6
   starts, MF-6 registers the domain itself. Same vocabulary rules (no `LABEL_PATTERN` word; long / short, maker /
   taker), same "Hypothetical research result" header, a non-dismissable governance strip.
@@ -596,12 +596,12 @@ owner Q2 = A (14-12-26); D-44 approved 14-12-26.
 
 ## Note: Step 8A (15-12-26)
 
-`step-08a-research-agent-spec.md` (draft r1.1, D-46 draft) builds a scheduled research agent on this step. If D-46 is
-approved it lifts two non-goals here for Step 8A only (scheduled proposer runs; a paid provider), adds initiator
+`step-08a-research-agent-spec.md` (r1.3.1, D-46 approved 18-12-26) builds a scheduled research agent on this step.
+It lifts two non-goals here for Step 8A only (scheduled proposer runs; a paid provider), adds initiator
 `research_agent`, schema 6, `Zone1LedgerView` readers and a Zone-2 budget gate item. Every change is tagged
 `[STEP-8 SYNC]` there; this step's own scope is unchanged.
 
-r1.2 (16-12-26, owner review) adds: the Zone-2 Romano-Wolf run uses `B_z2 = max(10,000, ceil(40·M/α))` draws so the
+r1.2 (16-12-26, owner review) adds: the Zone-2 Romano-Wolf run uses more draws (`B_z2`; the formula of r1.3 below holds) so the
 Bonferroni item `p ≤ α/M` is not decided by Monte Carlo noise (other runs keep `B = 2,000`); `zone2_budget` in
 `gate_json` records `B_z2`; agent marks carry `lineage_id`; job kind `zone1_profile`; a shadow ledger beside the
 placebo ledger; every Groq call of the agent stays within this step's client caps, with its own daily quota.
@@ -640,3 +640,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Second audit: laptop | `discover_propose`, `run_pysr` and `discovery_setup` run through `deploy/linux/owner-run` (ops (k)), never as root. |
 | Step Q (approved 23-12-26): page | The page question of `/research`: "Which hypotheses wait for me, and where did they fail?" Its main surface is the dossier list. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
 | Step V (approved 23-12-26) | `/research` gets the tab `/research/direction` with its own router `api/routers/research_direction.py` under the `research_lake` domain. It can come before this step; then Step V registers the domain itself, as MF-6 may. **The AI does not see market states, the table per state or any result of campaign T,** neither as a building block nor in a prompt nor as a starting idea. |
+| Consistency check (23-12-26) | MF-7b, D-46 and D-44 are marked approved. The older of two formulas for `B_z2` is gone from the note on Step 8A. |

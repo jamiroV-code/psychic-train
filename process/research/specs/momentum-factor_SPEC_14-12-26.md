@@ -1,10 +1,10 @@
 ---
 name: spec:momentum-factor
-description: "Momentum factor SPEC (revision 1): mines the owner's Hyperliquid momentum research (Dutch-translated upload, 14-12-26) into one feature that slots into the existing quant-platform steps instead of a parallel stack. Three tiers split on D-2: (1) verdict-free 'Trailing returns' data for every Pair Trading universe coin and every ticker on the equities list (monitoring pages); (2) a point-in-time cross-sectional factor engine (Top-25/Top-50 Hyperliquid core perps, vol-scaled and funding-adjusted scores, capped inverse-vol legs, 80/70-20/30 hysteresis, 7 daily tranches, dead zone, cost and funding ledger) as Step 1/2/5/6 addenda; (3) a research route /research/momentum with dispersion, attribution, churn, timing-luck and power panels under DSR/MinTRL governance. Execution stays out of scope (D-42 is BTC/ETH long-only)."
+description: "Momentum factor SPEC (r1.2): mines the owner's Hyperliquid momentum research (Dutch-translated upload, 14-12-26) into one feature that slots into the existing quant-platform steps instead of a parallel stack. Three tiers split on D-2: (1) verdict-free 'Trailing returns' data for every Pair Trading universe coin and every ticker on the equities list (monitoring pages); (2) a point-in-time cross-sectional factor engine (Top-25/Top-50 Hyperliquid core perps, vol-scaled and funding-adjusted scores, capped inverse-vol legs, 80/70-20/30 hysteresis, 7 daily tranches, dead zone, cost and funding ledger) as Step 1/2/5/6 addenda; (3) a research route /research/momentum with dispersion, attribution, churn, timing-luck and power panels under DSR/MinTRL governance. Execution stays out of scope (D-42 is BTC/ETH long-only)."
 keywords: momentum, cross-sectional momentum, time-series momentum, hyperliquid, perpetuals, funding carry, carry-adjusted score, vol-scaled return, skip window, quintile, hysteresis, tranches, timing luck, dead zone, capped inverse volatility, beta gap, dispersion, survivorship, delisting, hyperps, hip-3, equities, xyz, 52-week high, deflated sharpe, mintrl, psr, n_eff, pre-registration, binance usd-m, cross-venue validation, d-2, d-40, d-44, pair trading screen, research route, okabe-ito, wcag
 date: 14-12-26
 revision: r1.2 (14-12-26) — independent validator pass (PASS WITH PATCHES: 0 critical, 8 high, 13 medium, 5 low), every finding patched here and in the step-spec addenda and D-44; wired into Steps 1, 2, 5, 6, 7, 8, 9 and the governance draft. r1.1 (14-12-26) — owner-supplied handover brief (feedback1.md) reviewed; governance strip names the candidate and net/gross Sharpe; review log added. r1: first draft from the research upload, checked against main 5d4b4b7 and the quant/pair-trading specs in project files
-status: VALIDATED-DRAFT r1.2 (validator pass 14-12-26, all patches applied; owner decisions Q2–Q9 settled 14-12-26 (all as recommended; Q8 = B); D-44 approved 14-12-26). No PLAN, no code. Depends on D-39 and D-40 (governance-d39-d42-draft.md) and proposes D-44.
+status: VALIDATED-DRAFT r1.2 (validator pass 14-12-26, all patches applied; owner decisions Q2–Q9 settled 14-12-26 (all as recommended; Q8 = B); D-44 approved 14-12-26). No PLAN, no code. Depends on D-39 and D-40 (governance-d39-d42-draft.md) and D-44 (approved 14-12-26).
 ---
 
 # Momentum factor: trailing-return data, a point-in-time factor engine and a research terminal (SPEC)
@@ -27,7 +27,7 @@ The owner asked for momentum data on every coin of the Pair Trading universe and
 alpha in the research, fitted into the quant plan. This spec delivers that as three tiers, split exactly where D-2
 ("show data, not verdicts"; it names "trend/momentum tags") draws the line:
 
-1. **Monitoring tier (D-2, no labels).** A "Trailing returns" column group on the Pair Trading Screen (about 74
+1. **Monitoring tier (D-2, no labels).** A "Trailing returns" column group on the Pair Trading Screen (69 on 22-12-26, about 74
    coins) and a matching panel on `/equities` (up to 30 tickers): past returns over 7, 14 and 21 days, the
    skip-one-day variant, return per unit of 30-day volatility, distance to the 28-day high, funding paid over the same
    window and the return net of funding, each with its cross-section `RangeTrack` and own-history `share_below`.
@@ -73,7 +73,7 @@ upload. Code read: `api/data/pair_trading/{universe,bar_store}.py`, `api/analyti
 |---|---|---|
 | D-2 = "data integrity and PIT determinism", D-3 = "reproducibility and statistical governance" | `decisions.md`: D-2 "Show data, not verdicts" (bans "trend/momentum tags", scores, signal agreement); D-3 "Hard cap of 30 screener coins" | D-2 decides the tier split (section 2). D-3 is untouched: nothing here adds a screener coin. PIT rules come from Step 1, statistical governance from Step 6. |
 | Step 1 = ingestion, Step 2 = factor engine, Steps 5–6 = API and `/screener`, Steps 9–11 = verification and release | Step 1 lake, Step 2 catalog + transforms, Step 5 backtest engine, Step 6 validation + `/backtest`, Steps 7–8 AI firewall + `/research`, Steps 9–11 execution | Each research deliverable is re-homed to the step that owns that kind of work (section 14). |
-| The factor terminal lives on `/screener` | `/screener` is a D-2 monitoring page; D-40 confines labels, scores and backtest statistics to `/backtest` and `/research` | Factor terminal on `/research/momentum` (D-40 + proposed D-44). Monitoring pages get the measured values only. |
+| The factor terminal lives on `/screener` | `/screener` is a D-2 monitoring page; D-40 confines labels, scores and backtest statistics to `/backtest` and `/research` | Factor terminal on `/research/momentum` (D-40 + D-44). Monitoring pages get the measured values only. |
 | Extend `BANNED_COPY_RE` with momentum words | `BANNED_COPY_RE` guards dataset metadata only (`test_freshness_coverage_guards.py:39`); payload words are guarded by `no_verdict.py` (`FIELD_WORDS`, `VALUE_WORDS`, `COMOVE_WORDS`) and labels by `LABEL_PATTERN` | `BANNED_COPY_RE` unchanged (D-40 says so). A `MOMENTUM_WORDS` list joins the Pair Trading gate for the new payloads (section 6.5). |
 | Okabe-Ito `#56B4E9` (Q5) / `#E69F00` (Q1), Cividis heatmaps | Site and section tokens are locked (`--pt-ink-long #2463a0` / `--pt-ink-short #8a6000`, OKLab neutral ramp); `globals.css` changes only with owner approval | Long / short inks reuse the section tokens (they are Okabe-Ito-family blue and amber, and pass contrast). No new palette. |
 | Momentum data starts 24-05-2025 at hourly resolution | Hyperliquid `candleSnapshot` serves "only the most recent 5000 candles" (docs, 13-12-26): 208 days at 1h, 833 days at 4h; 0xArchive's history is a paid plan | Signal grid is 4h (section 5.1, Q3); 1h is captured forward only. |
@@ -92,7 +92,7 @@ upload. Code read: `api/data/pair_trading/{universe,bar_store}.py`, `api/analyti
 | V4 | Time-range responses return at most 500 elements; paginate by last timestamp | HL docs, Info endpoint; repo `hyperliquid_funding.py` (19-day windows) | Funding backfill = ⌈hours / 500⌉ calls per coin. |
 | V5 | REST weight limit 1,200 per minute per IP; most info requests weight 20; `fundingHistory` +1 per 20 items; `candleSnapshot` +1 per 60 items | HL docs, Rate limits | Budget in 4.6. Shared with the existing perp, narrative and Pair Trading collectors. |
 | V6 | 0xArchive factor: every HL core perp listed at that hour incl. delisted, ≥ 60 d history and volume in the prior month; lookback 7d or 14d with no default; score = return / 30-day hourly vol; quintiles; long Q5 / short Q1; inverse-vol-style weights per side summing to 100 %; Saturday 00:00 UTC rebalance, live 01:00; data from 24-05-2025 01:00 UTC; returns "before fees and funding"; Build plan, one credit per call; no skip period mentioned | 0xArchive product page | Our M0 trials replicate this definition from free data (8.1). We never call the paid API (North Star "free tiers"). |
-| V7 | Pair Trading universe = the narrative path's eligible list from the CoinGecko top-100 snapshot (`attention/universe.py TOP_N = 100`, stablecoins, wrapped and reference rows excluded), about 74 coins | repo | "Every coin in the universe" = this list (section 3.2). |
+| V7 | Pair Trading universe = the narrative path's eligible list from the CoinGecko top-100 snapshot (`attention/universe.py TOP_N = 100`, stablecoins, wrapped and reference rows excluded), about 74 coins at the time; 69 on 22-12-26, when the rule on exchanges was dropped | repo | "Every coin in the universe" = this list (section 3.2). |
 | V8 | `bar_store`: series per `(coin, source, market)`; fetched 1m/15m/1h/1d; retention 1h 730 d, 1d unlimited; source order binance-spot, binance-usdm, bybit-spot, bybit-linear, hyperliquid-perp, … | repo | Monitoring columns read these bars, so no new collector (section 6). |
 | V9 | Equities list: `api/data/equities.json`, own 30-ticker cap; prices from HL `xyz` HIP-3 perps (continuous), LSE spot, ECB reference; `TAIL_LIMIT["1d"] = 500` | repo | Equity windows up to 12-minus-1 months fit in 500 daily bars. |
 | V10 | `api/data/perp/` holds funding and snapshots for BTC and ETH only | repo; Step 1 F13 | All-perp funding is new data (section 4). |
@@ -535,7 +535,7 @@ is printed, PT P1).
 
 ### 6.6 Cost
 
-Per request: about 74 coins × (21 + 30 days) × 24 ≈ 90 k 1h bars for the window columns, plus ≈ 74 × 365 daily bars
+Per request, as an upper estimate (69 coins on 22-12-26): about 74 coins × (21 + 30 days) × 24 ≈ 90 k 1h bars for the window columns, plus ≈ 74 × 365 daily bars
 (1d `bar_store` series) for `share_below`, plus HL perp 1h closes and funding for `ret_net` (lake `as_of`, ≈ 74 ×
 14 × 24 × 2 values). Cached per completed hour (key: universe snapshot date + last bar ts). Budget: **p95 ≤ 250 ms
 warm, ≤ 1.5 s cold, peak RSS increase ≤ 80 MB** in `mysite-api` (the 8 GB PC rule, section 15). Equities: ≤ 30 × 500
@@ -628,8 +628,8 @@ hysteresis use membership = entry rule only.
 `tranches_7`: seven sub-books, each 1/7 of gross, each rebalanced once a week on its own weekday at `time_utc`; the
 portfolio target is the mean of the seven tranche weight vectors. A tranche's first week is formed at its first
 decision (warm-up: the first 7 days hold `k/7` of gross while tranches form; reported, not hidden).
-`weekly_saturday`: one book, Saturday `00:00`, live at the next bar open (parity; 0xArchive's "live 01:00" is a 1h
-concept; on the 4h grid the fill reference is 04:00, flagged `parity-fill-4h`).
+`weekly_saturday`: one book, decision Saturday `01:00` UTC on bars closed at or before 00:00 (5.1); the fill is the 01:00 1h bar,
+or the 04:00 4h bar where no 1h bars exist, flagged `fill-4h`.
 
 ### 8.5 Leg weights
 
@@ -817,7 +817,7 @@ outcome and is shown as "below MinTRL", not as failure. The research route never
 
 ### 10.1 Placement and governance
 
-A sub-route of `/research` (D-40 research workspace), proposed in D-44 (section 13): it may show quintiles, states,
+A sub-route of `/research` (D-40 research workspace), approved in D-44 (section 13): it may show quintiles, states,
 weights and backtest statistics, each headed "Hypothetical research result" with ingest cutoff, code commit and spec
 hash (D-40). Vocabulary: long / short, maker / taker, positive / negative, enter / held in band / exit; no
 `LABEL_PATTERN` word in source. It reads only Step 6/MF-5 results and the latest **as-of factor snapshot** written by
@@ -909,7 +909,7 @@ order; Step 9's `mu_source = step6_report` cannot reference an `xs_factor` repor
 
 ---
 
-## 13. Governance: D-44 (draft) and touched rules
+## 13. Governance: D-44 (approved 14-12-26) and touched rules
 
 ### D-44 Momentum data on monitoring pages and a momentum research route
 - **Decision:** (owner, 14-12-26) (1) Monitoring pages may show **measured trailing returns** (fixed windows, with
@@ -1026,7 +1026,7 @@ campaign with its own `N`).
   60 s window and halving after a 429.
 - AC-MF-3. Archives are write-once (`not path.exists()` + `cache._atomic_write_bytes` + sha256 sidecar); a re-run writes
   nothing new.
-- AC-MF-4. Funding `1h` series: `event_ts` = period open, `exchange_close` knowledge = payment hour; pre-2023-06-08
+- AC-MF-4. Funding `1h` series: `event_ts` = period open, `exchange_close` knowledge = payment hour + 60 s (4.2, 5.1); pre-2023-06-08
   spreading reproduces the event sum exactly; `|r| > 0.005` raises; BTC/ETH agree with the b5 mirror hour by hour.
 - AC-MF-5. Delisted names are ingested (bars and funding) until their last bar; a name absent from today's universe
   keeps its history; the causal canary passes with `max diff = 0.0` on every new series.
@@ -1063,7 +1063,7 @@ campaign with its own `N`).
 - AC-MF-22. Ledger identity integer-exact per leg and tranche; liquidation and delisting cases covered by fixtures.
 - AC-MF-23. Outcome frames never reach the construction modules (AST guard as Step 5 G1).
 - AC-MF-24. M0-7 and M0-14 reproduce 0xArchive's published method on a hand-checked 3-week fixture (gross), with the
-  documented `parity-fill-4h` difference.
+  documented `fill-4h` difference.
 
 **MF-5**
 - AC-MF-25. The campaign refuses a trial whose spec is not in the registered set (409 `unregistered-spec`) and a second
@@ -1260,3 +1260,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Queue path | `experiments.sqlite3` and `job_blobs/` live in `state/research/` (Steps 1 and 2). |
 | Step Q (approved 23-12-26): page | The page question of `/research/momentum`: "What did the factor do, and how sure can one be?" Its main surface is the factor chart. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
 | Step V (approved 23-12-26) | `lake_xv_binance_usdm` stores two more fields of a file it already reads, and `lake_hl_perp_bars` also 15-minute bars for BTC, ETH and SOL (Step 1 A3-8). The rules of M2's long leg stand in functions that Step V's `api/analytics/backtest/trend/panel.py` imports, so that its trial T6 uses the same code. No change to a trial, a count or a decision of this spec. |
+| Consistency check (23-12-26) | 8.4 and AC-MF-24 named another time and flag for the weekly parity rule than 5.1; 5.1 holds (decision Saturday 01:00 UTC, flag `fill-4h`). AC-MF-4 now has the 60 seconds of 4.2. D-44 is approved everywhere. The universe has 69 coins, 74 stays as the upper estimate in the budgets. |
