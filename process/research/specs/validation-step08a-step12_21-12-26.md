@@ -6,6 +6,9 @@ date: 21-12-26
 
 # Validation: Step 8A r1.3 and Step 12 r1.1 (21-12-26)
 
+> **History (note of 23-12-26).** Three facts below changed on 22-12-26: the Groq split on gpt-oss-120b is Step R 18, Step 8 18, Step 8A 12 (Step O r2.3 A6), the shared ledger is Step O's
+> `llm_buckets.sqlite3`, and the pin on SQLite openers is 7 since PR #339.
+
 Specs read from `claude/quant-step1-specs` (b7e41c95). Checked against `main` 5f330572 (129 commits newer than the
 specs' last check). Method: every existing repo path the specs cite must exist on main (8A: 6 of 6, 14 others are new
 files the spec creates; Step 12: 4 of 4, 8 new); every numeric fact on files that changed since was re-read; quota sums

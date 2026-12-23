@@ -44,12 +44,12 @@ Order: (1) `main` @ `916f1a58`; (2) `process/context/{decisions,north-star,archi
 | C4 | DSL compiles into a `BacktestSpec`. | Step 5 r3 `basket` signals are a direction lane or a `target_series` of lake weights through a registered causal transform with `threshold_band` (target `−sign(z)`, mean-reverting only). | New `basket` signal source `dsl` (`{ast_canonical, ast_hash, polarity}`), evaluated by `run_dag` over `decision_frame`, then Step 5's `threshold_band(entry, exit)`; `polarity = momentum` flips the sign of the band's target. `[STEP-5 SYNC]` |
 | C5 | Step 5 `data.py` reads `catalog_store.as_of` directly. | Brief: zone limits must be enforced in code for every automated read. | `decision_frame` / `outcome_frame` take a required `gateway` argument for jobs whose `zone` is not `research`; reads then go through `ZoneGateway` only. Step 6 human campaigns (`zone='research'`) are unchanged. `[STEP-5 SYNC]` |
 | C6 | Step 6 `ensure_schema` raises on `user_version > 3`; `trials` stores `zone` only; `campaigns` has one period. | Brief: Step 7 migrates `3 → 4`; zone trials must be linkable across zones. | Sequential migration `3 → 4` adds tables and nullable columns (`jobs.plan_id`, `jobs.zone`, `trials.plan_id`, `trials.candidate_hash`, `campaigns.plan_id`, `campaigns.zone`, `validation_reports.n_eff_source`, `validation_reports.n_eff_ref_json`); the raise moves to `> 4`. `trials.zone` gains `zone1`, `zone2`, `zone3`. `[STEP-6 SYNC]` |
-| C7 | D-41 draft: discovery traffic in `llm_discovery_client.py`; PySR optional. | Brief: Step 7 excludes the LLM client and PySR. | Step 7 ships **no** network module; S7-G10 asserts zero network imports with no exception. Step 8 adds the single named exception. |
+| C7 | D-41: discovery traffic in `llm_discovery_client.py`; PySR optional. | Brief: Step 7 excludes the LLM client and PySR. | Step 7 ships **no** network module; S7-G10 asserts zero network imports with no exception. Step 8 adds one named exception, `llm_discovery_client.py`. |
 | C8 | Step 2: `transforms/retrospective/` is imported only by the research worker (S2-G10, `test_transform_separation.py`). | (c) reuses `dependence` primitives. | The allowance widens to `api/analytics/research/prescreen.py`, itself worker-only; `test_transform_separation.py` is updated in the same change. `[STEP-2 SYNC]` |
 | C9 | Step 5 d0: outcomes are read with `as_of(t0 = job start)` because Step 1 stamps backfilled exchange bars, funding and spreads with their backfill commit time. | A zone must never expose later-zone data. | Decision reads (`ZoneGateway.as_of`) keep `t0 ≤ H_Z`; outcome reads (`ZoneGateway.outcome_frame`) are limited to realized market-outcome families, read at `t0 = plan.created_utc` with the plan's `ingest_cutoff`, and hard-clamped to `event_ts_utc < E_Z` ((a) Gateway contract). |
 | C10 | Step 6 `validation_run` deflates over the trials of **one** campaign. | A Zone-2 run validates one frozen candidate, which would give `N_eff = 1` and no deflation. | Zone-2 and Zone-3 reports take `N_eff` from the plan's Zone-1 trials and record `n_eff_source = 'zone1_plan'` ((a) Zone-2 validation contract). `[STEP-6 SYNC]` |
 | C11 | Step 6 §(e) puts ONC in `validation/neff.py`, fed with trial **returns** (Pearson of standardised returns). | (c) needs ONC on a precomputed `|Spearman ρ|` matrix. | Step 6's `neff.py` exposes `denoise_and_onc_from_corr(corr, T, *, seed)`; its returns path calls it, and `prescreen.py` calls it directly. No second ONC. `[STEP-6 SYNC]` |
-| C12 | D-41 draft: `test_llm_modules_no_subprocess_no_git` (today `api/data/attention/llm_*.py` only) extends to `api/data/research/**` and the research worker. | Step 6 trials record `code_commit`, so the worker may mention git. | Step 7's own guard (check 2) applies the same `subprocess` / `os.system(` / `\bgit\b` detector to `api/data/research/**` and `api/analytics/research/**`; `test_freshness_coverage_guards.py` is not edited (Step 8 extends it under D-41). |
+| C12 | D-41: `test_llm_modules_no_subprocess_no_git` (today `api/data/attention/llm_*.py` only) extends to `api/data/research/**` and the research worker. | Step 6 trials record `code_commit`, so the worker may mention git. | Step 7's own guard (check 2) applies the same `subprocess` / `os.system(` / `\bgit\b` detector to `api/data/research/**` and `api/analytics/research/**`; `test_freshness_coverage_guards.py` is not edited (Step 8 extends it under D-41). |
 
 ## Facts on `main` and in validated specs that shape Step 7
 
@@ -61,7 +61,7 @@ Order: (1) `main` @ `916f1a58`; (2) `process/context/{decisions,north-star,archi
 | F4 | Step 2 r3: feature ops `robust_z(w, f=0.8)` (valid count `≥ ⌈f·w⌉`), `pct_rank(w, m, scale)` (`n ≥ m` and `n ≥ 0.90·(t−lo)`; `scale="signed"` ⇒ `2p−1`), `fisher_corr`, `kalman_beta` (field `residual`), `drift` ops, `vol_*`, `drawdown`; `feature_pipeline` accepts only `feature` ops; flattened canary schema; `dependence` (dCor, KSG `k = 5`, lags `0..K`, default `K = 20`, `P = 200` surrogates) is a worker diagnostic. | DSL operators map onto these (and the C1 additions); density rules require explicit daily alignment of non-24×7 inputs ((b) Leaves). |
 | F5 | Step 5 r3: `BacktestSpec` (`kind`, `period.start/end`, `ingest_cutoff` required, basket legs, `threshold_band(entry, exit)` with target `−sign(z)` when `|z| ≥ entry`, `0` when `|z| ≤ exit`); `outcome_frame` reads at job start (d0); error codes incl. `noncausal-transform`, `mutable-series`, `ingest-cutoff-required`; worker-only engine. | Compiler target (C4); `period` differs per zone, so trial identity across zones needs `candidate_hash` ((a) Candidate identity). |
 | F6 | Step 6 r2.2: `experiments.sqlite3` v3; `experiments_queue.py` sole opener with sequential idempotent `ensure_schema`; append-only hash-chained `campaigns` (one instrument, kind, cadence, period and cutoff per campaign, else 409 `campaign-mismatch`), `trials` (`initiator`, `spec_hash`, `ast_canonical`, `zone`), `validation_reports` (`n_raw`, `n_unknown`, `n_excluded`, `n_eff`); 409 `duplicate-trial` within a campaign; file-drawer rule (trial row before metrics); `validation/neff.py` (Marchenko–Pastur denoise, ONC via `scipy.cluster.vq.kmeans2` + NumPy silhouette, `N_eff = K_onc + n_unknown + n_excluded`); DSR with `V = max(V_clusters, V_null)`; Rank IC = `scipy.stats.spearmanr` semantics; worker liveness ⇒ 503 `worker-offline`. | Zone tables and columns extend the same file the same way; prescreen reuses Step 6 ONC and IC code. |
-| F7 | D-41 draft: proposals as schema-validated data, never code; zones physically separate; worker has no network; nothing machine-proposed reaches a page or owner file without owner approval. | Step 7 implements the zone and DSL parts; it is blocked on D-41 approval. |
+| F7 | D-41 (approved 21-12-26): proposals as schema-validated data, never code; zones physically separate; worker has no network; nothing machine-proposed reaches a page or owner file without owner approval. | Step 7 implements the zone and DSL parts. |
 | F8 | `api/analytics/htf_evidence.py:69-85` `ema(values, length)`: SMA-seeded over the first `length` finite values, `α = 2/(length+1)`, and on any non-finite value resets `count`, `total` and `previous` (output NaN until re-seeded). Verified on `main` @ `916f1a58`. | The new `ema` op is bit-identical to it, including the reset; gaps that must not reset it are handled by leaf alignment, not by the op. |
 | F9 | `test_freshness_coverage_guards.py:436-485` `find_llm_subprocess_or_git`: flags `import subprocess` / `from subprocess`, `os.system(`, and any case-insensitive `\bgit\b` in the scanned files (comments and docstrings included). | Check 2 reuses this detector unchanged for the research packages (C12). |
 
@@ -226,7 +226,7 @@ is rejected at parse time (`unknown-calendar`). Entries cover every family Step 
 | Calendar class | Prefixes (Step 1 registry) | Mode | Rule |
 |---|---|---|---|
 | `daily_native` | `ohlcv:*:*:1d:*`, `perp:*:*:1d:*` (e.g. `impact_spread_bps`), `stablecoins:*:*:1d:*`, `onchain:*:*:1d:*` | `native` | One value per UTC day; a missing day stays **null** (never carried: an exchange outage or a missed snapshot is a gap). |
-| `exchange_24x7` sub-daily | `ohlcv:*:*:{15m,1h,4h}:*`, `perp:*:*:{15m,1h,4h}:*` | `reduce(how)` | Bars with `event_ts ∈ [D, D+1)`. `how="sum"` requires **100%** of the expected bars for the interval (96 / 24 / 6), else null. `how="mean"` requires **≥ 80%**, else null. `how="last"` takes the last bar that closes at or before `D+1 00:00 UTC` and lies inside `[D, D+1)`, else null. Zero bars ⇒ null. |
+| `exchange_24x7` sub-daily | `ohlcv:*:*:{15m,1h,4h}:*`, `perp:*:*:{15m,1h,4h}:*`, `funding:*:*:{1h,8h}:*` (MF-7a) | `reduce(how)` | Bars with `event_ts ∈ [D, D+1)`. `how="sum"` requires **100%** of the expected bars for the interval (96 / 24 / 6; `8h`: 3), else null. `how="mean"` requires **≥ 80%**, else null. `how="last"` takes the last bar that closes at or before `D+1 00:00 UTC` and lies inside `[D, D+1)`, else null. Zero bars ⇒ null. |
 | `exchange_events` | `funding:*:*:-:*`, `perp:*:*:-:*` (e.g. `oracle_px`) | `reduce(how)` | `how ∈ {"mean", "last"}` with ≥ 1 event in `[D, D+1)`, else null. `how="sum"` is refused at parse time (`daily-sum-unsupported`): the expected event count is not registered, so a partial day could not be detected. |
 | `release_business_daily` | `flows:farside:*`, `macro:fred:{RRPONTSYD,VIXCLS,VXVCLS,BAA10Y,T10Y2Y,DGS10,BAMLH0A0HYM2,SP500,NASDAQ100,DTB3}:-:value` (all but the first for Step V) | `carry(limit=5)` | See carry rule. |
 | `release_weekly` | `macro:fred:{WALCL,WDTGAL,WTREGEN,WRESBAL}:-:value`, and `macro:fred:DTWEXBGS:-:value` (daily observation dates, published weekly on Mondays with a 3–10 day lag) | `carry(limit=10)` | See carry rule. |
@@ -409,10 +409,10 @@ Modified: `api/data/experiments_queue.py` (`ensure_schema` 3 → 4; tables `zone
 `trials.zone` values) `[STEP-6 SYNC]`; `api/data/trial_ledger.py` (v4 columns, NULL-omitting digest canonicaliser,
 `candidate_hash`, gateway-scoped readers) `[STEP-6 SYNC]`; `api/analytics/backtest/validation/{neff,report}.py`
 (`denoise_and_onc_from_corr`; `n_eff_source = 'zone1_plan'` path) `[STEP-6 SYNC]`; `api/scripts/research_worker.py`
-(zone dispatch); `api/analytics/transforms/{registry,pipeline}.py` (new ops, `run_dag`, `as_of_dag`) and
+(zone dispatch); `api/analytics/transforms/{registry,pipeline}.py` (new ops, `run_dag`, `as_of_dag`, `panel_dag`) and
 `causal/corr.py` (`on`) `[STEP-2 SYNC]`; `api/analytics/backtest/{spec,data,signals}.py` (signal source `dsl` with
 `polarity`, required `gateway` for zone jobs) `[STEP-5 SYNC]`; `api/tests/tooling_guards/test_causal_canary.py`
-(`CAUSAL_READERS` entry for `as_of_dag`); `api/tests/tooling_guards/test_transform_separation.py` (C8 allowance for
+(`CAUSAL_READERS` entries for `as_of_dag` and `panel_dag`); `api/tests/tooling_guards/test_transform_separation.py` (C8 allowance for
 `prescreen.py`) `[STEP-2 SYNC]`; `.gitignore` only if S7-G10 check 6 needs a new pattern.
 
 ### Strictly untouched
@@ -519,9 +519,9 @@ Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the 
 
 ---
 
-## Addendum MF-7a: momentum leaves (PROPOSED 14-12-26, validated with the MF spec r1.2)
+## Addendum MF-7a: momentum leaves (approved with D-41, validated with the MF spec r1.2)
 
-Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 11. Status: PROPOSED.
+Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 11. Status: approved.
 The existing prefixes already cover `ohlcv:*:*:1d:*` (`daily_native`) and `ohlcv/perp:*:*:{15m,1h,4h}:*`
 (`exchange_24x7`). `LEAF_CALENDARS` gains only `funding:*:*:1h:*` and `funding:*:*:8h:*` under `exchange_24x7`
 sub-daily (expected 24 and 3 per day; `how ∈ {sum, mean, last}` with the existing coverage rules, so a daily funding
@@ -530,7 +530,7 @@ would have to re-price the complexity caps). Gate: MF spec AC-MF-37.
 
 ## Note: Step 8A (15-12-26)
 
-`step-08a-research-agent-spec.md` (draft r1.1) needs, if approved: `n_inspect_runs` in `N_eff_z1` (like prescreen
+`step-08a-research-agent-spec.md` (r1.3.1, D-46 approved 18-12-26) needs: `n_inspect_runs` in `N_eff_z1` (like prescreen
 runs), one non-TTY `zone1` caller (`api/research_agent/cycle.py`, `dsl_eval` and `zone1_inspect` only), a placebo-ledger
 exception for the worker, a Zone-2 budget per plan in `zone_plan.py validate`, and OI in `LEAF_CALENDARS` for two
 agent families. All tagged `[STEP-7 SYNC]` there.
