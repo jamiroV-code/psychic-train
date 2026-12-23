@@ -542,3 +542,6 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Openers | This step adds 0 SQLite openers. The sync log said one; that was wrong and is corrected above. |
 | Nav | `/backtest` gets the chord `g k` (Step 4). |
 | Step Q (approved 23-12-26): page | The page question of `/backtest`: "Does this rule hold after costs, and after counting every try?" Its main surface is the result sheet. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
+| Step V (approved 23-12-26): kind | `trend_book` joins the kinds of the ledger (phase V-4). A run of another kind in its campaigns stays refused, and every trial is in the ledger before its result can be read. |
+| Step V (approved 23-12-26): tests | Its campaigns use Holm's correction and a test at equal risk: the difference of two Sharpe ratios with the standard error of Ledoit and Wolf (2008), Newey-West over 20 days. Both live in this step's validation package. Romano-Wolf stays deferred (C5). A follow-up campaign carries the earlier looks in `looks_carried`, the same field as MF-5's `carried_looks`. |
+| Step V (approved 23-12-26): gate | The confidence gate does not change. For the candidate of campaign C all seven possible combinations count as trials. |

@@ -1,4 +1,4 @@
-# Quant upgrade documents (synced 23-12-26, step plan final, Step Q added)
+# Quant upgrade documents (synced 23-12-26, step plan final, Steps Q and V added)
 
 Every quant step branch (`claude/quant-step*`), the ops branch and `claude/momentum-factor-spec` carry the **same full
 set** of documents in this folder, so any one branch has everything. The working copies live in the project files;
@@ -9,7 +9,7 @@ audit amendments are here.
 |---|---|---|
 | `quant-upgrade-handover_14-12-26.md` | **Start here.** Handover: final build order, where every file lives, decisions, the owner's action list, standing rules | cross-step (all) |
 | `../quant-platform-roadmap.md` | The owner's research roadmap (09-12-26): source of the step order; Steps 3-4 come from its section 4 and Phase 1 | cross-step (all) |
-| `governance-d39-d42-draft.md` | Governance D-39..D-51: all approved (D-39..D-42, D-45, D-48 on 21-12-26; D-49, D-50 on 22-12-26; D-51 on 23-12-26), Pair Trading sync | cross-step (all) |
+| `governance-d39-d42-draft.md` | Governance D-39..D-52: all approved (D-39..D-42, D-45, D-48 on 21-12-26; D-49, D-50 on 22-12-26; D-51 and D-52 on 23-12-26), Pair Trading sync | cross-step (all) |
 | `narrative-sync_14-12-26.md` | Narrative slice A/B sync summary across the step specs | cross-step (all) |
 | `momentum-factor_SPEC_14-12-26.md` | Momentum factor spec r1.2 (validated; Q2–Q9 decided; addenda in Steps 1, 2, 5, 6, 7, 8, 9) | `claude/momentum-factor-spec` + all |
 | `momentum-factor-research-source_14-12-26.md` | The owner's momentum research (source of the spec) | `claude/momentum-factor-spec` + all |
@@ -29,6 +29,7 @@ audit amendments are here.
 | `step-10-nautilus-hyperliquid-paper-spec.md` | Step 10 Nautilus / Hyperliquid paper trading | `claude/quant-step10-nautilus-hl-spec` |
 | `step-11-live-rollout-tca-decay-spec.md` | Step 11 live rollout, TCA, decay | `claude/quant-step11-live-tca-decay-spec` |
 | `step-12-portfolio-trade-tracking-spec.md` | Step 12 `/portfolio` trade tracker (D-47 approved; 12A/12B independent, 12C after Steps 9-11) | cross-step (all) |
+| `step-V-direction-model-spec.md` | Step V, second version of the Direction Model (r3.1 final, approved 23-12-26 with D-52); seven phases beside rows 2, 5, 6 and 7, in two blocks | cross-step (all) |
 | `step-Q-ui-craft-and-verification-spec.md` | Step Q UI craft and verification, between Step 11/12C and Step C (r3.1 final, approved 23-12-26 with D-51); its early part comes before Step 3 | cross-step (all) |
 | `step-C-repository-cleanup-spec.md` | Step C repository cleanup, the last step (r3.2 final; D-50 approved 22-12-26). Its section (d) is the retirement ledger that every build PR adds to | cross-step (all) |
 | `ops-linux-laptop-server-spec.md` | Ops: Linux laptop server (claims D-43); r2.2 adds section (j), the external heartbeat (D-45 approved 21-12-26), which supersedes the Windows heartbeat drafts under `process/general-plans/active/external-heartbeat_10-12-26/` | `claude/ops-linux-laptop-server-spec` |
