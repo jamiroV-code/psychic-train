@@ -226,9 +226,10 @@ printed on the page.
 | `/backtest` (Step 6) | Does this rule hold after costs, and after counting every try? | Result sheet |
 | `/research` (Step 8) | Which hypotheses wait for me, and where did they fail? | Dossier list |
 | `/research/momentum` (MF) | What did the factor do, and how sure can one be? | Factor chart |
+| `/research/direction` (Step V) | Do my states occur the way I think, and what did each strategy do in them? | Timeline of the states |
 | `/portfolio` (Step 12, may be parked) | What do I hold, and what did it make or lose? | Positions and net value |
 
-The last six rows follow their specs. The owner can change any question; that costs one line here and saves a rebuild later.
+The last seven rows follow their specs. The owner can change any question; that costs one line here and saves a rebuild later.
 
 ### Kinds of control
 
@@ -605,7 +606,7 @@ without the others, and without a conflict (tried with `git revert` on three pag
 | 6. Timeline | 2 | One bar instead of ten rows; the rest under More. The key shows only the signs in view. Lanes without events in view fold into one counted line. **All 77 frozen functions stay** | PT-23, PT-25 to PT-27 |
 | 7. `/screener`, `/equities` | 3 | Price with unit and time on each card; "Edit coins"; "Arrange by", which says what it did and when; key for line, marker and dot | SCR, EQ |
 | 8. `/regime`; `/pairs` with `/pairs/[a]/[b]` | 4 | Readings in a row with separators; charts of at least 150 px. Pairs: search, sort, a row is a link, one line that says how it differs from Pair Trading | REG, PRS |
-| 9. Home; `/system` with `/system/operator` | 5 | Small owl row, instrument on the first screen. System: problems first, healthy rows folded with their count, filter "only problems" | HOM, SYS |
+| 9. Home; `/system` with `/system/operator` | 5 | Small owl row, instrument on the first screen (Step V builds the instrument itself, with its own budget; this row keeps the owl row and the headings). System: problems first, healthy rows folded with their count, filter "only problems" | HOM, SYS |
 | 10. `/narrative`; `/bitcoin-context` | 6 | Tabs that show which one is open, names at the line ends, the cause of the slow Discovery tab. One part "How this is built" instead of the same remarks four times | NAR, BTC |
 | 11. `/workbench`; `/backtest` with `/research`; `/research/momentum`; `/portfolio` | 7 | Frame, wording and flaws. Their layout was specified a short time before, so change only what the measures or the owner point at. `/portfolio` only if it is built | - |
 
@@ -1437,8 +1438,8 @@ Count: 71 real, 15 partly, 4 by design, 1 not real. 4 are S1, 9 are S2.
 | **Home** | | | | | |
 | HOM-01 | The cards miss three pages | real | S3 | One list of pages feeds Home, menu and phone | Q-2 |
 | HOM-02 | "API server unreachable" while the server is fine | real | S2 | Cause found: one lost answer gives red text for two minutes (F4). A second try after 5 s | E-2 |
-| HOM-03 | Owl and dial take 1,100 px | real | S3 | The owl becomes a small row; the instrument stands on the first screen | 3.9 |
-| HOM-04 | White dial in Dusk | real | S3 | Follows the palette (Q-D3) | Q-2 |
+| HOM-03 | Owl and dial take 1,100 px | real | S3 | The owl becomes a small row; the instrument stands on the first screen. The instrument's part is closed by Step V, phase V-2 | V-2, 3.9 |
+| HOM-04 | White dial in Dusk | real | S3 | Follows the palette (Q-D3). Closed by Step V, phase V-2 | V-2 |
 | HOM-05 | Two closed parts and a button without a group | real | S4 | One heading: "Records of the instrument" | 3.9 |
 | HOM-06 | Heads of three columns above one column | real | S4 | The heads go | 3.9 |
 | **Screener and Equities** | | | | | |
@@ -1500,6 +1501,10 @@ Count: 71 real, 15 partly, 4 by design, 1 not real. 4 are S1, 9 are S2.
 | SYS-04 | Long lists of pages in narrow cells | real | S4 | One line, the rest on a click | 3.9 |
 
 ## Appendix B. What changed
+
+**After r3.1, on 23-12-26, because of Step V** (approved the same day): the page `/research/direction` stands in the table of questions and gets the budget file
+`web/e2e/budgets/research-direction.json`; the new instrument on Home is built by Step V phase V-2, which closes HOM-04 and the instrument's part of HOM-03. V-2 needs the early part
+of this step. If Step V's core is not built when Q-3 reaches Home, those two points are done here as written before.
 
 **From r3 to r3.1**, the approved version:
 
