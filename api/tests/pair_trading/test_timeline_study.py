@@ -273,6 +273,13 @@ def test_route_rejects_unknown_values(world, params):
     assert client.get(URL, params=params).status_code == 422
 
 
+@pytest.mark.parametrize("route", ["", "/ledger", "/study", "/export"])
+def test_every_timeline_route_names_an_unknown_narrative(world, route):
+    """23-12-26: `/study` did not catch it, so a link with a narrative that no longer exists got a 500."""
+    r = client.get(f"/api/pair-trading/timeline{route}", params={"narr": "not-a-narrative"})
+    assert r.status_code == 422 and r.json()["detail"] == "Unknown narrative id: not-a-narrative."
+
+
 # --- Bundle D step 16: guards from the mutation run ------------------------------------------------------------------
 
 def test_two_members_with_touching_windows_overlap_and_one_hour_more_does_not():
