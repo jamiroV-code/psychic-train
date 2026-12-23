@@ -215,7 +215,7 @@ check, Tier 3 capability per a5; `shadow_paper` ⇒ a passing Phase 1 report. Si
 requires `gate_report.phase = 1`; the shadow process reads the JSON at `report_path` (copied by the owner into the
 shadow data root's `state/exec_reports/`), checks its SHA-256 equals `report_sha256`, `status == "pass"` and
 `phase == 1`, and records the digest in `control_events`. The ledger gains `gateway_events` kinds `ws_disconnect`,
-`ws_reconnect`, `dms_probe`, `dms_refresh`, `dms_clear`, `sim_fill`, `sim_stop_trigger`, `market_sample`,
+`ws_reconnect`, `dms_probe`, `dms_refresh`, `dms_clear`, `sim_fill`, `sim_funding`, `sim_stop_trigger`, `market_sample`,
 `market_stale`, `fill_fee_adjustment`, `drill`, plus `intents.note` and the ledger's recorded mode, through a
 sequential `user_version 1 → 2` migration (Step 6 r2.2 pattern). One process, one mode, one data root; `testnet` and `shadow_paper` use separate data roots so their ledgers
 never mix.
@@ -376,3 +376,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 |---|---|
 | Openers | This step adds 0 SQLite openers; it uses Step 9's `ledger.py`. |
 | Data root on the laptop | `/var/lib/my_site_exec_paper`. `testnet` and `shadow_paper` each get their own subfolder under it. Site data comes only over HTTP through Step 11's `RemoteSnapshotProvider` (ops c4). |
+| Shadow fills on `/portfolio` (found 23-12-26) | Step 12 (j) defines the signed messages `sim_fill` and `sim_funding`. This step only makes sure that its ledger rows carry what they need: `client_id`, price, size, fee, book time and the `sim_stop_trigger` that caused a stop fill; and one `sim_funding` row per funding hour. The sender is built in 12C. |
