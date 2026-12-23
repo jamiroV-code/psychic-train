@@ -4,12 +4,12 @@ description: "DRAFT decision text for D-39..D-42 (deep bitemporal retention + Du
 keywords: governance, decisions, d-39, d-40, d-41, d-42, ducklake, bitemporal, retention, quant mode, backtesting, ai discovery, execution, tailscale, linux host, guards, north star
 date: 09-12-26
 revision: r3 (09-12-26) — owner decisions on FRED key, extension install and experiments_queue applied after validator r2 PASS; syncs 10-12-26: D-40/D-41 with Step 8 r2.1, D-42 with Step 9 r2, Step 10 r2 and Step 11 r2.1
-status: APPROVED 21-12-26 (owner decisions brief): D-39, D-40, D-41, D-42, D-45, D-48 approved (D-43 in the ops spec); D-44, D-46, D-47 approved earlier; D-49, D-50 approved 22-12-26 and D-51 approved 23-12-26. Not yet recorded in decisions.md or north-star.md: each is recorded with the first PR of its step.
+status: APPROVED 21-12-26 (owner decisions brief): D-39, D-40, D-41, D-42, D-45, D-48 approved (D-43 in the ops spec); D-44, D-46, D-47 approved earlier; D-49, D-50 approved 22-12-26; D-51 and D-52 approved 23-12-26. Not yet recorded in decisions.md or north-star.md: each is recorded with the first PR of its step.
 ---
 
 # Governance draft: D-39 .. D-42
 
-**STATUS: APPROVED 21-12-26** — every decision in this file is approved by the owner (D-39 to D-42, D-45, D-48 on 21-12-26 with the syncs in each status line; D-44 on 14-12-26; D-46 on 18-12-26; D-47 on 19-12-26; D-49, Step O, on 22-12-26, text in the Step O spec; D-50, Step C, on 22-12-26, and D-51, Step Q, on 23-12-26, at the end of the decisions below). Validator r2 PASS; owner decisions of 09-12-26 applied.
+**STATUS: APPROVED 21-12-26** — every decision in this file is approved by the owner (D-39 to D-42, D-45, D-48 on 21-12-26 with the syncs in each status line; D-44 on 14-12-26; D-46 on 18-12-26; D-47 on 19-12-26; D-49, Step O, on 22-12-26, text in the Step O spec; D-50, Step C, on 22-12-26, D-51, Step Q, and D-52, Step V, on 23-12-26, at the end of the decisions below). Validator r2 PASS; owner decisions of 09-12-26 applied.
 The former POST-MERGE SYNC tags were re-checked against main 40987387 on 22-12-26 and are closed.
 
 ## Summary
@@ -142,7 +142,7 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
   `/regime`, `/bitcoin-context`, `/narrative`, `/pairs` (+`/pairs/[a]/[b]`), `/onchain`, `/perp`, `/pair-trading`
   (+`/pair-trading/pair`, `/pair-trading/timeline`) and `/system` `[SYNCED 22-12-26]` `[SYNCED 14-12-26: slice A and slice B add no route or page; CONFLICT, the existing /pair-trading/timeline page is missing from this list, log G-01]`, apart from the label areas already approved (D-14, D-32, D-33 `/perp`, D-34
   `DirectionWorkbench.tsx`/`DirectionDial.tsx`). Nothing from the research routes feeds the D-33 Perp hand-over or the
-  D-34 direction engine except through those flows' existing owner confirmation. Quant Mode collapses chrome visually
+  D-34 direction engine except through those flows' existing owner confirmation. (D-52, 23-12-26, amends D-34: a calculated reading may stand beside the confirmed one, and never replaces it.) Quant Mode collapses chrome visually
   but never unmounts `<FreshnessStrip />` or `<ChartStatus />`. `perp/registry.py`'s ban on unverified probability and
   leverage claims stays.
 - **Date:** DD-MM-26. **Reason:** the owner wants to test ideas against history (roadmap §2) without test output
@@ -168,7 +168,7 @@ D-36: lake jobs are PC supervisor datasets only. D-37: the lake lives under `<SC
 
 | Touched rule | Effect | Must NOT be weakened |
 |---|---|---|
-| D-2 | Labels and backtest statistics on `/backtest`, `/research` only; verdict-free transforms allowed in Quant Mode everywhere. | All D-2 banned outputs stay deleted on monitoring pages; D-14/D-32/D-33/D-34/D-35 keep their exact scopes. |
+| D-2 | Labels and backtest statistics on `/backtest`, `/research` only; verdict-free transforms allowed in Quant Mode everywhere. D-52 (23-12-26) adds one exception, for calculated readings in the direction area of `/` only. | All D-2 banned outputs stay deleted on monitoring pages; D-14/D-32/D-33/D-34/D-35 keep their exact scopes. |
 | Non-goal "standalone charts/indicators page" | Lifted for `/backtest`, `/research`, `/workbench`. | Still a non-goal for every monitoring page (Quant Mode transforms overlay existing charts; they add no standalone page). |
 | Non-goal "signal generation, scoring" | Lifted for `/backtest`, `/research` only. | Never on `/workbench` or monitoring pages. |
 | Non-goal "computed 'outperforming' label, rank text or 'rising/hottest' verdict on any chart" | Kept on monitoring pages. | No such label leaks into monitoring routes. |
@@ -478,6 +478,22 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Status:** **APPROVED 23-12-26 by the owner**, all seven rules (rule 7 was asked on its own, Q-D8). Recorded in `decisions.md` with the first build PR of Step Q, which is
   the early part. Rule 7 is also in Step 11 (b3) and L15.
 
+## D-52 Calculated direction readings beside confirmed ones (APPROVED 23-12-26 by the owner; specified in `step-V-direction-model-spec.md` r3.1)
+
+- **Decision:**
+  1. The site may calculate direction readings from the owner's saved rules, every 4 hours. They are stored apart and always called "calculated". They never create, change or replace a confirmation, and `history.sqlite3` never receives one.
+  2. **This amends D-34.** In the direction area of `/`, a calculated balance and reading may stand beside the confirmed one, and there is a fifth lane, Fast, that is only calculated.
+  3. **This amends D-2, for that area only.** The words Bullish, Neutral and Bearish may also be used there for a calculated reading. They stay in the two files that may hold them today; the readout and the editor receive them from there.
+  4. No overall reading, no count of lanes that agree and no name of a state appears on any monitoring page. States, results per state and the screener's associations appear only on `/research/direction` (D-40).
+  5. The order program may use calculated readings in the dry run, on testnet and in the shadow, and there a brake only with a strategy with which it passed its test. Real money uses confirmed readings and no brake until a separate decision.
+  6. A brake may only lower exposure. A market state may never raise it, also not after a passed test, without a separate decision.
+  7. A new live input is a reviewed source definition in the repository. Nothing from a research page reaches the model unless the owner saves it.
+  8. The calculations have one switch. Switched off, the page shows confirmed readings only. The listed sources do not hang on that switch, so a confirmed reading never disappears with it.
+- **Stays as it is:** D-33 (the Perp hand-over holds confirmed models only), D-40, D-41, D-42, D-44, and D-51 with rule 7.
+- **Alternatives:** only as a backtest (the owner cannot see where rules and hand differ); accepting suggestions automatically (a confirmation would lose its meaning); nothing (no automatic model is possible).
+- **Status:** **APPROVED 23-12-26 by the owner** (V-Q1, A). Recorded in `decisions.md` with the first build PR of Step V that shows or uses a calculated reading (V-1).
+  Then D-2 and D-34 each get one sentence there that points to D-52.
+
 ## Narrative sync log (14-12-26)
 
 Checked against `origin/main` 5d4b4b7e (full 5d4b4b7e4ab030b571f1b6d952a4dd00de466750). Slice A = PR #289, merge commit 91eb1ed5 (pre-slice-A parent 5c391563). Slice B (branch `claude/narrative-onboarding-followup-b`, PLAN-B 13-12-26) is planned, not built, so class 3 rows describe the plan and must be rechecked after it merges. Class: 1 resolved by slice A, 2 unchanged by slice A and still pending Pair Trading or slice B, 3 affected by slice B, 4 real conflict or needed spec change. Summary and recheck list: `quant-platform-step1_09-12-26/narrative-sync_14-12-26.md`. The status line is unchanged.
@@ -509,7 +525,7 @@ wins.
 | Item | Effect |
 |---|---|
 | Page routes | The 14 page routes on main equal the D-40 list |
-| Decisions | D-39 to D-51 approved (D-51 on 23-12-26); each is recorded in `decisions.md` with the first PR of its step. The last decision recorded on main is D-38 |
+| Decisions | D-39 to D-52 approved (D-51 and D-52 on 23-12-26); each is recorded in `decisions.md` with the first PR of its step. The last decision recorded on main is D-38 |
 | D-49 (Step O) | **APPROVED 22-12-26 by the owner** (decision card). Text in the Step O spec (r2.1 section 8.1 as changed by r2.3 A1); recorded with the PR of phase O-1 |
 
 ## Audit fixes (22-12-26, checked against main 6e68b9db)

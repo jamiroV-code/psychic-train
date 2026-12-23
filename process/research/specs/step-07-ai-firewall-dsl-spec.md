@@ -228,7 +228,7 @@ is rejected at parse time (`unknown-calendar`). Entries cover every family Step 
 | `daily_native` | `ohlcv:*:*:1d:*`, `perp:*:*:1d:*` (e.g. `impact_spread_bps`), `stablecoins:*:*:1d:*`, `onchain:*:*:1d:*` | `native` | One value per UTC day; a missing day stays **null** (never carried: an exchange outage or a missed snapshot is a gap). |
 | `exchange_24x7` sub-daily | `ohlcv:*:*:{15m,1h,4h}:*`, `perp:*:*:{15m,1h,4h}:*` | `reduce(how)` | Bars with `event_ts ∈ [D, D+1)`. `how="sum"` requires **100%** of the expected bars for the interval (96 / 24 / 6), else null. `how="mean"` requires **≥ 80%**, else null. `how="last"` takes the last bar that closes at or before `D+1 00:00 UTC` and lies inside `[D, D+1)`, else null. Zero bars ⇒ null. |
 | `exchange_events` | `funding:*:*:-:*`, `perp:*:*:-:*` (e.g. `oracle_px`) | `reduce(how)` | `how ∈ {"mean", "last"}` with ≥ 1 event in `[D, D+1)`, else null. `how="sum"` is refused at parse time (`daily-sum-unsupported`): the expected event count is not registered, so a partial day could not be detected. |
-| `release_business_daily` | `flows:farside:*`, `macro:fred:RRPONTSYD:-:value` | `carry(limit=5)` | See carry rule. |
+| `release_business_daily` | `flows:farside:*`, `macro:fred:{RRPONTSYD,VIXCLS,VXVCLS,BAA10Y,T10Y2Y,DGS10,BAMLH0A0HYM2,SP500,NASDAQ100,DTB3}:-:value` (all but the first for Step V) | `carry(limit=5)` | See carry rule. |
 | `release_weekly` | `macro:fred:{WALCL,WDTGAL,WTREGEN,WRESBAL}:-:value`, and `macro:fred:DTWEXBGS:-:value` (daily observation dates, published weekly on Mondays with a 3–10 day lag) | `carry(limit=10)` | See carry rule. |
 | `release_monthly` / `release_quarterly` | none registered today | `carry(limit=40)` / `carry(limit=110)` | See carry rule. |
 | excluded | `universe:*` (listing membership flags) | — | Refused as a leaf (`non-feature-series`): universe membership belongs to Step 5 universes, not to signals. |
@@ -337,6 +337,8 @@ mode check types at parse time. Leaves must be lake series readable through the 
 ---
 
 ## (c) Deterministic feature pre-screener — `api/analytics/research/prescreen.py`
+
+**Step V changes this screener for runs that name a lane; see the section at the end.**
 
 Job kind `prescreen` in `mysite-research-worker`, **Zone 1 only** (the dispatcher refuses any other zone). Inputs: a
 target instrument and horizons `h ∈ {1, 7, 30}` days, and ≤ 200 candidate features (lake series ids as aligned
@@ -557,3 +559,17 @@ wins.
 Every `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` marker left in this spec is a check that the PLAN of this step runs
 itself (step zero), against pinned versions or the merged code of an earlier step. If one fails, the fallback in the text
 applies; where the text names none, the PLAN takes the stricter option and records it. None is a question for the owner.
+
+## Step V (approved 23-12-26): what changes in this spec
+
+Step V (`step-V-direction-model-spec.md`, r3.1, final) builds on this step. Where this section and older text differ, this section wins. No PLAN and no build
+follows from it without the owner's go.
+
+| Point | Change |
+|---|---|
+| Screener per lane (phase V-3) | A run may name a `lane`. Then its horizons are: fast 1 day; ltf 1 and 7 days; mtf 7 days; cycle and htf none. A horizon `h` is judged only when `Zone-1 days / h ≥ 100`. The later range (`log(high / low)`) is a second target beside the later return. A run without a lane works as in (c). |
+| One correction over the whole run | Only rank correlation can name an association. Each value is divided by its own standard error (Bartlett, 100 lags). The largest absolute value over all inputs, horizons and both targets is compared with the same largest value under **all** circular shifts that Zone 1 allows, one shift for all inputs together, at 5 %. This replaces the 200 shifts per feature of (c) step 2 for these runs. |
+| Words | `association found in Zone 1`, `no association found`, `not testable`. Distance correlation and mutual information are shown as numbers beside the level that 95 % of unrelated inputs stay under, and get no word. There is no combined score and no ranking. |
+| Calendar class | `release_business_daily` also covers the new FRED ids. Phase V-1 comes before this step and builds the same rule in `direction_sources`; one test checks that both give the same values. |
+| DSL | It gets **no** market state and nothing from campaign T. That campaign reads days which this step seals. `if_regime` stays, learned inside Zone 1 alone. |
+| Gate | V-G10 of the Step V spec: 300 runs with 50 unrelated inputs name something in at most 8 % of runs, and a planted link of 0.15 at 1 day is found in at least 75 %. |
