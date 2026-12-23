@@ -251,7 +251,7 @@ async def timeline_study(start: str | None = Query(None, max_length=10), end: st
     p = _view(snap, now, start, end, long, short, narr, kinds, scope, asof, "1h", None, news)
     phase = server_timing.recorder()
     try:
-        body = await anyio.to_thread.run_sync(lambda: timeline_wire.study_payload(
+        body = await _off_loop(lambda: timeline_wire.study_payload(
             snap, status, p, facets=wanted_facets, subject=subject, preset=preset, align_by=align_by, orient=orient,
             include_day=include_day, known_after=known_after, now=now, phase=phase))
     except timeline_study_analytics.CohortTooLarge as exc:

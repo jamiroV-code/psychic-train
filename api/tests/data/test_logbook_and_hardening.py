@@ -1108,6 +1108,59 @@ def test_configure_service_logging_attaches_filter_to_root_and_uvicorn_handlers_
                 h.close()
 
 
+def _redacted_line(formatter: logging.Formatter, msg: str, *args) -> tuple[str, logging.LogRecord]:
+    """What one handler with the redacting filter writes, and the record it leaves for the next handler."""
+    import io
+
+    from api.data.logging_config import SecretRedactingFilter
+
+    buf, seen = io.StringIO(), []
+    handler = logging.StreamHandler(buf)
+    handler.setFormatter(formatter)
+    handler.addFilter(SecretRedactingFilter())
+    handler.addFilter(lambda record: seen.append(record) or True)
+    logger = logging.Logger("redaction-test")                       # stands alone: no parent, no global state
+    logger.addHandler(handler)
+    logger.info(msg, *args)
+    return buf.getvalue(), seen[0]
+
+
+def test_uvicorn_writes_one_redacted_line_per_request(monkeypatch, capsys):
+    """uvicorn's access formatter unpacks five values from `record.args`. The filter emptied them, so every request
+    wrote a traceback of some 80 lines instead of its own line (23-12-26)."""
+    from uvicorn.config import LOGGING_CONFIG
+    from uvicorn.logging import AccessFormatter
+
+    monkeypatch.setenv("DUNE_API_KEY", "dune-access-secret-333")
+    access = AccessFormatter(LOGGING_CONFIG["formatters"]["access"]["fmt"], use_colors=False)
+    line, _ = _redacted_line(access, '%s - "%s %s HTTP/%s" %d', "127.0.0.1:50123", "GET",
+                             "/api/x?key=dune-access-secret-333&file=C:\\Users\\alice\\k.txt", "1.1", 200)
+    assert line == 'INFO:     127.0.0.1:50123 - "GET /api/x?key=[REDACTED]&file=[PATH] HTTP/1.1" 200 OK\n'
+    assert capsys.readouterr().err == ""                            # no "--- Logging error ---"
+
+
+@pytest.mark.parametrize("msg, args, expected", [
+    ("key=%s", ("dune-args-secret-444",), "key=[REDACTED]"),
+    ("%s failed: %s", ("dune", ValueError("bad key dune-args-secret-444")), "dune failed: bad key [REDACTED]"),
+    ("key=%r", ("dune-args-secret-444",), "key='[REDACTED]'"),
+    ("key=%(key)s", ({"key": "dune-args-secret-444"},), "key=[REDACTED]"),
+    ("chat %d, try %d", (-100987654, 2), "chat [REDACTED], try 2"),                # a secret that is a number
+    ("key=dune-args-%s", ("secret-444",), "key=[REDACTED]"),                       # a secret only the whole text shows
+    ("reading C:\\%s", ("Users\\alice\\k.txt",), "reading [PATH]"),
+    ("100% of dune-args-secret-444", (), "100% of [REDACTED]"),
+    ("%s and %s", ("dune-args-secret-444",), "%s and %s"),                         # a broken call still logs its text
+    ("%s rows in %.1f s", (12, 0.25), "12 rows in 0.2 s"),
+])
+def test_redaction_covers_the_message_and_the_arguments(monkeypatch, capsys, msg, args, expected):
+    monkeypatch.setenv("DUNE_API_KEY", "dune-args-secret-444")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "-100987654")
+    line, record = _redacted_line(logging.Formatter("%(message)s"), msg, *args)
+    assert line == expected + "\n"
+    left = f"{record.msg!r} {record.args!r}"                        # a later handler reads the same record
+    assert not any(part in left for part in ("secret-444", "100987654", "alice"))
+    assert capsys.readouterr().err == ""
+
+
 def test_resolve_alert_survives_corrupt_last_payload_json(isolated_cache):
     store = SupervisorStore()
     sent: list[str] = []
