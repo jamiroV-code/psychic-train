@@ -1,12 +1,12 @@
 ---
 name: handover:quant-platform-upgrade
-description: "Start here for the quant platform upgrade (Steps G, R, O, 1-12, Q, C, ops, governance D-39..D-51, momentum factor): what it is, step order, where every file lives, decisions, open items, rules."
+description: "Start here for the quant platform upgrade (Steps G, R, O, 1-12, V, Q, C, ops, governance D-39..D-52, momentum factor): what it is, step order, where every file lives, decisions, open items, rules."
 date: 14-12-26
 ---
 
 # Handover: quant platform upgrade (Steps 1-11 + governance)
 
-Written 14-12-26, final step plan 22-12-26, Step Q added 23-12-26. Repo `jamiroV-code/psychic-train` (public), owner j. Only MF-1a is
+Written 14-12-26, final step plan 22-12-26, Steps Q and V added 23-12-26. Repo `jamiroV-code/psychic-train` (public), owner j. Only MF-1a is
 live; every document below is a validated spec. Read the repo's `CLAUDE.md` first.
 
 ## 0. Sequencing and status (read this first)
@@ -23,6 +23,8 @@ live; every document below is a validated spec. Read the repo's `CLAUDE.md` firs
 5. **Wave 0 of Step C is done** (PRs #346 and #348, 22-12-26).
 6. **Step Q (UI craft and verification) is approved** (23-12-26): row 11 in section 2, with an early part before Step 3. It has no PLAN and is no go for
    a build. Section 15 has the details.
+7. **Step V (Direction Model, second version) is approved** (23-12-26). It has no row of its own: its seven phases stand beside rows 2, 5, 6 and 7, in two blocks with
+   a go for each. No other step waits for it. It has no PLAN and is no go for a build. Section 16 has the details.
 
 ## 1. What the upgrade is
 
@@ -33,23 +35,40 @@ EXECUTE tests-first > EVL > owner preview > merge.
 
 ## 2. Step order and status
 
-**Build order (final, 22-12-26; Step Q added 23-12-26).** One main line; the "beside it" work touches other files and may run in parallel.
+**Build order (final, 22-12-26; Steps Q and V added 23-12-26).** One main line; the "beside it" work touches other files and may run in parallel.
 
 | # | Main line | Beside it | Why here |
 |---|---|---|---|
 | 1 | **Step R, phase R1** (check every feed's data before it is saved) | nothing | Step 1's writer calls R1's `audit_batch` |
-| 2 | **Step 1** + MF-1b | R2, R3; Step O phase O-0; MF-2a | Everything after it reads the lake. O-0 needs R1 only |
+| 2 | **Step 1** + MF-1b | R2, R3; Step O phase O-0; MF-2a; Step V phase V-0 (with MF-1b) | Everything after it reads the lake. O-0 needs R1 only |
 | 3 | **Step 2** + MF-3 + S34 | O-1, then R4a; MF-2b | O-1 builds the shared Groq ledger once, R4a uses it |
 | Q early | **Step Q, early part** (E-1, E-2; about 8 PRs) | any row before it, as long as no open PR touches the same files | Any time after j's go for its PLAN; **at the latest before Step 3**. Steps 3 and 4 rely on browser tests that do not run today |
 | 4 | **Step 5** + MF-4 | Step 3, then Step 4 (web only); O-2 | Both sides need only Step 2 |
-| 5 | **Step 6** + MF-5, then MF-6 | O-3 (after O-2 and R4a) | MF-6 reuses Step 6's `/backtest` components |
-| 6 | **Step 7** + MF-7a | Step 9 (needs Steps 1, 5, 6) | Different packages |
-| 7 | **Step 8** + MF-7b | Step 10 (needs Step 9) | |
+| 5 | **Step 6** + MF-5, then MF-6 | O-3 (after O-2 and R4a); Step V phase V-1 (needs Step 5 and V-0) | MF-6 reuses Step 6's `/backtest` components |
+| 6 | **Step 7** + MF-7a | Step 9 (needs Steps 1, 5, 6); Step V phase V-2 (needs V-1 and Step Q's early part) | Different packages |
+| 7 | **Step 8** + MF-7b | Step 10 (needs Step 9); Step V block 2, after its own go: V-3, then V-4; V-5 beside Step 10 | |
 | 8 | **Laptop cutover** (ops) | | May move earlier, as soon as the laptop is there; at the latest here |
 | 9 | **Step 8A** | R4b, R5; O-4 | All of them run only on the laptop |
 | 10 | **Step 11**, then **12C** | | Needs Step 10's soak and the laptop |
 | 11 | **Step Q** (UI craft and verification), phases Q-0 to Q-5 | | After Step 11 and 12C, because it checks the finished site. If Step 12 is still parked, 12C is parked with it and Step Q may start |
 | 12 | **Step C** (repository cleanup) | | After Step Q; C6 and C7 after ops h8. If Step 12 is still parked, 12C is parked with it and Step C may start |
+
+**Step V beside the main line.** 20 PRs, and one more only if a brake passes its test. Block 1 is useful without block 2.
+
+| Phase | When | Needs | PRs | Content |
+|---|---|---|---|---|
+| **Block 1, the core** | | **j's go to build** | **13** | |
+| V-0a | Any time after the go | The terms line of `eapi.binance.com` and a probe from the PC | 1 | Keep option prices, which nobody can fetch later |
+| V-0 | Row 2, with Step 1 and MF-1b | Step 1's writer, R1 | 2 | Hourly Binance data; new FRED series, two MF fields, 15-minute bars |
+| V-1 | Row 5 | Step 5, V-0 | 5 | Calculated readings, the fast lane, the list of sources, the replay, the page `/research/direction` |
+| V-2 | Row 6 | V-1, Step Q's early part | 5 | The new instrument and editor on Home |
+| **Block 2, the tests** | | **A second go, after 60 days of live history** | **7** | |
+| V-3 | Row 7 | Step 7 | 2 | Input screener per lane |
+| V-4 | Row 7, after V-3 | Steps 5 and 6, MF-4 and MF stage 1 | 4 | The three campaigns and the table per state |
+| V-5 | Row 7, beside Step 10 | Step 9, V-1 | 1 | Calculated readings in the dry run, on testnet and in the shadow |
+
+If V-1 or V-2 is late, no row waits. If the second go never comes, nothing else changes. If block 2 gets too much, cut in this order: campaign K, V-5, campaign C, the
+screener per lane.
 
 **Wave 0 is done.** It is the small early part of Step C that j approved on 22-12-26: `current-state.md` and `MASTER-PLAN.md` are
 short again, 106 unrelated screenshots are gone, and the three GitHub security settings are on. The next build is row 1.
@@ -61,7 +80,7 @@ fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE test
 
 | Step | What | Spec (rev) | Depends on |
 |---|---|---|---|
-| G (governance) | Governance D-39..D-51 | `governance-d39-d42-draft.md` (r3 + syncs) | all approved |
+| G (governance) | Governance D-39..D-52 | `governance-d39-d42-draft.md` (r3 + syncs) | all approved |
 | R (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-R-data-reliability-layer-spec.md` (r3.5, validated; R1 PLAN validated) | D-48; phase R1 before Step 1 |
 | O (site operator) | Automatic coin onboarding and upkeep on free AI: phases O-0 to O-4 | Step O r2.1 + r2.3 amendments, branch `claude/project-thread-war057`, plus `step-O-audit-amendments_22-12-26.md` in this folder | O-0: R1; O-1: D-49 (approved 22-12-26), PRs #343 and #344 (both merged 22-12-26; Groq key and model checks done 22-12-26); O-2: O-1, the venue terms and probe S9 (open interest venues, run by an agent); O-3: O-2, R4a; O-4: laptop |
 | 1 | Bitemporal lakehouse (DuckDB + DuckLake, ALFRED, deep OHLCV, research worker) + addendum A3 (momentum data) | `step-01-bitemporal-lakehouse-spec.md` (r5) | D-39 |
@@ -78,6 +97,7 @@ fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE test
 | 11 | Micro-live rollout, TCA, decay monitors | `step-11-live-rollout-tca-decay-spec.md` (r2.1) | Steps 9, 10, D-42 |
 | 12 | `/portfolio` trade tracker: account archive by address, round trips, % PnL, NAV, journal, CSV import, EUR export (12A/12B); exec join (12C) | `step-12-portfolio-trade-tracking-spec.md` (r1.1.1, validated) | 12A/12B none; 12C Steps 9-11; D-47 approved |
 | ops | Single Linux laptop production host (D-43, D-45 heartbeat) | `ops-linux-laptop-server-spec.md` (r2.2) | the laptop; amends D-42 and Step 11 |
+| V (Direction Model, second version) | Readings calculated from j's own rules beside the confirmed ones, a 4-hour fast lane, seven market states as a description, three fair tests, a new instrument on Home | `step-V-direction-model-spec.md` (r3.1, final, approved 23-12-26; **no PLAN yet**) | D-52 approved. Block 1: j's go, Steps 1 and 5, Step Q's early part. Block 2: a second go, Steps 6, 7, 9, MF stage 1 |
 | Q (UI craft, verification) | Every page shows its answer first, one page frame, the 91 flaws of the live audit; browser tests in CI, three made-up stories through all steps | `step-Q-ui-craft-and-verification-spec.md` (r3.1, final, approved 23-12-26; **no PLAN yet**) | D-51 approved. Early part: j's go only. The rest: Step 11, 12C and the laptop cutover |
 | C (cleanup) | Retire what the upgrade left behind: dead code, unrelated files, long documents, the Windows deployment; then guards in CI | `step-C-repository-cleanup-spec.md` (r3.2, final; its PLAN and VALIDATE come later) | Step 11, 12C, Step Q; C6 and C7 also ops h8; D-50 approved |
 | MF | Momentum factor, slices MF-0..MF-7 woven into Steps 1, 2, 5-9 | `momentum-factor_SPEC_14-12-26.md` (r1.2), sequencing in its section 14 | D-39, D-40, D-44 |
@@ -133,7 +153,18 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
 
 There is no Q-D6; it was withdrawn.
 
-**What only j can do (complete list, 22-12-26; Step Q added 23-12-26).** Nothing here holds back the start: R1 needs only j's go.
+**Decided 23-12-26 (Step V, section (q)), all A, with all six defaults:**
+
+| # | Decision |
+|---|---|
+| V-Q1 | The site may calculate readings beside the confirmed ones: on Home, in research, in the dry run, on testnet and in the shadow. Real money follows confirmed readings only (D-52) |
+| V-Q2 | A market state is a description, with a table per strategy. A brake only for a strategy with which it passed its test, and never to raise exposure |
+| V-Q3a, V-Q3b | No leverage above 1x, no altcoins, no share broker now. US shares only as a description per state |
+| V-Q4 | Option prices are stored right after the go, once the terms line and the probe from the PC are done |
+| V-Q5 | The engraved instrument |
+| V-Q6 | Two blocks: the core first, the tests after a second go |
+
+**What only j can do (complete list, 22-12-26; Steps Q and V added 23-12-26).** Nothing here holds back the start: R1 needs only j's go.
 
 | Action | Needed for | Holds back |
 |---|---|---|
@@ -152,6 +183,10 @@ There is no Q-D6; it was withdrawn.
 | Look at the before and after pictures (six sets), and say yes to three short runs on the laptop | Step Q, phases Q-2 to Q-5 | the page group in question |
 | Have the outside agent review at the four fixed moments; read the final list of small defects | Step Q | its close |
 | Sign the measured strength of the order program's tests | Step 11, before each raise of the capital limit | that raise |
+| Say yes to the terms line of `eapi.binance.com` | V-0a | that one capture |
+| Set the limits of the fast lane and choose inputs in the editor | Using V-1 and V-2 | only that lane; it shows "Not set up" until then |
+| Look at the preview of the instrument | V-2 | its merge |
+| Lock the map of the states, and give the second go (after 60 days of live history) | Step V block 2 | block 2 only |
 | Approve the deletion list | Step C, end of phase C0 | every removal after it |
 
 ## 5. First actions once building starts (only after j's go)
@@ -163,6 +198,7 @@ There is no Q-D6; it was withdrawn.
 2. After j approves it: Step 1 PLAN (with addendum A3 = MF-1b and the remaining MF-0 checks as step zero), written against main after R1.
 3. Beside Step 1: R2, R3, O-0 and MF-2a, each as its own small PR.
 4. After j approves it: the PLAN of Step Q's early part. It may also come first; it waits for nothing but j's go, and must be merged before Step 3.
+5. After j approves it: the PLAN of V-0a (option prices). It needs no lake and no laptop, only its terms line and a probe from the PC. Every month without it is lost.
 
 ## 6. Dependencies on other work
 
@@ -183,7 +219,7 @@ There is no Q-D6; it was withdrawn.
   | 1 | +2 | +1 | `experiments_queue.py`, `catalog_store.py` |
   | O-1 | +1 | 0 | `api/data/attention/llm_buckets.py` |
   | 9 | +1 | 0 | `api/execution/ledger.py` |
-  | 2 to 8, 8A, 10, 11, 12 | 0 | 0 | 12A's `api/data/portfolio/store.py` is already counted |
+  | 2 to 8, 8A, 10, 11, 12, V | 0 | 0 | 12A's `api/data/portfolio/store.py` is already counted |
 
   Every PR takes the count on main at that moment and adds its own; the order of merging does not matter.
 - **`llm_client.py` is edited three times, in this order:** O-1 (shared ledger, importer list), R4a (Gemini host), 8A (Anthropic).
@@ -213,6 +249,9 @@ There is no Q-D6; it was withdrawn.
 - **Removal** (D-50): nothing is removed without the four proofs and j's approved list. Step C section (b) lists what is never removed.
 - **New pages** (j, 23-12-26, D-51 rule 1): a step that adds a page writes down its question, its main surface and a budget file for it, in its PLAN. The questions of
   the pages planned so far are in Step Q section (b); each step's spec names its own.
+- **"Calculated" and "confirmed" are never the same word** (D-52). A reading that the site works out is "calculated", everywhere: page, API, file, log and spec. Only j confirms.
+- **No strategy return on real prices, nor one per state, before Step V's campaigns run** (Step V section (g)). Looking early spoils them. Made-up prices and counts are fine.
+- **The site's private address stays out of files.** Write `<private-address>`.
 - Keep token use low: short replies, few subagents.
 
 ## 8. Addendum 15-12-26: Step 8A research agent
@@ -375,3 +414,17 @@ j approved Step Q as final on 23-12-26, with A on all seven questions and D-51 w
 | #354 | Reddit runs before TikTok in `deploy/run-attention-voices.ps1`, waits up to 120 s for a free Monid slot and makes 84 calls a night; news feeds page back to the start of the day | The laptop unit `mysite-attention-voices` copies order and schedule from `main` at its PLAN, as the ops spec says. Step O still has no Monid room |
 | #355 | An unknown narrative on the Timeline answers 422 and not 500; the access log no longer writes an error block per request; the D-33 browser test runs again, and CI fails when a page is missing from `route-inventory.ts` | Step 4 S4-G7 means the file as it is now. Step Q E-1 point 1 is done |
 | #356 | `cache.safe_cache_path()` refuses names that leave the cache folder; four DuckDB reads pass the path as a parameter; one helper for inline scripts. Replaces #350 and #352 | A PLAN that cites a line of `api/data/cache.py` reads it again; new store code uses the helper for paths under the cache folder |
+
+## 16. Addendum 23-12-26: Step V and D-52
+
+j approved Step V as final (r3.1) on 23-12-26, with A on every question, all defaults and D-52. **No PLAN and no build follows from it without j's go,** and its second
+block needs a go of its own.
+
+- **New:** `step-V-direction-model-spec.md` (r3.1), D-52 in the governance draft (it amends D-34, and D-2 for the direction area of `/` only), the phases in section 2, the
+  answers and actions in section 4, three rules in section 7. Its evidence, reviews, sketches and worked examples in code are in the zip from revision 8 on, not on the branches.
+- **Changed because of it** (Step V section (m)): Steps 1, 2, 4, 5, 6, 7, 8, 8A, 9, 10, 11, Q, R, the ops spec and the momentum spec. In each of them "Step V (approved 23-12-26)"
+  says what. Step C only names the option archive among the things that are never removed.
+- **Two things the wiring had to settle.** V-1 comes after Step 5, so it moves Step 5's rule for "accept" to its own file, and Step 5 imports it from there. V-5 may come before
+  the PR that builds Step 11's decision feed; then V-5 delivers the block as a function, and that PR adds it to the feed.
+- **The AI search gets nothing from Step V:** no state, no table per state and no result of campaign T, because that campaign reads days which Step 7 seals.
+- **The site's private address** stood in the ops spec. It is masked there now, and in every file of the zip from revision 8 on.
