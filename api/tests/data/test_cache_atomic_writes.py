@@ -92,6 +92,17 @@ def _v2() -> pd.DataFrame:
 # --- helper level -----------------------------------------------------------
 
 
+@pytest.mark.parametrize("part", ["../outside", "nested/file", "nested\\file", "/absolute"])
+def test_safe_cache_path_rejects_traversal(isolated_cache, part):
+    with pytest.raises(ValueError, match="unsafe cache path component"):
+        cache.safe_cache_path(isolated_cache, "ohlcv", part)
+
+
+def test_safe_cache_path_accepts_valid_component(isolated_cache):
+    path = cache.safe_cache_path(isolated_cache, "ohlcv", "BTC", "1d.parquet")
+    assert path == isolated_cache / "ohlcv" / "BTC" / "1d.parquet"
+
+
 def test_helper_round_trip(isolated_cache):
     path = isolated_cache / "sub" / "f.parquet"
     path.parent.mkdir(parents=True)
@@ -438,3 +449,12 @@ def test_atomic_to_parquet_default_call_is_unchanged_and_forwards_a_schema(isola
     assert got.field("a").type == pa.int32()
     assert got.field("tags").type == pa.list_(pa.string())
 
+
+
+def test_safe_cache_path_never_touches_the_disk(isolated_cache, monkeypatch):
+    """It runs on every cache read, so it must stay a text check."""
+    def _no_disk(*_a, **_k):
+        raise AssertionError("safe_cache_path touched the disk")
+    for name in ("lstat", "stat", "readlink"):
+        monkeypatch.setattr(os, name, _no_disk)
+    cache.safe_cache_path(isolated_cache, "ohlcv", "BTC", "1d.parquet")

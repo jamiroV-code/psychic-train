@@ -33,6 +33,16 @@ def test_path_follows_cache_root_change(tmp_path, monkeypatch):
     assert store.store_path("wikipedia", "BTC") != pa
 
 
+@pytest.mark.parametrize("source,symbol", [
+    ("../outside", "BTC"),
+    ("wikipedia", "../BTC"),
+    ("wikipedia", "nested/BTC"),
+])
+def test_store_path_rejects_traversal(attention_cache, source, symbol):
+    with pytest.raises(ValueError, match="unsafe cache path component"):
+        store.store_path(source, symbol)
+
+
 def test_completed_days_only(attention_cache):
     pts = [(TODAY - timedelta(days=1), 1.0), (TODAY, 9.0), (TODAY + timedelta(days=1), 9.0)]
     store.write_series(_s(pts), today=TODAY)

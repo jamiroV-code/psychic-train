@@ -1,9 +1,11 @@
+import { scriptString } from "@/lib/script-string";
+
 export type Palette = "paper" | "dusk";
 
 export const PALETTE_STORAGE_KEY = "justowling.palette";
 
 /** Runs in the document head, before the shell can paint. */
-export const PALETTE_BOOT_SCRIPT = `(()=>{let p="paper";try{const saved=localStorage.getItem(${JSON.stringify(PALETTE_STORAGE_KEY)});if(saved==="paper"||saved==="dusk")p=saved}catch{}document.documentElement.dataset.palette=p})()`;
+export const PALETTE_BOOT_SCRIPT = `(()=>{let p="paper";try{const saved=localStorage.getItem(${scriptString(PALETTE_STORAGE_KEY)});if(saved==="paper"||saved==="dusk")p=saved}catch{}document.documentElement.dataset.palette=p})()`;
 
 export function readPalette(): Palette {
   return document.documentElement.dataset.palette === "dusk" ? "dusk" : "paper";
