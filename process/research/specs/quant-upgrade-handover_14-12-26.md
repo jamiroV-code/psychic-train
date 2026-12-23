@@ -169,6 +169,9 @@ Narrative P5 merged 20-12-26 (#316); Steps 3-4 specs are written now, before Ste
   Pair Trading shows. Research capture is approved by D-39 and momentum Q6 and Q7, so no step waits for it.
 - When main moves before a step's PLAN, that PLAN re-reads the files it touches; the specs are not re-synced each time.
 
+- **Gaps between steps, closed 23-12-26** (found while Step Q was written): the encrypted CoinGecko store on Linux (ops e4), a Step 6 report as proof
+  without a dossier (Step 9 "Rule set", Step 11 b5), and shadow fills on `/portfolio` (Step 12 (j)). None changes a scope or needs a decision from j.
+
 ## 7. Standing rules from j
 
 - **Sync rule:** any change that matters for the quant upgrade (Steps 1-11, governance) updates the affected step specs,
