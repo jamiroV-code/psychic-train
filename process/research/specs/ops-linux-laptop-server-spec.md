@@ -111,7 +111,7 @@ Under **Q1 = B (14-12-26)**, one physical Linux laptop (`justowling`) runs the s
 | `mysite-collector-doctor` (daily, offline) | `mysite-collector-doctor.service` + `.timer` | oneshot; installed disabled with the collector | prod-core | |
 | Windows Firewall rule `mysite-collector-browser-block` | nftables `meta skuid` rule for the harvest browser's user | only if the collector is ever enabled | — | `[SPIKE]` |
 | — (Step 1, not yet deployed) | `mysite-research-worker.service` | simple, `Nice=10` | research-batch | `[STEP-1 SYNC]` |
-| `deploy/register-exec-task.ps1` (Step 10, testnet / shadow) | `mysite-exec-paper.service` | simple | exec-isolated | `[STEP-10 SYNC]` |
+| `deploy/register-exec-task.ps1` (Step 10, testnet / shadow) | `mysite-exec-paper.service` | simple, `KillMode=mixed` (Step 10 (b)) | exec-isolated | `[STEP-10 SYNC]` |
 | Step 11 units | `mysite-exec{,-watch,-tca}.service`, `mysite-exec-tca.timer` | Step 11 a2 | exec-isolated | `P3` and `P4*` on this host (`Q1 = B`) |
 | — (new) | `mysite-power-watch.service` | simple, 30 s loop | prod-core | g3 |
 | — (new) | `mysite-backup.service` + `.timer` | oneshot, weekly | research-batch | g2 |
@@ -1008,3 +1008,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Second audit: owner commands | Run through `owner-run`, never as root (k). |
 | Backup set (g2, found while writing Step C) | The weekly set left out the lake's data files, `archive/` and `cache/attention/`. It now takes the whole data root minus a named list, and the restore drill opens the lake. |
 | CoinGecko store (found 23-12-26 while writing Step Q) | The store works on Windows only, and this spec had no Linux side. New section e4, one key in e1, a conversion in h5 and read checks. |
+| Step Q (approved 23-12-26) | `mysite-exec-paper.service` gets `KillMode=mixed`, like `mysite-exec.service` (Step 11 a2), so that a stop reaches the order program and not the filter on its output. The unit guard checks both. |

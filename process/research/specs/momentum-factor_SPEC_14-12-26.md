@@ -1258,3 +1258,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 |---|---|
 | Nav | `/research/momentum` has the chord `g m` (Step 4). |
 | Queue path | `experiments.sqlite3` and `job_blobs/` live in `state/research/` (Steps 1 and 2). |
+| Step Q (approved 23-12-26): page | The page question of `/research/momentum`: "What did the factor do, and how sure can one be?" Its main surface is the factor chart. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
