@@ -452,7 +452,7 @@ A guard checks the polkit rules file against this table (i3).
 | `attention-voices.env` | `NARRATIVE_GITHUB_TOKEN`, `NARRATIVE_YOUTUBE_KEY`, `NARRATIVE_NEYNAR_KEY`, `NARRATIVE_MONID_KEY` | attention voices only, each key passed to its own step only | `stream_keys.dat` | `[SYNCED 22-12-26]` |
 | `collector.env` | collector settings, Reddit keys if used | collector only (installed disabled) | — | |
 | `discovery.env` | `GROQ_API_KEY` (D-41 discovery budget) | `discover_propose` CLI only | — | `[STEP-8 SYNC]` |
-| `exec-paper.env` | Step 10 testnet agent/control keys | `mysite-exec-paper` only | `hl-testnet-agent.dat` | `[STEP-10 SYNC]` |
+| `exec-paper.env` | Step 10 testnet agent key (no control key while Step 10 a5 says `unavailable-binding`) | `mysite-exec-paper` only | `hl-testnet-agent.dat` | `[STEP-10 SYNC]` |
 | `heartbeat.env` | `HEARTBEAT_PING_KEY` (bearer secret for the external dead-man's-switch) | systemd `EnvironmentFile=` for `mysite-watch-api`, `mysite-power-watch`, `mysite-boot-report` only | none (new) | `[STEP-11 SYNC]` (j) |
 | `operator-llm.env`, `operator-apply.env`, `repair-pr.env`, `agent.env` | section (k) and Step 8A (i) | Steps O, R, 8A | re-entered by hand | `[STEP-O SYNC]` `[STEP-R SYNC]` |
 | `exec.env`, `exec-watch.env` | Step 11 a2 | Step 11 units | DPAPI `-Mainnet` | `P3` only on this host |
