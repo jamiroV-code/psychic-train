@@ -237,12 +237,13 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
 ### b2. Mainnet keys (`keys.py`) `[STEP-10 SYNC]`
 
 - Slots `HL_MAINNET_AGENT_KEY` (orders and cancels only) and `HL_MAINNET_CONTROL_KEY` (only `scheduleCancel`
-  set/clear). Both are agent (API) wallets approved by the owner from the master wallet in the Hyperliquid app; agents
+  set/clear). The second is **not created or stored while `dms = unavailable-binding`** (Step 10 a5, the case on Nautilus 1.231.0); then "both agents" in
+  (b1) 3 means the one agent, and the arm check rejects a set control key. Both are agent (API) wallets approved by the owner from the master wallet in the Hyperliquid app; agents
   cannot withdraw. The master key never touches a my_site machine.
 - `keys.MAINNET_ENABLED = True`, but `keys.load(MAINNET, token)` requires an `ArmLiveToken` that only
   `state_machine` mints after (b1) succeeds; without it it raises `MainnetDisabled`. At startup with `--mode live` the
   values are popped from `os.environ` into `Secret` objects; Nautilus clients are built only after the token exists,
-  with Step 10's explicit-key or read-once hand-off (`HYPERLIQUID_PK`).
+  with Step 10's explicit-key hand-off (`private_key`; no `HYPERLIQUID_PK` variable).
 - Storage: Linux `0600 EnvironmentFile=` (a2). Windows: `deploy/set-hl-agent-key.ps1 -Mainnet` writes DPAPI blobs
   `hl-mainnet-agent.dat` / `hl-mainnet-control.dat`; `deploy/start-exec.ps1 -Mainnet` decrypts them into the exec child
   only. Startup in any non-`live` mode with an `HL_MAINNET_*` or `HYPERLIQUID_PK` variable set exits 4; `--mode live`
@@ -370,7 +371,8 @@ the live data root is never used by another mode. A signed `arm(mode = live, tar
 - Per intent (parent), with side `s = +1` buy / `−1` sell, decision mid `m_d` (from the decision's recorded book),
   submit mid `m_s`, fill VWAP `p̄`, filled qty `q_f`, intended qty `q`, mid at cancel `m_c`:
   - delay `= s · (m_s − m_d) / m_d`; execution `= s · (p̄ − m_s) / m_d`; slippage vs decision `= s · (p̄ − m_d) / m_d`;
-  - fees `= Σ fee / (q_f · p̄)`; opportunity `= s · (m_c − m_d) · (q − q_f)` in USDC;
+  - fees `= Σ fee / (q_f · p̄)`; opportunity `= s · (m_c − m_d) · (q − q_f)` in USDC, stored as `opportunity_at_cancel` (Step 12 (j) uses
+    another reference price and another name);
   - implementation shortfall `IS_usd = s · (p̄ − m_d) · q_f + Σ fee + opportunity`; `IS_bps = 10⁴ · IS_usd / (q · m_d)`.
 - Slippage vs Step 5: per fill `model_bps = σ_d / 2`, with `σ_d` = the `sigma_d_bps` recorded in the fill's own
   decision bundle (latest closed day before the decision, Step 5 d1); a fill on a later UTC day than its decision is
@@ -574,3 +576,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | "The PC" | Since Ops Q1 = B, "PC" in (a4) and (a5) means the site side (`mysite-api`), which runs on the same laptop and is reached over its tailnet address. |
 | Second audit: a3 table | EXEC, WATCH and TCA now require `InaccessiblePaths=/var/lib/my_site` and the exec data root. |
 | b5: Step 6 report without a dossier (found 23-12-26) | Point 4 added; the way is the one of Step 9. |
+| Control wallet and shortfall names (23-12-26) | One agent wallet while Step 10 has no dead-man's switch. The unfilled part is `opportunity_at_cancel`, next to Step 12's `opportunity_at_horizon`. |
