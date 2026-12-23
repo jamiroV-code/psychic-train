@@ -4,7 +4,7 @@ description: "Step C SPEC of the quant-platform roadmap, the last step: retire w
 keywords: step c, cleanup, repository hygiene, retirement ledger, protected list, dead code, ruff, vulture, knip, deptry, unused dependencies, secret scan, context files, CLAUDE.md, AGENTS.md, archive tags, branches, git history, sqlite vacuum, ducklake maintenance, windows retirement, pc-sync, size guard, planted violation, d-50
 date: 22-12-26
 revision: r3.2 (23-12-26), follows the approval of Step Q (row 12 in the build order, E1, C0, C8; no question changed). r3.1 (22-12-26) records the owner's answers to C-Q2 to C-Q6, all A. r3 applied the owner's agent's review of r2 (section (k)). r2 merged two rival drafts after two independent reviews.
-status: FINAL as a spec, no open owner question (all answered 22-12-26, 18:06). Each review point was checked against the code; the VALIDATE step comes with its PLAN. No PLAN, no code. Only Wave 0 runs now. Depends on Step 11, Step 12C and Step Q; phase C6 also on ops h8.
+status: FINAL as a spec, no open owner question (all answered 22-12-26, 18:06). Each review point was checked against the code; the VALIDATE step comes with its PLAN. No PLAN, no code. Wave 0 is done (22-12-26, PRs #346 and #348). Depends on Step 11, Step 12C and Step Q; phase C6 also on ops h8.
 ---
 
 # Step C: Repository cleanup
@@ -12,12 +12,12 @@ status: FINAL as a spec, no open owner question (all answered 22-12-26, 18:06). 
 ## Summary
 
 Step C is the last step of the big upgrade. It runs on the repository as it will be after Steps R, O, 1 to 12, the
-momentum factor, the laptop cutover and Step Q. It adds no feature. When it is done, the site behaves the same, and the
+momentum factor, Step V, the laptop cutover and Step Q. It adds no feature. When it is done, the site behaves the same, and the
 repository holds only what is used, what is protected, and what is history filed as history.
 
 | Phase | What | Needs |
 |---|---|---|
-| Wave 0 | Three small jobs that pay off during the whole upgrade, before Step 1 | Approved 22-12-26 |
+| Wave 0 | Three small jobs that pay off during the whole upgrade, before Step 1 | **Done 22-12-26** (PRs #346, #348) |
 | C0 | Measure, back up, check security, write the deletion list for the owner | Step 11, 12C, Step Q |
 | C1 | Close security findings; end every temporary exception | C0 |
 | C2 | Dead code, dependencies and test hygiene, one subsystem per PR | C1 |
@@ -86,7 +86,7 @@ is about **content**: no row goes or changes. `VACUUM`, which keeps every row, i
 | K1 | `state/research/experiments.sqlite3`: every campaign, trial, report and access log, **failed, cancelled and interrupted trials included**; the placebo ledger; dossiers; Step 8A's proposals and motif ledger | The Deflated Sharpe Ratio needs the true number of trials. Removing a failed run makes every later result look better than it is. Step 6 triggers already refuse `UPDATE` and `DELETE` |
 | K2 | The lake: all rows, all `knowledge_ts_utc` versions | They are the protection against lookahead. Only `lake_maintenance` touches lake files (Step 1, N3) |
 | K3 | Raw archives: `archive/` (Hyperliquid, and Step V's option prices), `cache/perp/`, `cache/pair_trading/` archive, `cache/attention/` including `universe_pit/`, and the files committed under `api/data/cache/{liqtide,narrative,onchain,attention}` | Providers do not serve this history again |
-| K4 | Hash-chained and signed records: direction history, perp confirmations, `exec_ledger.sqlite3`, `portfolio.sqlite3`, `llm_onboarding/approved/`, `repair_episodes`, the incident corpus of Step R; both exec roots `/var/lib/my_site_exec` and `_exec_paper` | Audit trail |
+| K4 | Hash-chained and signed records: direction history, perp confirmations, `exec_ledger.sqlite3`, `portfolio.sqlite3`, `llm_onboarding/approved/`, `repair_episodes`, the incident corpus of Step R; both exec roots `/var/lib/my_site_exec` and `_exec_paper`; Step V's `state/direction_computed/` | Audit trail |
 | K5 | All of `api/execution/`, the firewall, kill switches, dead man's switch, flatten, watch and heartbeat code | Emergency code is never executed on a good day, so every coverage tool calls it dead. Step C does not edit this package; a finding becomes a note for the owner. In `api/site_operator/` and Step R's repair code nothing goes without its own line on the owner's list |
 | K6 | Things that are off on purpose: the Gemini reserve, the X reader and its `xreader` group, `mysite-collector`, the route feeder's Python code (D-33), Step 8A's `off` and `shadow` modes, any system in `system_toggles.json` | Off is a state, not a leftover |
 | K7 | Parked work: Step 12A's archive code (`api/data/portfolio/`, dataset `portfolio_hl`, merged with PR #339), which collects nothing until the owner writes `accounts.json`; and plans marked paused in `MASTER-PLAN.md` (today P8, the market framework) | Owner decisions |
@@ -152,7 +152,7 @@ a row (C-Q4, approved 22-12-26). "May go when" must be something one can check, 
 | T1 | `web/public/islands/spread-chart.js` entry, kept as "thin compatibility entry" | Step 3 (d) 4 | Every wrapper uses its own entry in `island-loader.ts` |
 | T2 | Pair Trading re-exports of `epoch-sync.ts`, `EpochSyncProvider.tsx`, `ReadoutStrip.tsx` | Step 3 (e) | No import of the old path. Rewrite the imports in the same PR |
 | T3 | Pair Trading re-exports of `quant-mode.ts`, and the parts of `keymap.ts`, `SectionKeys.tsx`, `QuantModeToggle.tsx` that only pass through | Step 4 (e) | As T2. The storage key `pt.quantMode` **stays**: renaming it would lose each device's choice |
-| T4 | The text `disabled_reason="research lake off until D-39 approval"` | Step 1 | At once: D-39 is approved, so the text is wrong from the first day |
+| T4 | The text `disabled_reason="research lake off until D-39 approval"` | Step 1 | Corrected in the Step 1 spec on 23-12-26, before anything was built. C0 only checks that the old text is nowhere |
 | T5 | `api/scripts/step_o_spikes.py`, its exemption in the provider-host guard and the test that nobody imports it | Step O | Its checks have run and O-4 is live. All three go together |
 | T6 | `mysite-narrative-bot` unit and launcher, its row in the d2 table, the `Conflicts=` line, and the bot's own LLM budget file with its separate Cloudflare check | main, replaced by Step O phase O-4 | `mysite-operator-apply` has run 30 days and the bot's own LLM calls go through the LLM task (A20) |
 | T7 | `migrate_legacy_etf_budget()` and the fallback to `htf-budget/budget.sqlite3` | main | Ops g1 is settled and the supervisor store holds the value. The ledger file itself moves, it is never reset |
@@ -183,14 +183,14 @@ ledger row with its real path. A name that exists only in a document is never se
 
 ## (e) The phases
 
-### Wave 0. Before Step 1 (approved 22-12-26)
+### Wave 0. Before Step 1 (approved and done 22-12-26)
 
 These parts of C3 and C4 touch no running code and no step spec, and waiting means paying for them in every session of the upgrade.
 1. **GitHub settings** of C-Q5. **Done 22-12-26:** the owner switched on all three.
-2. **`current-state.md` and `MASTER-PLAN.md` back to the D-12 limits**, as C4 describes; the old text goes to `process/archive/`. That is
-   about 45 KB, roughly 11,000 tokens, less in each planner session. Step R phase R1's PR also updates both files, so this goes
-   before R1 or into it, never beside it.
-3. **The screenshots, in both copies, with their cause**, as C3 describes. This saves download time and disk, no tokens.
+2. **`current-state.md` and `MASTER-PLAN.md` back to the D-12 limits**, as C4 describes; the old text goes to `process/archive/`. **Done 22-12-26** (PR #346). That was
+   about 45 KB, roughly 11,000 tokens, less in each planner session. Step R phase R1's PR also updates both files, so this
+   went first.
+3. **The screenshots, in both copies, with their cause**, as C3 describes. **Done 22-12-26** (PR #346). This saves download time and disk, no tokens.
 
 The owner's yes to C-Q6 is also the approval to delete the 106 screenshot files. Whatever Wave 0 does, C3 and C4 only check. Nothing else moves forward: code removal waits for C0.
 
@@ -308,7 +308,7 @@ dependencies, tests.
 
 | File | Now | Target | How |
 |---|---|---|---|
-| `current-state.md` | 45 KB | 8,000 bytes (D-12) | What runs now, on which host, known gaps. The story of how it got there goes to the changelog |
+| `current-state.md` | 45 KB before Wave 0, which shortened it and `MASTER-PLAN.md` | 8,000 bytes (D-12) | What runs now, on which host, known gaps. The story of how it got there goes to the changelog |
 | `MASTER-PLAN.md` | 27 KB | 19,000 bytes (D-12) | Open and paused rows only |
 | `context-changelog.md` | 101 KB | 20 KB | Current quarter only; older quarters in `process/archive/changelog-YYYY-Qn.md`, unchanged |
 | `tests/all-tests.md` | 67 KB | 15 KB | Commands, tiers, markers, fixtures, known gaps. No list of tests: `pytest --collect-only` and `playwright --list` give that |
@@ -533,7 +533,7 @@ The sync rule (handover section 7) asks for this together with the spec, on ever
 | Handover section 7 | "Every PR that adds something temporary adds a row to the retirement ledger" | Before the first build (C-Q4 approved) |
 | Ops g2 | Backup covers the lake, `archive/` and `cache/attention/`; the drill opens the lake and compares trials | Done 22-12-26 (specs tree `741cf4ed`) |
 | Governance draft and specs `README.md` | D-50; this file in the index | With this spec |
-| Step 1 | T4: the wrong `disabled_reason` text | In Step 1's PLAN |
+| Step 1 | T4: the wrong `disabled_reason` text | Done in the spec 23-12-26 |
 | `MASTER-PLAN.md`, `current-state.md` | Step C as last row; "upgrade finished" at the close | First build PR; C8 |
 | R1 PLAN | Its update of the two files above follows Wave 0 and keeps to the D-12 limits | Before R1 is built |
 

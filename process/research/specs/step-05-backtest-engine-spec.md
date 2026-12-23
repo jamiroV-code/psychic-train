@@ -44,7 +44,7 @@ supplies the lake interface. Where sources disagree, the higher one wins:
 | C7 | `htf_evidence` replays at 12:35 UTC (§2.1). | `htf_evidence.score_history` is `modeled_lag` only and documented as "not an as-published performance backtest" (`htf_evidence.py:1-5, 531-535`); Step 1 does not ingest HTF evidence. | `justowling_htf_bottom_evidence` is **unsupported** in Step 5 (`unsupported-source`); `modeled_lag` is a `causal=False` transform. |
 | C8 | Engine computes inside the "research worker" (§2.4). | Step 1 matrix: `mysite-research-worker` **never** opens `direction/history.sqlite3`; `mysite-api` runs FastAPI and `mysite-watch-api` is its watchdog. | Engine runs only in `mysite-research-worker`. Live-vs-history parity runs in a separate manual read-only CLI (Q1 = A). |
 | C9 | Liquidation formula shown as an image (§2.4). | Hyperliquid docs (retrieved 08-12-26). | Formula copied from the docs and extended with the tier deduction (d3). |
-| C10 | Backtests generate directional signals. | North Star non-goal "Signal generation"; D-2; D-40 is still `proposed`. | Step 5 renders nothing and adds no route. EXECUTE requires D-40 approval first. |
+| C10 | Backtests generate directional signals. | North Star non-goal "Signal generation"; D-2; D-40 (approved 21-12-26) allows research output only on its own routes. | Step 5 renders nothing and adds no route. |
 | C11 | (none) | `test_perp_label_scope.py` scans `api/analytics/` for `aggressive`, `delta neutral/delta-neutral`, `passive`, `bullish`, `bearish`. | Backtest identifiers and strings avoid those words (`maker`, `beta_hedged`); the guard needs no allowance. |
 
 ## Facts on `main` that shape Step 5
@@ -56,10 +56,10 @@ supplies the lake interface. Where sources disagree, the higher one wins:
 | F3 | `direction_sources.closed_bars` keeps only complete calendar periods (every daily candle present, `end ≤ today`) and truncates at the last discontinuity (`direction_sources.py:43-71`); `_observation` marks a value `unavailable` unless its period is the immediately previous one and `stale` past `PERIODS[p][3]` days (3, 10, 40, 110, 380). | Replay reuses `closed_bars`, `PERIODS` and `_observation` by import. |
 | F4 | Catalogue sources: `btc.{1d,1w,1m,1q,1y}.{close,change,sma12,rsi14}`, `ethbtc.1w.ratio`, `liqtide.{1m,1w}.*`, and `justowling_htf_bottom_evidence` (`staleness_limit_days=2`) (`direction_sources.py:89-161`, `htf_view.py:55-74`). | Data contract table in (e). |
 | F5 | Each `history.sqlite3` event stores `payload.state`, `payload.detail` and `payload.snapshot = evaluate(state, catalogue)` (wall-clock `now`) plus `created_utc`, hash-chained (`direction_store.py`, `direction.py:221-226`). The file is private, machine-local and never committed (D-33). | Lane parity can be re-derived per event from stored data alone (G3/G4). CI fixtures are synthetic. |
-| F6 | Perp history is BTC/ETH only. Funding events `funding_time_utc,rate,source_premium,collected_at_utc,origin` for Binance, Bybit and Hyperliquid; Hyperliquid is hourly from `2023-06-08` and 3/day before (`reduce.HYPERLIQUID_HOURLY_FROM`); daily rows require `as_of_utc ≥ D+1 00:00 UTC` (`daily_store.py:1-17`). | Funding and spread data exist on disk but not in the Step 1 lake (Q2 = A: Step 1 addendum `lake_perp_mirror`). |
+| F6 | Perp history is BTC/ETH only. Funding events `funding_time_utc,rate,source_premium,collected_at_utc,origin` for Binance, Bybit and Hyperliquid; Hyperliquid is hourly from `2023-06-08` and 3/day before (`reduce.HYPERLIQUID_HOURLY_FROM`); daily rows require `as_of_utc ≥ D+1 00:00 UTC` (`daily_store.py:1-17`). | Funding and spread data exist on disk but not in the Step 1 lake until Step 1's addendum `lake_perp_mirror` (Q2 = A; now in Step 1 (b5)). |
 | F7 | `hl_impact_spread = |p1 − p0| / mid × 10⁴` bps from `impactPxs` (`volatility.py:98-111`). | Per-side slippage is half the spread. |
 | F8 | Pair Trading beta = cov(r_coin, r_btc) / var(r_btc) on log USD returns, pairwise deletion, `n − 1`, 80 % coverage (`co_movement.py:1-12`); pair BTC exposure `wl·β_L − (1 − wl)·β_S` (`pair_context.py:60`). | The basket hedge reuses this definition `[SYNCED 22-12-26]`. |
-| F9 | `api/pyproject.toml` has pandas, numpy and duckdb, but not Polars. | Step 5 adds `polars` (pinned in `uv.lock`). |
+| F9 | `api/pyproject.toml` has pandas, numpy and duckdb, but not Polars. | Step 2 adds `polars` (`==2.2.0`, pinned in `uv.lock`); Step 5 uses it. |
 
 ## Dependencies (interfaces only)
 
@@ -92,7 +92,7 @@ supplies the lake interface. Where sources disagree, the higher one wins:
 | Module | Role | Polars/NumPy |
 |---|---|---|
 | `spec.py` | `BacktestSpec` (pydantic `StrictModel`), error codes, pre-read validation (c). | none |
-| `transforms.py` | `TRANSFORMS` registry; every entry declares `causal: bool` and `window='trailing'`. | NumPy |
+| `transforms.py` | Thin adapter over Step 2's one registry (`feature_pipeline`), no registry of its own; every entry declares `causal: bool` and `window='trailing'`. | NumPy |
 | `data.py` | The only lake access: `decision_frame(series_ids, t0, ingest_cutoff, availability)` (registered causal reader) and `outcome_frame(series_ids, start, end, ingest_cutoff)` (realized history, d0). Returns typed `DecisionFrame` / `OutcomeFrame`. | Polars |
 | `clock.py` | Decision grid, period-completeness and knowledge gates, fill schedule, lookahead assertions (b). | Polars |
 | `catalogue.py` | `catalogue_as_of(t_decision)`: rebuilds catalogue entries from `DecisionFrame`s using `direction_sources.closed_bars`, `PERIODS`, `_observation` and `compute_rsi`. | pandas (same calls as live) |
@@ -353,9 +353,9 @@ ledger's own equity.
 | `liqtide.*` | Step 1 b3 snapshot ids `[STEP-1 SYNC]` | `immutable_snapshot` / `observed`; causal history starts at lake go-live (first run `seeded_from_cache`) | yes, forward only |
 | `justowling_htf_bottom_evidence` | none | — | no ⇒ `unsupported-source` |
 | Execution bars, oracle proxy | `ohlcv:hyperliquid-perp:<COIN>:1h:{open,high,low,close}` `[SPIKE: 1h backfill depth]` | `raw_exchange` (outcome read) | yes (Step 1 b2) |
-| Funding events | `funding:{hyperliquid,binance,bybit}:<COIN>:-:rate` (`event_ts` = funding instant) | `raw_exchange` (outcome) | **no** (Q2 = A: `lake_perp_mirror`, Step 1 addendum) |
-| Impact spread | `perp:hyperliquid:<COIN>:1d:impact_spread_bps` | `immutable_snapshot` (outcome) | **no** (Q2 = A: `lake_perp_mirror`, Step 1 addendum) |
-| Oracle snapshot (diagnostic) | `perp:hyperliquid:<COIN>:-:oracle_px` | `immutable_snapshot` (outcome) | **no** (Q2 = A: `lake_perp_mirror`, Step 1 addendum) |
+| Funding events | `funding:{hyperliquid,binance,bybit}:<COIN>:-:rate` (`event_ts` = funding instant) | `raw_exchange` (outcome) | yes: `lake_perp_mirror` (Q2 = A, Step 1 (b5)) |
+| Impact spread | `perp:hyperliquid:<COIN>:1d:impact_spread_bps` | `immutable_snapshot` (outcome) | yes: `lake_perp_mirror` (Q2 = A, Step 1 (b5)) |
+| Oracle snapshot (diagnostic) | `perp:hyperliquid:<COIN>:-:oracle_px` | `immutable_snapshot` (outcome) | yes: `lake_perp_mirror` (Q2 = A, Step 1 (b5)) |
 | Max leverage cross-check | `universe:hyperliquid-perp:<name>:-:max_leverage` | `immutable_snapshot` | yes (Step 1 b4) |
 
 A run's effective start is the latest first-causal-observation among its required series. Liqtide-based configs
@@ -376,8 +376,8 @@ tests `api/tests/analytics/backtest/test_{spec,clock,catalogue_parity,lane_parit
 `api/tests/tooling_guards/test_backtest_isolation.py`, `api/tests/tooling_guards/test_backtest_canary.py`.
 
 Modified: `api/scripts/research_worker.py` (register `backtest_run`) `[STEP-1 SYNC]`; Step 1's `CAUSAL_MODULES` tuple
-(append `api.analytics.backtest.data`, one line) `[STEP-1 SYNC]`; `api/pyproject.toml` + `api/uv.lock` (`polars`).
-Per Q2 = A, no ingestion file is touched (`lake_perp_mirror` belongs to the Step 1 addendum). Process docs change only at UPDATE PROCESS after D-40 approval.
+(append `api.analytics.backtest.data`, one line) `[STEP-1 SYNC]`; `api/pyproject.toml` + `api/uv.lock` only if Step 2 has not added `polars` yet.
+Per Q2 = A, no ingestion file is touched (`lake_perp_mirror` belongs to the Step 1 addendum). Process docs change only at UPDATE PROCESS.
 
 ### Strictly untouched
 
@@ -484,9 +484,9 @@ Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the 
 
 ---
 
-## Addendum MF-4: `kind = xs_factor` (PROPOSED 14-12-26, validated with the MF spec r1.2)
+## Addendum MF-4: `kind = xs_factor` (approved with D-40, validated with the MF spec r1.2)
 
-Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) sections 5 and 8. Status: PROPOSED.
+Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) sections 5 and 8. Status: approved.
 - `BacktestSpec.kind` gains `xs_factor`: a point-in-time cross-sectional long/short factor on Hyperliquid core perps
   (or Binance USD-M for validation stage 1). One job = one spec; every field from a closed grid (universe all /
   top25 / top50; grid 4h / 1d; lookback 7 / 14 d; skip 0 / 1 d; λ 0 / 0.25; construction; weights; rebalance weekly

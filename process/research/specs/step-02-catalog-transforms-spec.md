@@ -83,7 +83,7 @@ any `web/` change; Step 5+ backtesting, labeling, CV/DSR, AI discovery, executio
 ### Series identity
 
 Step 1 grammar `{family}:{source_id}:{instrument}:{interval}:{field}`, regex
-`^[a-z0-9_]+:[a-z0-9-]+:[A-Za-z0-9._-]+:(15m|1h|4h|1d|1w|-):[a-z0-9_]+$` (Step 1's plus `1w`, which exists only as a
+`^[a-z0-9_]+:[a-z0-9-]+:[A-Za-z0-9._-]+:(15m|1h|4h|8h|1d|1w|-):[a-z0-9_]+$` (Step 1's plus `1w`, which exists only as a
 derived catalog series). In-house derived series use `source_id = justowling`. An **`ohlc_group`** is the first four
 segments of a series whose five siblings `…:{open,high,low,close,volume}` all exist with one cadence
 (e.g. `ohlcv:hyperliquid-perp:BTC:4h`). **One id, one entry:** when the lake holds a `series_id` and its dataset is on,
@@ -119,7 +119,7 @@ Query: `q` (case-insensitive substring of `series_id`/`display_name`, ≤ 64 cha
 | `series_id` | str | Grammar above. |
 | `domain` | str | One of `CATALOG_DOMAINS`. |
 | `display_name`, `unit` | str | Plain English, no `BANNED_COPY_RE` token. |
-| `cadence` | `15m│1h│4h│1d│1w│event` | `event` for `interval = '-'`. |
+| `cadence` | `15m│1h│4h│8h│1d│1w│event` | `event` for `interval = '-'`. |
 | `default_scale` | `linear│log│percent│bps│zscore│rank_0_100` | Per source. |
 | `vintage_class` | Step 1 closed set | Lake class when served from the lake, else `mutable_warning`. |
 | `causal_availability_rule` | `as_of_knowledge_ts│exchange_close_backfill_opt_in│not_causal_mutable` | `exchange_close_backfill_opt_in` only for lake `raw_exchange` series with `interval ≠ '-'` (Step 1 read rule 4). |
@@ -549,9 +549,9 @@ Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the 
 
 ---
 
-## Addendum MF-3: cross-sectional feature ops (PROPOSED 14-12-26, validated with the MF spec r1.2)
+## Addendum MF-3: cross-sectional feature ops (approved with D-40 and D-44, validated with the MF spec r1.2)
 
-Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 7. Status: PROPOSED.
+Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 7. Status: approved.
 - Two new `op_class` values: **`derive`** (causal, prefix-invariant, declares an output grid different from its input
   grid; first op `daily_notional` = Σ `volume × close` over the day's six 4h bars, null unless all six exist, output
   on the 1d grid, known when its last 4h bar is) and **`xs_feature`** (input a panel `(t, instrument)` plus a
@@ -568,10 +568,10 @@ Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1
 - Names with `rank`/`score` stay in `api/analytics/transforms/` and research models; never in monitoring payloads.
 - Gates: MF spec AC-MF-15, AC-MF-16.
 
-## Addendum S34: frontend contract from Steps 3-4 (PROPOSED 21-12-26, before Step 2 PLAN)
+## Addendum S34: frontend contract from Steps 3-4 (approved 22-12-26)
 
 Source: `step-03-synced-chart-stack-spec.md` r1 (f) and `step-04-quant-mode-workspaces-spec.md` r1 (f), written before
-Step 2 PLAN so the catalog matches the chart stack and Quant Mode (owner decision 11, 21-12-26). Status: PROPOSED; Step 2
+Step 2 PLAN so the catalog matches the chart stack and Quant Mode (owner decision 11, 21-12-26). Status: approved; Step 2
 PLAN takes all rows. Owner decisions S34-Q1 (monitoring set) and S34-Q2 (banned-word ids refused) = A, 22-12-26. D-40 (approved 21-12-26) sync 1 is the reason for R1, R8 and R9.
 
 | # | Change to Step 2 |
@@ -612,3 +612,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Job files | `job_blobs/` moves with the queue to `state/research/job_blobs/`. On the laptop the research worker's unit cannot see the old path `state/job_blobs/`. |
 | Second audit: folder mode | The API sets each new `job_blobs/<job_id>/` to `2770`, so the worker (another user on the laptop) can write `out.arrow` and delete the folder. |
 | Step V (approved 23-12-26) | One new `feature` op, `channel_share`: the ensemble of Step V section (g) as a number from 0 to 1, causal, with its own unit test and the canary like every op. It comes with the Step V phase that needs it first and is not in `MONITORING_OPS`. The `direction` domain stays out of the catalog. |
+| Consistency check (23-12-26) | `8h` joins the id grammar and `cadence`, for the 8-hour funding series of Step 1 A3. MF-3 and S34 are marked approved. |
