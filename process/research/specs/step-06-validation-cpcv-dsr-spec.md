@@ -541,3 +541,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 |---|---|
 | Openers | This step adds 0 SQLite openers. The sync log said one; that was wrong and is corrected above. |
 | Nav | `/backtest` gets the chord `g k` (Step 4). |
+| Step Q (approved 23-12-26): page | The page question of `/backtest`: "Does this rule hold after costs, and after counting every try?" Its main surface is the result sheet. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
