@@ -249,3 +249,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Step Q (approved 23-12-26): rail | This step puts `/workbench` after System, as approved (S34-Q4). Step Q phase Q-2 later moves it to the group Research (Q-D2). |
 | Step Q (approved 23-12-26): 28 px line | (a)3 stays as it is in this step. After the owner's yes at the preview of Q-2, the line also holds the name of the page and the status in words. |
 | Step Q (approved 23-12-26): new pages | This step adds no page, so it has no page question of its own. The dock and the 28 px line take their place from the main surface of the page they stand on. |
+| Step V (approved 23-12-26) | One entry in the site palette, only while the editor of the direction model is open: "Add an input". `/research/direction` is a tab of `/research` and gets no chord of its own. |

@@ -264,7 +264,7 @@ without a UI change (MF-1a runs on the PC since 21-12-26), so the former spike i
 ### b1. Full ALFRED vintages for FRED
 
 New `api/data/fred_alfred_adapter.py`. Series: WALCL, WDTGAL, WTREGEN, RRPONTSYD, DTWEXBGS (the `run_fred_liquidity`
-set) plus WRESBAL.
+set) plus WRESBAL. Step V adds nine ids (addendum A3-8).
 
 **Vintage-cap-safe full pull** (FRED/ALFRED is limited to 2,000 vintage dates per request; daily series exceed it):
 1. `GET fred/series/vintagedates` (`realtime_start=1776-07-04`, `realtime_end=9999-12-31`, `limit=10000`, page with
@@ -460,6 +460,8 @@ reproducibility relies on in-row `knowledge_ts_utc` and `run_seq`, not on retain
 | `install_duckdb_extensions.py` (one-time CLI) | none | none | none | never | never | never |
 | `mysite-research-worker` (new) | `READ_ONLY` | read | **sole consumer** | **never** | **never** | **never** |
 | `research_worker enqueue` CLI | none | none | insert only | never | never | never |
+| Step V jobs `direction_state` and `direction_sources` (in `mysite-api`, one thread each run) | `READ_ONLY` through `catalog_store`, under the shared lake gate | none | none | existing store | `direction_state` only, read through `direction.snapshot()`; never written | read only. Writes go to `state/direction_computed/`, which only `mysite-api` opens (these two jobs and its routes; not the worker, not the order program) |
+| `mysite-research-worker`, Step V results | as above | as above | as above | **never** | **never** | **never**. Writes `research/direction/`; the API only reads it |
 | `mysite-watch-api` | unchanged (none) | none | none | existing read | none | none |
 | `mysite-pair-collector` / `-archive` | none | none | none | unchanged | none | `pair_trading/` unchanged |
 
@@ -783,6 +785,17 @@ Amendments to this spec:
   512 MB available RAM (lowered from 1.5 GB in PR #340: the owner's 8 GB PC usually has 1.1 to 1.5 GB free).
 - **A3-7 `8h` interval.** `8h` joins the `series_id` regex, the registry's `interval` set and `bar_step`, for
   `funding:binance-usdm:<SYM>:8h:rate`: `event_ts_utc` = period open, `exchange_close` knowledge = period close + 60 s.
+- **A3-8 Step V's data (V-0, approved 23-12-26).** Two PRs beside MF-1b, same writer, same rules W1 to W6. The table is section (c) of the Step V spec:
+  - New dataset `lake_xv_binance_hourly` (`raw_exchange`, `api/data/binance_usdm_xv_hourly_adapter.py`, every 4 hours at :05; archive for the past, REST forward):
+    `ohlcv:binance-usdm-hourly:{BTC,ETH,SOL}USDT:1h:{open,high,low,close,volume,taker_buy_volume}`,
+    `perp:binance-usdm-metrics:{BTC,ETH,SOL}USDT:1h:open_interest_coin` and `perp:binance-usdm-metrics:{BTC,ETH}USDT:1h:premium_index`.
+    Archive and REST must agree within 0.1 % on at least 20 days before it goes live (`venue-mismatch` stops the run). Open interest is in coins, the last
+    5-minute value of the hour, not older than 15 minutes, else null. A missing hour stays a gap.
+  - `lake_xv_binance_usdm` gains `volume` and `taker_buy_volume`; `lake_hl_perp_bars` gains 15-minute bars for BTC, ETH and SOL only.
+  - `lake_fred_alfred` gains `VIXCLS`, `VXVCLS`, `BAA10Y`, `T10Y2Y`, `DGS10` and `BAMLH0A0HYM2` (kept from now on, badge `short-history`); with phase V-4 also
+    `SP500`, `NASDAQ100`, `DTB3`. A business-day value is carried for at most 5 days (Step 7, `release_business_daily`). They stay on the owner's machine: copyright.
+  - About 20 MB once and 5 MB a year; at most 150 MB of memory per job. Every id fits today's grammar.
+  - The option price archive `direction_option_marks` (V-0a) needs no lake: it is written like MF-1a and may start before this step.
 - Gates: MF spec AC-MF-2..AC-MF-7 and AC-MF-35 join this step's Hard Exit Gate for the A3 datasets.
 
 ## Post-merge sync log (22-12-26, main 40987387)
@@ -815,3 +828,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Queue path | `experiments.sqlite3` lives in `state/research/` from the first build, as ops c4 and Step 8A (i) need. No later move. |
 | Openers | This step adds two SQLite openers (`experiments_queue.py`, `catalog_store.py`) and one DuckDB opener (`catalog_store.py`). See the opener table in the handover, section 6. |
 | `disabled_reason` text (Step C, T4) | D-39 is approved, so "until D-39 approval" is wrong. The PLAN writes `"research lake off until the owner turns it on"`. The switch itself does not change. |
+| Step V (approved 23-12-26) | "Who opens what" has two new rows, b1 and addendum A3-8 have the new data. No new database opener. Gate V-G8 of the Step V spec joins the gates of the A3 datasets. |
