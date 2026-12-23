@@ -4,12 +4,12 @@ description: "DRAFT decision text for D-39..D-42 (deep bitemporal retention + Du
 keywords: governance, decisions, d-39, d-40, d-41, d-42, ducklake, bitemporal, retention, quant mode, backtesting, ai discovery, execution, tailscale, linux host, guards, north star
 date: 09-12-26
 revision: r3 (09-12-26) — owner decisions on FRED key, extension install and experiments_queue applied after validator r2 PASS; syncs 10-12-26: D-40/D-41 with Step 8 r2.1, D-42 with Step 9 r2, Step 10 r2 and Step 11 r2.1
-status: APPROVED 21-12-26 (owner decisions brief): D-39, D-40, D-41, D-42, D-45, D-48 approved (D-43 in the ops spec); D-44, D-46, D-47 approved earlier. Not yet recorded in decisions.md or north-star.md: each is recorded with the first PR of its step.
+status: APPROVED 21-12-26 (owner decisions brief): D-39, D-40, D-41, D-42, D-45, D-48 approved (D-43 in the ops spec); D-44, D-46, D-47 approved earlier; D-49, D-50 approved 22-12-26 and D-51 approved 23-12-26. Not yet recorded in decisions.md or north-star.md: each is recorded with the first PR of its step.
 ---
 
 # Governance draft: D-39 .. D-42
 
-**STATUS: APPROVED 21-12-26** — every decision in this file is approved by the owner (D-39 to D-42, D-45, D-48 on 21-12-26 with the syncs in each status line; D-44 on 14-12-26; D-46 on 18-12-26; D-47 on 19-12-26; D-49, Step O, on 22-12-26, text in the Step O spec; D-50, Step C, on 22-12-26, at the end of the decisions below). Validator r2 PASS; owner decisions of 09-12-26 applied.
+**STATUS: APPROVED 21-12-26** — every decision in this file is approved by the owner (D-39 to D-42, D-45, D-48 on 21-12-26 with the syncs in each status line; D-44 on 14-12-26; D-46 on 18-12-26; D-47 on 19-12-26; D-49, Step O, on 22-12-26, text in the Step O spec; D-50, Step C, on 22-12-26, and D-51, Step Q, on 23-12-26, at the end of the decisions below). Validator r2 PASS; owner decisions of 09-12-26 applied.
 The former POST-MERGE SYNC tags were re-checked against main 40987387 on 22-12-26 and are closed.
 
 ## Summary
@@ -452,7 +452,31 @@ entry (approved). Resolved 10-12-26 and removed: D-42 package location (`api/exe
 - **Must not be weakened:** D-28 and D-37 (changed by the ops spec, not here), D-35, D-39 (no trial, vintage or archive row is removed).
 - **Why:** the owner wants a clean repository after the upgrade without losing failed trials, history or emergency code.
 - **Status:** **APPROVED 22-12-26 by the owner** (C-Q2 to C-Q6, option A each). Recorded in `decisions.md` with the first build PR that adds a
-  ledger row, at the latest with Step C phase C0.
+  ledger row, at the latest with Step C phase C0. Extended by D-51 (23-12-26): more tools allowed in CI.
+
+## D-51 Pages that answer first, and checks that run (APPROVED 23-12-26 by the owner; specified in `step-Q-ui-craft-and-verification-spec.md` r3.1)
+
+> **Decision:**
+> 1. Every page answers one question. Its main surface starts within the first screen budget. The numbers in the budget files may get
+>    stricter, not looser, without an owner decision.
+> 2. A setting that changes how a number is calculated is visible whenever it is away from its default. Rows that are left out are counted.
+>    No control, number or panel disappears without the owner's yes.
+> 3. A page says in words what is late and since when. A code or a colour alone is not enough.
+> 4. Numbers and dates are written by one shared file, in one language, never in the browser's.
+> 5. Every test that needs no network and no real account runs in CI. The exceptions stand on a written list with their reason, and a test
+>    file that no list names fails. Every visible promise in an approved UI spec has a check, or a line on the owner's list.
+> 6. CI may use, next to D-50: Ruff's bug rules, Biome for two React hook rules, `svelte-check`, Schemathesis and Playwright. No formatter,
+>    no scheduled job, no paid service.
+> 7. The capital limit of Step 11 is not raised until the tests of `api/execution/` have been measured on the running version, with nothing
+>    unread. The owner signs this in the rollout checklist, per commit.
+
+- **Extends D-50**, which allows only Ruff `F401` and `F841`, Knip and gitleaks in CI.
+- **Changes S34-Q4:** Workbench stands in the group Research and not after System (Q-D2). Until Q-2 builds the groups it stands where Step 4 puts it.
+- **Leaves as they are:** D-2, D-12, D-28, D-33 to D-36, D-39, D-40, D-42, D-44, D-47.
+- **Why:** pages that show their settings before their data, 91 flaws found on the live site, and tests that existed and never ran.
+- **Alternatives not chosen:** section (m) of the Step Q spec, column B.
+- **Status:** **APPROVED 23-12-26 by the owner**, all seven rules (rule 7 was asked on its own, Q-D8). Recorded in `decisions.md` with the first build PR of Step Q, which is
+  the early part. Rule 7 is also in Step 11 (b3) and L15.
 
 ## Narrative sync log (14-12-26)
 
@@ -485,7 +509,7 @@ wins.
 | Item | Effect |
 |---|---|
 | Page routes | The 14 page routes on main equal the D-40 list |
-| Decisions | D-39 to D-50 approved; each is recorded in `decisions.md` with the first PR of its step. The last decision recorded on main is D-38 |
+| Decisions | D-39 to D-51 approved (D-51 on 23-12-26); each is recorded in `decisions.md` with the first PR of its step. The last decision recorded on main is D-38 |
 | D-49 (Step O) | **APPROVED 22-12-26 by the owner** (decision card). Text in the Step O spec (r2.1 section 8.1 as changed by r2.3 A1); recorded with the PR of phase O-1 |
 
 ## Audit fixes (22-12-26, checked against main 6e68b9db)
