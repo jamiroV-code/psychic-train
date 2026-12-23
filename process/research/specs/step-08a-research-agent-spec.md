@@ -779,3 +779,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Anthropic models | `claude-sonnet-5-5` and `claude-opus-5-5` are settings, not decisions. `[PLAN VERIFY]`: the current model ids and prices, and whether the Batch and prompt-cache discounts add up. If prices differ, the worst-case month in (g) is worked out again; the 5 USD cap does not move. |
 | Second audit: persistent WAL | Dropped: Python's `sqlite3` has no `file_control`. (i) now relies on the database file's mode plus the retry. |
 | Second audit: AGENT guard | Two binds, `state/research` and `state/llm`, as in the unit. |
+| Step V (approved 23-12-26) | The same rule for the agent: no market state, no table per state and no result of campaign T in its prompts, tools or motif ledger. |
