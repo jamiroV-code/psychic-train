@@ -41,7 +41,7 @@ branch `claude/quant-step2-catalog-spec`); (4) roadmap §2.2, §2.3, §5.3, §8.
 | C3 | `/regime` composite as a mask. | `build_reduced_composite` reads latest-vintage FRED and caches directly (`mutable_warning` per Step 1). | Masks are rebuilt from lake reads (ALFRED, snapshots) with the composite's own pure helpers; parity-tested (H11). Components without causal history are absent, never zero (the composite's own rule). |
 | C4 | skfolio provides `deflated_sharpe_ratio` and CPCV (§2.4, §8.3). | skfolio docs: `CombinatorialPurgedCV(n_folds, n_test_folds, purged_size, embargo_size)` uses one uniform purge size; no DSR function is documented. purgedcv 1.0.6 (MIT, Python ≥ 3.11) takes per-observation `prediction_times` / `evaluation_times`. | **purgedcv** supplies the splitters (CPCV, walk-forward, CSCV). **skfolio is not adopted** (O2): its solver stack is heavy for one helper. Marchenko–Pastur denoising, ONC (`scipy.cluster.vq.kmeans2` + NumPy silhouette), PSR/DSR and PBO are short in-house NumPy/SciPy code with golden tests. No scikit-learn. |
 | C5 | Romano–Wolf stepdown fed by `N_eff` (§5.3). | Request scope for Step 6. | Deferred (non-goal); the ledger stores what it needs. |
-| C6 | Directional labels allowed on `/backtest` (D-40 draft). | `test_perp_label_scope.py` scans `web/app/`, `web/components/`, `web/lib/`, `api/routers/`, `api/models/`, `api/analytics/`, `api/data/`. | Step 6 uses the editor's own vocabulary (positive / neutral / negative, long / short, maker / taker) and takes **no** allowance; the guard's lists stay unchanged. |
+| C6 | Directional labels allowed on `/backtest` (D-40). | `test_perp_label_scope.py` scans `web/app/`, `web/components/`, `web/lib/`, `api/routers/`, `api/models/`, `api/analytics/`, `api/data/`. | Step 6 uses the editor's own vocabulary (positive / neutral / negative, long / short, maker / taker) and takes **no** allowance; the guard's lists stay unchanged. |
 | C7 | Quant Mode `T` shortcut. | No site-wide Quant Mode or global shortcut registry exists on `main`. Sync 14-12-26: PT-UI-1 merged to `main` 14-12-26 (PR #295, review fixes PR #296), so `/pair-trading` has a section-scoped Quant Mode and a keymap registry (`web/lib/pair-trading/keymap.ts`: `g s`, `g p`, `g t`, `x`, `q`, `?`, Ctrl/Cmd+K, `l` and `s` on a focused coin row; later `1` to `4`, `j`, `e`, `/`). `T` is free there, and Step 4 lifts that registry site-wide (governance D-40, Pair Trading sync note). | `T` is wired only through Step 4's registry when merged `[STEP-4 SYNC]`; otherwise Step 6 ships no global shortcut. |
 | C8 | Step 1 matrix: `mysite-api` HTTP routes open `experiments.sqlite3` "none". | Request (d): the page polls and cancels jobs. | Amendment `[STEP-1 SYNC]` (same shape as Step 2's A2): through `experiments_queue.py` only, `mysite-api` may insert and read jobs, set `cancel_requested_utc`, **append `campaigns` rows**, and read `trials` / `validation_reports`. It **never** writes `trials` or `validation_reports` (worker only). It also reads lake **metadata** (`series_registry`, newest committed `run_seq`) for spec validation, never observations `[STEP-2 SYNC]`. |
 | C9 | Step 5: "no parameter grid or sweep API (needs the Step 6 trial ledger)". | — | Step 6 adds a bounded sweep (≤ 50 variants per request), every variant one trial. |
@@ -81,7 +81,7 @@ dependency, pinned in `uv.lock`: `purgedcv` (MIT; plus whatever it pulls transit
   never apply a step twice. `3` ⇒ nothing. Only an unknown or future version (`< 0` or `> 3`, e.g. `4`) raises
   `SchemaVersionError`; the file is preserved and the page state is `unavailable`. So `GET /api/backtest` works
   even if the worker has never started. The `2 → 3` step also widens Step 1's `jobs.status` set
-  `{queued, claimed, done, failed, cancelled}` with `interrupted` `[STEP-1 SYNC]`.
+  `{queued, claimed, done, failed, cancelled}` (and Step 2's `pending_input`, which stays) with `interrupted` `[STEP-1/2 SYNC]`.
 - `campaigns(seq PK, campaign_id UNIQUE, created_utc, name, hypothesis, instrument, kind, cadence, period_start,
   period_end, ingest_cutoff, prev_digest, digest UNIQUE)`. `hypothesis` (1–2,000 chars) is **required**: a
   pre-registered statement written before any trial. Trials must match the campaign's instrument, kind, cadence,
@@ -487,9 +487,9 @@ Python ≥ 3.11, `prediction_times` / `evaluation_times`, CPCV, walk-forward, CS
 
 ---
 
-## Addendum MF-5: momentum campaigns (PROPOSED 14-12-26, validated with the MF spec r1.2)
+## Addendum MF-5: momentum campaigns (approved with D-40, validated with the MF spec r1.2)
 
-Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 9. Status: PROPOSED; owner Q5 = A (14-12-26).
+Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) section 9. Status: approved; owner Q5 = A (14-12-26).
 - **Schema, inside this spec's own 2 → 3 migration** (MF-5 lands with this step's PLAN, so the columns exist from the
   table's creation and no existing row's `canonical(row)` changes): `campaigns` gains `stage ∈ {none, stage1,
   stage2}`, `freeze_date`, `registered_specs_json` (sorted `spec_hash` list with trial id and role),
@@ -543,5 +543,6 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Nav | `/backtest` gets the chord `g k` (Step 4). |
 | Step Q (approved 23-12-26): page | The page question of `/backtest`: "Does this rule hold after costs, and after counting every try?" Its main surface is the result sheet. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
 | Step V (approved 23-12-26): kind | `trend_book` joins the kinds of the ledger (phase V-4). A run of another kind in its campaigns stays refused, and every trial is in the ledger before its result can be read. |
-| Step V (approved 23-12-26): tests | Its campaigns use Holm's correction and a test at equal risk: the difference of two Sharpe ratios with the standard error of Ledoit and Wolf (2008), Newey-West over 20 days. Both live in this step's validation package. Romano-Wolf stays deferred (C5). A follow-up campaign carries the earlier looks in `looks_carried`, the same field as MF-5's `carried_looks`. |
+| Step V (approved 23-12-26): tests | Its campaigns use Holm's correction and a test at equal risk: the difference of two Sharpe ratios with the standard error of Ledoit and Wolf (2008), Newey-West over 20 days. Both live in this step's validation package. Romano-Wolf stays deferred (C5). A follow-up campaign carries the earlier looks in MF-5's field `carried_looks`. |
 | Step V (approved 23-12-26): gate | The confidence gate does not change. For the candidate of campaign C all seven possible combinations count as trials. |
+| Consistency check (23-12-26) | The set of job statuses keeps Step 2's `pending_input`. Step V's text used a second name, `looks_carried`; there is one field, `carried_looks`. |
