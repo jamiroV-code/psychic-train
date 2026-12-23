@@ -18,7 +18,7 @@ from api.data.attention.types import SourceSeries
 
 
 def store_path(source: str, symbol: str) -> Path:
-    return cache.CACHE_ROOT / "attention" / source / f"{symbol.upper()}.parquet"
+    return cache.safe_cache_path(cache.CACHE_ROOT, "attention", source, f"{symbol.upper()}.parquet")
 
 
 def _utc_today() -> date:
@@ -92,7 +92,9 @@ def write_series(series: SourceSeries, today: date | None = None, mode: str = "f
 
 
 def pull_archive_path(source: str, pull_date: date) -> Path:
-    return cache.CACHE_ROOT / "attention" / f"{source}_pulls" / f"{pull_date.isoformat()}.parquet"
+    return cache.safe_cache_path(
+        cache.CACHE_ROOT, "attention", f"{source}_pulls", f"{pull_date.isoformat()}.parquet"
+    )
 
 
 def read_pull_archive(source: str, pull_date: date) -> dict[str, list[tuple[date, float]]]:

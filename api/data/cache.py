@@ -126,6 +126,22 @@ def cache_root() -> Path:
         return data_root() / "cache"
     return CACHE_ROOT
 
+
+def safe_cache_path(root: Path, *parts: str) -> Path:
+    """`root` joined with `parts`, each a single file or folder name; ValueError for anything that could leave `root`.
+
+    Compares text only and never touches the disk: this runs on every cache read, and resolving links each time is
+    slow. Links inside the cache are the owner's own and are followed as before.
+    """
+    for part in parts:
+        if not part or part in (".", "..") or any(c in part for c in "/\\\0"):
+            raise ValueError(f"unsafe cache path component: {part!r}")
+    base = os.path.abspath(root)
+    target = os.path.normpath(os.path.join(base, *parts))
+    if not target.startswith(base.rstrip(os.sep) + os.sep):      # a Windows drive name such as "C:x" replaces the root
+        raise ValueError("cache path outside root")
+    return Path(target)
+
 OHLCV_COLUMNS = ["timestamp", "open", "high", "low", "close", "volume", "source"]
 
 # --------------------------------------------------------------------------
@@ -249,7 +265,7 @@ def bootstrap_cache_dirs() -> None:
 
 
 def ohlcv_path(symbol: str, timeframe: Timeframe) -> Path:
-    return cache_root() / "ohlcv" / symbol.upper() / f"{timeframe}.parquet"
+    return safe_cache_path(cache_root(), "ohlcv", symbol.upper(), f"{timeframe}.parquet")
 
 
 def read_ohlcv(symbol: str, timeframe: Timeframe) -> pd.DataFrame:
@@ -257,15 +273,15 @@ def read_ohlcv(symbol: str, timeframe: Timeframe) -> pd.DataFrame:
     path = ohlcv_path(symbol, timeframe)
     if not path.exists():
         return pd.DataFrame(columns=OHLCV_COLUMNS)
-    df = _connect().sql(
-        f"SELECT * FROM read_parquet('{path.as_posix()}') ORDER BY timestamp"
+    df = _connect().execute(
+        "SELECT * FROM read_parquet(?) ORDER BY timestamp", [path.as_posix()]
     ).df()
     return _as_utc(df)
 
 
 def ohlcv_meta_path(symbol: str, timeframe: Timeframe) -> Path:
     """`fetched_at` sidecar for one (symbol, timeframe) (T32 / S1, B1)."""
-    return cache_root() / "ohlcv" / symbol.upper() / f"{timeframe}.meta.json"
+    return safe_cache_path(cache_root(), "ohlcv", symbol.upper(), f"{timeframe}.meta.json")
 
 
 def _atomic_write_bytes(data: bytes, path: Path) -> None:
@@ -343,8 +359,8 @@ def ohlcv_bar_count(symbol: str, timeframe: Timeframe) -> int:
     path = ohlcv_path(symbol, timeframe)
     if not path.exists():
         return 0
-    result = _connect().sql(
-        f"SELECT COUNT(*) AS n FROM read_parquet('{path.as_posix()}')"
+    result = _connect().execute(
+        "SELECT COUNT(*) AS n FROM read_parquet(?)", [path.as_posix()]
     ).df()
     return int(result["n"].iloc[0])
 
@@ -353,8 +369,8 @@ def ohlcv_last_refresh(symbol: str, timeframe: Timeframe) -> pd.Timestamp | None
     path = ohlcv_path(symbol, timeframe)
     if not path.exists():
         return None
-    result = _connect().sql(
-        f"SELECT MAX(timestamp) AS last_ts FROM read_parquet('{path.as_posix()}')"
+    result = _connect().execute(
+        "SELECT MAX(timestamp) AS last_ts FROM read_parquet(?)", [path.as_posix()]
     ).df()
     val = result["last_ts"].iloc[0]
     if pd.isna(val):
@@ -761,7 +777,7 @@ class OnchainMergeResult:
 
 
 def onchain_series_path(source: str, chain_id: str, metric: str) -> Path:
-    return cache_root() / "onchain" / source / chain_id / f"{metric}.parquet"
+    return safe_cache_path(cache_root(), "onchain", source, chain_id, f"{metric}.parquet")
 
 
 def _empty_onchain_frame() -> pd.DataFrame:
@@ -773,7 +789,7 @@ def read_onchain_series(source: str, chain_id: str, metric: str) -> pd.DataFrame
     path = onchain_series_path(source, chain_id, metric)
     if not path.exists():
         return _empty_onchain_frame()
-    df = _connect().sql(f"SELECT * FROM read_parquet('{path.as_posix()}') ORDER BY date").df()
+    df = _connect().execute("SELECT * FROM read_parquet(?) ORDER BY date", [path.as_posix()]).df()
     return df[ONCHAIN_COLUMNS].astype(_ONCHAIN_DTYPES).reset_index(drop=True)
 
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -122,6 +123,8 @@ class OriginHandler(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         if u.path == "/set":
             acct = q.get("acct", ["x"])[0]
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", acct):
+                acct = "x"
             cookies = [
                 "auth_token=FAKE; Max-Age=86400; Path=/; HttpOnly; SameSite=Lax",
                 "ct0=FAKE; Max-Age=86400; Path=/; SameSite=Lax",

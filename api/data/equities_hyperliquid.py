@@ -64,7 +64,7 @@ def market_for(ticker, exchange):
 
 
 def _root(ticker):
-    return cache.CACHE_ROOT / CACHE_DIR / ticker
+    return cache.safe_cache_path(cache.CACHE_ROOT, CACHE_DIR, ticker)
 
 
 def _capture(ticker, include_frames=True):

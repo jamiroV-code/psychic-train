@@ -1,3 +1,5 @@
+import { scriptString } from "@/lib/script-string";
+
 // Quant Mode (UI spec 4.3, owner decision QU-6): a device preference, not view state, so it never enters the URL.
 // The section sets `data-quant-mode` on <html>; pair-trading.css keys every rule on it at >= 1024 px. The section
 // removes the attribute when it unmounts, so no other route is affected. Quant Steps 3 and 4 move the switch into a
@@ -7,7 +9,7 @@ export const QUANT_MODE_KEY = "pt.quantMode";
 export const QUANT_MODE_ATTR = "data-quant-mode";
 
 /** Runs at the top of the section layout, before the section paints: applies the stored choice. */
-export const QUANT_MODE_BOOT_SCRIPT = `(()=>{let q="false";try{if(localStorage.getItem(${JSON.stringify(QUANT_MODE_KEY)})==="true")q="true"}catch{}document.documentElement.setAttribute(${JSON.stringify(QUANT_MODE_ATTR)},q)})()`;
+export const QUANT_MODE_BOOT_SCRIPT = `(()=>{let q="false";try{if(localStorage.getItem(${scriptString(QUANT_MODE_KEY)})==="true")q="true"}catch{}document.documentElement.setAttribute(${scriptString(QUANT_MODE_ATTR)},q)})()`;
 
 const listeners = new Set<() => void>();
 
