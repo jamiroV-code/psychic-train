@@ -4,7 +4,7 @@ description: "Step R SPEC of the quant-platform roadmap: a self-healing data rel
 keywords: step r, data reliability, self-healing, write-audit-publish, invariants, series class, unit shift, stuck feed, soft 403, sub-source, cross-source, failover, warm backup, cold backup, provenance, slo, mttr, repair agent, diagnostician, context distiller, groq, gemini, draft pr, sandbox, privilege split, incident corpus, rejection memory
 date: 19-12-26
 revision: r3.5 (22-12-26) narrative sign-off on llm_client.py recorded with its conditions. r3.4 (22-12-26) S1 live probe recorded (PC, all six URLs 200); OKX cross-check only; R1 PLAN validated (Gate PASS). r3.3 (22-12-26) owner answers: R1 plan first, Gemini wired but disabled for Step R only, Groq split per Step O r2.2 A6. r3.2 (21-12-26) renamed Step R, phases R1-R5 (owner: no two Step 0s; governance is Step G). r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
-status: VALIDATED-DRAFT r3.5, D-48 approved 21-12-26 (budget amendment 22-12-26). R1 PLAN written and validated 22-12-26 (`process/features/data-reliability/`); R1 comes before Step 1 PLAN (owner 22-12-26). No code. Order (handover section 2): R1, then Step 1 with R2 and R3 beside it, then Step O phase O-1 before R4a (shared Groq ledger built once), R4b and R5 after the laptop move. llm_client.py change: narrative-thread sign-off given 22-12-26 with three conditions: (1) the onboarding bot tests and Cloudflare budget numbers stay unchanged and pass with no assertion edits; (2) the per-model Groq ledger uses budget keys separate from the narrative Monid, YouTube and Neynar keys in `budget_shares.json`; (3) no network call at import time and the Gemini host refused by default, both guarded by a test. PRs 343 and 344 land first.
+status: VALIDATED-DRAFT r3.5, D-48 approved 21-12-26 (budget amendment 22-12-26). R1 PLAN written and validated 22-12-26 (`process/features/data-reliability/`); R1 comes before Step 1 PLAN (owner 22-12-26). No code. Order (handover section 2): R1, then Step 1 with R2 and R3 beside it, then Step O phase O-1 before R4a (shared Groq ledger built once), R4b and R5 after the laptop move. llm_client.py change: narrative-thread sign-off given 22-12-26 with three conditions: (1) the onboarding bot tests and Cloudflare budget numbers stay unchanged and pass with no assertion edits; (2) the per-model Groq ledger uses budget keys separate from the narrative Monid, YouTube and Neynar keys in `budget_shares.json`; (3) no network call at import time and the Gemini host refused by default, both guarded by a test. PRs 343 and 344 are merged (22-12-26).
 ---
 
 # Step R: Data reliability layer (self-healing feeds)
@@ -49,7 +49,7 @@ here are `[UNVERIFIED]` and are covered by a spike (section i).
 | F9 | Groq free plan, verified 19-12-26 (console.groq.com/docs/rate-limits): 10 RPM, 100 RPD, 8K TPM, 200K TPD per model for `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`; cached tokens do not count, but call #1 is cold | Groq docs | Hard per-call token cap and a distiller (d3) |
 | F10 | Narrative code is owned by the narrative thread | owner rule | L2 diagnoses narrative/attention feeds but never patches them in v1 (d6) |
 | F11 | Ops spec r2.2 f2: no listener on loopback or any address except api, web and `tailscaled`; f4 preflight fails on unexpected listeners and unregistered users; c4 lists every service user | ops spec | [OPS SYNC] in (g); Step R adds no listener |
-| F12 | `llm_client.py` lives at `api/data/attention/llm_client.py` (narrative-owned folder); `PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")`; token estimates use `CHARS_PER_TOKEN_BOUND = 3` | `llm_client.py:42-43` | Adding the Gemini host is a narrative-folder edit: done by or with sign-off from the narrative thread (F10). The distiller (d3) reuses the same 3-chars-per-token bound, so no tokenizer dependency. Sign-off: narrative-thread sign-off given 22-12-26 with three conditions: (1) the onboarding bot tests and Cloudflare budget numbers stay unchanged and pass with no assertion edits; (2) the per-model Groq ledger uses budget keys separate from the narrative Monid, YouTube and Neynar keys in `budget_shares.json`; (3) no network call at import time and the Gemini host refused by default, both guarded by a test. PRs 343 and 344 land first |
+| F12 | `llm_client.py` lives at `api/data/attention/llm_client.py` (narrative-owned folder); `PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")`; token estimates use `CHARS_PER_TOKEN_BOUND = 3` | `llm_client.py:42-43` | Adding the Gemini host is a narrative-folder edit: done by or with sign-off from the narrative thread (F10). The distiller (d3) reuses the same 3-chars-per-token bound, so no tokenizer dependency. Sign-off: narrative-thread sign-off given 22-12-26 with three conditions: (1) the onboarding bot tests and Cloudflare budget numbers stay unchanged and pass with no assertion edits; (2) the per-model Groq ledger uses budget keys separate from the narrative Monid, YouTube and Neynar keys in `budget_shares.json`; (3) no network call at import time and the Gemini host refused by default, both guarded by a test. PRs 343 and 344 are merged (22-12-26) |
 | F13 | "LSE" here is the **London Strategic Edge** US-equities feed (private, `redistributable=False`), not the London Stock Exchange; `equities_prices.py` already falls back to Hyperliquid equity perps | `lse_adapter.py:1-20`, `equities_prices.py:72,136` | US-only second sources fit; the r2 ".L ticker" concern does not apply |
 
 ## (b) L1 Audit: Write-Audit-Publish and class-scoped invariants
@@ -170,10 +170,10 @@ before sending; over the cap ⇒ route to Gemini (d4) or abstain.
 | Independent review | Groq `qwen/qwen3.8-27b` (preview) | 12 calls (Step O cross-check 25, Step 8/8A overflow 10, shared reserve 8) |
 | Large context or Groq exhausted | Gemini API free tier (host `generativelanguage.googleapis.com`) | Step R only. Wired into `llm_client.py` but **disabled** until the owner has read the project's free limits in AI Studio and confirmed the EEA personal-use terms (owner, 22-12-26); then capped at ≤ 50 % of those limits |
 
-**Shared ledger.** One SQLite ledger inside `llm_client.py` enforces every row of every system on the account
+**Shared ledger.** One SQLite ledger, Step O's `llm_buckets.sqlite3` (built in O-1, used by `llm_client.py`), enforces every row of every system on the account
 (per-model 60 s RPM/TPM and daily RPD/TPD); no system can use another's share, except the outage rule below. Under
-shortage the queue order is Step R L2 (P1) before Step O work (P2 to P5). Source: Step O r2.2 amendment A6
-(now in `step-O-site-operator-spec-r2.3-amendments.md`, A6), approved by the owner 22-12-26.
+shortage the queue order is Step R L2 (P1) before Step O work (P2 to P5). Source: Step O A6
+(`step-O-site-operator-spec-r2.3-amendments.md`), approved by the owner 22-12-26.
 
 **Outage day.** Step R's reserved 18 on `gpt-oss-120b` plus the 8-call qwen reserve give 26 Groq calls; beyond that a
 P1 episode may borrow from Step O's Cloudflare Workers AI share (≤ 9,000 neurons/day; the distilled bundle fits the
@@ -266,7 +266,7 @@ diagnoses and PRs, SLO burn.
 
 ## (g) Governance and [OPS SYNC]
 
-**D-48 Data reliability layer and 0 USD repair agent (DRAFT, owner to approve).** Software may quarantine, fail over
+**D-48 Data reliability layer and 0 USD repair agent (approved by the owner 21-12-26).** Software may quarantine, fail over
 to a verified second source on its own series, run L1.5 probes, send diagnoses, and (R4b) open Draft PRs inside the
 d6 allow-list. It never merges, never edits owner files, guards, `llm_client.py`, execution or narrative code, never
 mixes sources in a series, never replaces execution prices. `llm_client.py` gains the Gemini host only (F12: narrative
@@ -293,9 +293,10 @@ D-42, D-46, "no live provider calls from tests".
 | R3 Status + SLOs | 4 to 6 h | Two-field status in UI and API, SLO tables, digest; the status answer names each source with its state, reason and last day (Step Q) | Every dataset and sub-source maps to one data state; F5 mapping test; freshness guards pass |
 | R4a Diagnostician + L1.5 | 6 to 10 h | Distiller, routing, budgets, dependency probe, field maps, diagnoses to Telegram/UI, owner right/wrong tap | Corpus replay produces a diagnosis per incident under the token cap; no token anywhere; ≥ 60 % right over ≥ 10 episodes before R4b |
 | R4b Sandbox + Draft PR | 20 to 30 h | Proposer/runner/shadow/publisher split, gates, rejection memory, [OPS SYNC] | Drill: renamed JSON field gives a Draft PR with 6/6 gates; a patch that calls `httpx` to a new host fails gate 1 and gate 6; publisher never imports adapter code (static guard) |
-| R5 Guards + drills | about 4 h | `test_repair_guards.py`, drills: GBP/GBX 100x, field rename, 6-min Hyperliquid outage with Bybit/OKX up, Groq 429 to Gemini, then both exhausted to `repairing (quota)` | All drills pass on the laptop |
+| R5 Guards + drills | about 4 h | `test_repair_guards.py`, drills: GBP/GBX 100x, field rename, 6-min Hyperliquid outage with Bybit/OKX up, Groq 429 to `repairing (quota)`; when the owner has switched Gemini on, first to Gemini | All drills pass on the laptop |
 
-Step 1 EXECUTE starts after R1 (its writer needs `audit_batch`); R2, R3 and R4a can run beside Step 1.
+Step 1 EXECUTE starts after R1 (its writer needs `audit_batch`); R2 and R3 can run beside Step 1. R4a comes after Step O phase O-1,
+beside Step 2; R4b and R5 come after the laptop move (handover section 2).
 
 ## (i) Spikes (run 19-12-26 unless marked)
 - **S1 Second sources.** Docs part done 19-12-26. **Live part run 22-12-26 11:15:51 to 11:16:14 UTC on the owner's
@@ -325,8 +326,8 @@ Step 1 EXECUTE starts after R1 (its writer needs `audit_batch`); R2, R3 and R4a 
 - **S3 Gemini.** Gemini API Additional Terms (effective 23-03-2026, page updated 28-04-2026): for users in the EEA,
   Switzerland or the UK the Paid Services data terms apply to unpaid quota too, so prompts are not used to improve
   Google products. Human review is not explicitly excluded, so the d3 redaction stays mandatory. Free-tier limits are
-  no longer published in the docs ("can be viewed in Google AI Studio"); hence the 20 req/day start in d4 until the
-  owner reads them.
+  no longer published in the docs ("can be viewed in Google AI Studio"); so Gemini stays off (d4) until the
+  owner has read them, and then uses at most half.
 - **S4** Dropped: no local model (owner, 19-12-26).
 - **S5 Pandera.** `pandera` imported into the api environment: +0.54 s import, +12.5 MB RSS. Under the b4 limits
   (2 s, 50 MB): **keep Pandera.**
@@ -353,7 +354,7 @@ f2 (no listener added), c4 (two users), e1 (token env file at R4b only); governa
 | V1 | HIGH | `llm_client.py` is in the narrative-owned folder; r2 assumed a free edit | F12; D-48 needs narrative-thread sign-off before R4a |
 | V2 | HIGH | Bybit/OKX EEA access may end; r2 had no plan if both fail | S1 rule: `healthy_single` + Kraken/DNS attribution |
 | V3 | MEDIUM | r2's ".L ticker" concern was based on a misread of "LSE" | F13, c4 row fixed |
-| V4 | MEDIUM | Gemini free limits are not in public docs | d4 starts at 20 req/day until AI Studio is read |
+| V4 | MEDIUM | Gemini free limits are not in public docs | d4: off until the owner has read AI Studio, then at most half of those limits |
 | V5 | MEDIUM | Both cloud models exhausted had no defined state after the local model was dropped | d4: `repairing (quota)`, retry next quota day |
 | V6 | LOW | Unit-shift FP evidence is small-sample | S2: log-only in R1 until 0 false hits on PC caches |
 
@@ -397,3 +398,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Which field Step 9 reads (found 23-12-26) | Section (e): `status` stays as it is, `data_state` stands beside it, and `read_health_snapshot()` returns both. |
 | Step Q (approved 23-12-26): status answer in R3 | The status answer carries name, state, reason and last day of each source, so that a page can say what is late. For six datasets the R1 table `dataset_subsources` holds them; for the others they come from the dataset itself. "Failed, and nothing to show" needs no new word: `unavailable` of today stays. |
 | Step V (approved 23-12-26) | Classes for the new series in b2. `lake_xv_binance_hourly`, `direction_option_marks`, `direction_state` and `direction_sources` join the registry and the list of feeds. `direction_state` has a switch of its own: switched off on purpose is not a fault. A missed option capture cannot be fetched again, so it stays a gap and is reported as one. |
+| Consistency check (23-12-26) | R4a is no longer named beside Step 1 (it needs O-1). The Groq ledger is Step O's. Gemini starts switched off everywhere in the text, not at 20 requests a day; the R5 drill follows that. |
