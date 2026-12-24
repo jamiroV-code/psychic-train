@@ -6,7 +6,7 @@ date: 14-12-26
 
 # Handover: quant platform upgrade (Steps G, R, O, 1-12, V, Q, C, ops, momentum factor)
 
-Written 14-12-26, final step plan 22-12-26, Steps Q and V added 23-12-26, every spec checked against all the others the same day (section 17). Repo `jamiroV-code/psychic-train` (public), owner j. Only MF-1a is
+Written 14-12-26, final step plan 22-12-26, Steps Q and V added 23-12-26, every spec checked against all the others the same day (section 17), deep check 24-12-26 (section 18). Repo `jamiroV-code/psychic-train` (public), owner j. Only MF-1a is
 live; every document below is a validated spec. Read the repo's `CLAUDE.md` first.
 
 ## 0. Sequencing and status (read this first)
@@ -14,7 +14,7 @@ live; every document below is a validated spec. Read the repo's `CLAUDE.md` firs
 1. **The step plan is final (22-12-26).** Every step has a validated spec, rechecked against main `40987387` (and the audit findings against `6e68b9db`) after the
    Narrative and Pair Trading sections were merged. The build order is in section 2.
 2. **Nothing is built until j says so** (j, 22-12-26: "no building yet"). The first build is Step R phase R1; its PLAN is
-   written and validated. **No other PLAN is written without j's approval** (j, 22-12-26: "no plan making without my
+   corrected and checked by a fresh session 24-12-26 (D-53, `Gate: PASS`); it waits for PR 360 and j's go. **No other PLAN is written without j's approval** (j, 22-12-26: "no plan making without my
    approval").
 3. No open design question is left in any spec. The markers `[SPIKE]`, `[PLAN VERIFY]` and `[STEP-n SYNC]` are checks each
    step's own PLAN runs; they are not questions for j. What only j can do is in section 4, with the step that needs it.
@@ -47,7 +47,7 @@ EXECUTE tests-first > EVL > owner preview > merge.
 | 5 | **Step 6** + MF-5, then MF-6 | O-3 (after O-2 and R4a); Step V phase V-1 (needs Step 5 and V-0) | MF-6 reuses Step 6's `/backtest` components |
 | 6 | **Step 7** + MF-7a | Step 9 (needs Steps 1, 5, 6); Step V phase V-2 (needs V-1 and Step Q's early part) | Different packages |
 | 7 | **Step 8** + MF-7b | Step 10 (needs Step 9; if it runs on the laptop, its first PR also builds the feed over HTTP of Step 11 a4); Step V block 2, after its own go: V-3, then V-4; V-5 beside Step 10 | |
-| 8 | **Laptop cutover** (ops) | | May move earlier, as soon as the laptop is there; at the latest here |
+| 8 | **Laptop cutover** (ops) | | May move earlier; **recommended before Step 6**. The PC has 0.6 to 1.0 GB of its 8 GB free (24-12-26). The replays of MF-4/5 wait for 1.5 GB free and would be put off every time; Step 6 needs up to 1.5 GB, Step 7 up to 2 GB. When to buy is j's choice. At the latest here |
 | 9 | **Step 8A** | R4b, R5; O-4 | All of them run only on the laptop |
 | 10 | **Step 11**, then **12C** | | Needs Step 10's soak and the laptop |
 | 11 | **Step Q** (UI craft and verification), phases Q-0 to Q-5 | | After Step 11 and 12C, because it checks the finished site. If Step 12 is still parked, 12C is parked with it and Step Q may start |
@@ -81,7 +81,7 @@ fit anywhere, when j trades again. Every step still goes PLAN, PVL, EXECUTE test
 | Step | What | Spec (rev) | Depends on |
 |---|---|---|---|
 | G (governance) | Governance D-39..D-52 | `governance-d39-d42-draft.md` (r3 + syncs) | all approved |
-| R (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-R-data-reliability-layer-spec.md` (r3.5, validated; R1 PLAN validated) | D-48; phase R1 before Step 1 |
+| R (data reliability) | Self-healing feeds: audit before write, second sources, deterministic repair, 0 USD LLM diagnosis then Draft PRs | `step-R-data-reliability-layer-spec.md` (r3.6, validated; R1 PLAN corrected and checked by a fresh session 24-12-26 (D-53, `Gate: PASS`); it waits for PR 360 and j's go) | D-48; phase R1 before Step 1 |
 | O (site operator) | Automatic coin onboarding and upkeep on free AI: phases O-0 to O-4 | Step O r2.1 + r2.3 amendments, branch `claude/project-thread-war057`, plus `step-O-audit-amendments_22-12-26.md` in this folder | O-0: R1; O-1: D-49 (approved 22-12-26), PRs #343 and #344 (both merged 22-12-26; Groq key and model checks done 22-12-26); O-2: O-1, the venue terms and probe S9 (open interest venues, run by an agent); O-3: O-2, R4a; O-4: laptop |
 | 1 | Bitemporal lakehouse (DuckDB + DuckLake, ALFRED, deep OHLCV, research worker) + addendum A3 (momentum data) | `step-01-bitemporal-lakehouse-spec.md` (r5) | D-39 |
 | 2 | Series catalog + causal transforms (+ MF-3) | `step-02-catalog-transforms-spec.md` (r3) | Step 1, D-39 |
@@ -191,7 +191,7 @@ There is no Q-D6; it was withdrawn.
 
 ## 5. First actions once building starts (only after j's go)
 
-1. Step R phase R1: EXECUTE its validated PLAN (project file `plans/step-r-r1-audit_PLAN_22-12-26.md`;
+1. Step R phase R1: EXECUTE its PLAN, corrected and checked by a fresh session 24-12-26 (D-53, `Gate: PASS`); it waits for PR 360 and j's go (project file `plans/step-r-r1-audit_PLAN_22-12-26.md`;
    source: branch `claude/project-thread-qzpjxr`, `process/features/data-reliability/active/step-r-r1-audit_22-12-26/`; not on
    main). R1's PR updates `current-state.md` and `MASTER-PLAN.md`, which Wave 0 of Step C made short, and keeps them
    within the D-12 limits (8,000 and 19,000 bytes).
@@ -460,3 +460,28 @@ the addenda A3, MF-3 to MF-7b and S34. The Groq ledger is Step O's `llm_buckets.
 the changes that Step Q asked of Steps 10 and 11 are marked as done. Step Q's list of pages has `/research/direction`. The Step 8A settings table names six settings that stood in the text only.
 
 Each changed spec has a row "Consistency check (23-12-26)" in its table "Audit fixes"; Steps 5, 7, V, Q and C, which have no such table, are listed here only.
+
+## 18. Addendum 24-12-26: deep check before the start
+
+j asked for one more deep check of everything the upgrade depends on. A session that wrote none of the specs read them all again, checked them against main `740ef160`, built the R1 PLAN as a
+throwaway copy, replayed it over the prices stored on the PC, and tried DuckLake and the package lock. **The order, the scope and the decisions stand. Nothing new is open for j.** The findings with
+their evidence are in the project file `briefs/deep-check-corrections_24-12-26.md` (parts A to F) and `briefs/r1-plan-check-findings_24-12-26.md`; both are in the zip from revision 10 on.
+
+| Where | What changed |
+|---|---|
+| R1 PLAN | Corrected, and its check by a fresh session passed. The first version would have refused nearly every price update, because the newest bar is always still forming |
+| Step R (r3.6) | b1, b3, b4, b5 and row R1 follow the PLAN: a bad row is refused alone, a feed whose newest values are bad does not stay green |
+| **Step 1, W3 (a rule)** | A cut-off answer or a refused row no longer counts as "withdrawn by the provider". The lake never deletes, so false withdrawals would stay for good |
+| **Step 6, `SR₀` (a rule)** | The hurdle for luck was too low: 9 to 17 % of worthless campaigns passed it, now 1 to 3 %. The gate as a whole also asks for a low PBO |
+| Steps 1, 2, 6, 8 | Spikes answered; `narwhals` may change in the lock; scikit-learn comes along with `purgedcv`, in the worker only; the catalog's builders need the "cache only" switch |
+| Steps 7, 8A, V, momentum, Step 5 | Numbers and wording that did not fit their own formula or map; the field `measure`, without which trial M3 could not be written down |
+| Step 9 | A note for its PLAN: count how often each proposed required feed would have closed everything, before j signs the list |
+| Section 2, row 8 | The laptop is recommended before Step 6, because the PC is short of memory |
+
+**Second pair of eyes.** The thread that owns this set tested the points again before writing them in. All held. Four were made more exact:
+
+- **Step 1, moving window (new).** FRED shows only the last three years of `BAMLH0A0HYM2` and ten of `SP500`. By the old W3 each day would have withdrawn the oldest stored day, although Step V keeps
+  these series on purpose. Days before the first day of an answer are never withdrawn. The limit for a cut-off answer also holds for the names of the Hyperliquid universe (b4).
+- **Step 6, tests.** H6 contradicted the new rule (one group of trials gave a hurdle of 0). The limits of H1 have room for chance: 8 % and 75 % instead of 5 % and 80 %.
+- **Step 7.** Its Zone 2 report named Step 6's hurdle; it now says which part of it holds there.
+- **Step 2.** `build_etf_flows` needs an `EtfFlowsResult`; `read_cached()` gives only the table.
