@@ -2,7 +2,7 @@
 name: context:architecture
 description: "Essential architecture of my_site: repo layout, runtimes and their boundaries, data flow from providers to pages, and the patterns every change must keep."
 keywords: architecture, layout, repository structure, stack, runtimes, fastapi, nextjs, svelte, islands, layerchart, adapters, cache, parquet, duckdb, data flow, patterns, invariants
-date: 06-12-26
+date: 24-12-26
 ---
 
 # Architecture
@@ -21,7 +21,7 @@ Carved out of all-context.md on 03-10-26. The earlier long-form layout, stack an
 | `web/lib/chart-viewport.ts` | custom chart viewport: Ctrl/Cmd+wheel and pinch zoom, drag pan, double-click reset; vector axis text over Canvas lines; `screener/SpaghettiChart.tsx` replaced the relative-performance chart |
 | `web/lib/` | API clients (`api/`), types (`types/freshness.ts`, etc.), `live-poll.ts`, `refresh-strip.ts`, `chart-freshness.ts`, `same-data.ts`, `island-loader.ts`, view models, and `freshness-coverage-guard.test.ts` |
 | `web/e2e/` | Playwright specs (screener, regime, narrative, pairs, onchain, Perp, Pair Trading, `freshness-all-pages.spec.ts`, `system-status.spec.ts`, `route-inventory.ts`, contrast) |
-| `api/routers/` | `direction.py`, `screener.py`, `equities.py`, `regime.py`, `bitcoin_context.py`, `narrative.py`, `attention.py`, `discovery.py`, `pairs.py`, `onchain_activity.py`, `perp.py`, `pair_trading/{screen,pair,collection,universe}.py`, `freshness.py`, `system.py`, `refresh.py`, `watchlist.py`, `baskets.py`, `chart_markers.py`, `layout.py`, `symbols.py` |
+| `api/routers/` | `direction.py`, `screener.py`, `equities.py`, `regime.py`, `bitcoin_context.py`, `narrative.py`, `attention.py`, `discovery.py`, `pairs.py`, `onchain_activity.py`, `perp.py`, `pair_trading/{screen,pair,collection,universe,timeline,headlines,conditions,supply,export}.py`, `freshness.py`, `system.py`, `refresh.py`, `watchlist.py`, `baskets.py`, `chart_markers.py`, `layout.py`, `symbols.py` |
 | `api/analytics/` | `indicators/`, `regime/`, `narrative/`, `attention/`, `cointegration/`, `onchain/`, `perp/`, `pair_trading/`, `direction.py`, `htf_view.py`, `screener_board.py`, `equities_board.py`, `chart_health.py` |
 | `api/data/` | provider adapters, `cache.py` (atomic swaps + `data_root()`/`cache_root()`), `freshness_supervisor.py`, `supervisor_store.py`, `supervisor_adapters.py`, `dataset_registry.py`, `circuit_breaker.py`, `freshness_calendars.py`, `staging_quarantine.py`, `telegram_notifier.py`, `pair_trading/` (incl. independent `bar_store.py`), `perp/` |
 | `api/models/` | pydantic response models per router (`freshness.py`, `screener.py` `ChartHealth`, etc.) |
@@ -48,7 +48,9 @@ Carved out of all-context.md on 03-10-26. The earlier long-form layout, stack an
 
 ```
 providers (ccxt/Hyperliquid, FRED, DefiLlama, LiqTide, Farside, CoinGecko,
-           pytrends, Reddit, L2BEAT, growthepie)
+           pytrends, L2BEAT, growthepie, LSE, GDELT; narrative:
+           Monid, GitHub, YouTube, Farcaster, Telegram, news feeds, DexScreener,
+           Binance, Bybit and OKX open interest)
    -> adapters (api/data/*_adapter.py: common shape, ok / unavailable / stale status)
    -> cache.py (Parquet files, read with DuckDB; atomic temp-then-rename writes)
    -> analytics (api/analytics/*: indicators, regime, narrative, cointegration, onchain)
@@ -56,7 +58,7 @@ providers (ccxt/Hyperliquid, FRED, DefiLlama, LiqTide, Farside, CoinGecko,
    -> web (web/lib/api clients -> React pages -> Svelte chart islands)
 ```
 
-- **Writers:** request-time fetches (cache-first), manual scripts in `api/scripts/`, the PC freshness supervisor, and PC scheduled tasks (`mysite-attention-refresh`, `mysite-narrative-bot`).
+- **Writers:** request-time fetches (cache-first), manual scripts in `api/scripts/`, the PC freshness supervisor, and PC scheduled tasks (`mysite-attention-refresh`, `mysite-attention-voices`, `mysite-narrative-bot`, `mysite-pair-collector`, `mysite-pair-archive`).
 - **Precompute:** pair statistics are computed offline by `compute_pairs.py` and only read by the router.
 - **Archives:** sources that keep no history (narrative attention, LiqTide, chain growth) are snapshotted on the PC into the data root, because a missed day cannot be re-fetched.
 - **Deployment:** the user's home PC, reached only over Tailscale; the web app is a built bundle, so any `web/` change needs a rebuild before it shows. Details: operating-instructions.md and `deploy/README.md`.
@@ -77,7 +79,7 @@ BTC model cards preserve the five API states and old confirmation/approval versi
 
 ## Freshness, Self-Healing & Single-Checkout Topology (06-12-26)
 
-- **Unified `FreshnessSupervisor` & SQLite WAL telemetry (`supervisor.sqlite3`):** `api/main.py` runs `FreshnessSupervisor` (`threading.Thread` + `Event` + priority `heapq`) against `<SCREENER_DATA_ROOT>/state/supervisor.sqlite3` (WAL mode, 8 tables: `dataset_state`, `job_checkpoints`, `circuit_breakers`, `rolling_budgets`, `first_seen_audit`, `alert_state`, `quarantine_log`, `supervisor_heartbeat`). Deadlines, market calendars (`XNYS` weekends/holidays, 2-business-day macro lags), and rolling budgets use UTC; retry/cooldown waits use `time.monotonic()`.
+- **Unified `FreshnessSupervisor` & SQLite WAL telemetry (`supervisor.sqlite3`):** `api/main.py` runs `FreshnessSupervisor` (`threading.Thread` + `Event` + priority `heapq`) against `<SCREENER_DATA_ROOT>/state/supervisor.sqlite3` (WAL mode, 9 tables: `dataset_state`, `job_checkpoints`, `circuit_breakers`, `rolling_budgets`, `first_seen_audit`, `alert_state`, `quarantine_log`, `supervisor_events`, `supervisor_heartbeat`). Deadlines, market calendars (`XNYS` weekends/holidays, 2-business-day macro lags), and rolling budgets use UTC; retry/cooldown waits use `time.monotonic()`.
 - **External `SCREENER_DATA_ROOT` containment:** `cache.data_root()` and `cache.cache_root()` resolve in strict order: `cache.CACHE_ROOT != cache.DEFAULT_CACHE_ROOT` (preserving `isolated_cache` tests) -> explicit `SCREENER_CACHE_ROOT` -> `SCREENER_DATA_ROOT` -> OS user-local default. Sibling stores (`cache/`, `htf/`, `htf-budget/`, `direction/`, `perp/`, `state/`, `quarantine/`, `logs/`) resolve under `SCREENER_DATA_ROOT` outside version control; `quarantine_path` values in `supervisor.sqlite3` are strictly relative.
 - **Creator-pause cascade & `observe_only` Pair Trading bridge:** `DatasetSpec` and `WorkerSpec` in `api/data/dataset_registry.py` define plain-English `display_name`, `report_group`, `serves_sections`, and dependency edges resolved by `resolve_system_states()` (topological sort with `CycleError` check, merging defaults + `<SCREENER_DATA_ROOT>/state/system_toggles.json` + `SCREENER_DISABLED_SYSTEMS`). Turned-off systems (`turned_off_manual` / `turned_off_cascade`) are never scheduled, tripped, or paged; `attention_collector.py` and `route_feeder.py` exit `0` cleanly when paused. `pair_trading` is registered as `recovery_mode="observe_only"` (`supervisor_adapters.sync_pair_trading_telemetry` reads collector/archive files passively with closed error-code sanitization; `POST /api/freshness/retry` returns HTTP `409`). `api/data/pair_trading/bar_store.py::_connect()` stays an independent per-call UTC-pinned DuckDB connection and never calls `cache._connect()`.
 - **Grouped `TelegramNotifier`, DPAPI secrets & dead-API watchdog:** `api/data/telegram_notifier.py` sends redacted alerts (tokens, chat IDs, URLs, and local paths scrubbed; `httpx.Client(follow_redirects=False)`) only after hysteresis + dedup, respects `23:00–07:00 Europe/Brussels` quiet hours for warnings, sends one recovery notice, and sends one daily Brussels morning digest. On Windows, `%LOCALAPPDATA%\my_site\telegram.dat` (DPAPI via `deploy/set-telegram-key.ps1` + `Import-TelegramConfig`) is loaded **only** by `start-api.ps1` and `watch-api.ps1`; `api/scripts/probe_api_health.py` + `deploy/watch-api.ps1` probe `/api/health` + `supervisor_heartbeat`, clear orphan port-8000 listeners via `Stop-ApiPortListener`, and restart `mysite-api`.

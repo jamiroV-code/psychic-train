@@ -2,24 +2,25 @@
 name: context:current-state
 description: "Observed, timestamped state of the repo: commit, what runs, what is open and what is unverified. Rewritten in place, at most 8,000 bytes. Re-verify when stale."
 keywords: current state, status, branch, commit, validators, baseline, ground truth, stale, verified, unverified, snapshot, live, host, known gaps
-date: 22-12-26
+date: 24-12-26
 ---
 
 # Current State
 
-**Stamp:** `origin/main` `46970e2a` (merge of PR #347), read 2026-12-22 ~18:45 UTC.
+**Stamp:** `origin/main` `8fa7200b` (merge of PR #357), read 2026-12-24 ~15:30 UTC.
 
-**Stale when** the stamp is not an ancestor of HEAD, or more than 10 commits landed since: `git log 46970e2a..HEAD --oneline -- . ':(exclude)api/data/cache' | wc -l`.
+**Stale when** the stamp is not an ancestor of HEAD, or more than 10 commits landed since: `git log 8fa7200b..HEAD --oneline -- . ':(exclude)api/data/cache' | wc -l`.
 
 **How to read it:** "read" = checked in git or on GitHub for this stamp. "reported" = taken from a merged report or from the owner or a session on the owner's PC, not checked again here. Older states, word for word: `process/archive/current-state-archived_*.md` (newest 22-12-26).
 
 ## Repository (read)
 
 - Step 12A (#339, Hyperliquid account archive) is merged. It has nothing to archive until the owner writes an `accounts.json`; the `/portfolio` page is not built.
-- One workflow, `ci.yml`, with three checks: `api — pytest (1/2)`, `api — pytest (2/2)`, `web — vitest, tsc, island build`. All three passed on `6e68b9db`. `46970e2a` was red because of an extra workflow file for code scanning; the PR that wrote this line removes it. Code scanning runs through GitHub's own default setup, without a file.
+- One workflow, `ci.yml`, with three checks: `api — pytest (1/2)`, `api — pytest (2/2)`, `web — vitest, tsc, island build`. On `8fa7200b` the web check and `(2/2)` passed and `(1/2)` was still running when this was written. Code scanning runs through GitHub's own default setup, without a file.
 - No data job runs on GitHub (D-36).
 - Next.js is 15.5.31 since #345. `web/next-env.d.ts` is no longer tracked; `web/next-types.d.ts` must stay, CI's type check needs it.
-- `decisions.md` ends at D-38. D-39 to D-50 are approved and kept in the governance draft on the spec branches; each is added here with the first build PR that needs it.
+- `decisions.md` ends at D-38. D-39 to D-52 are approved; each is added by the first build PR that needs it (`planning/big-upgrade-map.md`). The next free number is D-53.
+- Since 22-12-26: code scanning fixes (#349, #351, #353, #356), the Timeline answers 422 to an unknown narrative and CI fails when a page is missing from `route-inventory.ts` (#355), the narrative night run (#354, #357).
 
 ## What runs (reported, owner's PC)
 
@@ -30,25 +31,23 @@ date: 22-12-26
 | Part | State | Detail |
 |---|---|---|
 | Pair Trading | Complete and live; last bundle #317, last fixes #331. The owner's own test is still to come. | `process/features/pair-trading/pair-trading_CLOSEOUT_19-12-26.md` |
-| Narrative | v4 weights live since 20-12-26 (#333). #334 to #337 and #341 to #344 merged: Reddit and TikTok through Monid, Bybit and OKX open interest, coverage table, coins outside the tracked exchanges stay in with a tag. On 22-12-26 live weight was 39 of 100, from 5 of 13 sources; the others are new and still collecting. | `process/features/narrative-mindshare/narrative_CLOSEOUT_20-12-26.md` (state of 20-12) |
+| Narrative | v4 weights live since 20-12-26 (#333). Night of 23 to 24-12-26: Reddit (50 subreddits), news (53 of 54 feeds) and GitHub (15 coins) saved; TikTok got 41 coins before Monid refused, so #357 lowers the hourly share to 40. Live weight 39 of 100; 45 of 69 coins can be scored. Most new sources count from about 01-01-27. | `process/features/narrative-mindshare/narrative_CLOSEOUT_20-12-26.md` (state of 20-12) |
 | Hyperliquid history | Raw archive since 21-12-26 (#338, #340): bars, funding, hourly contexts. Backfill done, except full funding history (later, MF-1b). | `api/data/hl_archive.py` |
 | Perp | Live. Model registry is empty, so it shows data and no signals. | `deploy/README.md` |
 | Homepage direction | Live. No model settings and no readings are installed. | D-34 |
 | Onchain, freshness system | Live | P12 and P13 in `process/MASTER-PLAN.md` |
 
-## Big upgrade (Steps R, O, 1 to 12, C)
+## Big upgrade
 
-Specs only, except the Hyperliquid archive above, and Step 12A's archive, which were built early. **Nothing else starts before the owner says go.** First build: Step R, phase R1. Only R1 has a PLAN; no other PLAN is written without the owner's approval. No owner decision is open.
-
-Start at `process/research/specs/quant-upgrade-handover_14-12-26.md` on branch `claude/quant-step1-specs` (the same specs folder is on all spec branches). Step C (cleanup) is last; its Wave 0, which shortened this file, is the only part done early.
+Specs final, checked against each other and against `f6bd9a94` on 23-12-26. Built early: the Hyperliquid archive above and Step 12A's archive. **Nothing else starts before the owner says go.** First build: Step R, phase R1, the only one with a PLAN; no other PLAN without the owner's approval. No owner decision is open. Order, files and how to read them: `process/context/planning/big-upgrade-map.md`.
 
 ## Tests and validators
 
 - **Ready to merge** = full api and web suites on the exact head, and all three checks green. A flaky test is fixed, never just run again.
 - In the cloud container the full api suite takes about 29 minutes. Two tests fail there because of the container, not the code: `test_supply_archive::test_members_are_read_only...` and `test_fixture_seams::test_fake_x_cookie_recorder_reports_duplicate_ct0`.
 - E2E, not part of CI: `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e --trace off <name>`. `narrative.spec.ts` is outside the default list and needs its own config.
-- Harness validators (read, 22-12-26): 14 of 23 pass. The nine failures are older than this file: `validate-context-discovery`, `-backlog-notes`, `-eval-coverage`, `-phase-plan-completeness`, `-phase-reports`, `-umbrella-state`, `-guide-sync`, `-skills`, `-risk-artifacts`.
-- Planner entry set: this file and `MASTER-PLAN.md` are within D-12. `north-star.md` (6,629 of 6,000) and the router part of `all-context.md` (7,708 of 7,000) are over their own limits; the total is within 56,000.
+- Harness validators (22-12-26): 14 of 23 pass; the nine failures are older: `validate-context-discovery` (now only the `.agents/skills` copy, declined in T17), `-backlog-notes`, `-eval-coverage`, `-phase-plan-completeness`, `-phase-reports`, `-umbrella-state`, `-guide-sync`, `-skills`, `-risk-artifacts`.
+- Planner entry set: every file is within D-12 since 24-12-26.
 
 ## Known gaps
 
@@ -65,5 +64,5 @@ Start at `process/research/specs/quant-upgrade-handover_14-12-26.md` on branch `
 ## Next
 
 1. Owner: test Pair Trading; approve the extra YouTube and Farcaster channels; say when Step R phase R1 may start.
-2. Narrative: check the first full Monid night on 23-12-26, and GitHub's first data after the night of 23 to 24-12-26.
+2. Narrative: on 25-12-26, check that TikTok gets every coin under the new hourly share.
 3. First weekly calibration run on `main`: Sunday 27-12-26. First useful read-out after 18-01-27.

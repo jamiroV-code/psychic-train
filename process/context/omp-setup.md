@@ -56,7 +56,7 @@ omp plan mode uses the PLAN role (Opus 5.5 for the owner); `--plan-yolo` execute
 - omp runs on the owner's PC only for now; the server laptop joins later with the same rules.
 - Agents may push their own task branches, open PRs and self-merge once the standing merge gates in AGENTS.md pass; no second confirmation needed. No direct push to `main`.
 - GitHub `main` is canonical. The PC sync task should fast-forward the clean local `main` at least daily (`scripts/pc-sync/sync-main.ps1`, preferred every 15 minutes). Dirty or diverged work is preserved and surfaced, never reset or stashed by automation.
-- Branch protection is a GitHub ruleset with github-actions[bot] as bypass actor, set by the owner in GitHub settings. The daily data workflows push to `main` as github-actions[bot] and must stay unaffected.
+- Branch protection is a GitHub ruleset with github-actions[bot] as bypass actor, set by the owner in GitHub settings. No data workflow pushes to `main` any more (D-36).
 - Secrets and cookie files stay outside the repo.
 
 ## UNVERIFIED list

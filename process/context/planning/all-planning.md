@@ -1,8 +1,8 @@
 ---
 name: context:all-planning
-description: "Plan-shape calibration, SIMPLE vs COMPLEX conventions, planning references"
-keywords: plan, planning, simple, complex, prd, rfc, phase, acceptance criteria, validate contract
-date: 24-09-26
+description: "Big upgrade build order and spec map; plan-shape calibration, SIMPLE vs COMPLEX conventions, planning references"
+keywords: big upgrade, step, spec, plan, planning, simple, complex, prd, rfc, phase, acceptance criteria, validate contract
+date: 24-12-26
 ---
 
 # Planning Context
@@ -38,6 +38,7 @@ Read this entrypoint when:
 
 ## Quick Routing
 
+- any step of the big upgrade: `process/context/planning/big-upgrade-map.md` (order, spec files, what each PR records)
 - use `.claude/skills/vc-generate-plan/references/example-simple-prd.md` to calibrate a one-session plan
 - use `.claude/skills/vc-generate-plan/references/example-complex-prd.md` to calibrate a complex or multi-phase plan
 
