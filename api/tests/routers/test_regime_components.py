@@ -55,6 +55,12 @@ def _patch_defillama(monkeypatch, ok: bool = True) -> None:
                         defillama_adapter.StablecoinSupplyResult(df, "ok" if ok else "unavailable"))
 
 
+def _patch_farside(monkeypatch) -> None:
+    """RFC-003: /components builds ETF flows from Farside; never hit the network."""
+    monkeypatch.setattr(etf_flows_adapter, "fetch_btc_spot_flows", lambda *a, **k: etf_flows_adapter.EtfFlowsResult(
+        pd.DataFrame(columns=etf_flows_adapter.COLUMNS), "unavailable", "stubbed: no network in tests"))
+
+
 def _write_liqtide_archive() -> None:
     """Two archived daily payload rows with a published tide value/label."""
     for d, v, label in [("2026-09-22", 48.0, "neutral"), ("2026-09-23", 44.0, "ebbing")]:
@@ -68,9 +74,7 @@ def client(isolated_cache, monkeypatch):
     monkeypatch.setattr(comp, "_utc_today", lambda: pd.Timestamp("2026-09-24"))
     monkeypatch.setattr(liqtide_adapter, "fetch_latest",
                         lambda *a, **k: pytest.fail("live LiqTide call from /components"))
-    # RFC-003: /components builds ETF flows from Farside; never hit the network.
-    monkeypatch.setattr(etf_flows_adapter, "fetch_btc_spot_flows", lambda *a, **k: etf_flows_adapter.EtfFlowsResult(
-        pd.DataFrame(columns=etf_flows_adapter.COLUMNS), "unavailable", "stubbed: no network in tests"))
+    _patch_farside(monkeypatch)
     _write_liqtide_archive()
     return TestClient(app)
 
@@ -113,6 +117,7 @@ class TestShape:
     def test_published_unavailable_when_archive_empty(self, isolated_cache, monkeypatch):
         _patch_fred(monkeypatch, _fred_frames())
         _patch_defillama(monkeypatch)
+        _patch_farside(monkeypatch)
         body = TestClient(app).get(URL).json()
         pub = body["composite"]["published"]
         assert pub["status"] == "unavailable" and pub["points"] == []
@@ -192,6 +197,7 @@ class TestDegradation:
         monkeypatch.setattr(liqtide_adapter, "fetch_latest", lambda *a, **k: calls.append(1))
         _patch_fred(monkeypatch, _fred_frames())
         _patch_defillama(monkeypatch)
+        _patch_farside(monkeypatch)
         assert TestClient(app).get(URL).status_code == 200
         assert calls == []
 

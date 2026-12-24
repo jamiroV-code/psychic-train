@@ -25,6 +25,7 @@ os.environ.setdefault("SCREENER_FALLBACK_PROVIDERS", "")
 import pytest
 
 from api.data import cache
+from api.tests.network_guard import refuse_live_requests
 
 
 def pytest_xdist_auto_num_workers(config):
@@ -81,6 +82,19 @@ def _clear_telegram_env(monkeypatch):
     for name in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_OWNER_USER_ID", "CLOUDFLARE_AI_TOKEN",
                  "CLOUDFLARE_ACCOUNT_ID", "GROQ_API_KEY", "SCREENER_NARRATIVE_BOT"):
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_live_requests(request, monkeypatch):
+    """No test may call a real provider, except the opt-in `integration` tests.
+
+    The refused calls are checked when the test ends: adapters catch every network error, so a refusal alone would
+    pass unnoticed.
+    """
+    refused = [] if request.node.get_closest_marker("integration") else refuse_live_requests(monkeypatch)
+    yield refused
+    assert not refused, (f"live provider call from a test: {sorted(set(refused))}. "
+                         "Give the code a fake transport or stub the adapter.")
 
 
 @pytest.fixture(autouse=True)

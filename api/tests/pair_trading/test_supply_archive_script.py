@@ -166,7 +166,8 @@ def _day(world, now, body, url):
             return httpx.Response(404)
         return httpx.Response(200, text=body if str(req.url) == url else "same")    # no validators: a GET each day
     c = Clock(now)
-    code = oneshot.run(now=now, curated_root=world, transports={"unlock-page-watch": client(handler)}, clock=c,
+    code = oneshot.run(now=now, curated_root=world,
+                       transports={"unlock-page-watch": client(handler), "bybit-margin": bybit()[0]}, clock=c,
                        sleep=c.sleep)
     d = now.date()
     recs = {x["url"]: x for x in json.loads(sa.read_day("unlock-page-watch", d).members["pages.json"])["records"]}
@@ -207,7 +208,8 @@ def test_a_redirect_into_a_listed_url_does_not_request_it(world, caplog):
         return httpx.Response(200, text="page")
     c = Clock(NOW)
     with caplog.at_level(logging.INFO):
-        code = oneshot.run(now=NOW, curated_root=world, transports={"unlock-page-watch": client(handler)}, clock=c,
+        code = oneshot.run(now=NOW, curated_root=world,
+                           transports={"unlock-page-watch": client(handler), "bybit-margin": bybit()[0]}, clock=c,
                            sleep=c.sleep)
     d = date(2026, 11, 27)
     recs = {x["url"]: x for x in json.loads(sa.read_day("unlock-page-watch", d).members["pages.json"])["records"]}
@@ -234,7 +236,8 @@ def test_robots_disallowed_urls_are_flagged_and_counted_in_the_status_reason(wor
         return httpx.Response(200, text="page", headers={"ETag": '"1"'})
     c = Clock(NOW)
     with caplog.at_level(logging.INFO):
-        code = oneshot.run(now=NOW, curated_root=world, transports={"unlock-page-watch": client(handler)}, clock=c,
+        code = oneshot.run(now=NOW, curated_root=world,
+                           transports={"unlock-page-watch": client(handler), "bybit-margin": bybit()[0]}, clock=c,
                            sleep=c.sleep)
     recs = json.loads(sa.read_day("unlock-page-watch", date(2026, 11, 27)).members["pages.json"])["records"]
     n = sum(x["outcome"] == "robots-disallowed" for x in recs)
@@ -373,7 +376,8 @@ def _run_with_xrpl(world, now):
     c = Clock(now)
     tp, seen = site()
     code = oneshot.run(now=now, curated_root=world, transports={"unlock-page-watch": tp,
-                                                                "xrpl-escrow": _xrpl_transport()},
+                                                                "xrpl-escrow": _xrpl_transport(),
+                                                                "bybit-margin": bybit()[0]},
                        clock=c, sleep=c.sleep)
     return code, seen
 
@@ -455,8 +459,8 @@ def test_review_lists_open_items_without_requests(world, capsys):
             return httpx.Response(404)
         return httpx.Response(200, text="new page", headers={"ETag": '"2"'})
     seed_supply(NOW + timedelta(hours=23))
-    oneshot.run(now=NOW + timedelta(days=1), curated_root=world, transports={"unlock-page-watch": client(changed)},
-                clock=c, sleep=c.sleep)
+    oneshot.run(now=NOW + timedelta(days=1), curated_root=world,
+                transports={"unlock-page-watch": client(changed), "bybit-margin": bybit()[0]}, clock=c, sleep=c.sleep)
     items = json.loads(sa.read_day("unlock-page-watch", d).members["review_needed.json"])["items"]
     assert {i["kind"] for i in items} == {"content-changed"}
     tp, seen = site()
