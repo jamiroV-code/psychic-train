@@ -207,7 +207,7 @@ P2_SHARES = {
     "github_graphql": (4000, 3600, 5000, "weight"),
     "youtube": (1000, 60, 10000, "weight"),
     "neynar": (30, 60, 60, "requests"),
-    "monid": (45, 3600, 45, "requests"),
+    "monid": (45, 3600, 40, "requests"),   # 24-12-26: 5 under the documented 45
 }
 OI_CEX_SHARES = {"www.okx.com": (3, 2, 5)}   # narrative perp OI (Bybit/OKX), owner card 2026-12-21
 
