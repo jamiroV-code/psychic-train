@@ -189,7 +189,7 @@ r2.1 (`962d3079`); (4) roadmap §5.2, §5.3, §5.4, §8.3 only.
   Pins are exact and hash-locked in the universal `uv.lock`; shared packages keep the main lock's versions, as
   `xreader` does `[PLAN VERIFY: requires_dist incl. scikit-learn/sympy/pandas/click, Windows + Linux py3.12 wheels, no
   sdist builds]`. It is not a default group. CI's `uv sync --project api`, `mysite-api` and `mysite-research-worker`
-  never install or import it. scikit-learn arrives only through this group, and Step 7's "no sklearn" rule for
+  never install or import it. scikit-learn is already present through `purgedcv` (Step 6, worker only); PySR's group adds the rest, and Step 7's "no sklearn" rule for
   `prescreen.py` stays. Owner answer 3: the pins, code and pure-Python tests ship now; installing on the PC (and
   adding `--group discovery` to `sync-main.ps1`) waits until the LLM loop has real Zone-2 candidates.
 - **Offline Julia.** `juliacall` downloads Julia and `SymbolicRegression.jl` at first import unless they are already
@@ -641,3 +641,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Step Q (approved 23-12-26): page | The page question of `/research`: "Which hypotheses wait for me, and where did they fail?" Its main surface is the dossier list. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
 | Step V (approved 23-12-26) | `/research` gets the tab `/research/direction` with its own router `api/routers/research_direction.py` under the `research_lake` domain. It can come before this step; then Step V registers the domain itself, as MF-6 may. **The AI does not see market states, the table per state or any result of campaign T,** neither as a building block nor in a prompt nor as a starting idea. |
 | Consistency check (23-12-26) | MF-7b, D-46 and D-44 are marked approved. The older of two formulas for `B_z2` is gone from the note on Step 8A. |
+| Deep check (24-12-26) | (b): scikit-learn does not come only with PySR's group; Step 6's `purgedcv` already brings it into the worker. |
