@@ -363,7 +363,7 @@ fixed budget decided before any validation.
   error below 10 % at the threshold); every other Step 8 Romano-Wolf run keeps `B = 2,000` `[STEP-8 SYNC]`. The
   Zone-2 family holds at most `M ≤ 25` members, so the extra draws cost seconds. The smallest p is
   `1 / (B_z2 + 1) < α / 25 = 0.002`, so the gate is always reachable.
-- **Block length.** Zone 2 keeps Step 8's circular block bootstrap with block `⌈T^{1/3}⌉` (8 at `T = 500`, 9 at
+- **Block length.** Zone 2 keeps Step 8's circular block bootstrap with block `⌈T^{1/3}⌉` (8 at `T = 500`, 10 at
   `T = 730`), capped at 10 for the Zone-2 run `[STEP-8 SYNC]`: on fat-tailed GARCH-like crypto returns, blocks of 20
   roughly triple the family-wise error at `T ≤ 500`, while blocks up to 10 stay close to nominal. A data-driven
   (Politis-White) block per candidate is not used: its estimate is noisy at these lengths and would make the gate
@@ -804,3 +804,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Step V (approved 23-12-26) | The same rule for the agent: no market state, no table per state and no result of campaign T in its prompts, tools or motif ledger. |
 | Four rules of section (c) back in the text (23-12-26) | Between r1.2 and r1.3 the block on accounting, caps, compact projections and "never a recipe on a Zone-2 or Zone-3 day" fell out by accident, while the rest of the spec kept pointing at it. It is back, with the completion limit of today (2,500 tokens). |
 | Consistency check (23-12-26) | The settings table names six settings that the text already used. D-46 and D-42 are approved; the host is one more, not the third; the ledger is Step O's `llm_buckets.sqlite3`. |
+| Deep check (24-12-26) | (f): the block at `T = 730` is 10, not 9 (730 to the power 1/3 is 9.004, rounded up); the cap of 10 holds. The newest models are now Sonnet 5.6 and Opus 5.6; names and prices in (g) stay `[PLAN VERIFY]`. |
