@@ -58,6 +58,17 @@ def _not_found(resp: httpx.Response) -> RunResult | None:
     return None
 
 
+def _refusal_detail(resp: httpx.Response) -> str:
+    parts = []
+    for h in ("retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset"):
+        v = resp.headers.get(h)
+        if v:
+            parts.append(f"{h}={' '.join(v.split())[:24]}")
+    doc = _body(resp)
+    detail = _error_detail(doc) if doc else ""
+    return (":" + ",".join(parts) if parts else "") + detail
+
+
 def _classify(resp: httpx.Response) -> RunResult | None:
     empty = _not_found(resp)
     if empty is not None:
@@ -66,7 +77,9 @@ def _classify(resp: httpx.Response) -> RunResult | None:
     if code == 401:
         return RunResult("key", status=code, reason="http-401")
     if code in (402, 403, 418, 429):
-        return RunResult("halt", status=code, reason=f"http-{code}")
+        # Keep Monid's own words and limit headers in the run line, so a refusal under our own count can be traced
+        # (PC night 24-12-26: 429 at 04:40 with 44 + 84 calls by our ledger).
+        return RunResult("halt", status=code, reason=f"http-{code}{_refusal_detail(resp)}")
     if code not in (200, 202):
         return RunResult("error", status=code, reason=f"http-{code}")
     return None

@@ -89,3 +89,14 @@ def test_plain_404_is_still_an_error():
     with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(404, text="no"))) as c:
         res = monid_client.run(c, "k", "/x", {}, sleep=lambda _s: None)
     assert res.kind == "error" and res.reason == "http-404"
+
+
+def test_a_429_keeps_monids_limit_headers_and_words_in_the_reason():
+    """PC night 24-12-26: Monid refused under our own count; the run line must show why."""
+    resp = httpx.Response(429, headers={"Retry-After": "1800", "X-RateLimit-Limit": "50"},
+                          json={"error": {"message": "Too many requests: hourly limit"}})
+    with httpx.Client(transport=httpx.MockTransport(lambda r: resp)) as c:
+        res = monid_client.run(c, "k", "/x", {}, sleep=lambda _s: None)
+    assert res.kind == "halt" and res.status == 429
+    assert res.reason.startswith("http-429:retry-after=1800,x-ratelimit-limit=50")
+    assert res.reason.endswith(":Too many requests: hourly limit")
