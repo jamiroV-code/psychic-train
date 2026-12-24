@@ -140,7 +140,7 @@ Outer order: `RESEARCH -> SPEC -> INNOVATE -> PLAN -> VALIDATE -> EXECUTE -> UPD
 
 ## Commit Branch Policy
 
-No agent pushes directly to `main` (D-28). Sessions commit and push task branches, open PRs, and may merge their own eligible PRs without further confirmation under the standing merge authorization in AGENTS.md. Merge gates are mandatory: non-draft, exact-head CI green, task gates passing/saved-baseline only, independent review fixed, no overlapping PR, and mergeable/up to date. Daily data workflows may push to `main` as `github-actions[bot]`. Full rule: implementation-standards.md §Commit Hygiene.
+No agent pushes directly to `main` (D-28). Sessions commit and push task branches, open PRs, and may merge their own eligible PRs without further confirmation under the standing merge authorization in AGENTS.md. Merge gates are mandatory: non-draft, exact-head CI green, task gates passing/saved-baseline only, independent review fixed, no overlapping PR, and mergeable/up to date. Full rule: implementation-standards.md §Commit Hygiene.
 
 ## Key Principles
 

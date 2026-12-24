@@ -28,6 +28,7 @@ Abbreviations for sources: **RECOVERY** = `process/general-plans/completed/maste
 | D-11 | Gate 3 live token probes by headless `claude -p` (route A), cap 1 USD per run | 03-10-26 | active |
 | D-12 | Pinned planner budget, per-file ceilings and the same-failure stop | 03-10-26 | active |
 | D-13 | Gate 4 test counts measured by installing frozen dependencies and running each suite once (G4-K1 = A) | 03-10-26 | active |
+| D-14 | Narrow exception: estimated leg label on the BTC chart only | 03-10-26 | active |
 | D-15 | Data integration tooling: separate uv project, one approval gate, REA wrapper only (DIT-1..DIT-9) | 14-10-26 | active |
 | D-16 | Data integration tooling: cloud run, resource hosts, outlines, bot checks (DIT-10..DIT-13) | 16-10-26 | active |
 | D-17 | Narrative baskets: groups are baskets, percentile attention score | 17-10-26 | active |
@@ -43,11 +44,22 @@ Abbreviations for sources: **RECOVERY** = `process/general-plans/completed/maste
 | D-27 | Exchange tokens are IN as a narrative (supersedes D-20) | 18-10-26 | active |
 | D-28 | GitHub canonical; branch + PR; agents may self-merge after gates | 29-10-26 (updated 11-11-26) | active |
 | D-0 | Original goal: one confidence level that sizes positions | 17-09-26 | superseded by D-1, D-2 |
-| D-33 | Perp trigger exception to D-2 | 21-11-26 | active |
+| D-29 | Pegged and commodity-backed tokens are out of the Discovery universe | 01-11-26 | active |
+| D-30 | One trustworthy Google Trends keyword per coin | 01-11-26 | active |
+| D-31 | Automatic coin onboarding starts in shadow mode | 01-11-26 | active |
+| D-32 (1) | Narrow exception to D-2: BUY/SELL markers on the BTC legs chart | 06-11-26 | active |
+| D-32 (2) | Collector finish: Reddit live identity route, gateway parked | 06-11-26 | active |
+| D-33 (1) | Route source feeder: free public proxies for experiment labels only | 09-11-26 | active |
+| D-33 (2) | Perp trigger exception to D-2 | 21-11-26 | active |
+| D-34 | Owner-configured homepage direction instrument | 25-11-26 | active |
 | D-35 | Temporary North Star override (A.11): unmount BTC legs strip from `/screener` | 06-12-26 | active |
 | D-36 | No data collection on GitHub | 07-12-26 | active |
 | D-37 | Live checkout is never worked in | 07-12-26 | active |
 | D-38 | LLM provider for narrative onboarding | 07-12-26 | active |
+
+D-32 and D-33 were each given out twice. Next to D-2, "D-32" means the BTC markers (1) and "D-33" the Perp exception (2); in collector and proxy documents they mean the other one.
+
+**Approved, not in this file yet:** D-39 to D-52 (owner, 14-12-26 to 23-12-26), for the big upgrade. Each is appended here, word for word, by the first PR of its step. Their text: `governance-d39-d42-draft.md`; which PR records which: `process/context/planning/big-upgrade-map.md`. Until then nothing in the code may rely on them. **The next free number is D-53.**
 
 ## Entries
 

@@ -13,6 +13,12 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-24 — Context files aligned with the big upgrade (branch claude/project-thread-5asuh4)
+
+- north-star.md names what the approved upgrade adds, where, and under which decision; the present non-goals still apply until each step's PR. New `planning/big-upgrade-map.md`: order, spec files, decision per PR.
+- all-context.md: old update notes, wrong statements (snapshot jobs on GitHub, finished tasks as queued) and settled "open decisions" removed; the narrative module map moved to the feature guide.
+- decisions.md index completed (D-14, D-29 to D-34 were missing). all-tests.md went from 67 to under 15 KB; the old text is in `process/archive/all-tests-archived_24-12-26.md`.
+
 ## 2026-12-19 — Pair Trading section complete (branch claude/project-thread-w6vgmm)
 
 - Bundle D (PR #317) merged: Timetable Slices 6-7, discovery layer (journal, permalinks, section export), Supply point-in-time; all T 10.6 perf budgets met with never-stale, stat-keyed caches in `sources.py`, `bar_store.py`, `usd_conversion.py`, `identity.py` (owner exception to the Untouched list).

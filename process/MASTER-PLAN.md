@@ -1,7 +1,7 @@
 ---
 name: master-plan
 description: "Single board and task registry for my_site: one row per task with status, dependencies and where the evidence is. Maintained only by the Master Planner session. At most 19,000 bytes."
-date: 22-12-26
+date: 24-12-26
 metadata:
   node_type: root
   type: master-plan
@@ -10,7 +10,7 @@ metadata:
 
 # my_site — Master Plan (board and task registry)
 
-**Last verified:** 2026-12-22 ~18:45 UTC for rows P15 to P19 and the open pull requests (`origin/main` `46970e2a`). Other rows keep their earlier verification: 2026-12-07 for P12 to P14, October and early November for the rest.
+**Last verified:** 2026-12-24 ~15:30 UTC for rows P15 to P19 (`origin/main` `8fa7200b`). Other rows keep their earlier verification: 2026-12-07 for P12 to P14, October and early November for the rest.
 
 **This file is the one board.** Each task has one row; details live in its task folder. The full rows with every evidence cell, as they stood before this file was shortened, are word for word in `process/archive/master-plan-archived-rows_22-12-26.md` (below: "archive 22-12"). Rows T119-T224 and W8c2-W8g: `process/MASTER-PLAN-board-2_29-10-26.md` ("board 2"). Protocol: `process/development-protocols/master-planner.md`. Direction: north-star.md. State: current-state.md.
 
@@ -25,10 +25,10 @@ metadata:
 
 ## Active lanes
 
-At 22-12-26. The owner merges every PR; agents never push `main`.
+At 24-12-26. The owner merges every PR; agents never push `main`.
 
 - **Pair Trading (P16):** built and live. Waits on the owner's own test.
-- **Narrative (P17):** live on the v4 weights. New sources are filling up; checks on 23, 24 and 27-12-26.
+- **Narrative (P17):** live on the v4 weights. New sources are filling up; checks on 25 and 27-12-26.
 - **Big upgrade (P18):** specs and decisions ready. Waits on the owner's go for Step R, phase R1.
 
 ## Registry
@@ -56,8 +56,8 @@ Columns: ID · Objective · Prio · Status · Open points and risks · Evidence 
 | P14 | LLM narrative onboarding and PC-only data collection | H | archived | `test_browser_cdp` flaky when last read | PRs #255-#259, #261; D-36..D-38; `narrative-mindshare/completed/llm-narrative-onboarding_07-12-26/` |
 | P15 | Pair Trading research workspace, Phases 01-09 | H | accepted (owner 12-12-26) | Accepted gaps are in the Phase 09 report | PRs #283-#288; `pair-trading/active/pair-trading_16-11-26/` (stays there: data files and code cite its path) |
 | P16 | Pair Trading UI upgrade and Timetable v2 | H | review | Built, merged and live. Waits on the owner's own test. `/evidence` takes 3 to 6 s; fingerprint cache is an owner decision; watch E2E TT-65. Older owner checks (D-9 Brussels time, Slice 2 Step 13 render, `share-above-average` cold read, 14 B03 placeholder rows, CRO vote): archive 22-12 | PRs #295, #296, #298, #299, #302, #305, #307, #309, #313, #315, #317; close-out fixes #320-#328, #331; `pair-trading/pair-trading_CLOSEOUT_19-12-26.md`; both task folders stay in `active/` for the same reason as P15 |
-| P17 | Narrative zero-cost pipeline P0-P5, then live finish | H | in_progress | v4 weights live since 20-12-26. Open: extra YouTube and Farcaster channels (owner approves), first full Monid night (23-12), first GitHub data (24-12), first calibration run (27-12), first read-out after 18-01-27, `narrative.spec.ts` on the owner's PC. No automatic calibration before several weeks of data after 27-01-27 (owner) | P0-P5: #297-#316; live finish: #329, #330, #332-#337, #341-#344; `narrative-mindshare/narrative_CLOSEOUT_20-12-26.md`, `narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/` |
-| P18 | Big upgrade: Steps R, O, 1 to 12, momentum factor, Linux server, then Step C (cleanup) last | H | proposed (specs ready) | **Waits on the owner's go**, first for Step R phase R1. D-39 to D-50 approved, recorded in `decisions.md` with the first build PR that needs each. No new PLAN without the owner's approval; only R1 has one. Budget cap 5 USD a month. Change all spec branches together. Built early: MF-1a archive (#338, #340), Step 12A archive (#339; waits for the owner's `accounts.json`) | Start: `process/research/specs/quant-upgrade-handover_14-12-26.md` on `claude/quant-step1-specs` |
+| P17 | Narrative zero-cost pipeline P0-P5, then live finish | H | in_progress | v4 weights live since 20-12-26. Open: extra YouTube and Farcaster channels (owner approves), TikTok for every coin (25-12), first calibration run (27-12), first read-out after 18-01-27, `narrative.spec.ts` on the owner's PC. No automatic calibration before several weeks of data after 27-01-27 (owner) | P0-P5: #297-#316; live finish: #329, #330, #332-#337, #341-#344, #354, #357; `narrative-mindshare/narrative_CLOSEOUT_20-12-26.md`, `narrative-mindshare/active/narrative-zero-cost-pipeline_08-12-26/` |
+| P18 | Big upgrade: Steps R, O, 1 to 12, V, momentum factor, Linux server, then Step Q (UI check) and Step C (cleanup) last | H | proposed (specs ready) | **Waits on the owner's go**, first for Step R phase R1. D-39 to D-52 approved, recorded in `decisions.md` with the first build PR that needs each. No new PLAN without the owner's approval; only R1 has one. Budget cap 5 USD a month. Change all spec branches together. Built early: MF-1a archive (#338, #340), Step 12A archive (#339; waits for the owner's `accounts.json`) | Start: `process/context/planning/big-upgrade-map.md` (order, spec files, how to read them) |
 | P19 | Ops follow-ups | L | proposed | `watch-api.ps1` restarts the API during its ~3 minute start-up; old `claude/*` branches (Step C, phase C5, handles them) | Draft on `claude/project-thread-tz4t6a`: `process/handover_18-12-26/project-files/ops_16-12-26/watch-api-grace_DRAFT_16-12-26.md` |
 
 Paths without a leading folder: `active/...` is under `process/general-plans/`, `pair-trading/...` and `narrative-mindshare/...` under `process/features/`. P11's folder is under `process/features/charting-indicators/`.

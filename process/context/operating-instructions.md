@@ -2,7 +2,7 @@
 name: context:operating-instructions
 description: "Day-to-day operating rules: dev, test, build and deploy commands, env names, risk-tier test rules RT0-RT4, branch/worktree/merge rules, session start and end checklist."
 keywords: commands, run, dev, test, build, deploy, pytest, vitest, playwright, tsc, uv, pnpm, risk tier, test policy, branch, worktree, merge, commit, session start, session end, env
-date: 06-12-26
+date: 24-12-26
 ---
 
 # Operating Instructions
@@ -59,7 +59,7 @@ Live-provider checks are user-PC steps (container egress is blocked). CI (`ci.ym
 
 ## Branch, worktree and merge rules
 
-- **Default:** the Master Planner and direct user work commit/push on task branches and open PRs when requested. Nobody pushes directly to `main`; daily data workflows are the only direct-push exception. A responsible agent/session may merge its own eligible PR under the standing owner authorization after all gates pass; see AGENTS.md and master-planner.md.
+- **Default:** the Master Planner and direct user work commit/push on task branches and open PRs when requested. Nobody and nothing pushes directly to `main` (no data job runs on GitHub, D-36). A responsible agent/session may merge its own eligible PR under the standing owner authorization after all gates pass; see AGENTS.md and master-planner.md.
 - **Workers:** use `claude/<task-id>-<slug>`, one branch per task. Open a PR (draft until ready); the responsible session may mark it ready and merge after the exact-head CI, task gates, independent review, overlap and mergeability checks pass. No further confirmation is needed. Any diff touching CLAUDE.md or AGENTS.md still stops for the user's diff check.
 - **Daily PC sync:** GitHub `main` is canonical. `scripts/pc-sync/sync-main.ps1` is scheduled every 15 minutes and must successfully fast-forward at least once per day. It pulls only on a clean `main`; if it skips for dirty or diverged state, preserve the work and surface the blocker—never discard local changes.
 - **Worktrees:** git worktrees exist only on the user's PC and are user-driven. Cloud sessions are isolated by container plus branch. No session removes a worktree. On the owner PC omp may create isolated checkouts when `task.isolation.enabled` is on; they follow the same branch and PR rules; see omp-setup.md.
