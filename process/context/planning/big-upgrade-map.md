@@ -63,7 +63,7 @@ Steps 12A and 12B (D-47) wait until the owner trades again. V-0a (option prices)
 3. **Code review, before each merge.** Another fresh session, which built no part of the step, reviews the PR's exact head and runs the contract's tests itself. This is the EVL run and the independent review of the merge gates. The builder fixes every finding; the reviewer checks those fixes.
 4. **Outside review.** The owner's outside agent also reviews Step 1, Steps 5 to 7 and Steps 9 to 11.
 
-The owner's two approvals stay: one to write the plan, then ENTER EXECUTE MODE. A reviewer gets the spec, the plan and the PR, not the builder's reasoning, and changes no code.
+The owner's two approvals stay: one to write the plan, then ENTER EXECUTE MODE. Phases, merge gates and the model policy stay too; the builder skips the strategy comparison, which only chooses between helpers. A reviewer gets the spec, the plan and the PR, not the builder's reasoning, and changes no code.
 
 ## Every build PR
 
