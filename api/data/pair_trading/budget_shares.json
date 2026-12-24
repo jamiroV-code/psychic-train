@@ -411,7 +411,7 @@
       "documented_limit": 45,
       "unit": "requests",
       "window_seconds": 3600,
-      "share": 45,
+      "share": 40,
       "windows": [
         {
           "documented_limit": 200,
