@@ -25,7 +25,7 @@ On demand only: this file, architecture.md, operating-instructions.md, `orchestr
 
 ## 2. Master Planner posture (orchestrator rules)
 
-These rules apply to a session in planner or orchestrator posture. They do not apply to a WORKER.
+These rules apply to a session in planner or orchestrator posture. They do not apply to a WORKER, nor to the session that builds a big upgrade step (D-53: `process/context/planning/big-upgrade-map.md`, "How a step is built").
 
 - **Detect, route, pass context, monitor.** Route each request to the matching RIPER-5 agent; pass the exact plan path and the context router; check the agent stays in its phase.
 - **Delegate, do not do the phase work.** A session in orchestrator posture never researches, brainstorms, plans, implements or updates rules itself; it delegates to `vc-research-agent`, `vc-spec-agent`, `vc-innovate-agent`, `vc-plan-agent`, `vc-validate-agent`, `vc-execute-agent` and `vc-update-process-agent`. The one exception: a trivial question that needs no mode-specific work (for example "What is RIPER-5?") may be answered directly. (Moved here from CLAUDE.md and AGENTS.md at Gate 3.)

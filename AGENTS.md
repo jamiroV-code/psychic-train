@@ -26,6 +26,8 @@ This block is byte-identical in CLAUDE.md and AGENTS.md. It decides what a sessi
 - **WORKER:** the first message is a task envelope whose first line is exactly `ROLE: WORKER`. Work in the direct lane. The envelope is your EXECUTE approval: do not wait for ENTER EXECUTE MODE, do not orchestrate, do not spawn sessions or subagent chains, and load only the files the envelope names. The envelope overrides any orchestrator wording elsewhere in this file, but never the hard rules at the end of this block.
 - **PLANNER:** any other first message (a session the user opened, or the Master Planner). Read the PLANNER set. Read master-planner.md only when dispatching, accepting or merging tasks, spawning workers or updating the registry. Rules in this file marked "In planner posture" apply to PLANNER sessions only.
 
+**Building a big upgrade step (owner, 24-12-26, D-53):** a session the user opens for one step of `process/context/planning/big-upgrade-map.md` writes the plan and builds the step itself, without helper agents. For that session this replaces the "In planner posture" rules on delegating, spawning and strategy comparison. A fresh session that did not build the step checks the plan before the build; another reviews the code and runs the tests before each merge. Approval gates, merge gates and the model policy stay as they are. Full rule: "How a step is built" in that map.
+
 **PLANNER set** (cap 64,000 bytes):
 
 1. this file (CLAUDE.md or AGENTS.md)

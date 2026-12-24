@@ -56,10 +56,11 @@ Abbreviations for sources: **RECOVERY** = `process/general-plans/completed/maste
 | D-36 | No data collection on GitHub | 07-12-26 | active |
 | D-37 | Live checkout is never worked in | 07-12-26 | active |
 | D-38 | LLM provider for narrative onboarding | 07-12-26 | active |
+| D-53 | One session builds a big upgrade step; fresh sessions check it | 24-12-26 | active |
 
 D-32 and D-33 were each given out twice. Next to D-2, "D-32" means the BTC markers (1) and "D-33" the Perp exception (2); in collector and proxy documents they mean the other one.
 
-**Approved, not in this file yet:** D-39 to D-52 (owner, 14-12-26 to 23-12-26), for the big upgrade. Each is appended here, word for word, by the first PR of its step. Their text: `governance-d39-d42-draft.md`; which PR records which: `process/context/planning/big-upgrade-map.md`. Until then nothing in the code may rely on them. **The next free number is D-53.**
+**Approved, not in this file yet:** D-39 to D-52 (owner, 14-12-26 to 23-12-26), for the big upgrade. Each is appended here, word for word, by the first PR of its step. Their text: `governance-d39-d42-draft.md`; which PR records which: `process/context/planning/big-upgrade-map.md`. Until then nothing in the code may rely on them. **The next free number is D-54.**
 
 ## Entries
 
@@ -331,3 +332,10 @@ D-32 and D-33 were each given out twice. Next to D-2, "D-32" means the BTC marke
 ### D-38 LLM provider for narrative onboarding
 - **Decision:** Cloudflare Workers AI free plan; main `@cf/qwen/qwen3.8-27b` (default reasoning, `max_tokens` 10000), fallback `@cf/openai/gpt-oss-120b`; neuron cap 9000/day with a 14-call reserve. OpenRouter/Nemotron dropped over NVIDIA trial terms. Feature mode `live` until the owner disables it; every placement still needs owner approval in Telegram.
 - **Date:** 07-12-26 (PRs #255, #257). **Status:** active.
+
+### D-53 One session builds a big upgrade step; fresh sessions check it
+- **Decision:** one session plans and builds a whole big upgrade step without helper agents. A fresh session that did not build it checks the plan before the build, and another reviews the code and runs the tests before each merge. The owner's outside agent also reviews Steps 1, 5 to 7 and 9 to 11.
+- **Date:** 24-12-26. **Reason:** the owner asked for the best quality. Each handover between helper agents passes on a summary and loses detail, while a builder overlooks its own errors, so the effort goes to independent checks.
+- **Alternatives:** the seven-agent RIPER chain per step (rejected: about 59,000 tokens of agent prompts per round, and more handovers); one session without independent checks (rejected: quality).
+- **Consequences:** the delegation, spawning and strategy-comparison rules do not bind the builder of a step; phases, approvals, merge gates and the model policy are unchanged. Other work keeps the existing rules. Full rule: `process/context/planning/big-upgrade-map.md`, "How a step is built".
+- **Status:** active.
