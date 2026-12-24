@@ -3,8 +3,8 @@ name: research:step-R-data-reliability-layer-spec
 description: "Step R SPEC of the quant-platform roadmap: a self-healing data reliability layer before the Step 1 lake. Deterministic healing and class-scoped audit (WAP + invariants), deterministic self-repair (dependency probe, declarative field maps), provenance-safe warm/cold second sources, an orthogonal status model with SQLite SLOs, and a 0 USD LLM repair agent rolled out as read-only diagnostician first, then sandboxed Draft PRs."
 keywords: step r, data reliability, self-healing, write-audit-publish, invariants, series class, unit shift, stuck feed, soft 403, sub-source, cross-source, failover, warm backup, cold backup, provenance, slo, mttr, repair agent, diagnostician, context distiller, groq, gemini, draft pr, sandbox, privilege split, incident corpus, rejection memory
 date: 19-12-26
-revision: r3.5 (22-12-26) narrative sign-off on llm_client.py recorded with its conditions. r3.4 (22-12-26) S1 live probe recorded (PC, all six URLs 200); OKX cross-check only; R1 PLAN validated (Gate PASS). r3.3 (22-12-26) owner answers: R1 plan first, Gemini wired but disabled for Step R only, Groq split per Step O r2.2 A6. r3.2 (21-12-26) renamed Step R, phases R1-R5 (owner: no two Step 0s; governance is Step G). r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
-status: VALIDATED-DRAFT r3.5, D-48 approved 21-12-26 (budget amendment 22-12-26). R1 PLAN written and validated 22-12-26 (`process/features/data-reliability/`); R1 comes before Step 1 PLAN (owner 22-12-26). No code. Order (handover section 2): R1, then Step 1 with R2 and R3 beside it, then Step O phase O-1 before R4a (shared Groq ledger built once), R4b and R5 after the laptop move. llm_client.py change: narrative-thread sign-off given 22-12-26 with three conditions: (1) the onboarding bot tests and Cloudflare budget numbers stay unchanged and pass with no assertion edits; (2) the per-model Groq ledger uses budget keys separate from the narrative Monid, YouTube and Neynar keys in `budget_shares.json`; (3) no network call at import time and the Gemini host refused by default, both guarded by a test. PRs 343 and 344 land first.
+revision: r3.6 (24-12-26) b1, b3, b4, b5 and row R1 of (h) follow the corrected R1 PLAN. r3.5 (22-12-26) narrative sign-off on llm_client.py recorded with its conditions. r3.4 (22-12-26) S1 live probe recorded (PC, all six URLs 200); OKX cross-check only; R1 PLAN validated (Gate PASS). r3.3 (22-12-26) owner answers: R1 plan first, Gemini wired but disabled for Step R only, Groq split per Step O r2.2 A6. r3.2 (21-12-26) renamed Step R, phases R1-R5 (owner: no two Step 0s; governance is Step G). r3 (19-12-26), spikes S1 (docs part), S2, S3, S5 run; local model dropped (owner); inline VALIDATE PASS. r2 (19-12-26) owner audit "PASS WITH MAJOR PATCHES" applied (4 CRITICAL, 4 HIGH, 4 upgrades, Q1 to Q4 answered). r1 (19-12-26) first draft from the Gemini Deep Research report.
+status: VALIDATED-DRAFT r3.6, D-48 approved 21-12-26 (budget amendment 22-12-26). R1 PLAN written 22-12-26 (`process/features/data-reliability/`), corrected and checked by a fresh session 24-12-26 (D-53, `Gate: PASS`); it waits for PR 360 and the owner's go; R1 comes before Step 1 PLAN (owner 22-12-26). No code. Order (handover section 2): R1, then Step 1 with R2 and R3 beside it, then Step O phase O-1 before R4a (shared Groq ledger built once), R4b and R5 after the laptop move. llm_client.py change: narrative-thread sign-off given 22-12-26 with three conditions: (1) the onboarding bot tests and Cloudflare budget numbers stay unchanged and pass with no assertion edits; (2) the per-model Groq ledger uses budget keys separate from the narrative Monid, YouTube and Neynar keys in `budget_shares.json`; (3) no network call at import time and the Gemini host refused by default, both guarded by a test. PRs 343 and 344 are merged (22-12-26).
 ---
 
 # Step R: Data reliability layer (self-healing feeds)
@@ -49,43 +49,51 @@ here are `[UNVERIFIED]` and are covered by a spike (section i).
 | F9 | Groq free plan, verified 19-12-26 (console.groq.com/docs/rate-limits): 10 RPM, 100 RPD, 8K TPM, 200K TPD per model for `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`; cached tokens do not count, but call #1 is cold | Groq docs | Hard per-call token cap and a distiller (d3) |
 | F10 | Narrative code is owned by the narrative thread | owner rule | L2 diagnoses narrative/attention feeds but never patches them in v1 (d6) |
 | F11 | Ops spec r2.2 f2: no listener on loopback or any address except api, web and `tailscaled`; f4 preflight fails on unexpected listeners and unregistered users; c4 lists every service user | ops spec | [OPS SYNC] in (g); Step R adds no listener |
-| F12 | `llm_client.py` lives at `api/data/attention/llm_client.py` (narrative-owned folder); `PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")`; token estimates use `CHARS_PER_TOKEN_BOUND = 3` | `llm_client.py:42-43` | Adding the Gemini host is a narrative-folder edit: done by or with sign-off from the narrative thread (F10). The distiller (d3) reuses the same 3-chars-per-token bound, so no tokenizer dependency. Sign-off: narrative-thread sign-off given 22-12-26 with three conditions: (1) the onboarding bot tests and Cloudflare budget numbers stay unchanged and pass with no assertion edits; (2) the per-model Groq ledger uses budget keys separate from the narrative Monid, YouTube and Neynar keys in `budget_shares.json`; (3) no network call at import time and the Gemini host refused by default, both guarded by a test. PRs 343 and 344 land first |
+| F12 | `llm_client.py` lives at `api/data/attention/llm_client.py` (narrative-owned folder); `PROVIDER_HOSTS = ("api.cloudflare.com", "api.groq.com")`; token estimates use `CHARS_PER_TOKEN_BOUND = 3` | `llm_client.py:42-43` | Adding the Gemini host is a narrative-folder edit: done by or with sign-off from the narrative thread (F10). The distiller (d3) reuses the same 3-chars-per-token bound, so no tokenizer dependency. Sign-off: narrative-thread sign-off given 22-12-26 with three conditions: (1) the onboarding bot tests and Cloudflare budget numbers stay unchanged and pass with no assertion edits; (2) the per-model Groq ledger uses budget keys separate from the narrative Monid, YouTube and Neynar keys in `budget_shares.json`; (3) no network call at import time and the Gemini host refused by default, both guarded by a test. PRs 343 and 344 are merged (22-12-26) |
 | F13 | "LSE" here is the **London Strategic Edge** US-equities feed (private, `redistributable=False`), not the London Stock Exchange; `equities_prices.py` already falls back to Hyperliquid equity perps | `lse_adapter.py:1-20`, `equities_prices.py:72,136` | US-only second sources fit; the r2 ".L ticker" concern does not apply |
 
 ## (b) L1 Audit: Write-Audit-Publish and class-scoped invariants
 
 ### b1. WAP on every write
-Every adapter result passes `api/data/reliability/audit.py::audit_batch(dataset_id, df, ctx) -> AuditVerdict` before
-the existing cache write. A failing batch goes to `staging_quarantine` with a closed reason code and is never written;
-the last good value stays. Step 1's lake writer later calls the same function before `append_batch`.
+Every write of provider data passes `api/data/reliability/audit.py::audit_batch(dataset_id, df, ctx) -> AuditVerdict` first. A malformed row is
+refused alone and the stored row of that time stays. A batch is refused whole when more than 3 rows and more than 5 % are malformed, when needed
+columns are missing, or when it is a challenge page; and, for a series by date or a feed that overwrites its file, when its newest value is malformed.
+A pair in a market that never closes counts as failed as soon as rows were refused and its last bar is too old (row "Stuck" of b3), so a feed whose
+newest values are all malformed never stays green. What is refused goes to `staging_quarantine` with a closed reason code; the last good value
+stays. The caller writes the accepted rows. Step 1's lake writer calls the same function before W2. A guard test holds the list of audited
+writes and of exceptions, each with a reason: HTF keeps its own check; `/perp` refuses only what is not a number, R2 adds the rest; Pair Trading joins
+in R2; narrative and attention belong to their own thread (F10).
 
 ### b2. Series semantic class (new `DatasetSpec` / per-column field)
 Each series is one of `price_level`, `stock_macro` (balances, levels like WALCL, TGA, TVL), `flow_volume` (volume, ETF
 flows, on-chain flows), `rate_bounded` (funding, yields, percentages), `count_social` (mentions, pageviews, articles).
 Every check below names the classes it applies to; an unlisted class is never checked by it.
 
+**Step V's series** (approved 23-12-26): Binance hourly prices `price_level`; volumes, taker volumes and open interest in coins `flow_volume`; the premium index and
+the FRED rates and volatility indices `rate_bounded`; `SP500` and `NASDAQ100` `price_level`.
+
 ### b3. Checks
 | Check | Classes | Rule |
 |---|---|---|
 | Transport / soft-403 | all | HTTP 200 body with a challenge page (`Just a moment`, `Attention Required`, `Verify you are human`, `cf-chl`) or missing declared anchor keys ⇒ `soft-403` |
-| Unclosed bar | `price_level`, `flow_volume` bars | Close time after `now_utc` dropped for 15m to 1d (weekly carve-out at `ccxt_adapter.py:480` kept) |
-| Schema contract | all | Per class: OHLC ordering, price > 0, volume ≥ 0, increasing UTC timestamps, `event_ts ≤ now + 120 s`, no 0 where the provider sent null; funding bounds from Step 5 |
-| Unit shift 10^k | `price_level`, `stock_macro` only | `min_k |log10(x_t/m_t) − k| ≤ 0.08`, `k ∈ {±2, ±3, ±6, ±9}`, `m_t` = rolling 24-point median. Never on volume, funding or flows |
-| Scope of a unit shift | as above | All tickers of one provider shift together ⇒ parser/unit bug, eligible for L1.5/L2. One ticker shifts ⇒ likely split or redenomination ⇒ L3 escalation, never an adapter patch |
-| Stuck | `price_level` crypto | Last bar timestamp not advancing for 2 TTLs, or venue A flat while the verified second venue moved > 15 bps over the same window. Zero-volume identical bars alone never trigger (illiquid tail coins on weekends) |
-| Stuck | `stock_macro`, `rate_bounded` macro | Off; staleness only |
-| Jump | `price_level` | \|1h log return\| > 8 rolling MADs is held: `ok` if a second source confirms within tolerance, quarantined if it disagrees, published with an `unverified-extreme` note if none exists |
-| Feed-specific | named feeds | ALFRED returns every requested vintage column (max 12 per call); TGA (millions) vs RRP (dollars) declared units |
+| Unclosed bar | bars | Page caches keep the bar that is still forming. Refused is a bar that opens after `now_utc` + 120 s. For the lake (`closed_only`), bars whose close time is after `now_utc` are left out |
+| Schema contract | all | Per class: OHLC ordering, price > 0, volume ≥ 0, `event_ts ≤ now + 120 s`, no 0 where the provider sent null; funding bounds from Step 5. The sign is per column: ETF net flows may be negative. A missing volume stays empty and is no fault for crypto bars; for equities the row is refused, because one empty volume makes the stored file unreadable |
+| Unit shift 10^k | `price_level`, `stock_macro` only | `\|log10(ratio) − k\| ≤ 0.08`, `k ∈ {±2, ±3, ±6, ±9}`, measured against the **stored** series: the median ratio over the last 24 equal dates, and each new value against the median of the last 24 stored ones. RRPONTSYD (near 0, quarter-end peaks): equal dates only, plus a range of 0 to 10,000 billion. Never on volume, funding or flows |
+| Scope of a unit shift | as above | Decided at the end of a run. At least 3 instruments of one provider judged (24 stored rows or more) and all of them shifted ⇒ parser or unit bug, eligible for L1.5/L2. Otherwise likely a split or redenomination ⇒ L3 escalation, never an adapter patch |
+| Stuck | bars that trade day and night (crypto, Hyperliquid's equities) | Last bar older than `freshness.is_stale` allows (2 intervals; a stored `1w` bar: 7 days and 900 seconds), or venue A flat while the verified second venue moved > 15 bps over the same window (R2). A state of the sub-source; nothing is quarantined. Zero-volume identical bars alone never trigger. LSE, ECB and series by date have closing days and publication delays and are not judged for it |
+| Jump | `price_level` | Closed 1h bars, each judged once: \|log return\| > 8 rolling MADs over 168 h, taken over the hours with a trade (at least 48) and never below 0.1 %: `ok` if a second source confirms within tolerance, quarantined if it disagrees, published with an `unverified-extreme` note if none exists |
+| Shrunk history | feeds that send their full history | Fewer than 90 % of the stored rows: recorded, and no row counts as withdrawn (Step 1, W3) |
+| Feed-specific | named feeds | ALFRED returns every requested vintage column (max 12 per call; with Step 1). Treasury in millions, NY Fed in dollars (R2); on main WALCL and TGA are in millions, RRPONTSYD in billions |
 
 ### b4. Implementation choice
-Row-level contracts use **Pandera (MIT)** `DataFrameModel`s, one per class, so they double as machine-readable schema
-docs for L2's distiller. The stateful checks (soft-403, unclosed bar, rolling unit shift, stuck, jump) are a small
+Row-level contracts use **Pandera (MIT)**: one `DataFrameSchema` per frame shape, with a whole-row check that says which rows are refused.
+They double as machine-readable schema docs for L2's distiller. The stateful checks (soft-403, unclosed bar, rolling unit shift, stuck, jump) are a small
 plain-Python module with no extra dependency. If the spike shows Pandera adds over 50 MB RSS or 2 s import time to
 `mysite-api`, replace it with a ≤ 150-line validator (S5).
 
 ### b5. Storage
-`supervisor.sqlite3`: `audit_results(dataset_id, subsource_id, run_id, verdict, reasons_json, checked_utc)`, 90-day
-retention. No lake column changes (F6).
+`supervisor.sqlite3`: `audit_results(dataset_id, subsource_id, day_utc, check_id, verdict, hits, first_utc, last_utc, last_run_id)`, one counter row
+per day, check and verdict, 90-day retention; and `dataset_subsources` (see "Audit fixes"). No lake column changes (F6).
 
 ## (c) L1 Failover and cross-verification
 
@@ -155,7 +163,7 @@ L1 failover (c2) for that sub-source starts at the same threshold.
 ### d3. Context distiller (deterministic, in the supervisor job of d5)
 The model never sees whole files or raw payloads. The job sends: the AST-extracted failing function and its
 imports (≤ 1K tokens), a structural skeleton of the failing payload (keys, types, two truncated sample rows, ≤ 400
-tokens), the old skeleton from the golden fixture, the traceback tail, the Pandera contract for the class. Hard cap
+tokens), the old skeleton from the golden fixture, the traceback tail, the Pandera contract for the frame shape. Hard cap
 per Groq call: input + max output < 5,500 tokens, estimated with `llm_client`'s conservative 3 chars per token (F12)
 before sending; over the cap ⇒ route to Gemini (d4) or abstain.
 
@@ -167,10 +175,10 @@ before sending; over the cap ⇒ route to Gemini (d4) or abstain.
 | Independent review | Groq `qwen/qwen3.8-27b` (preview) | 12 calls (Step O cross-check 25, Step 8/8A overflow 10, shared reserve 8) |
 | Large context or Groq exhausted | Gemini API free tier (host `generativelanguage.googleapis.com`) | Step R only. Wired into `llm_client.py` but **disabled** until the owner has read the project's free limits in AI Studio and confirmed the EEA personal-use terms (owner, 22-12-26); then capped at ≤ 50 % of those limits |
 
-**Shared ledger.** One SQLite ledger inside `llm_client.py` enforces every row of every system on the account
+**Shared ledger.** One SQLite ledger, Step O's `llm_buckets.sqlite3` (built in O-1, used by `llm_client.py`), enforces every row of every system on the account
 (per-model 60 s RPM/TPM and daily RPD/TPD); no system can use another's share, except the outage rule below. Under
-shortage the queue order is Step R L2 (P1) before Step O work (P2 to P5). Source: Step O r2.2 amendment A6
-(now in `step-O-site-operator-spec-r2.3-amendments.md`, A6), approved by the owner 22-12-26.
+shortage the queue order is Step R L2 (P1) before Step O work (P2 to P5). Source: Step O A6
+(`step-O-site-operator-spec-r2.3-amendments.md`), approved by the owner 22-12-26.
 
 **Outage day.** Step R's reserved 18 on `gpt-oss-120b` plus the 8-call qwen reserve give 26 Groq calls; beyond that a
 P1 episode may borrow from Step O's Cloudflare Workers AI share (≤ 9,000 neurons/day; the distilled bundle fits the
@@ -246,6 +254,10 @@ it offline (recorded model outputs only, never live calls in tests).
 | `stale_last_good` | Primary failing, no fallback, last good values shown with their age | `stale`, then `unreachable` past TTL | Telegram for tier A/B |
 | `quarantined_broken` | Audit failed, no fallback; new points NULL with a reason code | `quarantined` | Telegram for tier A/B |
 
+**Where it is read (added 23-12-26).** The `status` column of `dataset_state` keeps its present words; nothing that reads it changes. `data_state` is a field of its own,
+computed by `reliability.status.data_state()`. From Step 9 on, `supervisor_store.read_health_snapshot()` returns both per dataset, and Step 11's feed passes them on as
+they are. Step 9 F5 maps both and takes the worse one. A new data state needs a line there in the same PR.
+
 **Repair overlay** (independent badge): `none | repairing | diagnosis_ready | pr_ready (#N) | repaired_24h`.
 `<FreshnessStrip />`, `<ChartStatus />` and `/system` show both. The freshness coverage guards stay unchanged.
 
@@ -259,7 +271,7 @@ diagnoses and PRs, SLO burn.
 
 ## (g) Governance and [OPS SYNC]
 
-**D-48 Data reliability layer and 0 USD repair agent (DRAFT, owner to approve).** Software may quarantine, fail over
+**D-48 Data reliability layer and 0 USD repair agent (approved by the owner 21-12-26).** Software may quarantine, fail over
 to a verified second source on its own series, run L1.5 probes, send diagnoses, and (R4b) open Draft PRs inside the
 d6 allow-list. It never merges, never edits owner files, guards, `llm_client.py`, execution or narrative code, never
 mixes sources in a series, never replaces execution prices. `llm_client.py` gains the Gemini host only (F12: narrative
@@ -281,14 +293,15 @@ D-42, D-46, "no live provider calls from tests".
 
 | Phase | Estimate | Delivers | Accept when |
 |---|---|---|---|
-| R1 Audit + invariants | 8 to 10 h | `audit_batch`, series classes, b3 checks, `audit_results`, sub-source results, `creator_disabled` split, incident corpus seeded | Every check has fixture tests; injected 100x / 1e-3x / 1e6x on a price series quarantined; a 100x volume spike and a −45 % price move not quarantined; a single-ticker shift escalates to L3; weekend zero-volume alts not stuck; owner switches never alert |
+| R1 Audit + invariants | 11 to 13 h | `audit_batch`, series classes, b3 checks, `audit_results`, sub-source results, `creator_disabled` split, incident corpus seeded | Every check has fixture tests; injected 100x / 1e-3x / 1e6x on a price series quarantined; a 100x volume spike and a −45 % price move not quarantined; a single-ticker shift escalates to L3; weekend zero-volume alts not stuck; owner switches never alert; a tail that ends in a forming bar is written byte-identical to before; one malformed bar is refused alone and its stored value stays; a feed whose newest values are refused does not stay green; a live check on the PC 1 h and 24 h after the merge |
 | R2 Second sources | 8 to 12 h | `SourceSpec`, warm/cold modes, quota shares, Bybit/OKX, Treasury/NY Fed/DDP, Kraken/Coinbase | Primary killed in a test: second source on its own series with ≥ 14 days of bars within 30 s; no mixed series; CoinGecko share respected |
-| R3 Status + SLOs | 4 to 6 h | Two-field status in UI and API, SLO tables, digest | Every dataset and sub-source maps to one data state; F5 mapping test; freshness guards pass |
+| R3 Status + SLOs | 4 to 6 h | Two-field status in UI and API, SLO tables, digest; the status answer names each source with its state, reason and last day (Step Q) | Every dataset and sub-source maps to one data state; F5 mapping test; freshness guards pass |
 | R4a Diagnostician + L1.5 | 6 to 10 h | Distiller, routing, budgets, dependency probe, field maps, diagnoses to Telegram/UI, owner right/wrong tap | Corpus replay produces a diagnosis per incident under the token cap; no token anywhere; ≥ 60 % right over ≥ 10 episodes before R4b |
 | R4b Sandbox + Draft PR | 20 to 30 h | Proposer/runner/shadow/publisher split, gates, rejection memory, [OPS SYNC] | Drill: renamed JSON field gives a Draft PR with 6/6 gates; a patch that calls `httpx` to a new host fails gate 1 and gate 6; publisher never imports adapter code (static guard) |
-| R5 Guards + drills | about 4 h | `test_repair_guards.py`, drills: GBP/GBX 100x, field rename, 6-min Hyperliquid outage with Bybit/OKX up, Groq 429 to Gemini, then both exhausted to `repairing (quota)` | All drills pass on the laptop |
+| R5 Guards + drills | about 4 h | `test_repair_guards.py`, drills: GBP/GBX 100x, field rename, 6-min Hyperliquid outage with Bybit/OKX up, Groq 429 to `repairing (quota)`; when the owner has switched Gemini on, first to Gemini | All drills pass on the laptop |
 
-Step 1 EXECUTE starts after R1 (its writer needs `audit_batch`); R2, R3 and R4a can run beside Step 1.
+Step 1 EXECUTE starts after R1 (its writer needs `audit_batch`); R2 and R3 can run beside Step 1. R4a comes after Step O phase O-1,
+beside Step 2; R4b and R5 come after the laptop move (handover section 2).
 
 ## (i) Spikes (run 19-12-26 unless marked)
 - **S1 Second sources.** Docs part done 19-12-26. **Live part run 22-12-26 11:15:51 to 11:16:14 UTC on the owner's
@@ -318,8 +331,8 @@ Step 1 EXECUTE starts after R1 (its writer needs `audit_batch`); R2, R3 and R4a 
 - **S3 Gemini.** Gemini API Additional Terms (effective 23-03-2026, page updated 28-04-2026): for users in the EEA,
   Switzerland or the UK the Paid Services data terms apply to unpaid quota too, so prompts are not used to improve
   Google products. Human review is not explicitly excluded, so the d3 redaction stays mandatory. Free-tier limits are
-  no longer published in the docs ("can be viewed in Google AI Studio"); hence the 20 req/day start in d4 until the
-  owner reads them.
+  no longer published in the docs ("can be viewed in Google AI Studio"); so Gemini stays off (d4) until the
+  owner has read them, and then uses at most half.
 - **S4** Dropped: no local model (owner, 19-12-26).
 - **S5 Pandera.** `pandera` imported into the api environment: +0.54 s import, +12.5 MB RSS. Under the b4 limits
   (2 s, 50 MB): **keep Pandera.**
@@ -346,7 +359,7 @@ f2 (no listener added), c4 (two users), e1 (token env file at R4b only); governa
 | V1 | HIGH | `llm_client.py` is in the narrative-owned folder; r2 assumed a free edit | F12; D-48 needs narrative-thread sign-off before R4a |
 | V2 | HIGH | Bybit/OKX EEA access may end; r2 had no plan if both fail | S1 rule: `healthy_single` + Kraken/DNS attribution |
 | V3 | MEDIUM | r2's ".L ticker" concern was based on a misread of "LSE" | F13, c4 row fixed |
-| V4 | MEDIUM | Gemini free limits are not in public docs | d4 starts at 20 req/day until AI Studio is read |
+| V4 | MEDIUM | Gemini free limits are not in public docs | d4: off until the owner has read AI Studio, then at most half of those limits |
 | V5 | MEDIUM | Both cloud models exhausted had no defined state after the local model was dropped | d4: `repairing (quota)`, retry next quota day |
 | V6 | LOW | Unit-shift FP evidence is small-sample | S2: log-only in R1 until 0 false hits on PC caches |
 
@@ -387,3 +400,8 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Second audit: sub-source storage (R1) | `dataset_state` has no detail column. R1 stores sub-sources in a new table, `dataset_subsources`. R1 fills `reason` and `last_bar_utc`; the `error_code` and `detail_hash` that d1 needs go into its `detail_json` in R4a, without a schema change. |
 | Second audit: sixth partial path | `run_onchain_growth` (`supervisor_adapters.py:607`, `partial_chain_failure`) was missing from F5 and the R1 PLAN. It is the L2BEAT case. |
 | Second audit: repair results | d5 now says which process writes `repair_episodes`; the distiller runs in the supervisor job, before the LLM call, not in the test unit. |
+| Which field Step 9 reads (found 23-12-26) | Section (e): `status` stays as it is, `data_state` stands beside it, and `read_health_snapshot()` returns both. |
+| Step Q (approved 23-12-26): status answer in R3 | The status answer carries name, state, reason and last day of each source, so that a page can say what is late. For six datasets the R1 table `dataset_subsources` holds them; for the others they come from the dataset itself. "Failed, and nothing to show" needs no new word: `unavailable` of today stays. |
+| Step V (approved 23-12-26) | Classes for the new series in b2. `lake_xv_binance_hourly`, `direction_option_marks`, `direction_state` and `direction_sources` join the registry and the list of feeds. `direction_state` has a switch of its own: switched off on purpose is not a fault. A missed option capture cannot be fetched again, so it stays a gap and is reported as one. |
+| Consistency check (23-12-26) | R4a is no longer named beside Step 1 (it needs O-1). The Groq ledger is Step O's. Gemini starts switched off everywhere in the text, not at 20 requests a day; the R5 drill follows that. |
+| Deep check (24-12-26) | b1, b3, b4, b5 and (h) follow the corrected R1 PLAN. Evidence: `briefs/deep-check-corrections_24-12-26.md`. |
