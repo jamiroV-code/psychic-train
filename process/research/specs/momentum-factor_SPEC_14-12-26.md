@@ -512,8 +512,8 @@ is printed, PT P1).
 
 ### 6.4 Endpoints
 
-- `GET /api/pair-trading/screen?group=returns` (existing router `routers/pair_trading/screen.py`, new group value;
-  response gains `returns_rows` and the `distribution` block; no new router, PT U-C9).
+- `GET /api/pair-trading/screen/returns` (existing router `routers/pair_trading/screen.py`, a sub-route like `/screen/pairs`; `/screen` has no parameter `group` on main;
+  the response holds `returns_rows` and the `distribution` block; no new router, PT U-C9).
 - `GET /api/equities/trailing-returns` (existing `routers/equities.py`, registered domain unchanged).
 - Both carry `as_of` (last completed bar), per-field coverage, and `funding_source` ("Hyperliquid funding history,
   collected by this site from <date>").
@@ -538,7 +538,7 @@ is printed, PT P1).
 Per request, as an upper estimate (69 coins on 22-12-26): about 74 coins × (21 + 30 days) × 24 ≈ 90 k 1h bars for the window columns, plus ≈ 74 × 365 daily bars
 (1d `bar_store` series) for `share_below`, plus HL perp 1h closes and funding for `ret_net` (lake `as_of`, ≈ 74 ×
 14 × 24 × 2 values). Cached per completed hour (key: universe snapshot date + last bar ts). Budget: **p95 ≤ 250 ms
-warm, ≤ 1.5 s cold, peak RSS increase ≤ 80 MB** in `mysite-api` (the 8 GB PC rule, section 15). Equities: ≤ 30 × 500
+warm, ≤ 1.5 s cold, peak RSS increase ≤ 60 MB** in `mysite-api` (the 8 GB PC rule, section 15). Equities: ≤ 30 × 500
 daily bars, negligible.
 
 ---
@@ -579,8 +579,9 @@ xs_factor:
   universe: {venue: hyperliquid-perp | binance-usdm, dex: default, size: all | top25 | top50,
              exclude_hyperps: true, min_age_days: 60}
   grid: 4h | 1d                       # signal grid
-  lookback_days: 7 | 14               # no default (V6)
-  skip_days: 0 | 1                    # no default
+  measure: ret | px_to_high_28d       # no default
+  lookback_days: 7 | 14               # no default (V6); null with px_to_high_28d
+  skip_days: 0 | 1                    # no default; null with px_to_high_28d
   lambda_carry: 0 | 0.25              # no default
   construction: {long: q5 | none, short: q1 | none, hedge: none | btc_beta}
   weights: inv_vol_uncapped | inv_vol_capped   # capped: w_cap = 0.25 (top25) | 0.15 (top50 or all)
@@ -594,8 +595,8 @@ xs_factor:
 ```
 
 Allowed values are a closed grid; anything else is a 400 at `spec.validate()` (no trial, Step 6 file-drawer rule 1).
-`(universe, grid, lookback_days, skip_days, lambda_carry, construction, weights, rebalance, hysteresis, dead_zone)`
-enters `spec_hash`.
+`(universe, grid, measure, lookback_days, skip_days, lambda_carry, construction, weights, rebalance, hysteresis, dead_zone)`
+enters `spec_hash`. With `measure = px_to_high_28d` (M3 only) `lookback_days` and `skip_days` are null; in `score_raw` and in the embargo `L = 28` and `s = 0`.
 
 ### 8.2 Pipeline per decision `t_k` (pure, in the worker)
 
@@ -727,7 +728,7 @@ Sharpe and its DSR, so a better-looking alternative is visible but cannot be pro
 | **M1** | **Primary** | top25 | 4h | 14 / 1 | 0.25 | Q5/Q1, inv-vol capped 0.25 | tranches_7, 17:00 | 80/70–20/30 | 0.015 |
 | M1-T50 | Universe robustness (A1) | top50 | 4h | 14 / 1 | 0.25 | capped 0.15 | tranches_7 | 80/70–20/30 | 0.015 |
 | M2 | Long leg + BTC beta hedge (A6) | top25 | 4h | 14 / 1 | 0.25 | Q5 only, capped 0.25, `btc_beta` | tranches_7 | enter 0.80 / keep 0.70 | 0.015 |
-| M3 | High-proximity variant (A3) | top25 | 4h | — | 0.25 | score uses `px_to_high_28d` in place of `ret_{14,1}` (same z, same tilt) | tranches_7 | 80/70–20/30 | 0.015 |
+| M3 | High-proximity variant (A3), `measure = px_to_high_28d` | top25 | 4h | — | 0.25 | score uses `px_to_high_28d` in place of `ret_{14,1}` (same z, same tilt) | tranches_7 | 80/70–20/30 | 0.015 |
 
 Stage 2 registers the six specs above (minus any element stage 1 rejected, 9.3); `N_raw = 6` at most, M1 is the
 candidate (`candidate_spec_hash`), the others are reported beside it. DSR deflates by `N_eff` from all of them plus
@@ -774,7 +775,7 @@ robustness rows add 0 under Q5 = A; H-CARRY and H-REV are separate campaigns wit
 Step 6's report plus, for `xs_factor` campaigns:
 - **Purging and embargo.** `xs_factor` has no `signal_lane`, so Step 6's lane-based embargo does not apply. Each
   decision `t_k` has `prediction_time = t_k` and `evaluation_time = t_k + 7 days` (one tranche holding); the embargo is
-  `E_xs = max(⌈0.01·T⌉, L + s + 7)` days (21 days for M1), and CPCV purges any training decision whose
+  `E_xs = max(⌈0.01·T⌉, L + s + 7)` days (22 days for M1: 14 + 1 + 7; 21 for M0-14; 35 for M3), and CPCV purges any training decision whose
   `[t_k, t_k + 7 d]` overlaps a test fold. AC-MF-36 tests it.
 - **MinTRL** at `SR* = 0`, 95 %, from the candidate's own skew and kurtosis, on daily returns **and** on
   non-overlapping weekly sums (overlapping tranches make daily returns autocorrelated, which PSR's iid assumption
@@ -798,7 +799,7 @@ stage 2, in order H-CARRY then H-REV.
 ### 9.6 Power, stated up front
 
 Required annualised Sharpe for DSR ≥ 0.95 (weekly-equivalent, skew −0.8, excess kurtosis 6, the research's
-`σ_SR = 0.50` illustration). Step 6 computes the real hurdle from daily returns with `V = max(V_clusters, 1/(T−1))`,
+`σ_SR = 0.50` illustration). Step 6 computes the real hurdle from daily returns with `V = max(V_clusters, 1/(T−1))` and, since 24-12-26, the larger of that hurdle and the best Sharpe the same trials reach by luck,
 which is usually higher than this table:
 
 | T (weeks) | N = 1 | N = 3 | N = 5 | N = 10 |
@@ -1261,3 +1262,4 @@ The owner had an agent audit the full set. Where this section and older text dif
 | Step Q (approved 23-12-26): page | The page question of `/research/momentum`: "What did the factor do, and how sure can one be?" Its main surface is the factor chart. Its PLAN also writes the budget file of the page (Step Q section (b); rule in handover section 7). No change of scope. |
 | Step V (approved 23-12-26) | `lake_xv_binance_usdm` stores two more fields of a file it already reads, and `lake_hl_perp_bars` also 15-minute bars for BTC, ETH and SOL (Step 1 A3-8). The rules of M2's long leg stand in functions that Step V's `api/analytics/backtest/trend/panel.py` imports, so that its trial T6 uses the same code. No change to a trial, a count or a decision of this spec. |
 | Consistency check (23-12-26) | 8.4 and AC-MF-24 named another time and flag for the weekly parity rule than 5.1; 5.1 holds (decision Saturday 01:00 UTC, flag `fill-4h`). AC-MF-4 now has the 60 seconds of 4.2. D-44 is approved everywhere. The universe has 69 coins, 74 stays as the upper estimate in the budgets. |
+| Deep check (24-12-26) | 8.1 has a field `measure`: without it trial M3 could not be written down and would have had M1's `spec_hash`. The embargo of M1 is 22 days, not 21; the formula was right. 6.4 names the route as main can build it, 6.6 has the memory limit of section 15. The trials themselves do not change. |
