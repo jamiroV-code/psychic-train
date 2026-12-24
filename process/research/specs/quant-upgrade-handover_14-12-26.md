@@ -482,6 +482,7 @@ their evidence are in the project file `briefs/deep-check-corrections_24-12-26.m
 
 - **Step 1, moving window (new).** FRED shows only the last three years of `BAMLH0A0HYM2` and ten of `SP500`. By the old W3 each day would have withdrawn the oldest stored day, although Step V keeps
   these series on purpose. Days before the first day of an answer are never withdrawn. The limit for a cut-off answer also holds for the names of the Hyperliquid universe (b4).
-- **Step 6, tests.** H6 contradicted the new rule (one group of trials gave a hurdle of 0). The limits of H1 have room for chance: 8 % and 75 % instead of 5 % and 80 %.
+- **Step 6, tests.** H6 contradicted the new rule (one group of trials gave a hurdle of 0). The limits of H1 have room for chance: 8 % and 75 % instead of 5 % and 80 %. H1 and H1b make their returns themselves, because 600 campaigns through the engine would take many hours; one small
+  campaign of each kind goes through the whole chain (project file `briefs/step-6-h1-text_24-12-26.md`).
 - **Step 7.** Its Zone 2 report named Step 6's hurdle; it now says which part of it holds there.
 - **Step 2.** `build_etf_flows` needs an `EtfFlowsResult`; `read_cached()` gives only the table.
