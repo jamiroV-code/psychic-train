@@ -489,7 +489,7 @@ Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the 
 Source: MF spec (`momentum-factor_14-12-26/momentum-factor_SPEC_14-12-26.md`, r1.2) sections 5 and 8. Status: approved.
 - `BacktestSpec.kind` gains `xs_factor`: a point-in-time cross-sectional long/short factor on Hyperliquid core perps
   (or Binance USD-M for validation stage 1). One job = one spec; every field from a closed grid (universe all /
-  top25 / top50; grid 4h / 1d; lookback 7 / 14 d; skip 0 / 1 d; λ 0 / 0.25; construction; weights; rebalance weekly
+  top25 / top50; grid 4h / 1d; measure `ret` / `px_to_high_28d` (with the second one lookback and skip are null; M3 only); lookback 7 / 14 d; skip 0 / 1 d; λ 0 / 0.25; construction; weights; rebalance weekly
   Saturday 01:00 / 7 tranches at **17:00 UTC** on the closed 16:00 bar; hysteresis; dead zone 0 / 0.015; gross 1.0;
   leverage per leg 2).
 - Fills from the first bar opening at or after the decision on the finest grid with data (1h where it exists, else
