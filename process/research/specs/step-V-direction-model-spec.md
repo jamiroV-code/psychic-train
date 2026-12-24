@@ -596,7 +596,7 @@ With T = M + S + P. The first line that fits wins; `state_map_v2.json` decides i
 | RG2 | Uptrend, moving | L = +1, M ≥ 0 and S + P ≥ 1 | 5 | Bull Trend Active |
 | RG3 | Uptrend, pausing or falling back | L = +1, the rest | 21 | Bull Pullback / Reset |
 | RG4 | No long direction, faster lanes up | L = 0 and T ≥ 2 | 4 | Transition / Early Breakout |
-| RG7 | Mixed | L = 0, the rest | 19 | Conflict / Chop |
+| RG7 | Mixed | L = 0 and T from −1 to +1 | 19 | Conflict / Chop |
 | RG5 | Rise inside a downtrend | L = −1, T ≥ 1 and (M = +1 or S = +1) | 9 | Bear Counter-Squeeze |
 | RG6 | Falling | L = −1, the rest; and L = 0 with T ≤ −2 | 22 | Crypto Winter / Bear |
 | RG0 | Unknown | A lane is missing | | (was part of Conflict / Chop) |
