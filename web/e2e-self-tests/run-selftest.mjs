@@ -17,6 +17,8 @@ const scenarios = [
   { name: "planted pageerror must fail", env: { SELFTEST_FAULT: "pageerror", E2E_FORCE_BROWSER_CLOCK: "1" }, expectPass: false, expectText: "uncaught pageerror" },
   { name: "planted hydration mismatch must fail", env: { SELFTEST_FAULT: "hydration", E2E_FORCE_BROWSER_CLOCK: "1" }, expectPass: false, expectText: "hydration mismatch" },
   { name: "planted HTTP 500 must fail", env: { SELFTEST_FAULT: "http-500", E2E_FORCE_BROWSER_CLOCK: "1" }, expectPass: false, expectText: "unexpected HTTP >= 400" },
+  { name: "planted unfrozen Date.now() must fail", env: { SELFTEST_FAULT: "unfrozen-clock", CYCLE_E2E_ROOT: "/tmp/unfrozen-proof" }, expectPass: false, expectText: "browser Date.now() must be frozen near E2E_EPOCH" },
+  { name: "planted non-loopback request must fail", env: { SELFTEST_FAULT: "non-loopback", E2E_FORCE_BROWSER_CLOCK: "1" }, expectPass: false, expectText: "browser attempted a non-loopback resource" },
 ];
 
 let failed = 0;

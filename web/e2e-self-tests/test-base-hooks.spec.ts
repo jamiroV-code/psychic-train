@@ -19,6 +19,7 @@ test.beforeAll(async () => {
       if (window.__mode === "pageerror") setTimeout(() => { throw new Error("planted pageerror"); }, 10);
       if (window.__mode === "hydration") console.warn("Hydration failed because the server rendered HTML didn't match");
       if (window.__mode === "http-500") fetch("/api/fail-500");
+      if (window.__mode === "non-loopback") fetch("https://example.invalid/planted-external").catch(() => {});
     </script></body></html>`);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
@@ -40,6 +41,14 @@ test.describe("test-base hook verification", () => {
       },
     });
   }
+  if (MODE === "non-loopback") {
+    test.use({
+      allowExpectedErrors: {
+        console: [/Failed to load resource: net::ERR_BLOCKED_BY_CLIENT/],
+        reason: "isolate the loopback guard failure message from Chromium's blocked-by-client console log",
+      },
+    });
+  }
 
   test("runs target fault scenario", async ({ page }) => {
     await page.goto(baseUrl);
@@ -53,9 +62,10 @@ test.describe("test-base hook verification", () => {
     if (MODE === "cycle-passthrough") {
       // In CYCLE_E2E_ROOT mode, browser clock must NOT be frozen at E2E_EPOCH.
       expect(Math.abs(now - epochMs)).toBeGreaterThan(86_400_000);
-    } else if (MODE === "clean") {
+    } else if (MODE === "clean" || MODE === "unfrozen-clock") {
       // With page.clock.install, virtual time ticks forward slightly as timers fire.
-      expect(Math.abs(now - epochMs)).toBeLessThanOrEqual(5_000);
+      // When clock installation is skipped ("unfrozen-clock"), this assertion must fail.
+      expect(Math.abs(now - epochMs), "browser Date.now() must be frozen near E2E_EPOCH").toBeLessThanOrEqual(5_000);
       const palette = await page.evaluate(() => window.localStorage.getItem("justowling.palette"));
       expect(palette).toBe("paper");
     }

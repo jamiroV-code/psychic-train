@@ -17,10 +17,30 @@ const BANNED_SKIP_RE =
   /\b(?:test\.(?:skip|fixme|fail|only)|test\.describe\.(?:skip|fixme|only)|testInfo\.skip|test\.info\(\)\.(?:skip|fixme))\s*\(/g;
 
 export function extractConfiguredSpecs(configSource: string): Set<string> {
+  // Strip line and block comments so commented-out spec names never count as listed.
+  const stripped = configSource
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+  const matchIdx = stripped.search(/\btestMatch\s*:/);
+  if (matchIdx < 0) return new Set();
+
+  // Extract only the `testMatch` property expression (up to the next top-level config property).
+  let depth = 0;
+  let endIdx = stripped.length;
+  for (let i = matchIdx; i < stripped.length; i += 1) {
+    const ch = stripped[i];
+    if (ch === "[" || ch === "{" || ch === "(") depth += 1;
+    else if (ch === "]" || ch === "}" || ch === ")") depth = Math.max(0, depth - 1);
+    else if (ch === "," && depth === 0) {
+      endIdx = i;
+      break;
+    }
+  }
+  const testMatchExpr = stripped.slice(matchIdx, endIdx);
   const specs = new Set<string>();
   const re = /["']([A-Za-z0-9_.-]+\.spec\.ts)["']/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(configSource)) !== null) {
+  while ((m = re.exec(testMatchExpr)) !== null) {
     specs.add(m[1]);
   }
   return specs;
@@ -133,9 +153,15 @@ describe("E2E inventory, skip, retries, and test-base guard (E-1 #3 / D-51 #5)",
     expect(findBadBaseImports(specMap)).toEqual([]);
   });
 
-  it("catches all 5 planted mistakes (orphan spec, un-allowlisted skip, empty reason, conditional skip, retries: 1)", () => {
+  it("catches all planted mistakes (orphan spec, comment-only spec, un-allowlisted skip, empty reason, conditional skip, retries: 1)", () => {
     // (a) Unlisted orphan spec (even if listed in playwright.live.config.ts, which is ignored)
     expect(findUnlistedSpecs([...specFiles, "orphan-proof.spec.ts"], configSource)).toEqual([
+      "orphan-proof.spec.ts",
+    ]);
+
+    // (a2) Spec named only in a comment or outside testMatch must still fail
+    const commentedConfig = `// "orphan-proof.spec.ts"\n${configSource}`;
+    expect(findUnlistedSpecs([...specFiles, "orphan-proof.spec.ts"], commentedConfig)).toEqual([
       "orphan-proof.spec.ts",
     ]);
 

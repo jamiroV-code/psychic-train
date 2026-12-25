@@ -86,13 +86,11 @@ function isAllowedResourceConsoleError(
   locationUrl: string,
   allow: AllowExpectedErrors | null,
 ): boolean {
-  if (!allow?.http?.length) return false;
+  if (!allow?.http?.length || !locationUrl) return false;
   const match = /Failed to load resource: the server responded with a status of (\d{3})\b/.exec(text);
   if (!match) return false;
   const status = Number(match[1]);
-  return allow.http.some(
-    (entry) => entry.status === status && (locationUrl ? entry.url.test(locationUrl) : true),
-  );
+  return allow.http.some((entry) => entry.status === status && entry.url.test(locationUrl));
 }
 
 /**

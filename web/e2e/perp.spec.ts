@@ -89,13 +89,6 @@ async function handover(request: APIRequestContext): Promise<PerpHandoverRespons
   return response.json();
 }
 
-test.use({
-  allowExpectedErrors: {
-    http: [{ url: /\/api\/perp\/models\b/, status: 503 }],
-    reason: "Concurrent dev StrictMode /api/perp/models fetches can transiently hit perp_scan_busy (503) before retrying",
-  },
-});
-
 test("navigation opens four painted defaults with stored-value provenance", async ({ page, request }) => {
   test.setTimeout(90_000);
   // Wait for `/` requests (including /api/perp/handover) to finish before navigating to `/perp`
@@ -227,7 +220,13 @@ test("mobile widths keep controls reachable; ETH remains display-only", async ({
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await expect(page.getByTestId("perp-overlay")).toBeEnabled();
     await page.screenshot({ path: info.outputPath(`perp-${width}.png`), fullPage: true });
+    // Wait for both the initial ETH response and the follow-up full-history ETH scan (`start=`)
+    // to finish before the next iteration's `page.goto("/perp")` starts a new BTC + models pair.
+    const ethFullLoaded = page.waitForResponse((r) =>
+      r.url().includes("/api/perp/series") && r.url().includes("symbol=ETH") && r.url().includes("start="),
+    );
     await page.getByTestId("perp-symbol-ETH").click();
+    await ethFullLoaded;
     await expect(page.getByText("ETH: display only, never a model input")).toBeVisible();
     await expect(page.locator('[data-testid^="perp-model-card-"]')).toHaveCount(0);
     await expect(page.getByTestId("perp-model-confirm")).toHaveCount(0);

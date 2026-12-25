@@ -94,8 +94,7 @@ test.describe("narrative: My baskets", () => {
   test.use({
     allowExpectedErrors: {
       http: [{ url: /\/api\/narrative\//, status: 500 }],
-      console: [/Error: <rect> attribute (?:width|height): A negative value is not valid/],
-      reason: "My baskets seeded-states tests intentionally trigger a 500 error state, and LayerChart emits a pre-existing negative rect warning during 375/768px screener layout",
+      reason: "My baskets seeded-states tests intentionally trigger a 500 error state",
     },
   });
   test.beforeEach(async ({ request }) => {
