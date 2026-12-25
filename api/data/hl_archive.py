@@ -281,8 +281,9 @@ class Cursors:
 class ArchiveWriter:
     """Write-once gzip JSON Lines archive with sha256 sidecars; commits cursors after each file."""
 
-    def __init__(self, dataset: str, started: datetime, cursors: Cursors | None = None) -> None:
+    def __init__(self, dataset: str, started: datetime, cursors: Cursors | None = None, *, schema: str = SCHEMA) -> None:
         self.dataset = dataset
+        self.schema = schema
         self.started = started.astimezone(_UTC)
         self.cursors = cursors
         self.files: list[Path] = []
@@ -299,7 +300,7 @@ class ArchiveWriter:
 
     def add(self, resp: Response, cursor_updates: dict[str, int] | None = None) -> None:
         line = {
-            "schema": SCHEMA,
+            "schema": self.schema,
             "dataset": self.dataset,
             "received_at_utc": resp.received_at_utc,
             "request": resp.request,
@@ -338,7 +339,7 @@ class ArchiveWriter:
         cache._atomic_write_bytes(data, path)
         cache._atomic_write_json(
             {
-                "schema": SCHEMA,
+                "schema": self.schema,
                 "dataset": self.dataset,
                 "file": path.name,
                 "sha256": hashlib.sha256(data).hexdigest(),
