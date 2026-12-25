@@ -39,7 +39,11 @@ QUERY_FIELD = "query"
 QUERY_EXTRA = {"limit": 20, "postedWithin": "yesterday", "sortBy": "date-posted"}
 USER_AGENT = monid_client.USER_AGENT
 MAX_CALLS_PER_DAY = monid_parse.MAX_CALLS_PER_DAY
-TIME_BUDGET_S = 600.0
+# Owner 22-12-26 "use the free quota": a pass keeps waiting for Monid slots as the last pass's calls leave the
+# rolling hour, instead of stopping after 5 s (night 24-25 Dec: 75 of ~90 coins, the 03:30 pass got 0 calls).
+# 40 minutes (plus Reddit's 15) keeps a pass inside its hour, so the next hourly trigger is not skipped.
+TIME_BUDGET_S = 2400.0
+ACQUIRE_WAIT_S = 300.0
 REQUEST_TIMEOUT_S = 20.0
 
 
@@ -98,7 +102,8 @@ def run(
         if existing and any(d == yesterday for d, _ in existing):
             skipped += 1
             continue
-        grant = budget.acquire(BUDGET_HOST, 1, caller="tiktok_rotated", timeout_s=5.0, clock=clk, sleep=sleep)
+        grant = budget.acquire(BUDGET_HOST, 1, caller="tiktok_rotated",
+                               timeout_s=min(ACQUIRE_WAIT_S, max(0.0, deadline - clk())), clock=clk, sleep=sleep)
         if isinstance(grant, budget.Refused):
             return f"halted budget written={written} errors={errors}"
 

@@ -194,3 +194,10 @@ def test_free_tool_shape_and_no_match_404():
     out = {"videos": [{"id": "v1", "author": {"handle": "maker"}, "postedAt": "2026-12-21T01:00:00.000Z"},
                       {"id": "v2", "author": {"handle": "old"}, "postedAt": "2026-12-19T01:00:00.000Z"}]}
     assert monid_parse.parse_creator_ids(out, window_end_utc=end) == ["maker"]
+
+
+def test_a_pass_waits_for_monid_slots_but_stays_inside_its_hour():
+    """Night 24-25 Dec: passes gave up after 5 s while the last pass's calls were still in the rolling hour."""
+    from api.data.attention import reddit_monid, tiktok_rotated
+    assert tiktok_rotated.ACQUIRE_WAIT_S >= 60
+    assert tiktok_rotated.TIME_BUDGET_S + reddit_monid.TIME_BUDGET_S < 3600
