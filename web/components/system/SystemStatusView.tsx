@@ -18,6 +18,36 @@ function fmtMoment(iso: string | null | undefined): string {
   return Number.isFinite(ms) ? formatDateTimeZone(new Date(ms)) : iso;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const LOST_WINDOW_MS = 7 * 86_400_000;
+const LOST_SHOWN = 6;
+
+/** `2026-12-24T04:10:00Z` -> `24 Dec 04:10` (UTC). */
+function fmtSlot(ms: number): string {
+  const d = new Date(ms);
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${hh}:${mm}`;
+}
+
+/** Gaps a forward-only feed recorded in the 7 days before the server time, oldest first. */
+function recentGaps(gaps: string[], serverTime: string): number[] {
+  const now = Date.parse(serverTime);
+  if (!Number.isFinite(now)) return [];
+  return gaps
+    .map((g) => Date.parse(g))
+    .filter((ms) => Number.isFinite(ms) && ms <= now && now - ms <= LOST_WINDOW_MS)
+    .sort((a, b) => a - b);
+}
+
+/** Data day, plus the UTC time of the last bar when it is not midnight (the slot time of an intraday feed). */
+function fmtDataDay(ds: SystemDatasetStatus): string {
+  if (!ds.data_day) return "n/a";
+  const m = /T(\d{2}):(\d{2}):(\d{2})/.exec(ds.last_bar_utc ?? "");
+  if (!m || (m[1] === "00" && m[2] === "00" && m[3] === "00")) return ds.data_day;
+  return `${ds.data_day} ${m[1]}:${m[2]} UTC`;
+}
+
 function fmtBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -280,6 +310,7 @@ export function SystemStatusView({
                 <tbody>
                   {visibleDatasets.map((ds) => {
                     const blocked = isRetryBlocked(ds, data.supervisor.running);
+                    const lost = recentGaps(ds.permanent_gaps ?? [], data.server_time);
                     return (
                       <tr key={ds.dataset_id} data-testid={`system-dataset-${ds.dataset_id}`}>
                         <td>
@@ -294,13 +325,19 @@ export function SystemStatusView({
                           {ds.action_required && (
                             <div className="system-status__sub">Operator: {ds.action_required}</div>
                           )}
+                          {lost.length > 0 && (
+                            <div className="system-status__sub" data-testid={`system-lost-${ds.dataset_id}`}>
+                              Lost (7 days): {lost.length} · {lost.slice(-LOST_SHOWN).map(fmtSlot).join(", ")}
+                              {lost.length > LOST_SHOWN ? ", …" : ""}
+                            </div>
+                          )}
                         </td>
                         <td>{ds.domain}</td>
                         <td>{ds.provider}</td>
                         <td>
                           <span className={datasetBadgeClass(ds.status)}>{statusLabel(ds.status)}</span>
                         </td>
-                        <td>{ds.data_day ?? "n/a"}</td>
+                        <td>{fmtDataDay(ds)}</td>
                         <td>{ds.recovery_mode}</td>
                         <td>{ds.breaker_state}</td>
                         <td>{ds.consecutive_failures}</td>
