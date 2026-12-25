@@ -36,6 +36,12 @@ The PR that creates the package, like Step 9 X1:
 - This settles the open point in A2: Cloudflare neurons are counted here for the bot and the gateway together. The bot's
   `budget.json` keeps its own 20 calls a day and its 9,000 check, so the bot's tests do not change; the shared count is an
   extra check before each send. AC-O-29 tests the two together.
+- **Plan of the Cloudflare account (owner, 25-12-26): Workers Free, no payment method saved.** Beyond the free 10,000
+  neurons a day Workers AI answers HTTP 429, error code `3036` ("You have used up your daily free allocation of 10,000
+  neurons", https://developers.cloudflare.com/workers-ai/platform/errors/, read 25-12-26), and never bills. A move to
+  Workers Paid would bill any overage with no 0 USD cap for Workers AI, so it needs the owner's explicit decision first.
+  `llm_onboarding_settings.py:57` lists `over_limit_codes = (4006,)`; `3036` joins it in O-1 (today the client also
+  stops on any Cloudflare 429, so nothing is billed or retried meanwhile).
 - O-1 also creates `LLM_CLIENT_IMPORTERS` in `test_freshness_coverage_guards.py`: the modules outside `api/tests/` that may import
   `llm_client`. Start: `llm_onboarding_bot.py`, `llm_onboarding_validate.py` and the gateway module of `api/site_operator/`. R4a adds
   `api/data/repair/proposer.py`; Step 8 adds `api/data/research/llm_discovery_client.py`. A planted import fails red.
