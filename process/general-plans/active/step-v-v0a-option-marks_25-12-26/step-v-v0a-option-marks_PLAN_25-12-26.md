@@ -162,10 +162,10 @@ A fresh session that did not write this plan checks it against the spec and `mai
 ## Resume and Execution Handoff
 
 1. Selected plan file: `process/general-plans/active/step-v-v0a-option-marks_25-12-26/step-v-v0a-option-marks_PLAN_25-12-26.md`
-2. Last completed step: plan written 25-12-26; repaired after round 1 of the plan check (F-1 to F-3); nothing built.
-3. Validate-contract status: round 1 `CONDITIONAL` (agy, `7ccf298f`); repairs below; round 2 pending.
+2. Last completed step: built 25-12-26 (checklist 1 to 7, owner's ENTER EXECUTE MODE); PR in draft for the code review (D-53).
+3. Validate-contract status: round 2 `PASS` (agy, `4b8f2264`).
 4. Supporting files: Step V spec section (c), X5 to X7, (j); `api/data/hl_archive.py`, `hl_ctx_hourly_adapter.py`, `supervisor_adapters.py:1678-1750`, `freshness_supervisor.py:1088-1180`, `pair_trading/sources.py`; `operating-instructions.md` (test tiers).
-5. Next step: round 2 of the plan check (F-1 to F-3 only). After `Gate: PASS` and ENTER EXECUTE MODE: re-read the touchpoints on current `main`, start at checklist step 1.
+5. Next step: code review of the PR's exact head by a fresh session; then merge and the live check (first slot, then after 7 days).
 
 ## Validate Contract
 
