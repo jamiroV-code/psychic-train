@@ -282,9 +282,14 @@ def test_equities_partial_run(isolated_cache, monkeypatch):
     monkeypatch.setattr(equities_refresh, "refresh_ticker",
                         lambda t: {"status": "ok"} if t == "AAPL" else {"status": "unavailable", "reason": "audit:contract"})
     monkeypatch.setattr(equities_refresh, "current_worker", lambda: None)
+    monkeypatch.setattr(supervisor_adapters, "_ticker_has_bars", lambda t, now: t == "VOD")
     res = supervisor_adapters.run_equities_bars(_ctx(SupervisorStore(), "equities_bars"))
     rows = {r["subsource_id"]: (r["status"], r["reason"]) for r in res.subsources}
-    assert rows == {"AAPL": ("current", None), "VOD": ("unavailable", "audit:contract")}
+    # A failed ticker with stored bars is `warning`; without any it would be `unavailable` (plan status table).
+    assert rows == {"AAPL": ("current", None), "VOD": ("warning", "audit:contract")}
+    monkeypatch.setattr(supervisor_adapters, "_ticker_has_bars", lambda t, now: False)
+    res = supervisor_adapters.run_equities_bars(_ctx(SupervisorStore(), "equities_bars"))
+    assert {r["subsource_id"]: r["status"] for r in res.subsources}["VOD"] == "unavailable"
 
 
 def test_fred_partial_run(isolated_cache, monkeypatch):

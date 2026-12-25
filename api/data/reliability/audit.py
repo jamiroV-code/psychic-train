@@ -189,7 +189,14 @@ def merge_subsources(
     planned = set(merged) | set(known_ids or ())
     for sid, row in audit_rows.items():
         target = planned_id(sid, planned)
-        merged[target] = _worse(merged.get(target), {**row, "subsource_id": target})
+        prev = merged.get(target)
+        audited = {**row, "subsource_id": target}
+        if prev is not None and not prev.get("audited") and str(row.get("reason") or "").startswith("audit:"):
+            # The audit knows why the handler failed and whether bars are stored: its status and reason win, so
+            # the `audit:` reason survives later runs from the cache (A12).
+            merged[target] = dict(audited, audited=True, last_bar_utc=_worse(prev, audited)["last_bar_utc"])
+        else:
+            merged[target] = _worse(prev, audited)
     return [merged[k] for k in sorted(merged)]
 
 

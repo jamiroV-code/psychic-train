@@ -89,6 +89,17 @@ session (D-53); a fresh session reviews before the merge.
   `test_textlog::test_two_processes_lose_no_line` and `test_browser_host::test_machine_lock_...` (processes and the machine browser
   lock, which the live site holds). CI on the exact head decides.
 
+## Review (D-53), round 1 on `81311c94`: CHANGES REQUESTED, both repaired
+
+1. Equities sub-source rows said `unavailable` with the handler's reason even when bars were stored, and hid `audit:<check>`.
+   Repair: a failed ticker is `warning` while it has stored bars (`_ticker_has_bars`); in `merge_subsources` an audited row with an
+   `audit:` reason replaces a handler row that was not audited.
+2. Several wired write paths had no test through their own adapter. Added `test_audit_wiring.py`: DefiLlama challenge page, ETF flows
+   refusal, LiqTide malformed latest, on-chain `_merge` refusal, DXY newest bar, Hyperliquid equities (whole batch refused, one malformed
+   bar with its stored row kept, P14 on 15m). Each fake writer raises if a refused batch reaches it.
+
+CI on `81311c94`: all five checks green (api 1/2, api 2/2, web, CodeQL, Analyze).
+
 ## Open after the merge
 
 - Live check on the PC, read only, 1 h and 24 h after the merge (plan, Verification Evidence).

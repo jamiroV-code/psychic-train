@@ -272,7 +272,9 @@ def run_equities_bars(ctx: JobContext) -> DatasetRunResult:
         else:
             failed += 1
             reason = result.get("reason") if isinstance(result, dict) else getattr(result, "reason", None)
-            rows.append(_subsource_row(ticker, "unavailable", str(reason or st or "error")))
+            # Plan status table: a failed fetch is `warning` while bars are stored, `unavailable` only without any.
+            status = "warning" if _ticker_has_bars(ticker, ctx.now_utc) else "unavailable"
+            rows.append(_subsource_row(ticker, status, str(reason or st or "error")))
     known = None if ctx.symbols else tuple(tickers)
 
     finished = utc_now()
@@ -317,6 +319,17 @@ def run_equities_bars(ctx: JobContext) -> DatasetRunResult:
         subsources=rows,
         known_subsource_ids=known,
     )
+
+
+def _ticker_has_bars(ticker: str, now: datetime) -> bool:
+    """Any stored bar of any source for this ticker (the frames the equities page would serve)."""
+    try:
+        from api.data import equities_prices
+
+        snapshot = equities_prices.read_ticker(ticker, now=pd.Timestamp(now))
+        return any(df is not None and not df.empty for df in snapshot.frames.values())
+    except Exception:
+        return False
 
 
 def run_fred_liquidity(ctx: JobContext) -> DatasetRunResult:
