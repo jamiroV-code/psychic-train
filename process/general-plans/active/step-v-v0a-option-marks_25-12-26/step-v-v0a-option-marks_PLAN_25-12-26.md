@@ -163,4 +163,24 @@ A fresh session that did not write this plan checks it against the spec and `mai
 
 ## Validate Contract
 
-Status: not written (the plan check writes it).
+- **Plan validator:** Antigravity (fresh session; did not write the plan, D-53)
+- **Date:** 2026-12-25
+- **Checked commit:** `7bdd46c9` on `claude/step-v-v0a-option-marks` (against `main` `f015a32d` and `origin/claude/quant-step1-specs` `a46f0ef3`)
+- **Report:** `~/Documents/v0a-plan-check-r1_25-12-26.md`
+- **Gate:** `CONDITIONAL`
+
+### Required plan updates before `ENTER EXECUTE MODE`
+
+1. **F-1 (`sources.json` & Pair Trading pins):**
+   - Add `api/scripts/pair_trading_seed/section.py` (`STATUS_ONLY`) and the `api/tests/pair_trading/test_sources_gate.py:45–100` (`test_real_file_rows_pending_except_probe_and_internal`) pin move to Touchpoints, F9, and Checklist step 5; otherwise `test_seed_section.py:150`, `seed_e2e_pair_trading.py`, and `test_sources_gate.py` fail.
+   - Set `"stale_after_seconds": null` on the `binance-option-marks` row in `sources.json` (matching `binance-vision-archive` and the other non-Pair-Trading rows; dataset staleness is already governed by `DatasetSpec.stale_after_seconds=28800`) and correct Fact `F8` (`sources.status_rows` returns all rows unfiltered).
+2. **F-2 (Supervisor hysteresis & alerting edges):**
+   - **F-2a:** Outside a window with no prior slot yet, return `current` (`updated=False`, `reason="waiting_for_slot"`, `expiry_utc=next_slot`) instead of `warning`, so startup/manual-retry before the first slot does not increment `alert_state` hysteresis (`freshness_supervisor.py:1132–1140`).
+   - **F-2b & F-2c:** Explicitly document and accept (or handle via `action_required`) that (b) a single 429/418 lost slot stops at `count=1` (`pending_hysteresis`, no alert unless a second consecutive fault occurs) and (c) a 00:10 UTC lost slot during Brussels quiet hours is cleared by `resolve_alert` if 04:10 UTC succeeds before 07:00 Brussels (visible on `/system`, no Telegram replay).
+
+### Minor precision items (non-blocking; fold in at the same time)
+
+- **F-3.1:** `ArchiveWriter.flush()` (`api/data/hl_archive.py:324`) also stamps `"schema": SCHEMA` into `.sha256.json`; use `self.schema` at both L291 and L324.
+- **F-3.2:** Clarify B13 scope-guard scan root is `api/` (excluding `api/tests/`).
+- **F-3.3:** Add lower bound `0 <= expiryDate - slot <= 100 days` in Behaviour step 4.
+- **F-3.4:** Note `api/routers/system.py:75` renders `data_day` as `YYYY-MM-DD` (`last_bar_utc[:10]`).
