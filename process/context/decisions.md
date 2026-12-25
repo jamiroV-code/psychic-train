@@ -56,11 +56,13 @@ Abbreviations for sources: **RECOVERY** = `process/general-plans/completed/maste
 | D-36 | No data collection on GitHub | 07-12-26 | active |
 | D-37 | Live checkout is never worked in | 07-12-26 | active |
 | D-38 | LLM provider for narrative onboarding | 07-12-26 | active |
+| D-48 | Data reliability layer and 0 USD repair agent | 21-12-26 | active (R1 built; R2 to R5 to come) |
+| D-50 | What may be removed, and how | 22-12-26 | active (amendments take effect with Step C phase C4) |
 | D-53 | One session builds a big upgrade step; fresh sessions check it | 24-12-26 | active |
 
 D-32 and D-33 were each given out twice. Next to D-2, "D-32" means the BTC markers (1) and "D-33" the Perp exception (2); in collector and proxy documents they mean the other one.
 
-**Approved, not in this file yet:** D-39 to D-52 (owner, 14-12-26 to 23-12-26), for the big upgrade. Each is appended here, word for word, by the first PR of its step. Their text: `governance-d39-d42-draft.md`; which PR records which: `process/context/planning/big-upgrade-map.md`. Until then nothing in the code may rely on them. **The next free number is D-54.**
+**Approved, not in this file yet:** D-39 to D-47, D-49, D-51 and D-52 (owner, 14-12-26 to 23-12-26), for the big upgrade. D-48 and D-50 were added by Step R phase R1. Each is appended here, word for word, by the first PR of its step. Their text: `governance-d39-d42-draft.md`; which PR records which: `process/context/planning/big-upgrade-map.md`. Until then nothing in the code may rely on them. **The next free number is D-54.**
 
 ## Entries
 
@@ -332,6 +334,48 @@ D-32 and D-33 were each given out twice. Next to D-2, "D-32" means the BTC marke
 ### D-38 LLM provider for narrative onboarding
 - **Decision:** Cloudflare Workers AI free plan; main `@cf/qwen/qwen3.8-27b` (default reasoning, `max_tokens` 10000), fallback `@cf/openai/gpt-oss-120b`; neuron cap 9000/day with a 14-call reserve. OpenRouter/Nemotron dropped over NVIDIA trial terms. Feature mode `live` until the owner disables it; every placement still needs owner approval in Telegram.
 - **Date:** 07-12-26 (PRs #255, #257). **Status:** active.
+
+### D-48 Data reliability layer and 0 USD repair agent (APPROVED 21-12-26 by the owner; specified in `step-R-data-reliability-layer-spec.md` r3.5)
+
+- **Decision:** software may quarantine bad batches before they are stored, fail over to a pre-verified second
+  source written to its own series (never mixed, never rebased), run deterministic self-repair (dependency-upgrade
+  probe, declarative field maps), send LLM diagnoses (Groq free, then Gemini free in the EEA), and later open Draft PRs
+  inside a fixed allow-list. It never merges, never edits owner files, guards, `llm_client.py`, execution or narrative
+  code, never replaces execution prices. `llm_client.py` gains the Gemini host only (narrative thread signs off: the
+  file lives in `api/data/attention/`). Cost 0 USD.
+- **Why:** owner, 19-12-26: feeds must heal themselves, data must be trustworthy, no supervision needed for repairs.
+- **Owner answers already given (19-12-26):** Draft PR only, owner merges; no GitHub token on the laptop for the
+  diagnosis phase, then only in an isolated publisher unit; Groq + Gemini, no SambaNova, no local model for now; first
+  second sources for Hyperliquid perps, FRED liquidity, Screener/PT spot.
+- **Must not be weakened:** D-2, D-31, D-38, D-41, D-42, D-46; Step 1's six lake columns and closed `quality_flag` set;
+  "no live provider calls from tests".
+- **Status:** **APPROVED 21-12-26 by the owner** (decisions brief, option A): build order R1-R3 (deterministic quarantine, badged fallback series, deterministic fixes) first; LLM Draft PRs (R4b) only after the read-only diagnostician (R4a) is ≥ 60 % right; no GitHub token on the laptop before R4b. R1 comes before Step 1 EXECUTE.
+- **Amendment (owner, 22-12-26):** (1) Step R's Groq budget follows Step O r2.3 A6: gpt-oss-120b Step R 18 / Step 8 18 /
+  Step 8A 12; gpt-oss-20b Step R 20 / Step O 50; qwen3.8-27b Step R 12 / Step O 25 / Step 8-8A overflow 10 / reserve 8;
+  one shared ledger, `llm_buckets.sqlite3` (Step O phase O-1), enforces it; Step R L2 has queue priority P1 and may borrow Step O's Cloudflare
+  share on outage days. (2) The Gemini host is added to `llm_client.py` for Step R only, disabled until the owner has
+  checked the AI Studio free limits and EEA terms. (3) The R1 PLAN is written before Step 1 PLAN.
+
+
+### D-50 What may be removed, and how (APPROVED 22-12-26 by the owner; specified in `step-C-repository-cleanup-spec.md` r3.2)
+
+> **Decision:** Nothing on the protected list is removed, and no protected record is changed. Removal needs the four proofs and an approved
+> deletion list. Every temporary item gets a row in the retirement ledger with a condition one can check. Git history is not
+> rewritten; branches that hold unique work are tagged before removal. Allowlist pins and checks may get stricter, not looser,
+> without an owner decision. CI may use Ruff (`F401` and `F841` only), Knip and gitleaks. This changes the note in `ci.yml` that the
+> repository has no linter, for these checks only.
+
+- **Protected list, four proofs, ledger:** sections (b), (c) and (d) of the Step C spec.
+- **Amends D-12:** the ceiling "`CLAUDE.md` 16,000" becomes "`AGENTS.md` 12,000 and `CLAUDE.md` 1,000". The total of 56,000 stays.
+- **Amends D-8:** both entry sets start with `AGENTS.md`, loaded through `CLAUDE.md` by one `@` import. The block that had to be
+  identical in both files then exists once. D-8 rejected `@` imports because they pulled in extra documents; this one brings only the
+  instruction text itself.
+- **When the amendments take effect:** with the Step C PR that rewrites the two files (phase C4), after the owner's diff check. Until then the
+  present ceilings and the identical block apply.
+- **Must not be weakened:** D-28 and D-37 (changed by the ops spec, not here), D-35, D-39 (no trial, vintage or archive row is removed).
+- **Why:** the owner wants a clean repository after the upgrade without losing failed trials, history or emergency code.
+- **Status:** **APPROVED 22-12-26 by the owner** (C-Q2 to C-Q6, option A each). Recorded in `decisions.md` with the first build PR that adds a
+  ledger row, at the latest with Step C phase C0. Extended by D-51 (23-12-26): more tools allowed in CI.
 
 ### D-53 One session builds a big upgrade step; fresh sessions check it
 - **Decision:** one session plans and builds a whole big upgrade step without helper agents. A fresh session that did not build it checks the plan before the build, and another reviews the code and runs the tests before each merge. The owner's outside agent also reviews Steps 1, 5 to 7 and 9 to 11.

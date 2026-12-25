@@ -1,0 +1,42 @@
+{
+  "description": "L2BEAT fails for one chain while the others come in: one on-chain row unavailable, the rest current.",
+  "kind": "subsources",
+  "handler": "onchain",
+  "summaries": [
+    {
+      "source": "l2beat",
+      "chain_id": "base",
+      "metric": "uops",
+      "ok": false,
+      "reason": "http-500"
+    },
+    {
+      "source": "l2beat",
+      "chain_id": "optimism",
+      "metric": "uops",
+      "ok": true,
+      "last": "2026-11-19"
+    },
+    {
+      "source": "growthepie",
+      "chain_id": "base",
+      "metric": "daa",
+      "ok": true,
+      "last": "2026-11-19"
+    }
+  ],
+  "expected_rows": {
+    "l2beat/base/uops": [
+      "unavailable",
+      "http-500"
+    ],
+    "l2beat/optimism/uops": [
+      "current",
+      null
+    ],
+    "growthepie/base/daa": [
+      "current",
+      null
+    ]
+  }
+}

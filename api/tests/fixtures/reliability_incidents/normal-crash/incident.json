@@ -1,0 +1,17 @@
+{
+  "description": "A real -45 % daily move on a coin. Must pass.",
+  "kind": "audit",
+  "dataset_id": "btc_1d",
+  "time_column": "timestamp",
+  "context": {
+    "provider": "hyperliquid",
+    "subsource_id": "BTC/1d",
+    "now_utc": "2026-10-31T12:00:00Z",
+    "timeframe": "1d"
+  },
+  "expected": {
+    "verdict": "pass",
+    "reasons_include": [],
+    "written_rows": 3
+  }
+}

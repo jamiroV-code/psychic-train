@@ -47,6 +47,7 @@ import httpx
 import pandas as pd
 
 from api.data import cache
+from api.data.reliability import audit
 
 LIQTIDE_URL = "https://liqtide.com/data/latest.json"
 STALENESS_HOURS = 48
@@ -211,6 +212,21 @@ def fetch_latest(client: httpx.Client | None = None, dry_run: bool = False) -> L
             payload = _parse_payload(raw)
         except Exception:
             payload = None
+        if payload is not None and payload.date:
+            # Step R (R1): the first answer of a day is kept for good, so a malformed one is never archived; the run
+            # then serves the last archived payload.
+            verdict = audit.audit_batch(
+                "liqtide",
+                _payload_to_row(payload),
+                audit.AuditContext(
+                    provider="liqtide",
+                    subsource_id="latest",
+                    now_utc=datetime.now(timezone.utc),
+                    time_column="date",
+                ),
+            )
+            if verdict.verdict == "quarantine":
+                payload = None
         if payload is not None and payload.date:
             if not dry_run:
                 cache.write_liqtide_payload(payload.date, _payload_to_row(payload))

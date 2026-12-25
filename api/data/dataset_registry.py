@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Literal, Mapping
 
+from api.data.reliability.classes import BAR_CLASSES, SeriesClass, validate_series_classes
+
 logger = logging.getLogger(__name__)
 
 DATASET_ID_RE = re.compile(r"^[a-z0-9_]+$")
@@ -65,10 +67,13 @@ class DatasetSpec:
     serves_sections: tuple[str, ...] = ()
     enabled: bool = True
     disabled_reason: str | None = None
+    # Step R (P10): column or series id -> semantic class; read by `reliability.classes.columns_for`.
+    series_classes: tuple[tuple[str, SeriesClass], ...] = ()
 
     def __post_init__(self) -> None:
         if not DATASET_ID_RE.fullmatch(self.dataset_id):
             raise ValueError(f"Invalid dataset_id {self.dataset_id!r}; must match ^[a-z0-9_]+$")
+        validate_series_classes(self.dataset_id, self.series_classes)
         if self.domain not in VALID_DOMAINS:
             raise ValueError(f"Invalid domain {self.domain!r} for {self.dataset_id}")
         if self.recovery_mode not in ("backfillable", "forward_only", "derived", "observe_only"):
@@ -225,6 +230,7 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         display_name="Crypto Price & Volume Bars",
         report_group="Crypto Screener",
         serves_sections=("/screener", "/pairs"),
+        series_classes=BAR_CLASSES,
     ),
     DatasetSpec(
         dataset_id="btc_1d",
@@ -241,6 +247,7 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         display_name="Bitcoin Daily Benchmark Bars",
         report_group="Crypto Screener",
         serves_sections=("/screener", "/bitcoin-context", "/pairs", "/"),
+        series_classes=BAR_CLASSES,
     ),
     DatasetSpec(
         dataset_id="eth_1d",
@@ -257,6 +264,7 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         display_name="Ethereum Daily Benchmark Bars",
         report_group="Crypto Screener",
         serves_sections=("/screener", "/"),
+        series_classes=BAR_CLASSES,
     ),
     DatasetSpec(
         dataset_id="equities_bars",
@@ -273,6 +281,7 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         display_name="US & Global Equity Prices",
         report_group="Equities Screener",
         serves_sections=("/equities",),
+        series_classes=BAR_CLASSES,
     ),
     DatasetSpec(
         dataset_id="fred_liquidity",
@@ -289,6 +298,13 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         display_name="US Macro Liquidity Series (FRED)",
         report_group="Macro & Liquidity Regime",
         serves_sections=("/regime",),
+        series_classes=(
+            ("WALCL", "stock_macro"),
+            ("WTREGEN", "stock_macro"),
+            ("WDTGAL", "stock_macro"),
+            ("RRPONTSYD", "stock_macro"),
+            ("DTWEXBGS", "price_level"),
+        ),
     ),
     DatasetSpec(
         dataset_id="defillama_stablecoins",
@@ -304,6 +320,7 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         display_name="Stablecoin Supply Series (DefiLlama)",
         report_group="Macro & Liquidity Regime",
         serves_sections=("/regime", "/"),
+        series_classes=(("stablecoin_supply", "stock_macro"),),
     ),
     DatasetSpec(
         dataset_id="liqtide",
@@ -319,6 +336,15 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         display_name="Liquidity Tide Daily Archive",
         report_group="Macro & Liquidity Regime",
         serves_sections=("/regime", "/"),
+        series_classes=(
+            ("net_flow_usd_m", "flow_volume"),
+            ("tide_score", "rate_bounded"),
+            ("tide_value", "rate_bounded"),
+            ("net_liquidity", "stock_macro"),
+            ("dollar", "price_level"),
+            ("stables", "stock_macro"),
+            ("btc_dom", "rate_bounded"),
+        ),
     ),
     DatasetSpec(
         dataset_id="regime_composite",
@@ -595,6 +621,7 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         display_name="Layer-2 & Chain Activity Metrics",
         report_group="On-Chain Activity",
         serves_sections=("/onchain",),
+        series_classes=(("active_addresses", "flow_volume"), ("transactions", "flow_volume")),
     ),
     DatasetSpec(
         dataset_id="perp_positioning",

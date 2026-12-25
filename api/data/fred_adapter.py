@@ -48,6 +48,7 @@ import pandas as pd
 
 from api.data import cache, staging_quarantine
 from api.data.logging_config import attach_redacting_filter
+from api.data.reliability import audit, classes
 
 logger = logging.getLogger(__name__)
 attach_redacting_filter(logger)
@@ -198,11 +199,25 @@ def fetch_series(
     if text is not None:
         try:
             fetched = _parse_csv(text, series_id)
-            staging_quarantine.validate_staging_frame(fetched, numeric_columns=("value",))
-        except staging_quarantine.StagingValidationError:
-            fetched = pd.DataFrame(columns=["date", "value"])
         except Exception:
             fetched = pd.DataFrame(columns=["date", "value"])
+        # Step R (R1): the audit stands outside the parse, so a challenge page that did not parse is still seen. A
+        # refused batch leaves the file as it was and the series `stale`, so the next run asks FRED again.
+        verdict = audit.audit_batch(
+            "fred_liquidity",
+            fetched,
+            audit.AuditContext(
+                provider="fred",
+                subsource_id=series_id,
+                now_utc=now_utc if now_utc is not None else datetime.now(timezone.utc),
+                history=cached,
+                time_column="date",
+                series_classes=classes.columns_for("fred_liquidity", series_id),
+                payload_head=text[:4096],
+                full_history=True,
+            ),
+        )
+        fetched = verdict.accepted if verdict.verdict != "quarantine" else pd.DataFrame(columns=["date", "value"])
         if not fetched.empty:
             cache.write_liquidity_series(series_id, fetched)
             try:

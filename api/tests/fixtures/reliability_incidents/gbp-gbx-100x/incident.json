@@ -1,0 +1,20 @@
+{
+  "description": "An LSE ticker starts to answer in pence (GBX) instead of pounds: the newest two days are 100x.",
+  "kind": "audit",
+  "dataset_id": "equities_bars",
+  "time_column": "timestamp",
+  "context": {
+    "provider": "lse",
+    "subsource_id": "SYNTH/lse/1d",
+    "now_utc": "2026-10-28T20:00:00Z",
+    "timeframe": "1d",
+    "full_history": true
+  },
+  "expected": {
+    "verdict": "shadow_fail",
+    "reasons_include": [
+      "unit-shift"
+    ],
+    "written_rows": 10
+  }
+}

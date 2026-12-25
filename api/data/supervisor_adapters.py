@@ -47,6 +47,32 @@ _SAFE_KEY_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
+def _subsource_row(subsource_id: str, status: str, reason: str | None = None, last_bar: str | None = None) -> dict[str, Any]:
+    return {"subsource_id": subsource_id, "status": status, "reason": reason, "last_bar_utc": last_bar}
+
+
+def _fetch_pair(sym: str, tf: str) -> tuple[bool, pd.Timestamp | None, dict[str, Any]]:
+    """One planned pair: (counts as ok, newest bar, its sub-source row). A result with note `audit:<check>` counts as
+    failed (Step R, P14): its batch was refused, or rows were refused and the newest bar left is too old."""
+    sid = f"{sym}/{tf}"
+    res = refresh_worker._default_fetch(sym, tf)
+    st = str(getattr(res, "status", "unavailable"))
+    note = getattr(res, "note", None)
+    audit_failed = isinstance(note, str) and note.startswith("audit:")
+    df = getattr(res, "df", None)
+    ts = None
+    if df is not None and not df.empty and "timestamp" in df.columns:
+        ts = as_utc(df["timestamp"].iloc[-1])
+    last = legacy_iso_z(ts) if ts is not None else None
+    if st in ("ok", "stale") and not audit_failed:
+        if tf == "1d":
+            refresh_worker._default_fetch(sym, "1w")
+        return True, ts, _subsource_row(sid, "current" if st == "ok" else "warning", None if st == "ok" else "stale", last)
+    has_data = ts is not None
+    reason = note if audit_failed else st
+    return False, ts, _subsource_row(sid, "warning" if has_data else "unavailable", reason, last)
+
+
 def _ohlcv_run_symbols(
     ctx: JobContext,
     *,
@@ -67,6 +93,7 @@ def _ohlcv_run_symbols(
 
     ok = failed = skipped = 0
     latest_ts: pd.Timestamp | None = None
+    rows: list[dict[str, Any]] = []
     for sym, tf in plan:
         now_pd = ccxt_adapter._now()
         if not ctx.force and refresh_worker.pair_is_fresh(sym, tf, now_pd):
@@ -79,22 +106,19 @@ def _ohlcv_run_symbols(
                 pass
             continue
         try:
-            res = refresh_worker._default_fetch(sym, tf)
-            st = str(getattr(res, "status", "unavailable"))
-            if st in ("ok", "stale"):
+            pair_ok, ts, row = _fetch_pair(sym, tf)
+            rows.append(row)
+            if pair_ok:
                 ok += 1
-                df = getattr(res, "df", None)
-                if df is not None and not df.empty and "timestamp" in df.columns:
-                    ts = as_utc(df["timestamp"].iloc[-1])
-                    if ts is not None and (latest_ts is None or ts > latest_ts):
-                        latest_ts = ts
-                if tf == "1d":
-                    refresh_worker._default_fetch(sym, "1w")
+                if ts is not None and (latest_ts is None or ts > latest_ts):
+                    latest_ts = ts
             else:
                 failed += 1
         except Exception as exc:
             logger.warning("ohlcv job %s %s failed: %s", sym, tf, type(exc).__name__)
             failed += 1
+            rows.append(_subsource_row(f"{sym}/{tf}", "unavailable", "error"))
+    known = None if ctx.symbols else tuple(f"{sym}/{tf}" for sym, tf in plan)
 
     if latest_ts is None:
         for sym, tf in plan:
@@ -106,13 +130,18 @@ def _ohlcv_run_symbols(
                 pass
     last_bar = legacy_iso_z(latest_ts) if latest_ts is not None else None
     if failed == 0:
-        return DatasetRunResult(status="current", last_bar_utc=last_bar, updated=(ok > 0 or ctx.force))
+        return DatasetRunResult(
+            status="current", last_bar_utc=last_bar, updated=(ok > 0 or ctx.force),
+            subsources=rows, known_subsource_ids=known,
+        )
     if ok > 0 or skipped > 0:
         return DatasetRunResult(
             status="warning",
             reason="partial_symbol_failure",
             last_bar_utc=last_bar,
             updated=(ok > 0),
+            subsources=rows,
+            known_subsource_ids=known,
         )
     return DatasetRunResult(
         status="unavailable",
@@ -120,6 +149,8 @@ def _ohlcv_run_symbols(
         error_code="network_error",
         last_bar_utc=last_bar,
         updated=True,
+        subsources=rows,
+        known_subsource_ids=known,
     )
 
 
@@ -144,6 +175,7 @@ def run_screener_ohlcv(ctx: JobContext) -> DatasetRunResult:
 
     ok = failed = skipped = 0
     latest_ts: pd.Timestamp | None = None
+    rows: list[dict[str, Any]] = []
     for sym, tf in plan:
         now_pd = ccxt_adapter._now()
         check_pd = now_pd if ctx.force else (now_pd + pd.Timedelta(seconds=150))
@@ -157,22 +189,19 @@ def run_screener_ohlcv(ctx: JobContext) -> DatasetRunResult:
                 pass
             continue
         try:
-            res = refresh_worker._default_fetch(sym, tf)
-            st = str(getattr(res, "status", "unavailable"))
-            if st in ("ok", "stale"):
+            pair_ok, ts, row = _fetch_pair(sym, tf)
+            rows.append(row)
+            if pair_ok:
                 ok += 1
-                df = getattr(res, "df", None)
-                if df is not None and not df.empty and "timestamp" in df.columns:
-                    ts = as_utc(df["timestamp"].iloc[-1])
-                    if ts is not None and (latest_ts is None or ts > latest_ts):
-                        latest_ts = ts
-                if tf == "1d":
-                    refresh_worker._default_fetch(sym, "1w")
+                if ts is not None and (latest_ts is None or ts > latest_ts):
+                    latest_ts = ts
             else:
                 failed += 1
         except Exception as exc:
             logger.warning("screener_ohlcv %s %s failed: %s", sym, tf, type(exc).__name__)
             failed += 1
+            rows.append(_subsource_row(f"{sym}/{tf}", "unavailable", "error"))
+    known = tuple(f"{sym}/{tf}" for sym, tf in plan)
 
     if latest_ts is None:
         for sym, tf in plan:
@@ -190,13 +219,18 @@ def run_screener_ohlcv(ctx: JobContext) -> DatasetRunResult:
         bridge._record_supervisor_tick(ctx.now_utc, ok=ok, failed=failed)
 
     if failed == 0:
-        return DatasetRunResult(status="current", last_bar_utc=last_bar, updated=(ok > 0 or ctx.force))
+        return DatasetRunResult(
+            status="current", last_bar_utc=last_bar, updated=(ok > 0 or ctx.force),
+            subsources=rows, known_subsource_ids=known,
+        )
     if ok > 0 or skipped > 0:
         return DatasetRunResult(
             status="warning",
             reason="partial_symbol_failure",
             last_bar_utc=last_bar,
             updated=(ok > 0),
+            subsources=rows,
+            known_subsource_ids=known,
         )
     return DatasetRunResult(
         status="unavailable",
@@ -204,6 +238,8 @@ def run_screener_ohlcv(ctx: JobContext) -> DatasetRunResult:
         error_code="network_error",
         last_bar_utc=last_bar,
         updated=True,
+        subsources=rows,
+        known_subsource_ids=known,
     )
 
 
@@ -226,13 +262,20 @@ def run_equities_bars(ctx: JobContext) -> DatasetRunResult:
 
     started = ctx.now_utc
     ok = failed = 0
+    rows: list[dict[str, Any]] = []
     for ticker in tickers:
         result = equities_refresh.refresh_ticker(ticker)
         st = result.get("status") if isinstance(result, dict) else getattr(result, "status", None)
         if st in ("ok", "stale"):
             ok += 1
+            rows.append(_subsource_row(ticker, "current" if st == "ok" else "warning", None if st == "ok" else "stale"))
         else:
             failed += 1
+            reason = result.get("reason") if isinstance(result, dict) else getattr(result, "reason", None)
+            # Plan status table: a failed fetch is `warning` while bars are stored, `unavailable` only without any.
+            status = "warning" if _ticker_has_bars(ticker, ctx.now_utc) else "unavailable"
+            rows.append(_subsource_row(ticker, status, str(reason or st or "error")))
+    known = None if ctx.symbols else tuple(tickers)
 
     finished = utc_now()
     bridge = equities_refresh.current_worker()
@@ -258,16 +301,35 @@ def run_equities_bars(ctx: JobContext) -> DatasetRunResult:
             last_bar = None
 
     if not tickers or failed == 0:
-        return DatasetRunResult(status="current", last_bar_utc=last_bar, updated=(ok > 0 or ctx.force), skip_breaker=(not tickers))
+        return DatasetRunResult(
+            status="current", last_bar_utc=last_bar, updated=(ok > 0 or ctx.force), skip_breaker=(not tickers),
+            subsources=rows, known_subsource_ids=known,
+        )
     if ok > 0:
-        return DatasetRunResult(status="warning", reason="partial_ticker_failure", last_bar_utc=last_bar, updated=(ok > 0))
+        return DatasetRunResult(
+            status="warning", reason="partial_ticker_failure", last_bar_utc=last_bar, updated=(ok > 0),
+            subsources=rows, known_subsource_ids=known,
+        )
     return DatasetRunResult(
         status="unavailable",
         reason="network_error",
         error_code="network_error",
         last_bar_utc=last_bar,
         updated=True,
+        subsources=rows,
+        known_subsource_ids=known,
     )
+
+
+def _ticker_has_bars(ticker: str, now: datetime) -> bool:
+    """Any stored bar of any source for this ticker (the frames the equities page would serve)."""
+    try:
+        from api.data import equities_prices
+
+        snapshot = equities_prices.read_ticker(ticker, now=pd.Timestamp(now))
+        return any(df is not None and not df.empty for df in snapshot.frames.values())
+    except Exception:
+        return False
 
 
 def run_fred_liquidity(ctx: JobContext) -> DatasetRunResult:
@@ -280,6 +342,16 @@ def run_fred_liquidity(ctx: JobContext) -> DatasetRunResult:
     )
     results = [fred_adapter.fetch_series(sid, store=ctx.store, now_utc=ctx.now_utc) for sid in series_ids]
     statuses = [r.status for r in results]
+    rows = [
+        _subsource_row(
+            r.series_id,
+            {"ok": "current", "stale": "warning"}.get(r.status, "unavailable"),
+            None if r.status == "ok" else r.status,
+            legacy_iso_z(pd.Timestamp(r.df["date"].max())) if r.df is not None and not r.df.empty and "date" in r.df.columns else None,
+        )
+        for r in results
+    ]
+    known = tuple(series_ids)
     last_dates = [
         pd.Timestamp(r.df["date"].max())
         for r in results
@@ -287,14 +359,21 @@ def run_fred_liquidity(ctx: JobContext) -> DatasetRunResult:
     ]
     last_bar = legacy_iso_z(max(last_dates)) if last_dates else None
     if all(s == "ok" for s in statuses):
-        return DatasetRunResult(status="current", last_bar_utc=last_bar, updated=True)
+        return DatasetRunResult(
+            status="current", last_bar_utc=last_bar, updated=True, subsources=rows, known_subsource_ids=known
+        )
     if any(s in ("ok", "stale") for s in statuses):
-        return DatasetRunResult(status="warning", reason="fred_partial_stale", last_bar_utc=last_bar, updated=True)
+        return DatasetRunResult(
+            status="warning", reason="fred_partial_stale", last_bar_utc=last_bar, updated=True,
+            subsources=rows, known_subsource_ids=known,
+        )
     return DatasetRunResult(
         status="unavailable",
         reason="network_error",
         error_code="network_error",
         last_bar_utc=last_bar,
+        subsources=rows,
+        known_subsource_ids=known,
     )
 
 
@@ -488,6 +567,8 @@ def run_narrative_proxies(ctx: JobContext) -> DatasetRunResult:
     today = ctx.now_utc.date().isoformat()
     summaries = snapshot_narrative.run_snapshot(today=today)
     last_bar = _latest_narrative_bar_utc()
+    rows = narrative_subsource_rows(summaries)
+    known = tuple(r["subsource_id"] for r in rows)
     if any(s.available for s in summaries):
         all_ok = all(s.failed == 0 for s in summaries)
         return DatasetRunResult(
@@ -495,13 +576,42 @@ def run_narrative_proxies(ctx: JobContext) -> DatasetRunResult:
             reason=None if all_ok else "partial_narrative_source",
             last_bar_utc=last_bar,
             updated=True,
+            subsources=rows,
+            known_subsource_ids=known,
         )
     return DatasetRunResult(
         status="unavailable",
         reason="network_error",
         error_code="network_error",
         last_bar_utc=last_bar,
+        subsources=rows,
+        known_subsource_ids=known,
     )
+
+
+def narrative_subsource_rows(summaries) -> list[dict[str, Any]]:
+    """One row per narrative source (Step R, F5): which source is partial, not only that the dataset is."""
+    rows = []
+    for s in summaries:
+        if s.failed == 0 and s.available:
+            rows.append(_subsource_row(s.source, "current"))
+        elif s.available:
+            rows.append(_subsource_row(s.source, "warning", s.reason or f"failed {s.failed} of {s.total}"))
+        else:
+            rows.append(_subsource_row(s.source, "unavailable", s.reason or "unavailable"))
+    return rows
+
+
+def onchain_subsource_rows(summaries) -> list[dict[str, Any]]:
+    """One row per on-chain series (Step R, F5: the L2BEAT partial case)."""
+    rows = []
+    for s in summaries:
+        last = f"{s.last}T00:00:00Z" if s.last else None
+        if s.ok:
+            rows.append(_subsource_row(s.key, "current", None, last))
+        else:
+            rows.append(_subsource_row(s.key, "unavailable", s.reason or "unavailable", last))
+    return rows
 
 
 def _latest_attention_bar_utc() -> str | None:
@@ -597,6 +707,8 @@ def run_onchain_growth(ctx: JobContext) -> DatasetRunResult:
     from api.scripts import snapshot_chain_growth
 
     summaries, _ = snapshot_chain_growth.run_snapshot(now=ctx.now_utc, sleep=lambda _s: None)
+    rows = onchain_subsource_rows(summaries)
+    known = tuple(r["subsource_id"] for r in rows)
     ok_rows = [s for s in summaries if s.ok]
     if ok_rows:
         last_dates = [s.last for s in ok_rows if s.last]
@@ -607,8 +719,13 @@ def run_onchain_growth(ctx: JobContext) -> DatasetRunResult:
             reason=None if all_ok else "partial_chain_failure",
             last_bar_utc=last_bar,
             updated=True,
+            subsources=rows,
+            known_subsource_ids=known,
         )
-    return DatasetRunResult(status="unavailable", reason="network_error", error_code="network_error")
+    return DatasetRunResult(
+        status="unavailable", reason="network_error", error_code="network_error",
+        subsources=rows, known_subsource_ids=known,
+    )
 
 
 def _read_perp_sidecar_problems(job: str) -> list[str]:

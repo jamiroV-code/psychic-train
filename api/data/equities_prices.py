@@ -160,6 +160,11 @@ def refresh_synthetic(ticker, now=None, client=None):
         return lse_adapter.EquityOhlcvResult(ticker, "1d", empty, "bad_symbol", "unknown-ticker")
     try:
         daily = equities_dxy.fetch_dxy_daily(now, client)
+        daily = lse_adapter.audited_daily(
+            ticker, daily, now, provider=SYNTHETIC[ticker], root=SYNTHETIC_ROOT, subsource=f"{ticker}/{SYNTHETIC[ticker]}/1d"
+        )
+        if daily is None:
+            return lse_adapter.EquityOhlcvResult(ticker, "1d", empty, "unavailable", "bad-payload", source=SYNTHETIC[ticker], caveats=list(SYNTHETIC_CAVEATS))
         weekly = ccxt_adapter._derive_weekly_from_daily(daily, SYNTHETIC[ticker])
         batch = uuid4().hex
         with native.ticker_lock(ticker):

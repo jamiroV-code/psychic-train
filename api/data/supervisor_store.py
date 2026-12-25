@@ -1,9 +1,13 @@
 """SQLite WAL telemetry store (`<data_root>/state/supervisor.sqlite3`).
 
-Owns schema v1 across all 8 supervisor tables (`dataset_state`, `job_checkpoints`,
+Owns schema v1 across all 11 supervisor tables (`dataset_state`, `job_checkpoints`,
 `circuit_breakers`, `rolling_budgets`, `first_seen_audit`, `alert_state`,
-`quarantine_log`, `supervisor_heartbeat`), atomic `BEGIN IMMEDIATE` rolling budget
+`quarantine_log`, `supervisor_heartbeat`, `supervisor_events`, and Step R's additive
+`audit_results` and `dataset_subsources`), atomic `BEGIN IMMEDIATE` rolling budget
 reservations, and idempotent migration of legacy `budget.sqlite3`.
+
+The Step R tables are created with `CREATE TABLE IF NOT EXISTS` and `SCHEMA_VERSION` stays 1 (P15): a version 1
+file gains them on open, and a revert leaves two harmless tables behind.
 """
 from __future__ import annotations
 
@@ -17,7 +21,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Iterable, Iterator
 
 from api.data import cache
 
@@ -25,8 +29,10 @@ SCHEMA_VERSION = 1
 
 EXPECTED_TABLES: tuple[str, ...] = (
     "alert_state",
+    "audit_results",
     "circuit_breakers",
     "dataset_state",
+    "dataset_subsources",
     "first_seen_audit",
     "job_checkpoints",
     "quarantine_log",
@@ -150,7 +156,33 @@ CREATE TABLE IF NOT EXISTS supervisor_events (
 
 CREATE INDEX IF NOT EXISTS idx_supervisor_events_ts_id
   ON supervisor_events (ts_utc DESC, id DESC);
+
+CREATE TABLE IF NOT EXISTS audit_results (
+  dataset_id TEXT NOT NULL,
+  subsource_id TEXT NOT NULL,
+  day_utc TEXT NOT NULL,
+  check_id TEXT NOT NULL,
+  verdict TEXT NOT NULL,
+  hits INTEGER NOT NULL DEFAULT 0,
+  first_utc TEXT NOT NULL,
+  last_utc TEXT NOT NULL,
+  last_run_id TEXT,
+  PRIMARY KEY (dataset_id, subsource_id, day_utc, check_id, verdict)
+);
+
+CREATE TABLE IF NOT EXISTS dataset_subsources (
+  dataset_id TEXT NOT NULL,
+  subsource_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  reason TEXT,
+  last_bar_utc TEXT,
+  detail_json TEXT NOT NULL DEFAULT '{}',
+  updated_at_utc TEXT NOT NULL,
+  PRIMARY KEY (dataset_id, subsource_id)
+);
 """
+
+AUDIT_REASON_PREFIX = "audit:"
 
 
 def utc_now(dt: datetime | None = None) -> datetime:
@@ -760,6 +792,134 @@ class SupervisorStore:
         with self.read_conn() as conn:
             rows = conn.execute(sql, tuple(params)).fetchall()
             return [dict(r) for r in rows]
+
+    # ------------------------------------------------------------- Step R audit
+
+    def add_audit_counts(self, rows: list[dict[str, Any]]) -> None:
+        """UPSERT daily counters in one transaction; `hits` adds up, first/last time widen (P11)."""
+        if not rows:
+            return
+        with self.write_tx() as conn:
+            conn.executemany(
+                """
+                INSERT INTO audit_results (
+                  dataset_id, subsource_id, day_utc, check_id, verdict, hits, first_utc, last_utc, last_run_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (dataset_id, subsource_id, day_utc, check_id, verdict) DO UPDATE SET
+                  hits = hits + excluded.hits,
+                  first_utc = MIN(first_utc, excluded.first_utc),
+                  last_utc = MAX(last_utc, excluded.last_utc),
+                  last_run_id = excluded.last_run_id
+                """,
+                [
+                    (
+                        r["dataset_id"], r["subsource_id"], r["day_utc"], r["check_id"], r["verdict"],
+                        int(r["hits"]), r["first_utc"], r["last_utc"], r.get("last_run_id"),
+                    )
+                    for r in rows
+                ],
+            )
+
+    def list_audit_results(
+        self, dataset_id: str | None = None, *, day_utc: str | None = None
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if dataset_id is not None:
+            clauses.append("dataset_id = ?")
+            params.append(dataset_id)
+        if day_utc is not None:
+            clauses.append("day_utc = ?")
+            params.append(day_utc)
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self.read_conn() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM audit_results{where} ORDER BY dataset_id, subsource_id, day_utc, check_id, verdict",
+                tuple(params),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def audit_result_exists(
+        self, *, dataset_id: str, subsource_id: str, day_utc: str, check_id: str, verdict: str
+    ) -> bool:
+        with self.read_conn() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM audit_results WHERE dataset_id = ? AND subsource_id = ? AND day_utc = ? "
+                "AND check_id = ? AND verdict = ?",
+                (dataset_id, subsource_id, day_utc, check_id, verdict),
+            ).fetchone()
+            return row is not None
+
+    def prune_audit_results(self, *, now_utc: datetime | None = None, retention_days: int = 90) -> int:
+        cutoff = (utc_now(now_utc) - timedelta(days=max(0, int(retention_days)))).strftime("%Y-%m-%d")
+        with self.write_tx() as conn:
+            cur = conn.execute("DELETE FROM audit_results WHERE day_utc < ?", (cutoff,))
+            return max(0, cur.rowcount or 0)
+
+    def write_subsources(
+        self,
+        dataset_id: str,
+        rows: list[dict[str, Any]],
+        *,
+        known_ids: Iterable[str] | None = None,
+        now_utc: datetime | None = None,
+    ) -> None:
+        """Update the sub-source rows given; with `known_ids` (a full run) delete only ids outside it.
+
+        A row that was not audited in this run (`audited` false) never clears a stored `audit:` reason: that reason
+        goes away only when the sub-source is audited again and passes, not when a run served it from its cache.
+        """
+        updated = iso_z(now_utc)
+        with self.write_tx() as conn:
+            existing = {
+                r["subsource_id"]: dict(r)
+                for r in conn.execute(
+                    "SELECT * FROM dataset_subsources WHERE dataset_id = ?", (dataset_id,)
+                ).fetchall()
+            }
+            for row in rows:
+                sid = str(row["subsource_id"])
+                status = str(row["status"])
+                reason = row.get("reason")
+                last_bar = row.get("last_bar_utc") or (existing.get(sid) or {}).get("last_bar_utc")
+                prev = existing.get(sid)
+                if (
+                    prev is not None
+                    and not row.get("audited")
+                    and str(prev.get("reason") or "").startswith(AUDIT_REASON_PREFIX)
+                ):
+                    reason = prev["reason"]
+                    if status == "current":
+                        status = prev["status"]
+                detail = json.dumps(row.get("detail") or {}, separators=(",", ":"), sort_keys=True)
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO dataset_subsources (
+                      dataset_id, subsource_id, status, reason, last_bar_utc, detail_json, updated_at_utc
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (dataset_id, sid, status, reason, last_bar, detail, updated),
+                )
+            if known_ids is not None:
+                keep = set(known_ids) | {str(r["subsource_id"]) for r in rows}
+                stale = [sid for sid in existing if sid not in keep]
+                for sid in stale:
+                    conn.execute(
+                        "DELETE FROM dataset_subsources WHERE dataset_id = ? AND subsource_id = ?",
+                        (dataset_id, sid),
+                    )
+
+    def list_subsources(self, dataset_id: str) -> list[dict[str, Any]]:
+        with self.read_conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM dataset_subsources WHERE dataset_id = ? ORDER BY subsource_id", (dataset_id,)
+            ).fetchall()
+            out = []
+            for r in rows:
+                d = dict(r)
+                d["detail"] = json.loads(d.pop("detail_json") or "{}")
+                out.append(d)
+            return out
 
     def prune_events(
         self,

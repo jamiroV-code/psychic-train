@@ -32,12 +32,16 @@ import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Iterator, Literal
 
 import httpx
 import pandas as pd
 
-from api.data import cache, staging_quarantine
+from api.data import cache
+from api.data.reliability import audit, classes
+
+PAYLOAD_HEAD_BYTES = 4096
 
 STABLECOIN_CHARTS_URL = "https://stablecoins.llama.fi/stablecoincharts/all"
 SERIES_ID = "stablecoin_supply"
@@ -70,27 +74,34 @@ def cached_reads_only() -> Iterator[None]:
         _cached_reads_only.reset(token)
 
 
-def _fetch_with_backoff(client: httpx.Client) -> list | None:
+def _fetch_with_backoff(client: httpx.Client) -> tuple[list | None, str | None]:
+    """(rows, None) on success; (None, head of the body) when a 200 body is not a JSON list, so the audit can tell a
+    challenge page from a layout change; (None, None) on a transport failure."""
     for attempt in range(MAX_RETRIES):
         try:
             resp = client.get(STABLECOIN_CHARTS_URL, timeout=TIMEOUT_SECONDS)
             if resp.status_code == 429:
                 if attempt == MAX_RETRIES - 1:
-                    return None
+                    return None, None
                 time.sleep(BACKOFF_BASE_SECONDS * (2**attempt))
                 continue
             resp.raise_for_status()
-            data = resp.json()
-            return data if isinstance(data, list) else None
+            try:
+                data = resp.json()
+            except ValueError:
+                return None, resp.text[:PAYLOAD_HEAD_BYTES]
+            if isinstance(data, list):
+                return data, None
+            return None, resp.text[:PAYLOAD_HEAD_BYTES]
         except httpx.TimeoutException:
-            return None
+            return None, None
         except httpx.HTTPStatusError:
-            return None
+            return None, None
         except httpx.NetworkError:
-            return None
+            return None, None
         except Exception:
-            return None
-    return None
+            return None, None
+    return None, None
 
 
 def _parse_points(raw: list) -> pd.DataFrame:
@@ -134,21 +145,34 @@ def fetch_stablecoin_supply(client: httpx.Client | None = None) -> StablecoinSup
     own_client = client is None
     client = client or httpx.Client()
     try:
-        raw = _fetch_with_backoff(client)
+        raw, body_head = _fetch_with_backoff(client)
     finally:
         if own_client:
             client.close()
 
     cached = cache.read_liquidity_series(SERIES_ID)
 
-    if raw is not None:
+    if raw is not None or body_head is not None:
         try:
-            fetched = _parse_points(raw)
-            staging_quarantine.validate_staging_frame(fetched, numeric_columns=("value",))
-        except staging_quarantine.StagingValidationError:
-            fetched = pd.DataFrame(columns=["date", "value"])
+            fetched = _parse_points(raw) if raw is not None else pd.DataFrame(columns=["date", "value"])
         except Exception:
             fetched = pd.DataFrame(columns=["date", "value"])
+        # Step R (R1): Write-Audit-Publish. A refused batch leaves the file as it was and the series `stale`.
+        verdict = audit.audit_batch(
+            "defillama_stablecoins",
+            fetched,
+            audit.AuditContext(
+                provider="defillama",
+                subsource_id=SERIES_ID,
+                now_utc=datetime.now(timezone.utc),
+                history=cached,
+                time_column="date",
+                series_classes=classes.columns_for("defillama_stablecoins", SERIES_ID),
+                payload_head=body_head,
+                full_history=True,
+            ),
+        )
+        fetched = verdict.accepted if verdict.verdict != "quarantine" else pd.DataFrame(columns=["date", "value"])
         if not fetched.empty:
             cache.write_liquidity_series(SERIES_ID, fetched)
             return StablecoinSupplyResult(df=fetched, status="ok")

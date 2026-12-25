@@ -1,0 +1,29 @@
+{
+  "description": "GDELT rejects every query with a TIMESPAN error while the other narrative sources work: the dataset is partial, the GDELT row must say so.",
+  "kind": "subsources",
+  "handler": "narrative",
+  "summaries": [
+    {
+      "source": "gdelt",
+      "written": 0,
+      "failed": 12,
+      "total": 12,
+      "reason": "timespan"
+    },
+    {
+      "source": "coingecko",
+      "written": 12,
+      "total": 12
+    }
+  ],
+  "expected_rows": {
+    "gdelt": [
+      "unavailable",
+      "timespan"
+    ],
+    "coingecko": [
+      "current",
+      null
+    ]
+  }
+}

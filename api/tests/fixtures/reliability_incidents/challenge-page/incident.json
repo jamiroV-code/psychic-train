@@ -1,0 +1,20 @@
+{
+  "description": "A provider answers HTTP 200 with a bot-challenge page instead of the CSV.",
+  "kind": "audit",
+  "dataset_id": "fred_liquidity",
+  "time_column": "date",
+  "payload": "payload.html",
+  "context": {
+    "provider": "fred",
+    "subsource_id": "WALCL",
+    "now_utc": "2026-11-20T12:00:00Z",
+    "full_history": true
+  },
+  "expected": {
+    "verdict": "quarantine",
+    "reasons_include": [
+      "soft-403"
+    ],
+    "written_rows": 0
+  }
+}

@@ -40,6 +40,7 @@ import httpx
 import pandas as pd
 
 from api.data import cache
+from api.data.reliability import audit
 
 FARSIDE_URL = "https://farside.co.uk/bitcoin-etf-flow-all-data/"
 SOURCE = "Farside Investors (farside.co.uk) — personal use only"
@@ -299,10 +300,27 @@ def fetch_btc_spot_flows(client: httpx.Client | None = None, force: bool = False
         if html is not None:
             fetched = parse_flows_html(html)
             if not fetched.empty:
-                merged = merge_into_cache(fetched)
-                _record_attempt("ok")
-                return EtfFlowsResult(merged, "ok")
-            reason = "page fetched but no flow rows parsed (layout changed?)"
+                # Step R (R1): Write-Audit-Publish before the overwrite-merge. A refused batch is the day's attempt.
+                verdict = audit.audit_batch(
+                    "liqtide",
+                    fetched,
+                    audit.AuditContext(
+                        provider="farside",
+                        subsource_id="farside/btc_spot",
+                        now_utc=datetime.now(timezone.utc),
+                        history=cached,
+                        time_column="date",
+                        series_classes={"net_flow_usd_m": "flow_volume"},
+                        payload_head=html[:4096],
+                    ),
+                )
+                if verdict.verdict != "quarantine":
+                    merged = merge_into_cache(verdict.accepted)
+                    _record_attempt("ok")
+                    return EtfFlowsResult(merged, "ok")
+                reason = verdict.note
+            else:
+                reason = "page fetched but no flow rows parsed (layout changed?)"
 
         _record_attempt(reason or "unknown failure")
         if cached.empty:

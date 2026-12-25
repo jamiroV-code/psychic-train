@@ -22,6 +22,9 @@ QUARANTINE_REASONS: frozenset[str] = frozenset({
     "partial-zero-trap",
     "schema-drift",
     "unit-mismatch",
+    # Step R (P13): a challenge page parsed as data; a 10^k unit shift (used once `unit-shift` is enforced).
+    "soft-403",
+    "unit-shift",
 })
 
 SchemaVerdict = Literal["UNCHANGED", "RECONCILE_COMPATIBLE", "SCHEMA_DRIFT", "UNIT_MISMATCH"]
@@ -351,10 +354,12 @@ def prune_bounded_artifacts(
         store.delete_quarantine_entries(removed_ids)
 
     events_removed = store.prune_events(now_utc=now, max_rows=5000, retention_days=14)
+    audit_rows_removed = store.prune_audit_results(now_utc=now, retention_days=90)
 
     return {
         "removed_count": len(removed_ids),
         "removed_bytes": removed_bytes,
         "remaining_bytes": max(0, total_bytes),
         "events_removed": events_removed,
+        "audit_rows_removed": audit_rows_removed,
     }
