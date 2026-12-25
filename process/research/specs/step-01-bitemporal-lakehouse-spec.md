@@ -129,7 +129,8 @@ to the lake; it exists only as virtual views.) Partitioning: `obs_raw_exchange` 
 Dimension and audit tables:
 
 - `series_registry(series_id, vintage_class, family, source_id, instrument, interval, field, unit, dataset_id,
-  display_name, registered_run_seq)`; `vintage_class` ∈ {`bitemporal_alfred`, `immutable_snapshot`, `raw_exchange`,
+  display_name, registered_run_seq, copyrighted)`; `copyrighted` is `BOOLEAN NOT NULL DEFAULT false`, set `true` by the
+  FRED adapter for a series whose FRED notes say "Copyright" (b1, terms line); every non-FRED series keeps `false`; `vintage_class` ∈ {`bitemporal_alfred`, `immutable_snapshot`, `raw_exchange`,
   `mutable_warning`}; `interval` ∈ {`15m`, `1h`, `4h`, `8h`, `1d`, `-`} (`8h` only for funding, A3). A series never changes class; a class change is a new
   `series_id`.
 - `ingest_runs(run_seq, run_id, dataset_id, started_utc, committed_utc, source_version, payload_sha256, rows_seen,
@@ -287,8 +288,10 @@ set) plus WRESBAL. Step V adds nine ids (addendum A3-8).
 2. Split `V` into windows of **≤ 1,500 vintages**: window *k* has `realtime_start = V[1500k]` (window 0:
    `1776-07-04`) and `realtime_end = V[1500(k+1)] − 1 day` (last window: `9999-12-31`).
 3. For each window: `GET fred/series/observations` with `file_type=json`, `output_type=1`, that window,
-   `limit=100000`, paged with `offset` until a short page. The number of rows, over all pages, must equal the `count` that the API reports, else
-   `error_code="alfred_count_mismatch"` and nothing is written `[PLAN VERIFY: FRED shows count beside limit (at most 100,000) but does not define it]`. Incremental runs do the same.
+   `limit=100000`, paged with `offset` until a short page (the end of paging). The number of rows, over all pages, must equal the `count` of the **first** page, else
+   `error_code="alfred_count_mismatch"` and nothing is written `[PLAN VERIFY: FRED shows count beside limit (at most 100,000) but does not define it; probe WALCL, file_type=json, limit=10, offset=0 and offset=10: count equal on both. If it differs, the first page's value is used]`. Incremental runs do the same.
+   Clamping `[PLAN VERIFY: WALCL, output_type=1, observation_start=2020-01-01, observation_end=2020-01-31, real-time window 2022-01-01 to 2022-01-31, compared with the full 1776-07-04 to 9999-12-31 pull]`; the stitch below stays defensive either way.
+   Limits (read 25-12-26): 2,000 vintage dates per JSON request and `limit` up to 100,000 (https://fred.stlouisfed.org/docs/api/fred/series_observations.html); `vintagedates` `limit` up to 10,000 (https://fred.stlouisfed.org/docs/api/fred/series_vintagedates.html); 120 requests a minute, then 429 and a possible temporary block (https://fred.stlouisfed.org/docs/api/fred/errors.html).
 4. **Stitch:** FRED reports a period that started before (or continues after) the window with
    `realtime_start` / `realtime_end` clamped to the window edge. A row in window *k* whose `realtime_start` equals the
    window start and whose value equals the value active at `window_start − 1 day` from window *k−1* is a continuation,
@@ -313,8 +316,13 @@ above). The same continuation rule as the stitch applies, so clamped `realtime_s
 knowledge times. (Equivalent to `output_type=3` plus an explicit deletion check; `output_type=1` is used because it
 also returns `realtime_end`.)
 
-**Discipline and key:** 3 retries with exponential backoff on 429, one full pull per series on first enable, then
-incremental. `FRED_API_KEY` (free key, owner decision 1) is stored with DPAPI by new `deploy/set-fred-key.ps1`
+**Discipline and key:** at most **60 requests a minute** (half the documented 120), one token bucket for every FRED API
+call in the process. On 429 the run stops at once, keeps what is committed and the next run continues (the MF-1a rule);
+never retry into a 429. Only network errors and 5xx are retried, at most 3 times. The first full pull of about 15 series
+(with Step V's ids, A3-8), one `fred/series` call each for the notes (copyright flag), `vintagedates` and one to three
+`observations` pages per window, is about 60 to 90 requests: 1 to 2 minutes. Then incremental. On the first live pull
+the run counts, for RRPONTSYD and DTWEXBGS, every period with `realtime_end < 9999-12-31` and no successor and every
+`"."`, into `ingest_runs.meta_json` (G3). `FRED_API_KEY` (free key, owner decision 1) is stored with DPAPI by new `deploy/set-fred-key.ps1`
 (pattern of `set-llm-keys.ps1`) and loaded only by `deploy/start-api.ps1`; on Linux it comes from the `0600`
 `EnvironmentFile=` of `mysite-api.service` (today `/etc/my_site/api.env`). Never logged (existing redacting filter) or committed. No key ⇒ dataset `unavailable`,
 `reason="fred_key_missing"`; the keyless `fred_liquidity` dataset is unaffected. Units unchanged (RRPONTSYD stays in
@@ -543,7 +551,24 @@ catalog written as spec 1.0), `sqlite` and `parquet` extensions**, all installed
 (machine bootstrap) and the CI step; runtime only `LOAD`s them. The pin is reviewed again before 01-10-2027 (2.0 LTS
 support ends 22-10-2027). Extra spikes for the PLAN: `SELECT sqlite_version()` on the installed sqlite extension;
 `DUCKLAKE_VERSION '1.0'` and `BUSY_TIMEOUT` as above; orphan-file delete with `dry_run` and a trailing `/` on Windows
-(source fix PR 863) before any real delete.
+(source fix PR 863) before any real delete; a catalog made by 2.0.1 with `DUCKLAKE_VERSION '1.0'` opens and reads in
+1.5.6 without that option (the way back of F9). **No silent move to spec 1.1:** `api/` never passes `AUTOMATIC_MIGRATION`
+and never sets or resets `ducklake_default_version` (guard); after every attach the canary reads
+`SELECT value FROM lake.options() WHERE option_name = 'version'` and fails unless it is `1.0` (G1).
+
+M5a. **The DuckDB 2.0.1 pin PR** (its own PR before this step's PLAN; owner 25-12-26; change note judged 25-12-26). Scope
+besides the pin: (1) open results: on 2.0, `fetchone()` leaves a result open, and a later `sql()`, `register()` or
+`create_function()` on that connection raises `ResourceInUseException` (tried 25-12-26; the next `execute()` is fine).
+`bar_store.py`'s `fetchone()` calls become `fetchall()` with a length check (or `con.complete()` follows), with a guard
+and one test that reproduces the exception; (2) multi-file types (DuckDB issue 28070, open): one test with an `ns` and a
+`us` Parquet file in both orders through `bar_store` and through `cache`'s LiqTide read gives the same dtype and values;
+every multi-file `read_parquet` in `api/` casts its timestamp columns or uses `union_by_name = true` (guarded list);
+(3) a search of `api/ scripts/ deploy/` for `~`, `!~`, factorial `!`, `X'`, `B'`, single-arrow lambdas, integer `//` or
+`%` by a possible zero and `CREATE TABLE … AS SELECT NULL`, each hit fixed or explained in the PR; (4) no statement that
+may fail inside an explicit transaction (2.0 aborts the whole transaction); (5) Linux: 2.0.1 holds the CVE-2026-97945
+fix; a unit on any 1.5.x pin sets `DUCKDB_JE_MALLOC_CONF=muzzy_decay_ms:0`; (6) lake connections and
+`mysite-research-worker` set `allow_extension_repositories = 'forbidden'`; (7) whole api suite in CI and a live check on
+the PC: Screener, Pair Trading bars and LiqTide read the same row counts and last timestamps before and after.
 M6. `[SPIKE]` before PLAN freezes: two processes (writer appending every 1 s, worker reading every 0.2 s) for 10 min
 on Windows: zero failed commits after DuckLake's retries, zero reader errors, catalog WAL < 64 MB. This is a one-off
 spike, not a CI test (CI runs the short burst in G7).
@@ -660,7 +685,7 @@ Clean baseline on `main`: the full api and web suites pass on the exact start co
 
 | Gate | Test | Pass condition |
 |---|---|---|
-| G1 Schema & attach | `test_catalog_store.py` | The three observation tables have exactly the six columns, names, order and types above; `vintage_class` ⊆ the four classes; the writer rejects any other class, `quality_flag` or malformed `series_id` (one negative each); the catalog file reports `journal_mode=wal`; `DATA_PATH` stored absolute; a 1-row append produces a Parquet file and **no** inlined rows; runtime modules contain no `INSTALL` (guard). |
+| G1 Schema & attach | `test_catalog_store.py` | The three observation tables have exactly the six columns, names, order and types above; `vintage_class` ⊆ the four classes; the writer rejects any other class, `quality_flag` or malformed `series_id` (one negative each); the catalog file reports `journal_mode=wal`; `lake.options()` reports `version` `1.0` and no module in `api/` names `AUTOMATIC_MIGRATION` or `ducklake_default_version` (guard); `DATA_PATH` stored absolute; a 1-row append produces a Parquet file and **no** inlined rows; runtime modules contain no `INSTALL` (guard). |
 | G2 Append-only & batching | `test_catalog_store.py` | Same payload twice ⇒ 0 new rows; one changed value ⇒ exactly 1 new row with strictly later `knowledge_ts_utc`; dropped value ⇒ 1 `absent` row; 5 missing dates of 200 ⇒ no `absent` row, `series_shrunk` and a `warning`; a row refused by the audit ⇒ no `absent` row; 5 missing dates at the start of the series ⇒ no `absent` row and `window_moved`; a batch of 500 series is **one** `ingest_runs` row and one DuckLake snapshot; compaction leaves each table's row-multiset SHA-256 unchanged; the lake guard finds 0 `UPDATE/DELETE/COPY TO/write_parquet/ducklake:` outside `catalog_store.py` and fails red on a planted file; two rows of one key never share `knowledge_ts_utc`. |
 | G3 ALFRED | `test_fred_alfred_adapter.py` (recorded JSON fixtures, `deny_network`) | For WALCL and RRPONTSYD fixtures, `as_of(t0)` equals the fixture value whose real-time period contains `date_utc(t0) − 1 day` for 100% of sampled `(date, t0)` pairs; a **retracted** observation (period ends, no successor) returns nothing after its retraction knowledge time; a fixture with **> 2,000 vintages** is fetched in ≥ 2 windows of ≤ 1,500 and stitched without duplicate or false vintages (clamped boundary rows recognised as continuations); a planted stitch mismatch fails the run with nothing written; incremental run with no new vintage makes 1 request and writes 0 rows; a row count unlike the API's `count` ⇒ `alfred_count_mismatch` and nothing written; a series whose first date moves up by one day a day keeps all its stored days in `as_of`; `"."` ⇒ `NULL` + `missing`; no key ⇒ `unavailable/fred_key_missing` and `fred_liquidity` output byte-identical to baseline. |
 | G4 Deep OHLCV mirror | `test_lake_ingest.py` (fake exchange, fixed clock) | Simulated 72 h of 15m (288 slots) with one forced `gap-replaced` event covering `k` slots: the lake holds exactly `288 − k` closed bars × 5 fields, 0 duplicates; every forced-gap timestamp is absent (not interpolated) and recorded once in `series_gaps` and in `internal_gaps`; all pre-gap bars remain although the UI cache replaced them; the UI cache file has ≤ 200 rows and is byte-identical to a run with the lake off; forming bars never enter the lake. |
@@ -673,7 +698,7 @@ Clean baseline on `main`: the full api and web suites pass on the exact start co
 | G9 Canary | `test_causal_canary.py` | All assertions in (d) pass with max diff exactly `0.0`; N1–N5 each fail red as specified; never skipped; ≤ 60 s. |
 | G10 Guards | full `api/tests/tooling_guards/` + `pnpm --filter web test -- freshness-coverage-guard` | All green; the only diff in `test_freshness_coverage_guards.py` is the D-39 allowlist entries and the new lake guard; `LEGACY_*` allowlists unchanged; `VALID_DOMAINS` is unchanged (`research_lake` is already there); web guard file unchanged. |
 | G11 Rollback | `test_lake_rollback.py` | With every lake system turned off (default), and again with `lake/` deleted: JSON responses of every page router in `PAGE_ROUTER_CONTRACTS` (seeded E2E cache) are byte-identical to a pre-Step-1 baseline; `/api/freshness/summary` differs only inside the existing `research_lake` domain entry, by this step's new datasets, which report the existing turned-off state (`turned_off_manual`, not degraded, not overdue, no alert); no lake or queue file and no new archive file is created (the MF-1a archives under `archive/lake_hl_*` keep running and are not touched). |
-| G12 No page change | Playwright `freshness-all-pages.spec.ts` + `system-status.spec.ts`, Vitest | Same pass counts as the pre-Step-1 baseline; zero changed files under `web/`. |
+| G12 No page change | Playwright `freshness-all-pages.spec.ts` + `system-status.spec.ts`, Vitest | Same pass counts as the pre-Step-1 baseline; under `web/` only the FRED attribution line in `web/app/layout.tsx` and its test change (b1, terms line). |
 | G13 Live soak (PC, owner-observed) | 72 h with the lake systems on | `mysite-watch-api` restarts of `mysite-api`: 0 attributable to lake jobs; `supervisor_heartbeat` max gap < 60 s; lake job p95 duration < 30 s (maintenance < 5 min); lake size growth within budget. |
 
 ---
@@ -743,7 +768,7 @@ Checked 14-12-26 against the merged code (PR #294, merge 1c6bb9fd, includes the 
 
 | # | Finding (severity) | Verified against | Resolution |
 |---|---|---|---|
-| 1 | ALFRED retractions, clamped incremental starts, 2,000-vintage cap (CRITICAL) | FRED docs (vintagedates endpoint; 2,000 limit corroborated by the pystlouisfed notes; clamping not documented, handled defensively) | b1: vintagedates-driven windows ≤ 1,500, stitch/continuation rule, explicit retraction rows, incremental via vintagedates; G3 extended. |
+| 1 | ALFRED retractions, clamped incremental starts, 2,000-vintage cap (CRITICAL) | FRED docs (vintagedates endpoint; 2,000 limit on the FRED page series_observations.html, read 25-12-26; clamping not documented, handled defensively) | b1: vintagedates-driven windows ≤ 1,500, stitch/continuation rule, explicit retraction rows, incremental via vintagedates; G3 extended. |
 | 2 | `exchange_close` breaks determinism (CRITICAL) | Read rules | Limited to `backfill` rows; backfill only before `first_live_mirror`; `bar_step` from `series_registry.interval`; `ingest_cutoff` added; P3 constrained; G4b. |
 | 3 | Incomplete DuckLake/SQLite attach (CRITICAL) | DuckLake "connecting" and "data inlining" docs (inlining default 10; `META_*`, `DUCKLAKE_VERSION`, `OVERRIDE_DATA_PATH`) | Both extensions, absolute `DATA_PATH`, `DATA_INLINING_ROW_LIMIT 0`, WAL bootstrap, `META_BUSY_TIMEOUT`, version pin; spikes where 1.5.x support is unconfirmed. |
 | 4 | Per-series writes (CRITICAL) | W1 | `append_batch`, one transaction per run; G2. |
