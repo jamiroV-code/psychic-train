@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test-base";
 import { copyFile, readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { planE2ERuns } from "./test-e2e-routing.mjs";
+import { buildB2Env, planE2ERuns } from "./test-e2e-routing.mjs";
 
 const require = createRequire(import.meta.url);
 const playwrightCli = require.resolve("@playwright/test/cli");
@@ -34,6 +34,8 @@ function runDailyGap(testArgs) {
     E2E_CACHE_ROOT: cacheRoot,
   };
   delete d18Env.COMPARISON_E2E;
+  delete d18Env.B2_E2E;
+  delete d18Env.CYCLE_E2E_ROOT;
   const status = runPlaywright(testArgs, d18Env);
   try {
     rmSync(cacheRoot, { recursive: true, force: true });
@@ -44,13 +46,30 @@ function runDailyGap(testArgs) {
   return status;
 }
 
+function runCollectorStatus(testArgs) {
+  const cacheRoot = path.join(os.tmpdir(), `b2-e2e-${randomUUID()}`);
+  const b2Env = buildB2Env(process.env, cacheRoot);
+  const status = runPlaywright(testArgs, b2Env);
+  try {
+    rmSync(cacheRoot, { recursive: true, force: true });
+  } catch (error) {
+    console.error(`Could not remove temporary B2 fixture ${cacheRoot}: ${error.message}`);
+    return status || 1;
+  }
+  return status;
+}
+
 const standardEnv = { ...process.env };
 delete standardEnv.D18_E2E;
+delete standardEnv.B2_E2E;
+delete standardEnv.CYCLE_E2E_ROOT;
 let exitCode = 0;
-for (const run of planE2ERuns(args, process.env.D18_E2E === "1")) {
+for (const run of planE2ERuns(args, process.env.D18_E2E === "1", process.env.B2_E2E === "1")) {
   const status = run.suite === "d18"
     ? runDailyGap(run.args)
-    : runPlaywright(run.args, standardEnv);
+    : run.suite === "b2"
+      ? runCollectorStatus(run.args)
+      : runPlaywright(run.args, standardEnv);
   if (exitCode === 0 && status !== 0) exitCode = status;
 }
 process.exitCode = exitCode;

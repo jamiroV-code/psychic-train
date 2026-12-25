@@ -13,7 +13,7 @@
  * Every layer here is real except the exchange, which is absent because the
  * seeded cache is fresh.
  */
-import { expect, test } from "./offline-fixture";
+import { expect, test } from "./test-base";
 import type { APIRequestContext } from "@playwright/test";
 import { API_BASE_URL, E2E_FIXTURE_MANIFEST } from "./fixture-config";
 import fs from "node:fs";

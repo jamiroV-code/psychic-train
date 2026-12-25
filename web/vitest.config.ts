@@ -18,7 +18,7 @@ export default defineConfig({
     setupFiles: ["./vitest.setup.ts"],
     // Playwright specs live in e2e/ and use @playwright/test's `test`, which
     // vitest cannot run (backlog vitest-config-e2e-exclude_19-09-26).
-    exclude: [...configDefaults.exclude, "e2e/**"],
+    exclude: [...configDefaults.exclude, "e2e/**", "e2e-self-tests/**"],
   },
   resolve: {
     alias: {

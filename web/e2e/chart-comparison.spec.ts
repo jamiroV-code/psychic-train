@@ -1,4 +1,4 @@
-import { expect, test } from "./offline-fixture";
+import { expect, humanClick, humanHover, installBaseHooks, test } from "./test-base";
 import type { Page } from "@playwright/test";
 import type { SimpleLinesProps, SimpleLinesHandle } from "../lib/island-loader";
 import { readFileSync } from "node:fs";
@@ -146,23 +146,23 @@ test("identity changes presentation only; keyboard and rail gestures cannot chan
   await tag.focus();
   await expect(root).toHaveAttribute("data-highlight", key!);
   const other = root.getByRole("button", { name: /^Highlight / }).nth(1);
-  await other.hover();
+  await humanHover(page, other);
   await expect(root).toHaveAttribute("data-highlight", (await other.getAttribute("data-series-key"))!);
   await page.mouse.move(0, 0);
   await expect(root).toHaveAttribute("data-highlight", key!);
-  await tag.hover();
+  await humanHover(page, tag);
   await page.mouse.move(0, 0);
   await expect(root).toHaveAttribute("data-highlight", key!);
   await page.keyboard.press("Enter");
   await expect(tag).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Space");
   await expect(root).toHaveAttribute("data-highlight", key!);
-  await other.hover();
+  await humanHover(page, other);
   await other.dispatchEvent("pointercancel", { pointerType: "mouse" });
   await expect(root).toHaveAttribute("data-highlight", key!);
   await page.keyboard.press("Escape");
   await expect(root).not.toHaveAttribute("data-highlight");
-  await tag.hover();
+  await humanHover(page, tag);
   await expect(root).toHaveAttribute("data-highlight", key!);
   await tag.dblclick();
   await page.keyboard.down("Control");
@@ -271,9 +271,9 @@ test("real global marker CRUD persists across pages, browsers and a fresh guarde
   const context = await browser.newContext();
   try {
     const other = await context.newPage();
-    await other.clock.install({ time: new Date(E2E_EPOCH) });
+    await installBaseHooks(other);
     await other.goto("/equities");
-    await other.getByRole("button", { name: /^Time markers \(/ }).click();
+    await humanClick(other, other.getByRole("button", { name: /^Time markers \(/ }));
     const otherDialog = other.getByRole("dialog", { name: "Time markers", exact: true });
     await expect(otherDialog.getByRole("button", { name: `Delete marker ${label}`, exact: true })).toBeVisible();
     await other.reload();
@@ -289,6 +289,13 @@ test("real global marker CRUD persists across pages, browsers and a fresh guarde
   } finally { await context.close(); }
 });
 
+test.describe("intentional error state: Brussels gaps and folds", () => {
+  test.use({
+    allowExpectedErrors: {
+      http: [{ url: /\/api\/chart-markers\b/, status: 422 }],
+      reason: "Intentional 422 validation tests for Brussels DST gap and ambiguous fold",
+    },
+  });
 test("Brussels gaps reject without rounding; folds require explicit exact choice and preserve the draft", async ({ page, request }) => {
   await page.goto("/screener");
   await page.getByRole("button", { name: /^Time markers \(/ }).click();
@@ -310,6 +317,7 @@ test("Brussels gaps reject without rounding; folds require explicit exact choice
   await expect(dialog.getByText("2026-10-25T01:30:00.123Z", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Delete marker fold-proof", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Delete marker fold-proof", exact: true })).toHaveCount(0);
+});
 });
 
 test("authoritative source transition resolves entry once and explicit unsupported interval never silently falls back", async ({ page, request }) => {
@@ -383,7 +391,7 @@ test("touch identity exits on outside touch/cancel and rail never captures a pan
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 900 } });
   try {
     const page = await context.newPage();
-    await page.clock.install({ time: new Date(E2E_EPOCH) });
+    await installBaseHooks(page);
     await page.goto("/screener");
     const root = page.getByTestId("spaghetti-chart").locator('[data-chart-profile="comparison"]');
     const tag = root.getByRole("button", { name: /^Highlight / }).first();
@@ -486,7 +494,7 @@ test("actual SVG crossing, early endpoint, singleton hit and empty-y annotation 
   }
   const target = root.locator('circle[data-series-key="point"]');
   await expect(target).toHaveAttribute("r", "6");
-  await target.hover();
+  await humanHover(page, target);
   await expect(root).toHaveAttribute("data-highlight", "point");
   const hit = root.locator('[data-price-hit][data-series-key="cross"]');
   await expect(hit).toHaveAttribute("pointer-events", "stroke");
@@ -509,6 +517,13 @@ test("actual SVG crossing, early endpoint, singleton hit and empty-y annotation 
   await expect(root).toHaveAttribute("data-visible-from", new Date(from).toISOString().replace(".000Z", "Z"));
 });
 
+test.describe("intentional error state: late GET and conflict draft", () => {
+  test.use({
+    allowExpectedErrors: {
+      http: [{ url: /\/api\/chart-markers\b/, status: 409 }],
+      reason: "Intentional 409 conflict test verifying draft preservation on stale revision",
+    },
+  });
 test("late real GET cannot roll back create/delete; conflict keeps a draft until explicit resubmission", async ({ page, request }) => {
   await page.goto("/screener");
   // Wait for LiveProvider's initial /api/refresh/status check to settle so its 60s timer is armed before clock.runFor(60000).
@@ -578,6 +593,7 @@ test("late real GET cannot roll back create/delete; conflict keeps a draft until
     await expect(dialog.getByRole("button", { name: `Delete marker ${label}`, exact: true })).toHaveCount(0);
   }
   expect((await (await request.get(`${API_BASE_URL}/api/chart-markers`)).json()).markers).toEqual(initial.markers);
+});
 });
 
 test("all 128 retained exact markers remain usable; capacity rejects without eviction and deletion frees a slot", async ({ page, request }) => {
@@ -700,7 +716,7 @@ test("interactive Place line sweeps synced guide with Brussels readout, saves on
       expect(stillCount).toBe(before.markers.length + createdIds.length);
 
       // AC5: arm, sweep, Escape cancels without saving.
-      await page.getByTestId("time-marker-place-toggle").click();
+      await humanClick(page, page.getByTestId("time-marker-place-toggle"));
       await expect(page.getByTestId("time-marker-armed-bar")).toBeVisible();
       const box = (await firstPlot.boundingBox())!;
       await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.5);
@@ -711,7 +727,7 @@ test("interactive Place line sweeps synced guide with Brussels readout, saves on
       await expect(firstPlot.getByTestId("time-marker-guide")).toHaveCount(0);
 
       // AC5: arm, sweep, Enter saves immediately with NO Time markers modal opened.
-      await page.getByTestId("time-marker-place-toggle").click();
+      await humanClick(page, page.getByTestId("time-marker-place-toggle"));
       await expect(page.getByTestId("time-marker-armed-bar")).toBeVisible();
       await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
       await expect(firstPlot.getByTestId("time-marker-guide")).toBeVisible();
@@ -731,7 +747,7 @@ test("interactive Place line sweeps synced guide with Brussels readout, saves on
     const touchCtx = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 812 } });
     try {
       const tp = await touchCtx.newPage();
-      await tp.clock.install({ time: new Date(E2E_EPOCH) });
+      await installBaseHooks(tp);
       await tp.goto("/screener");
       const plot = tp.getByTestId("mini-chart").first().locator(".simple-lines");
       await expect(plot.locator("[data-price-path]").first()).toBeVisible();
@@ -860,6 +876,14 @@ test("real compact axes retain tiny nonzero prices and distinct signed percentag
   }
 });
 
+test.describe("intentional error state: marker load and mutation failure", () => {
+  test.use({
+    allowExpectedErrors: {
+      http: [{ url: /\/api\/chart-markers\b/, status: 503 }],
+      console: [/Failed to load resource: net::ERR_FAILED/],
+      reason: "Intentional marker load/mutation failure test verifying retry and draft preservation",
+    },
+  });
 test("real marker load failure exposes retry outside Regroup and mutation failure preserves exact drafts", async ({ page, request }) => {
   const before = await (await request.get(`${API_BASE_URL}/api/chart-markers`)).json();
   await page.route("**/api/chart-markers", route => route.abort("failed"));
@@ -888,4 +912,5 @@ test("real marker load failure exposes retry outside Regroup and mutation failur
   await dialog.getByRole("button", { name: "Delete marker <plain text> 😀", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Delete marker <plain text> 😀", exact: true })).toHaveCount(0);
   expect((await (await request.get(`${API_BASE_URL}/api/chart-markers`)).json()).markers).toEqual(before.markers);
+});
 });

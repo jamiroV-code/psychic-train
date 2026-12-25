@@ -6,7 +6,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, humanClick, test } from "./test-base";
 
 interface UniverseFacts { narrative: string; narrative_count: number }
 const facts = (): UniverseFacts =>
@@ -58,9 +58,9 @@ test.describe("Appendix B interactions in their new home (UI-68)", () => {
   test("I-6, I-9: the Lines disclosure hides and shows one coin's line", async ({ page }) => {
     await page.goto("/pair-trading");
     await expect(page.getByTestId("pt-since-TRX")).toBeVisible();
-    await page.getByTestId("pt-screen-details").locator("summary").first().click();   // Lines sits under Details
+    await humanClick(page, page.getByTestId("pt-screen-details").locator("summary").first());   // Lines sits under Details
     const list = page.getByTestId("pt-line-list");
-    await list.locator("summary").click();
+    await humanClick(page, list.locator("summary"));
     const box = list.locator("input[type=checkbox]").first();
     await expect(box).toBeChecked();
     await box.uncheck();

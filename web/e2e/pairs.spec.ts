@@ -27,9 +27,9 @@
  *    universe contains significant pairs by design. Covered by
  *    web/lib/__tests__/format-pairs-value.test.ts.
  */
-import { expect, test, type Page } from "@playwright/test";
-import fs from "node:fs";
-import path from "node:path";
+import { expect, test } from "./test-base";
+import type { Page } from "@playwright/test";
+import { readFixtureManifest } from "./fixture-config";
 
 interface PairsFacts {
   universe: string[];
@@ -51,8 +51,7 @@ interface PairsFacts {
 
 // Read lazily: the seeder rewrites the manifest when the API server starts.
 function facts(): PairsFacts {
-  const raw = fs.readFileSync(path.join(__dirname, ".fixture-manifest.json"), "utf-8");
-  return (JSON.parse(raw) as { pairs: PairsFacts }).pairs;
+  return readFixtureManifest<{ pairs: PairsFacts }>().pairs;
 }
 
 function trackConsoleErrors(page: Page): string[] {
@@ -171,7 +170,18 @@ test("not-mean-reverting pair: no half-life number, and EG/Johansen disagree sid
   await expect(page.getByTestId("pairs-bh-p")).toBeVisible();
 });
 
-test("unknown ticker shows the API's 404 reason", async ({ page }) => {
+test.describe("intentional 404/422 pair error states", () => {
+  test.use({
+    allowExpectedErrors: {
+      http: [
+        { url: /\/api\/pairs\//, status: 404 },
+        { url: /\/api\/pairs\//, status: 422 },
+      ],
+      reason: "Intentional 404 (unknown ticker) and 422 (self-pair) API error tests",
+    },
+  });
+
+  test("unknown ticker shows the API's 404 reason", async ({ page }) => {
   const a = facts().significant_pair[0];
   await page.goto(`/pairs/${a}/NOPE`);
   const err = page.getByTestId("pairs-api-error");
@@ -186,6 +196,7 @@ test("self-pair shows the API's 422 reason", async ({ page }) => {
   const err = page.getByTestId("pairs-api-error");
   await expect(err).toContainText("422");
   await expect(err).toContainText("a and b must be different coins");
+});
 });
 
 // UI-ONLY check (see header): the real response is fetched, then only its

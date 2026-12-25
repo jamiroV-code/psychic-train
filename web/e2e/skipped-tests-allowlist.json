@@ -1,0 +1,27 @@
+[
+  {
+    "file": "pair-trading-pair.spec.ts",
+    "match": "test.skip(!facts().coingecko_seeded",
+    "reason": "TQ-0 (temporary E-1 PR 1 allowlist): F28 Windows-only CoinGecko DPAPI seed; removed in E-1 PR 2 when DEFAULT_CODEC test codec lands."
+  },
+  {
+    "file": "pair-trading-screen.spec.ts",
+    "match": "test.skip(!f.coingecko_seeded",
+    "reason": "TQ-0 (temporary E-1 PR 1 allowlist): F28 Windows-only CoinGecko DPAPI seed; removed in E-1 PR 2 when DEFAULT_CODEC test codec lands."
+  },
+  {
+    "file": "pair-trading-section.spec.ts",
+    "match": "test.skip(seeded === false",
+    "reason": "TQ-0 (temporary E-1 PR 1 allowlist): F28 Windows-only CoinGecko DPAPI seed; removed in E-1 PR 2 when DEFAULT_CODEC test codec lands."
+  },
+  {
+    "file": "pair-trading-supply.spec.ts",
+    "match": "test.skip(!facts().supply_seeded",
+    "reason": "TQ-0 (temporary E-1 PR 1 allowlist): F28 Windows-only CoinGecko DPAPI seed (line 48); removed in E-1 PR 2 when DEFAULT_CODEC test codec lands."
+  },
+  {
+    "file": "pair-trading-supply.spec.ts",
+    "match": "test.skip(!facts().supply_seeded",
+    "reason": "TQ-0 (temporary E-1 PR 1 allowlist): F28 Windows-only CoinGecko DPAPI seed (line 87); removed in E-1 PR 2 when DEFAULT_CODEC test codec lands."
+  }
+]

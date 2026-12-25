@@ -10,23 +10,44 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 // Validating multi-year local archives can exceed the short control-request budget.
 const HISTORY_TIMEOUT_MS = 30_000;
 
+const inFlightGets = new Map<string, Promise<unknown>>();
+
 async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T> {
-  try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-      ...init,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!response.ok) throw new Error(`API request failed: ${path} -> ${response.status}`);
-    if (init?.method && init.method.toUpperCase() !== "GET") {
-      notifyMutation(response.headers);
-    }
-    return (await response.json()) as T;
-  } catch (error) {
-    if (error instanceof Error && error.name === "TimeoutError") {
-      throw new Error(`API request timed out after ${timeoutMs}ms: ${path}`);
-    }
-    throw error;
+  const isGet = !init?.method || init.method.toUpperCase() === "GET";
+  if (isGet) {
+    const existing = inFlightGets.get(path);
+    if (existing) return existing as Promise<T>;
+  } else {
+    // Invalidate any pre-mutation in-flight GETs so post-mutation callers never receive stale data.
+    inFlightGets.clear();
   }
+  const run = (async (): Promise<T> => {
+    try {
+      const response = await fetch(`${API_BASE_URL}${path}`, {
+        ...init,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!response.ok) throw new Error(`API request failed: ${path} -> ${response.status}`);
+      if (init?.method && init.method.toUpperCase() !== "GET") {
+        notifyMutation(response.headers);
+      }
+      return (await response.json()) as T;
+    } catch (error) {
+      if (error instanceof Error && error.name === "TimeoutError") {
+        throw new Error(`API request timed out after ${timeoutMs}ms: ${path}`);
+      }
+      throw error;
+    }
+  })();
+  if (!isGet) {
+    return run.finally(() => {
+      inFlightGets.clear();
+    });
+  }
+  inFlightGets.set(path, run);
+  return run.finally(() => {
+    if (inFlightGets.get(path) === run) inFlightGets.delete(path);
+  });
 }
 
 function dateParams(symbol: PerpSymbol, start?: string, end?: string): URLSearchParams {

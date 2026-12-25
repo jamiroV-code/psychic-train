@@ -1,5 +1,5 @@
 /** Worker disabling and source-aware refresh policy on the guarded offline stack. */
-import { expect, test } from "./offline-fixture";
+import { expect, test } from "./test-base";
 import type { APIRequestContext } from "@playwright/test";
 
 import { API_BASE_URL } from "./fixture-config";

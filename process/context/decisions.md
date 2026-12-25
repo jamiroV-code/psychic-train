@@ -58,11 +58,12 @@ Abbreviations for sources: **RECOVERY** = `process/general-plans/completed/maste
 | D-38 | LLM provider for narrative onboarding | 07-12-26 | active |
 | D-48 | Data reliability layer and 0 USD repair agent | 21-12-26 | active (R1 built; R2 to R5 to come) |
 | D-50 | What may be removed, and how | 22-12-26 | active (amendments take effect with Step C phase C4) |
+| D-51 | Pages that answer first, and checks that run | 23-12-26 | active |
 | D-53 | One session builds a big upgrade step; fresh sessions check it | 24-12-26 | active |
 
 D-32 and D-33 were each given out twice. Next to D-2, "D-32" means the BTC markers (1) and "D-33" the Perp exception (2); in collector and proxy documents they mean the other one.
 
-**Approved, not in this file yet:** D-39 to D-47, D-49, D-51 and D-52 (owner, 14-12-26 to 23-12-26), for the big upgrade. D-48 and D-50 were added by Step R phase R1. Each is appended here, word for word, by the first PR of its step. Their text: `governance-d39-d42-draft.md`; which PR records which: `process/context/planning/big-upgrade-map.md`. Until then nothing in the code may rely on them. **The next free number is D-54.**
+**Approved, not in this file yet:** D-39 to D-47, D-49 and D-52 (owner, 14-12-26 to 23-12-26), for the big upgrade. D-48 and D-50 were added by Step R phase R1; D-51 by Step Q E-1. Each is appended here, word for word, by the first PR of its step. Their text: `governance-d39-d42-draft.md`; which PR records which: `process/context/planning/big-upgrade-map.md`. Until then nothing in the code may rely on them. **The next free number is D-54.**
 
 ## Entries
 
@@ -383,3 +384,27 @@ D-32 and D-33 were each given out twice. Next to D-2, "D-32" means the BTC marke
 - **Alternatives:** the seven-agent RIPER chain per step (rejected: about 59,000 tokens of agent prompts per round, and more handovers); one session without independent checks (rejected: quality).
 - **Consequences:** the delegation, spawning and strategy-comparison rules do not bind the builder of a step; phases, approvals, merge gates and the model policy are unchanged. Other work keeps the existing rules. Full rule: `process/context/planning/big-upgrade-map.md`, "How a step is built".
 - **Status:** active.
+
+### D-51 Pages that answer first, and checks that run (APPROVED 23-12-26 by the owner; specified in `step-Q-ui-craft-and-verification-spec.md` r3.1)
+
+> **Decision:**
+> 1. Every page answers one question. Its main surface starts within the first screen budget. The numbers in the budget files may get
+>    stricter, not looser, without an owner decision.
+> 2. A setting that changes how a number is calculated is visible whenever it is away from its default. Rows that are left out are counted.
+>    No control, number or panel disappears without the owner's yes.
+> 3. A page says in words what is late and since when. A code or a colour alone is not enough.
+> 4. Numbers and dates are written by one shared file, in one language, never in the browser's.
+> 5. Every test that needs no network and no real account runs in CI. The exceptions stand on a written list with their reason, and a test
+>    file that no list names fails. Every visible promise in an approved UI spec has a check, or a line on the owner's list.
+> 6. CI may use, next to D-50: Ruff's bug rules, Biome for two React hook rules, `svelte-check`, Schemathesis and Playwright. No formatter,
+>    no scheduled job, no paid service.
+> 7. The capital limit of Step 11 is not raised until the tests of `api/execution/` have been measured on the running version, with nothing
+>    unread. The owner signs this in the rollout checklist, per commit.
+
+- **Extends D-50**, which allows only Ruff `F401` and `F841`, Knip and gitleaks in CI.
+- **Changes S34-Q4:** Workbench stands in the group Research and not after System (Q-D2). Until Q-2 builds the groups it stands where Step 4 puts it.
+- **Leaves as they are:** D-2, D-12, D-28, D-33 to D-36, D-39, D-40, D-42, D-44, D-47.
+- **Why:** pages that show their settings before their data, 91 flaws found on the live site, and tests that existed and never ran.
+- **Alternatives not chosen:** section (m) of the Step Q spec, column B.
+- **Status:** **APPROVED 23-12-26 by the owner**, all seven rules (rule 7 was asked on its own, Q-D8). Recorded in `decisions.md` with the first build PR of Step Q, which is
+  the early part. Rule 7 is also in Step 11 (b3) and L15.

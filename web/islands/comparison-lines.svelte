@@ -80,9 +80,9 @@
   const left = $derived(Math.min(Math.max(1, width - 2), Math.max(Math.ceil(Math.max(0, ...yTicks.map(v => measure(yFormat(v))))) + 10, Math.ceil(Math.max(0, ...(xAxis?.labels ?? []).map(t => measure(t))) / 2) + 4)));
   const right = $derived(Math.min(Math.max(0, width - left - 1), Math.max(10, Math.ceil(Math.max(0, ...(xAxis?.labels ?? []).map(t => measure(t))) / 2) + 4)));
   const railWidth = $derived(profile === 'comparison' ? Math.min(Math.max(0, width - left - right - 1), 180, Math.max(54, (width - left - right) * .38)) : 0);
-  const plotWidth = $derived(context?.width ?? Math.max(1, width - left - right - railWidth));
+  const plotWidth = $derived(Math.max(0, context?.width ?? Math.max(1, width - left - right - railWidth)));
   const actualHeight = $derived(profile === 'comparison' ? Math.max(height, requiredHeight + PAD_TOP + PAD_BOTTOM) : height);
-  const plotHeight = $derived(context?.height ?? Math.max(1, actualHeight - PAD_TOP - PAD_BOTTOM));
+  const plotHeight = $derived(Math.max(0, context?.height ?? Math.max(1, actualHeight - PAD_TOP - PAD_BOTTOM)));
   const x = $derived(context?.xScale ?? (() => NaN));
   const y = $derived(context?.yScale ?? (() => NaN));
   const visibleMarkers = $derived(displayView ? markers.filter(m => { const t = Date.parse(m.timestamp); return Number.isFinite(t) && t >= displayView.from && t <= displayView.to; }) : []);

@@ -35,10 +35,30 @@ def put(path: Path, value) -> None:
     path.write_text(json.dumps(value), encoding="utf-8")
 
 
+def _collector_discovery_config() -> dict:
+    """Return a validated v3 collector-mode discovery config (without v4 source_settings, which hides collector)."""
+    from copy import deepcopy
+    from api.analytics.attention.discovery import load_config, validate_config
+    from api.data.attention import registry
+
+    cfg = deepcopy(load_config())
+    v3 = next((h for h in cfg.get("weights_history", []) if h.get("weights_version") == 3), None)
+    if v3 is not None:
+        cfg.pop("source_settings", None)
+        cfg["weights_history"] = [h for h in cfg.get("weights_history", []) if h.get("weights_version", 0) < 3]
+        for key in ("weights_version", "source_weights", "source_groups", "early_sources", "fallback_coverage_only"):
+            if key in v3:
+                cfg[key] = deepcopy(v3[key])
+    impl = {k: v for k, v in cfg.get("source_impl", {}).items() if k in registry.SOURCE_IMPLS}
+    impl["xsearch"] = "xsearch_web"
+    cfg["source_impl"] = impl
+    if cfg["source_weights"].get("xsearch", 0) <= 0:
+        cfg["source_weights"]["xsearch"] = 10
+    return validate_config(cfg)
+
+
 def seed() -> None:
     from api.data.attention import web_queries, x_pool
-    from copy import deepcopy
-    from api.analytics.attention.discovery import load_config
     directory = root()
     if os.environ.get(CYCLE_ENV):
         seed_cycle(directory, Path(os.environ[CYCLE_ENV]))
@@ -75,11 +95,7 @@ def seed() -> None:
         (private / name).write_text(SECRET, encoding="utf-8")
     (private / "accounts").mkdir(exist_ok=True)
     put(private / "accounts" / "cookie_ages.json", {"healthy": now.isoformat()})
-    discovery_config = deepcopy(load_config())
-    discovery_config.setdefault("source_impl", {})["xsearch"] = "xsearch_web"
-    if discovery_config["source_weights"]["xsearch"] <= 0:
-        discovery_config["source_weights"]["xsearch"] = 10
-    put(directory / "discovery.json", discovery_config)
+    put(directory / "discovery.json", _collector_discovery_config())
     pool = x_pool.XPool(list(LABELS), clock=lambda: now)
     state = pool._s
     state["proxy_provider_budget"] = {"day": None, "used": 0}
@@ -173,7 +189,7 @@ def seed_cycle(directory: Path, source: Path) -> None:
     private = directory / "collector-private"
     private.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(queries, private / "queries.json")
-    put(directory / "discovery.json", load_config())
+    put(directory / "discovery.json", _collector_discovery_config())
     q = web_queries.load(private / "queries.json")
     now = datetime.now(UTC)
     pool = x_pool.from_config(q.config, clock=lambda: now)

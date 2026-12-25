@@ -3,7 +3,8 @@
  * `/api/pair-trading/timeline` on the fixture `seed_e2e_pair_trading.py` writes (timeline seed:
  * `api/scripts/pair_trading_seed/timeline.py`, no DPAPI). Expected ids and counts come from its manifest.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, humanClick, test } from "./test-base";
+import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -41,6 +42,13 @@ async function visibleText(page: Page): Promise<string> {
 }
 
 const open = (page: Page, extra = "") => page.goto(`/pair-trading/timeline?long=${facts().long}&short=${facts().short}${extra}`);
+
+test.use({
+  allowExpectedErrors: {
+    http: [{ url: /\/api\/catalog\/series\b/, status: 404 }],
+    reason: "/pair-trading/timeline probes optional Step-2 /api/catalog/series endpoint (404 until Step 2)",
+  },
+});
 
 test.describe("/pair-trading/timeline (Phase 07)", () => {
   test("third nav link opens the view with four lanes, pinned legs and the counts", async ({ page }) => {
@@ -84,9 +92,9 @@ test.describe("/pair-trading/timeline (Phase 07)", () => {
     await open(page, "&tl_from=" + isoAdd(-20) + "&tl_to=" + isoAdd(20));
     const badge = page.getByTestId(`pt-tl-cluster-${facts().cluster[0]}`);
     await expect(badge).toHaveText("3");
-    await badge.click();
+    await humanClick(page, badge);
     const drawer = page.getByTestId("pt-tl-inspector");
-    await drawer.getByRole("button").filter({ hasText: "listing" }).first().click();
+    await humanClick(page, drawer.getByRole("button").filter({ hasText: "listing" }).first());
     await expect(drawer.getByTestId("pt-tl-inspector-link")).toHaveAttribute("href", /announcements\.bybit\.com/);
     await expect(drawer.getByTestId("pt-tl-inspector-prov")).toContainText("bybit-announcements");
     await page.keyboard.press("Escape");

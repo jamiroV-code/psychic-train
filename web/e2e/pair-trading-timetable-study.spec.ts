@@ -7,7 +7,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test, type Page, type Response } from "@playwright/test";
+import { expect, test } from "./test-base";
+import type { Page, Response } from "@playwright/test";
 import type { EventStudyResponse, LedgerPage } from "@/lib/types/pair-trading/timeline";
 import { API_BASE_URL } from "./fixture-config";
 
@@ -31,6 +32,13 @@ async function visibleText(page: Page): Promise<string> {
     return (copy.textContent ?? "").toLowerCase();
   });
 }
+
+test.use({
+  allowExpectedErrors: {
+    http: [{ url: /\/api\/catalog\/series\b/, status: 404 }],
+    reason: "/pair-trading/timeline probes optional Step-2 /api/catalog/series endpoint (404 until Step 2)",
+  },
+});
 
 test.describe("/pair-trading/timeline Slice 6", () => {
   test("the event-aligned view shows the served n, exclusions and overlap, and its quartiles (TT-56, TT-62)", async ({ page }) => {

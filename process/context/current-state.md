@@ -19,7 +19,7 @@ date: 24-12-26
 - One workflow, `ci.yml`, with three checks: `api — pytest (1/2)`, `api — pytest (2/2)`, `web — vitest, tsc, island build`. All three passed on `8fa7200b`. Code scanning runs through GitHub's own default setup, without a file.
 - No data job runs on GitHub (D-36).
 - Next.js is 15.5.31 since #345. `web/next-env.d.ts` is no longer tracked; `web/next-types.d.ts` must stay, CI's type check needs it.
-- `decisions.md` holds D-0 to D-38, D-48, D-50 and D-53 (D-48 and D-50 added by R1). The other approved upgrade decisions are added by the first build PR that needs each (`planning/big-upgrade-map.md`). The next free number is D-54. Temporary items: `retirement-ledger.md`.
+- `decisions.md` holds D-0 to D-38, D-48, D-50, D-51 and D-53 (D-48 and D-50 added by R1; D-51 by Step Q E-1 PR 1). The other approved upgrade decisions are added by the first build PR that needs each (`planning/big-upgrade-map.md`). The next free number is D-54. Temporary items: `retirement-ledger.md`.
 - Since 22-12-26: code scanning fixes (#349, #351, #353, #356), the Timeline answers 422 to an unknown narrative and CI fails when a page is missing from `route-inventory.ts` (#355), the narrative night run (#354, #357).
 
 ## What runs (reported, owner's PC)
@@ -39,13 +39,13 @@ date: 24-12-26
 
 ## Big upgrade
 
-Specs final, checked against each other and against `f6bd9a94` on 23-12-26. Built early: the Hyperliquid archive above and Step 12A's archive. **Step R phase R1** (branch `claude/step-r-r1-audit`): one audit (`api/data/reliability/`) runs before every write of provider data, refuses malformed rows or batches, keeps the last good value and counts each verdict in two new tables of `supervisor.sqlite3` (`audit_results`, `dataset_subsources`). `unit-shift`, `jump` and `shrunk` only count for now (shadow). Pandera 0.37.1 is a new dependency. Live check 1 h and 24 h after the merge. Step Q E-1 has a checked plan (PR #361, agy). No other step starts before the owner says go. Order, files and how to read them: `process/context/planning/big-upgrade-map.md`.
+Specs final, checked against each other and against `f6bd9a94` on 23-12-26. Built early: the Hyperliquid archive above and Step 12A's archive. **Step R phase R1** (branch `claude/step-r-r1-audit`): one audit (`api/data/reliability/`) runs before every write of provider data, refuses malformed rows or batches, keeps the last good value and counts each verdict in two new tables of `supervisor.sqlite3` (`audit_results`, `dataset_subsources`). `unit-shift`, `jump` and `shrunk` only count for now (shadow). Pandera 0.37.1 is a new dependency. Live check 1 h and 24 h after the merge. **Step Q E-1 PR 1** (PR #363, agy): shared `web/e2e/test-base.ts`, `humanClick`/`humanHover` + `Anchor here` fix, 5 unlisted specs + `B2_E2E` mode, `e2e-inventory-guard`, D-51 recorded, `TQ-0` in `retirement-ledger.md`. No other step starts before the owner says go. Order, files and how to read them: `process/context/planning/big-upgrade-map.md`.
 
 ## Tests and validators
 
 - **Ready to merge** = full api and web suites on the exact head, and all three checks green. A flaky test is fixed, never just run again.
 - In the cloud container the full api suite takes about 29 minutes. Two tests fail there because of the container, not the code: `test_supply_archive::test_members_are_read_only...` and `test_fixture_seams::test_fake_x_cookie_recorder_reports_duplicate_ct0`.
-- E2E, not part of CI: `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e --trace off <name>`. `narrative.spec.ts` is outside the default list and needs its own config.
+- E2E, not part of CI: `cd web && COMPARISON_E2E=1 SCREENER_REFRESH_WORKER=0 pnpm test:e2e --trace off <name>`. All 30 `web/e2e/*.spec.ts` files are listed (`e2e-inventory-guard` enforces inventory, skips, `retries: 0`, and `./test-base`); `pnpm --dir web test:e2e-selftest` verifies `test-base.ts`.
 - Harness validators (22-12-26): 14 of 23 pass; the nine failures are older: `validate-context-discovery` (now only the `.agents/skills` copy, declined in T17), `-backlog-notes`, `-eval-coverage`, `-phase-plan-completeness`, `-phase-reports`, `-umbrella-state`, `-guide-sync`, `-skills`, `-risk-artifacts`.
 - Planner entry set: every file is within D-12 since 24-12-26.
 

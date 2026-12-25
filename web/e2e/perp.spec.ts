@@ -1,7 +1,6 @@
-import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
-import fs from "node:fs";
-import path from "node:path";
-import { API_BASE_URL } from "../playwright.config";
+import { expect, test } from "./test-base";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import { API_BASE_URL, readFixtureManifest } from "./fixture-config";
 import type { PerpHandoverResponse, PerpSeriesResponse } from "../lib/types/perp";
 
 interface PerpFacts {
@@ -34,13 +33,19 @@ function perpFacts(value: unknown): value is PerpFacts {
     && Array.isArray(value.readout_samples)
     && value.readout_samples.every(sample => reference(sample) && typeof sample.date === "string" && typeof sample.value === "number" && Number.isFinite(sample.value));
 }
-const manifest: unknown = JSON.parse(fs.readFileSync(path.join(__dirname, ".fixture-manifest.json"), "utf8"));
-if (!record(manifest) || !perpFacts(manifest.perp)) throw new Error("Missing or malformed Perp fixture manifest; run the isolated seeded browser stack.");
-const facts = manifest.perp;
+let cachedFacts: PerpFacts | null = null;
+function getFacts(): PerpFacts {
+  if (!cachedFacts) {
+    const manifest: unknown = readFixtureManifest<unknown>();
+    if (!record(manifest) || !perpFacts(manifest.perp)) throw new Error("Missing or malformed Perp fixture manifest; run the isolated seeded browser stack.");
+    cachedFacts = manifest.perp;
+  }
+  return cachedFacts;
+}
 const DAY = 86_400_000;
-const length = (Date.parse(facts.grid_end) - Date.parse(facts.grid_start)) / DAY + 1;
+const gridLength = () => (Date.parse(getFacts().grid_end) - Date.parse(getFacts().grid_start)) / DAY + 1;
 const key = (source: { venue: string; series_id: string }) => `${source.venue}:${source.series_id}`;
-const dateBefore = (days: number) => new Date(Date.parse(`${facts.closed_through}T00:00:00Z`) - days * DAY).toISOString().slice(0, 10);
+const dateBefore = (days: number) => new Date(Date.parse(`${getFacts().closed_through}T00:00:00Z`) - days * DAY).toISOString().slice(0, 10);
 const plot = (page: Page, id: string) => page.getByTestId(`perp-pane-${id}`).locator(".perp-pane-plot");
 
 async function ranges(page: Page): Promise<({ from: number; to: number } | null)[]> {
@@ -57,7 +62,7 @@ async function expectRange(page: Page, from: number, to: number, count = 4) {
 async function openWorkbench(page: Page) {
   await page.goto("/perp");
   await expect(page.locator(".perp-pane-plot")).toHaveCount(4);
-  await expectRange(page, Math.max(0, length - 365), length - 1);
+  await expectRange(page, Math.max(0, gridLength() - 365), gridLength() - 1);
 }
 async function painted(pane: Locator) {
   await expect.poll(() => pane.locator("canvas").evaluateAll(canvases => canvases.some(canvas => {
@@ -86,18 +91,20 @@ async function handover(request: APIRequestContext): Promise<PerpHandoverRespons
 
 test("navigation opens four painted defaults with stored-value provenance", async ({ page, request }) => {
   test.setTimeout(90_000);
-  await page.goto("/");
+  // Wait for `/` requests (including /api/perp/handover) to finish before navigating to `/perp`
+  // so StrictMode dev requests don't exceed the 2-slot perp scan semaphore.
+  await page.goto("/", { waitUntil: "networkidle" });
   await page.getByTestId("home-link-perp").click();
   await expect(page).toHaveURL(/\/perp$/);
   await expect(page.locator('nav a[href="/perp"]').first()).toBeVisible();
-  await expectRange(page, length - 365, length - 1);
+  await expectRange(page, gridLength() - 365, gridLength() - 1);
   for (const id of ["price", "funding", "open-interest", "rv10"]) await painted(plot(page, id));
   await expect(page.getByTestId("perp-date-axis")).toHaveCount(1);
   await expect(page.getByTestId("perp-range-1y")).toHaveAttribute("aria-pressed", "true");
-  await page.getByTestId("perp-overlay").selectOption(key(facts.gap));
-  const response = await request.get(`${API_BASE_URL}/api/perp/series?symbol=BTC&start=${facts.grid_start}&end=${facts.grid_end}`);
+  await page.getByTestId("perp-overlay").selectOption(key(getFacts().gap));
+  const response = await request.get(`${API_BASE_URL}/api/perp/series?symbol=BTC&start=${getFacts().grid_start}&end=${getFacts().grid_end}`);
   const payload = await response.json() as PerpSeriesResponse;
-  for (const sample of facts.readout_samples) {
+  for (const sample of getFacts().readout_samples) {
     const cell = page.locator(`[data-testid="perp-readout"][data-series-key="${key(sample)}"]`).first();
     await expect(cell).toHaveAttribute("data-date", sample.date);
     await expect(cell).toHaveAttribute("data-value", String(sample.value));
@@ -106,16 +113,16 @@ test("navigation opens four painted defaults with stored-value provenance", asyn
     if (source.backfill_from) await expect(cell).toContainText(source.backfill_from);
     if (source.forward_from) await expect(cell).toContainText(source.forward_from);
   }
-  await expect(page.locator(`[data-testid="perp-readout"][data-series-key="${key(facts.stale)}"]`)).toContainText("stale");
+  await expect(page.locator(`[data-testid="perp-readout"][data-series-key="${key(getFacts().stale)}"]`)).toContainText("stale");
 });
 
 test("presets, shared cursor, wheel and drag keep all panes on the same bounded window", async ({ page }) => {
   test.setTimeout(90_000);
   await openWorkbench(page);
   await page.getByTestId("perp-range-all").click();
-  await expectRange(page, 0, length - 1);
+  await expectRange(page, 0, gridLength() - 1);
   await page.getByTestId("perp-range-3m").click();
-  await expectRange(page, length - 90, length - 1);
+  await expectRange(page, gridLength() - 90, gridLength() - 1);
   const price = plot(page, "price");
   await price.scrollIntoViewIfNeeded();
   let box = (await price.boundingBox())!;
@@ -143,23 +150,23 @@ test("presets, shared cursor, wheel and drag keep all panes on the same bounded 
   expect(windows.every(view => JSON.stringify(view) === JSON.stringify(windows[0]))).toBe(true);
   expect(windows[0]!.to - windows[0]!.from).toBeCloseTo(beforeWheel!.to - beforeWheel!.from, 6);
   await price.dblclick();
-  await expectRange(page, 0, length - 1);
+  await expectRange(page, 0, gridLength() - 1);
 });
 
 test("overlay and marker dates match the real API; six-pane limit and unavailable sources stay honest", async ({ page }) => {
   test.setTimeout(90_000);
   await openWorkbench(page);
-  const gapKey = key(facts.gap);
-  const missingKey = key(facts.unavailable);
+  const gapKey = key(getFacts().gap);
+  const missingKey = key(getFacts().unavailable);
   const picker = page.getByRole("combobox", { name: /Add a series pane/ });
   await picker.selectOption(gapKey);
   const own = page.getByTestId(`perp-pane-${gapKey}`);
-  await expect(plot(page, gapKey)).toHaveAttribute("data-gap-dates", JSON.stringify(facts.gap.dates));
+  await expect(plot(page, gapKey)).toHaveAttribute("data-gap-dates", JSON.stringify(getFacts().gap.dates));
   await page.getByTestId("perp-overlay").selectOption(gapKey);
   await expect(plot(page, "price")).toHaveAttribute("data-overlay-key", gapKey);
-  await page.getByTestId("perp-marker-series").selectOption(key(facts.marker));
-  await page.getByTestId("perp-marker-rule").selectOption(facts.marker.rule);
-  await expect(plot(page, "price")).toHaveAttribute("data-marker-dates", JSON.stringify(facts.marker.dates));
+  await page.getByTestId("perp-marker-series").selectOption(key(getFacts().marker));
+  await page.getByTestId("perp-marker-rule").selectOption(getFacts().marker.rule);
+  await expect(plot(page, "price")).toHaveAttribute("data-marker-dates", JSON.stringify(getFacts().marker.dates));
   await picker.selectOption(missingKey);
   await expect(page.locator(".perp-pane-plot")).toHaveCount(6);
   await expect(picker).toBeDisabled();
@@ -199,8 +206,8 @@ test("replacing the initial year with full history resets the shared hover date"
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await expect.poll(() => page.getByTestId("perp-readout").evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute("data-date")))])).toEqual([dateBefore(182)]);
     release();
-    await expectRange(page, length - 365, length - 1);
-    await expect.poll(() => page.getByTestId("perp-readout").evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute("data-date")))])).toEqual([facts.closed_through]);
+    await expectRange(page, gridLength() - 365, gridLength() - 1);
+    await expect.poll(() => page.getByTestId("perp-readout").evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute("data-date")))])).toEqual([getFacts().closed_through]);
     await expect(page.locator(".perp-pane-cursor")).toHaveCount(0);
   } finally { release(); }
 });
@@ -213,7 +220,13 @@ test("mobile widths keep controls reachable; ETH remains display-only", async ({
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await expect(page.getByTestId("perp-overlay")).toBeEnabled();
     await page.screenshot({ path: info.outputPath(`perp-${width}.png`), fullPage: true });
+    // Wait for both the initial ETH response and the follow-up full-history ETH scan (`start=`)
+    // to finish before the next iteration's `page.goto("/perp")` starts a new BTC + models pair.
+    const ethFullLoaded = page.waitForResponse((r) =>
+      r.url().includes("/api/perp/series") && r.url().includes("symbol=ETH") && r.url().includes("start="),
+    );
     await page.getByTestId("perp-symbol-ETH").click();
+    await ethFullLoaded;
     await expect(page.getByText("ETH: display only, never a model input")).toBeVisible();
     await expect(page.locator('[data-testid^="perp-model-card-"]')).toHaveCount(0);
     await expect(page.getByTestId("perp-model-confirm")).toHaveCount(0);
@@ -229,7 +242,7 @@ test("two real touch points pinch the shared window in mobile emulation", async 
   try {
     await openWorkbench(page);
     await page.getByTestId("perp-range-3m").click();
-    await expectRange(page, length - 90, length - 1);
+    await expectRange(page, gridLength() - 90, gridLength() - 1);
     await plot(page, "price").scrollIntoViewIfNeeded();
     const box = (await plot(page, "price").boundingBox())!;
     const x = box.x + box.width / 2;
@@ -241,24 +254,33 @@ test("two real touch points pinch the shared window in mobile emulation", async 
     const windows = await ranges(page);
     expect(windows.every(value => JSON.stringify(value) === JSON.stringify(windows[0]))).toBe(true);
     expect(windows[0]!.from).toBeGreaterThanOrEqual(0);
-    expect(windows[0]!.to).toBeLessThanOrEqual(length - 1);
+    expect(windows[0]!.to).toBeLessThanOrEqual(gridLength() - 1);
   } finally { await session.detach(); await context.close(); }
 });
 
-test("API failure is readable and never fabricates observations", async ({ page }) => {
+test.describe("intentional API failure state", () => {
+  test.use({
+    allowExpectedErrors: {
+      console: [/Failed to load resource: net::ERR_FAILED/],
+      reason: "Intentional route.abort() to verify readable API failure state",
+    },
+  });
+
+  test("API failure is readable and never fabricates observations", async ({ page }) => {
   await page.route("**/api/perp/**", route => route.abort("failed"));
   await page.goto("/perp");
   await expect(page.getByRole("alert").filter({ hasText: /failed|unavailable/i }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Perp workbench" })).toBeVisible();
   await expect(page.getByTestId("perp-readout")).toHaveCount(0);
 });
+});
 
 test.describe.serial("explicit local decisions", () => {
   test("only approval enables confirmed hand-over, withdrawal removes it, and rejection stays quiet", async ({ page, request }) => {
     test.setTimeout(90_000);
     await openWorkbench(page);
-    const first = page.getByTestId(`perp-model-card-${facts.models[0].id}`);
-    const second = page.getByTestId(`perp-model-card-${facts.models[1].id}`);
+    const first = page.getByTestId(`perp-model-card-${getFacts().models[0].id}`);
+    const second = page.getByTestId(`perp-model-card-${getFacts().models[1].id}`);
     await expect(first).toHaveAttribute("data-state", "pending");
     await expect(second).toHaveAttribute("data-state", "pending");
     expect(await handover(request)).toEqual({ status: "no confirmed perp reading", entries: [] });
@@ -271,7 +293,7 @@ test.describe.serial("explicit local decisions", () => {
     expect(confirmed.status).toBe("confirmed");
     expect(confirmed.entries).toHaveLength(1);
     expect(Object.keys(confirmed.entries[0]).sort()).toEqual(["reading", "data_day", "confirmed_at_utc", "model_id", "model_name", "model_version"].sort());
-    expect(confirmed.entries[0]).toMatchObject({ reading: facts.models[0].reading, data_day: facts.models[0].data_day, model_id: facts.models[0].id, model_name: facts.models[0].name, model_version: facts.models[0].version });
+    expect(confirmed.entries[0]).toMatchObject({ reading: getFacts().models[0].reading, data_day: getFacts().models[0].data_day, model_id: getFacts().models[0].id, model_name: getFacts().models[0].name, model_version: getFacts().models[0].version });
     await first.getByTestId("perp-model-withdraw").click();
     await expect(first.getByTestId("perp-model-approve")).toBeEnabled();
     expect(await handover(request)).toEqual({ status: "no confirmed perp reading", entries: [] });

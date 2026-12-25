@@ -22,7 +22,7 @@
  *    plot paints at all is asserted by the per-route specs.
  */
 import type { Page } from "@playwright/test";
-import { expect, test } from "./offline-fixture";
+import { expect, test } from "./test-base";
 import { API_BASE_URL } from "./fixture-config";
 import { createRouteInventory } from "./route-inventory";
 

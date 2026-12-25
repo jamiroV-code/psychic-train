@@ -4,7 +4,8 @@
  * `seed_e2e_pair_trading.py` writes (Phase 04 seed: `api/scripts/pair_trading_seed/pair.py`). Expected figures come
  * from its manifest, worked by hand from the stored closes (never from the API).
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, humanClick, test } from "./test-base";
+import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { expectContextBarFits } from "./context-bar-fit";
@@ -274,6 +275,12 @@ test.describe("/pair-trading/pair market measures (Phase 08)", () => {
 });
 
 test.describe("/pair-trading/pair workbench canvas (PT-UI-4)", () => {
+  test.use({
+    allowExpectedErrors: {
+      http: [{ url: /\/api\/catalog\/series\b/, status: 404 }],
+      reason: "/pair-trading/timeline probes optional Step-2 /api/catalog/series endpoint (404 until Step 2)",
+    },
+  });
   test("anchor default month; Anchor here writes tl_anchor and the timetable reads it (UI-30)", async ({ page }) => {
     const { long, short } = facts().pairs.two_quote;
     await page.goto(`/pair-trading/pair?long=${long}&short=${short}&tf=1h`);                // no anchor key: the default
@@ -284,7 +291,9 @@ test.describe("/pair-trading/pair workbench canvas (PT-UI-4)", () => {
     const box = (await host.boundingBox())!;
     await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
     await page.mouse.move(box.x + box.width * 0.55, box.y + box.height / 2);
-    await page.getByTestId("pt-anchor-here").click();
+    const anchorBtn = page.getByTestId("pt-anchor-here");
+    await expect(anchorBtn).toContainText(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/);
+    await humanClick(page, anchorBtn);
     await expect(page).toHaveURL(/tl_anchor=\d{4}-\d{2}-\d{2}T\d{2}(%3A|:)\d{2}Z/);
     const anchor = decodeURIComponent(new URL(page.url()).searchParams.get("tl_anchor") ?? "");
     await expect(page.getByTestId("pt-canvas-anchor")).toContainText(anchor);
@@ -367,6 +376,12 @@ test.describe("Pair Trading's own islands entry (UI-69)", () => {
 });
 
 test.describe("/pair-trading/pair load order and budgets (UI-56, UI-59)", () => {
+  test.use({
+    allowExpectedErrors: {
+      http: [{ url: /\/api\/pair-trading\//, status: 503 }],
+      reason: "UI-56 intentionally injects a 503 block failure to verify single-note rendering",
+    },
+  });
   test("/pair starts before /section; a failed block shows one note and no cell repeats it (UI-56)", async ({ page }) => {
     const order: string[] = [];
     page.on("request", (r) => {
@@ -401,6 +416,12 @@ test.describe("/pair-trading/pair load order and budgets (UI-56, UI-59)", () => 
 });
 
 test.describe("/pair-trading/pair compact timetable (Timetable v2 Slice 5)", () => {
+  test.use({
+    allowExpectedErrors: {
+      http: [{ url: /\/api\/catalog\/series\b/, status: 404 }],
+      reason: "TT-51 navigates to /pair-trading/timeline which probes optional Step-2 /api/catalog/series (404 until Step 2)",
+    },
+  });
   test("the Q4 slot shows the legs' five layers; filling it moves nothing above it (TT-49, UI-33)", async ({ page }) => {
     await page.goto(url(facts().pairs.two_quote));
     const slot = page.getByTestId("pt-q4-slot");

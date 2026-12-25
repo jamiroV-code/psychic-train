@@ -86,17 +86,20 @@ def serve():
     install(fixture_factory)
     import pandas as pd
     from api.analytics.onchain import response as onchain_response
+    from api.analytics.perp import series as perp_series
     from api.data import ccxt_adapter, lse_adapter
     def now():
         from api.tests.comparison_fixture import contained
         path = contained(root() / "clock.json")
         return pd.Timestamp(json.loads(path.read_text(encoding="utf-8"))["epoch"] if path.exists() else EPOCH)
+    def utc_now():
+        ts = now()
+        return ts.tz_convert("UTC").to_pydatetime() if ts.tzinfo else ts.tz_localize("UTC").to_pydatetime()
     ccxt_adapter._now = now
     lse_adapter._now = now
     ccxt_adapter._host_time = lambda: now().timestamp()
-    onchain_response._utcnow = lambda: (
-        now().tz_convert("UTC").to_pydatetime() if now().tzinfo else now().tz_localize("UTC").to_pydatetime()
-    )
+    onchain_response._utcnow = utc_now
+    perp_series.utc_now = utc_now
     import uvicorn
     uvicorn.run("api.main:app", host="127.0.0.1", port=int(os.environ["E2E_API_PORT"]))
 

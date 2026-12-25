@@ -5,7 +5,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "./test-base";
+import type { Page } from "@playwright/test";
 import { expectContextBarFits } from "./context-bar-fit";
 
 // Live mode (playwright.live.config.ts, 20-12-26): the same checks on the owner's running site with its real data,

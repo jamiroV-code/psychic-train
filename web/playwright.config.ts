@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { API_BASE_URL, API_PORT, D18, E2E_CACHE_ROOT, REPO_ROOT, WEB_PORT, fixtureEnv } from "./e2e/fixture-config";
+import { API_BASE_URL, API_PORT, B2, D18, E2E_CACHE_ROOT, REPO_ROOT, WEB_PORT, fixtureEnv } from "./e2e/fixture-config";
 
 const CHROMIUM_PATH = process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined;
 const apiEnv = {
@@ -13,20 +13,31 @@ const apiEnv = {
   PAIR_TRADING_GOVERNANCE_SPACES_PATH: `${E2E_CACHE_ROOT}/pair_trading_governance_spaces.json`,   // Phase 07 seed map
 };
 
+const apiModule = D18
+  ? "api.tests.daily_gap_e2e"
+  : B2
+    ? "api.tests.collector_status_e2e"
+    : "api.tests.comparison_e2e";
+
 export default defineConfig({
   testDir: "./e2e",
-  // The daily-gap spec requires its dedicated offline fixture/server. The
-  // package runner executes it separately with D18_E2E=1; the standard seeded
-  // stack must not collect it against the unrelated cache setup.
-  testMatch: D18 ? "daily-data-gap.spec.ts" : [
-    "contrast.spec.ts", "chart-comparison.spec.ts", "screener.spec.ts", "equities.spec.ts",
-    "layout.spec.ts", "live-refresh.spec.ts", "equities-live.spec.ts", "brussels-time.spec.ts",
-    "pair-trading-screen.spec.ts", "pair-trading-pair.spec.ts",
-    "pair-trading-supply.spec.ts", "pair-trading-headlines.spec.ts",
-    "pair-trading-timeline.spec.ts", "pair-trading-timetable-gestures.spec.ts", "pair-trading-section.spec.ts",
-    "pair-trading-timetable-context.spec.ts", "pair-trading-timetable-study.spec.ts", "pair-trading-a11y.spec.ts", "pair-trading-layout.spec.ts", "pair-trading-interactions.spec.ts",
-    "freshness-all-pages.spec.ts", "system-status.spec.ts", "onchain.spec.ts", "perp-label-scope.spec.ts",
-  ],
+  // Dedicated offline fixture modes (`D18_E2E=1` for daily-data-gap and `B2_E2E=1` for collector-status)
+  // run against their own seeded servers; standard `COMPARISON_E2E=1` runs all remaining 28 specs.
+  testMatch: D18
+    ? "daily-data-gap.spec.ts"
+    : B2
+      ? "collector-status.spec.ts"
+      : [
+          "contrast.spec.ts", "chart-comparison.spec.ts", "screener.spec.ts", "equities.spec.ts",
+          "layout.spec.ts", "live-refresh.spec.ts", "equities-live.spec.ts", "brussels-time.spec.ts",
+          "narrative.spec.ts", "perp.spec.ts", "regime.spec.ts", "pairs.spec.ts",
+          "pair-trading-screen.spec.ts", "pair-trading-pair.spec.ts",
+          "pair-trading-supply.spec.ts", "pair-trading-headlines.spec.ts",
+          "pair-trading-timeline.spec.ts", "pair-trading-timetable-gestures.spec.ts", "pair-trading-section.spec.ts",
+          "pair-trading-timetable-context.spec.ts", "pair-trading-timetable-study.spec.ts", "pair-trading-a11y.spec.ts",
+          "pair-trading-layout.spec.ts", "pair-trading-interactions.spec.ts",
+          "freshness-all-pages.spec.ts", "system-status.spec.ts", "onchain.spec.ts", "perp-label-scope.spec.ts",
+        ],
   // These specs drive two real servers; a flaky-retry would hide a genuine
   // ordering bug rather than surface it.
   retries: 0,
@@ -74,12 +85,12 @@ export default defineConfig({
       // Seed, then serve. Chained rather than run from `globalSetup` because
       // Playwright's ordering of globalSetup vs. webServer has changed between
       // versions; chaining makes the dependency explicit and version-proof.
-      command: `uv run --project api python -m ${D18 ? "api.tests.daily_gap_e2e" : "api.tests.comparison_e2e"} seed && uv run --project api python -m ${D18 ? "api.tests.daily_gap_e2e" : "api.tests.comparison_e2e"} serve`,
+      command: `uv run --project api python -m ${apiModule} seed && uv run --project api python -m ${apiModule} serve`,
       cwd: REPO_ROOT,
       url: `${API_BASE_URL}/api/health`,
       env: apiEnv,
       reuseExistingServer: false,
-      timeout: 240_000,
+      timeout: 420_000,
       stdout: "pipe",
       stderr: "pipe",
     },
@@ -89,7 +100,7 @@ export default defineConfig({
       // would 404 on /islands/spread-chart.js in a clean checkout.
       command: `pnpm build:islands && pnpm dev --hostname 127.0.0.1 --port ${WEB_PORT}`,
       cwd: __dirname,
-      url: `http://localhost:${WEB_PORT}/screener`,
+      url: `http://localhost:${WEB_PORT}/${B2 ? "system" : "screener"}`,
       env: { ...fixtureEnv, NEXT_PUBLIC_API_BASE_URL: API_BASE_URL },
       reuseExistingServer: false,
       timeout: 120_000,
