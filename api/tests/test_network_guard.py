@@ -80,3 +80,63 @@ def test_http_network_transports_are_denied_but_custom_transport_is_untouched(mo
         asyncio.run(httpx.AsyncHTTPTransport().handle_async_request(request))
     with httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200))) as client:
         assert client.get("http://testserver/").status_code == 200
+
+
+def _get_httpx(url):
+    import httpx
+
+    httpx.get(url)
+
+
+def _get_httpx_async(url):
+    import asyncio
+    import httpx
+
+    async def get():
+        async with httpx.AsyncClient() as client:
+            await client.get(url)
+
+    asyncio.run(get())
+
+
+def _get_requests(url):
+    import requests
+
+    requests.get(url, timeout=5)
+
+
+SENDERS = pytest.mark.parametrize("get", [_get_httpx, _get_httpx_async, _get_requests])
+
+
+@SENDERS
+def test_every_test_is_refused_a_live_call_and_the_call_is_written_down(_no_live_requests, get):
+    with pytest.raises(Exception, match="tests may not call provider.invalid"):
+        get("https://provider.invalid/v1/prices")
+    assert _no_live_requests == ["GET provider.invalid"]
+    _no_live_requests.clear()  # the guard would fail this test when it ends
+
+
+@SENDERS
+def test_a_server_on_this_machine_can_be_called(_no_live_requests, get):
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    paths = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            paths.append(self.path)
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.handle_request)
+    thread.start()
+    try:
+        get(f"http://127.0.0.1:{server.server_port}/local")
+    finally:
+        thread.join(5)
+        server.server_close()
+    assert paths == ["/local"] and _no_live_requests == []

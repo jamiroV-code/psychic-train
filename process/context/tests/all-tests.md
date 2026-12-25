@@ -47,7 +47,7 @@ A new page, router, chart, dataset, collector or store must pass the guards name
 
 - `isolated_cache` (opt-in) points `CACHE_ROOT` and `SCREENER_DATA_ROOT` at a temporary folder. **Every test that can reach a cache path must use it**; one that forgets it writes over real files and passes. In a module where any test can, use an autouse fixture that depends on it and also redirects `watchlist_store.DEFAULT_WATCHLIST_PATH`. Verify with `--setup-show`, not with a grep.
 - Never call `monkeypatch.undo()` together with `isolated_cache`: it undoes the redirect as well. Use `with pytest.MonkeyPatch.context() as mp:`.
-- Tests make no live provider or Telegram call. Attention tests call `deny_network(`, use `httpx.MockTransport` and a fake clock (`api/tests/p1b_support.py`), and fake keys.
+- Tests make no live provider or Telegram call: `_no_live_requests` (`api/tests/conftest.py`) refuses it and fails the test. Attention tests also call `deny_network(`, use `httpx.MockTransport` and a fake clock (`api/tests/p1b_support.py`), and fake keys.
 - `api/tests/perp/conftest.py` isolates the cache and the Perp root for that folder by itself.
 - Perp, direction and confirmation records of the owner are never read, written or seeded by a test.
 

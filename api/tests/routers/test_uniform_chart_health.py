@@ -15,6 +15,7 @@ from api.data import (
     ccxt_adapter,
     defillama_adapter,
     equities_store,
+    etf_flows_adapter,
     fred_adapter,
     htf_store,
     liqtide_adapter,
@@ -121,6 +122,9 @@ def test_all_nine_domains_expose_uniform_chart_health_non_blocking(isolated_cach
     monkeypatch.setattr(fred_adapter, "_fetch_csv_with_backoff", lambda *a, **k: pytest.fail("FRED network call on GET"))
     monkeypatch.setattr(defillama_adapter, "_fetch_with_backoff", lambda *a, **k: pytest.fail("DefiLlama network call on GET"))
     monkeypatch.setattr(liqtide_adapter, "fetch_latest", lambda *a, **k: pytest.fail("LiqTide network call on GET"))
+    # Farside is asked at most once per UTC day, also on a GET, so it is stubbed instead of forbidden.
+    monkeypatch.setattr(etf_flows_adapter, "fetch_btc_spot_flows", lambda *a, **k: etf_flows_adapter.EtfFlowsResult(
+        pd.DataFrame(columns=etf_flows_adapter.COLUMNS), "unavailable", "stubbed: no network in tests"))
 
     # Seed supervisor DAG failure overlay for regime_composite -> verifies AC11 propagation
     store = SupervisorStore()
