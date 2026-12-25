@@ -170,7 +170,7 @@ There is no Q-D6; it was withdrawn.
 |---|---|---|
 | Say "go" for the build | R1, then each step's PLAN and EXECUTE | that step |
 | Run the DuckDB extension install once on the PC (ducklake, sqlite, parquet) | Step 1 going live (not its build) | the lake on the PC |
-| Free FRED key | Step 1's FRED history dataset | that one dataset |
+| Free FRED key (terms line and the notice on every page approved 25-12-26) | Step 1's FRED history dataset | that one dataset |
 | Read the CoinGecko, Gate and Coinbase terms, and those of the open interest venues that pass probe S9 (Bitget, Bitfinex, WhiteBIT, Gate); one card for all of them, after the probe (Step O A13b) | O-2 | hourly prices for the few coins those venues serve (they keep a daily price), and open interest for the coins that no other venue has |
 | Buy the laptop, NVMe drive and router mini-UPS with cable; router and Tailscale settings; heartbeat accounts | ops cutover | 8A, R4b, R5, O-4, Step 11 |
 | Create the signing key and approve the rule set | Step 9 dry-run | running it, not building it |
