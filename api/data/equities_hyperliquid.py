@@ -18,6 +18,7 @@ import pandas as pd
 
 from api.data import cache, lse_adapter
 from api.data.equities_store import TICKER_RE
+from api.data.reliability import audit
 from api.data.freshness import as_utc, iso_z
 from api.models.screener import TIMEFRAMES, SourceInfo
 from api.data.equities_instruments import source_info
@@ -142,6 +143,14 @@ def refresh_ticker(ticker, exchange=None, now=None):
         return _refresh_ticker(ticker, exchange, now)
 
 
+class _AuditRefused(Exception):
+    """The audit refused the whole batch (Step R): the interval keeps its stored frame."""
+
+    def __init__(self, note):
+        super().__init__(note)
+        self.note = note
+
+
 def _refresh_ticker(ticker, exchange=None, now=None):
     ticker = ticker.strip().upper()
     if not TICKER_RE.fullmatch(ticker):
@@ -166,6 +175,22 @@ def _refresh_ticker(ticker, exchange=None, now=None):
                 df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms", utc=True)
                 for col in ("open", "high", "low", "close", "volume"):
                     df[col] = pd.to_numeric(df[col], errors="raise")
+                # Step R (R1): audited before the `dropna` below, which then finds nothing left to drop.
+                verdict = audit.audit_batch(
+                    "equities_bars",
+                    df,
+                    audit.AuditContext(
+                        provider=SOURCE,
+                        subsource_id=f"{ticker}/{SOURCE}/{tf}",
+                        now_utc=now,
+                        history=previous,
+                        timeframe=tf,
+                    ),
+                )
+                if verdict.verdict == "quarantine":
+                    raise _AuditRefused(verdict.note)
+                audit_error = verdict.note if verdict.verdict == "refused_rows" and verdict.stuck else None
+                df = verdict.accepted
                 df = df.replace([float("inf"), -float("inf")], float("nan")).dropna()
                 df = df[df["timestamp"] <= now]
                 if df.empty:
@@ -180,8 +205,13 @@ def _refresh_ticker(ticker, exchange=None, now=None):
                 root.mkdir(parents=True, exist_ok=True)
                 created.add(identity)
                 cache._atomic_to_parquet(df, root / identity)
-                staged[tf] = dict(frame=identity, last_success=iso_z(now), last_attempt=iso_z(now), error=None)
-                outcomes[tf] = "ok"
+                staged[tf] = dict(frame=identity, last_success=iso_z(now), last_attempt=iso_z(now), error=audit_error)
+                # P14: rows refused and the newest bar left too old: the interval counts as failed.
+                outcomes[tf] = "unavailable" if audit_error else "ok"
+            except _AuditRefused as refused:
+                outcomes[tf] = "unavailable"
+                retained = old_meta.get("intervals", {}).get(tf, {}) if old_meta.get("market_id") == market["id"] else {}
+                staged[tf] = dict(retained, last_attempt=iso_z(now), error=refused.note)
             except Exception:
                 outcomes[tf] = "unavailable"
                 retained = old_meta.get("intervals", {}).get(tf, {}) if old_meta.get("market_id") == market["id"] else {}

@@ -74,6 +74,7 @@ import pandas as pd
 
 from api.data import cache, freshness
 from api.data.cache import Timeframe
+from api.data.reliability import audit
 
 DEFAULT_LIMIT = 500
 DEEP_LOOKBACK_LIMIT = 5000
@@ -650,6 +651,31 @@ def _fetch_one(
     except Exception:
         return _result(symbol, timeframe, cached, "unavailable", fetched_at)
 
+    # Step R (R1): Write-Audit-Publish before either write below. A refused batch leaves the cache untouched.
+    audit_note = None
+    if not fetched.empty:
+        verdict = audit.audit_batch(
+            "screener_ohlcv",
+            fetched,
+            audit.AuditContext(
+                provider=getattr(exchange, "id", "unknown"),
+                subsource_id=f"{key}/{timeframe}",
+                now_utc=_now(),
+                history=cached,
+                timeframe=timeframe,
+            ),
+        )
+        if verdict.verdict == "quarantine":
+            # With an empty cache or an explicit `since` the answer is `unavailable`: only then does `fetch_ohlcv`
+            # try the fallback providers, and a backfill must not page on past a hole.
+            if cached.empty or not tail:
+                return _result(symbol, timeframe, cached, "unavailable", fetched_at, verdict.note)
+            return _result(symbol, timeframe, cached, _tail_status(cached, timeframe), fetched_at, verdict.note)
+        fetched = verdict.accepted
+        if verdict.verdict == "refused_rows" and verdict.stuck:
+            # P14: rows were refused and the newest bar left is too old: the pair counts as failed.
+            audit_note = verdict.note
+
     retain = freshness.RETAIN_BARS.get(timeframe)
 
     if not tail:
@@ -657,7 +683,7 @@ def _fetch_one(
         merged = pd.concat([cached, fetched], ignore_index=True) if not cached.empty else fetched
         stamp = _now()
         cache.write_ohlcv(key, timeframe, merged, retain_bars=retain, fetched_at=stamp)
-        return _result(symbol, timeframe, cache.read_ohlcv(key, timeframe), "ok", stamp)
+        return _result(symbol, timeframe, cache.read_ohlcv(key, timeframe), "ok", stamp, audit_note)
 
     if fetched.empty:
         # A successful empty response writes nothing (D5).
@@ -683,7 +709,7 @@ def _fetch_one(
     stamp = _now()
     cache.write_ohlcv(key, timeframe, merged, retain_bars=retain, fetched_at=stamp)
     stored = cache.read_ohlcv(key, timeframe)
-    return _result(symbol, timeframe, stored, _tail_status(stored, timeframe), stamp, note)
+    return _result(symbol, timeframe, stored, _tail_status(stored, timeframe), stamp, audit_note or note)
 
 
 # --------------------------------------------------------------------------

@@ -16,7 +16,11 @@ class FixtureExchange:
         if timeframe in self.failed:
             raise RuntimeError("fixture interval outage")
         # Saturday and Sunday opens deliberately remain native, including weekly.
-        return [[1795824000000, 10, 14, 9, self.close, 100], [1795910400000, 11, 15, 10, self.close + 1, 101]]
+        # The high follows the close, so every bar is well-formed for the Step R audit (high >= max(open, close)).
+        return [
+            [1795824000000, 10, max(14, self.close), 9, self.close, 100],
+            [1795910400000, 11, max(15, self.close + 1), 10, self.close + 1, 101],
+        ]
 
 
 def test_native_intervals_keep_weekend_and_replace_forming_without_splice(isolated_cache):

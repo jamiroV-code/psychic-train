@@ -7,6 +7,7 @@ bounded quarantine/retention sweeps, and Telegram escalation + Brussels digest.
 """
 from __future__ import annotations
 
+import dataclasses
 import heapq
 import inspect
 import logging
@@ -23,6 +24,7 @@ from api.data.circuit_breaker import CircuitBreaker, normalize_error_code
 from api.data.dataset_registry import DatasetRegistry, DatasetSpec, REGISTRY, SystemState, resolve_system_states
 from api.data.freshness_calendars import detect_series_gaps
 from api.data.logging_config import attach_redacting_filter
+from api.data.reliability import audit as reliability_audit
 from api.data.staging_quarantine import prune_bounded_artifacts
 from api.data.supervisor_store import SupervisorStore, iso_z, parse_utc, utc_now
 from api.data.telegram_notifier import DEFAULT_DIGEST_TIME, TelegramNotifier
@@ -62,6 +64,11 @@ class DatasetRunResult:
     error_code: str | None = None
     updated: bool = True
     skip_breaker: bool = False
+    # Step R (R1): one row per sub-source (`subsource_id`, `status`, `reason`, `last_bar_utc`, `audited`), written to
+    # `dataset_subsources`. `known_subsource_ids` (full runs only) lists every planned id, the skipped ones too, so
+    # only ids that left the list are deleted. None leaves the stored rows alone.
+    subsources: list[dict[str, Any]] | None = None
+    known_subsource_ids: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -115,6 +122,10 @@ def _coerce_result(raw: Any) -> DatasetRunResult:
             error_code=raw.get("error_code"),
             updated=bool(raw.get("updated", True)),
             skip_breaker=bool(raw.get("skip_breaker", False)),
+            subsources=list(raw["subsources"]) if raw.get("subsources") is not None else None,
+            known_subsource_ids=(
+                tuple(raw["known_subsource_ids"]) if raw.get("known_subsource_ids") is not None else None
+            ),
         )
     status = getattr(raw, "status", "current")
     reason = getattr(raw, "reason", None)
@@ -122,20 +133,31 @@ def _coerce_result(raw: Any) -> DatasetRunResult:
 
 
 def _call_handler(handler: Callable[..., Any], ctx: JobContext) -> DatasetRunResult:
+    """Run one handler inside the audit run scope (Step R, P12): the direct and the pool path both pass here.
+
+    The run's verdicts are merged into `subsources`; an exception of the handler itself is passed on unchanged.
+    """
     try:
         sig = inspect.signature(handler)
-    except (ValueError, TypeError):
-        return _coerce_result(handler(ctx))
-    accepts_positional = any(
-        p.kind in (
-            inspect.Parameter.POSITIONAL_ONLY,
-            inspect.Parameter.POSITIONAL_OR_KEYWORD,
-            inspect.Parameter.VAR_POSITIONAL,
+        accepts_positional = any(
+            p.kind in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.VAR_POSITIONAL,
+            )
+            for p in sig.parameters.values()
         )
-        for p in sig.parameters.values()
-    )
-    raw = handler(ctx) if accepts_positional else handler()
-    return _coerce_result(raw)
+    except (ValueError, TypeError):
+        accepts_positional = True
+    with reliability_audit.audit_run(ctx.store, ctx.dataset_id, ctx.now_utc) as run:
+        raw = handler(ctx) if accepts_positional else handler()
+    res = _coerce_result(raw)
+    try:
+        merged = reliability_audit.merge_subsources(res.subsources, run.subsource_rows(), res.known_subsource_ids)
+    except Exception:
+        logger.exception("merging audited sub-sources failed for %s", ctx.dataset_id)
+        return res
+    return dataclasses.replace(res, subsources=merged) if merged is not None else res
 
 
 class FreshnessSupervisor:
@@ -1207,6 +1229,7 @@ class FreshnessSupervisor:
                     now_utc=now,
                 )
 
+                self._write_subsources(spec.dataset_id, res, now)
                 self._refresh_bootstrapping_locked(now=now, now_mono=now_mono)
                 has_pending_work = bool(
                     self._queued_symbols.get(spec.dataset_id)
@@ -1245,6 +1268,17 @@ class FreshnessSupervisor:
                 self._job_started_mono.pop(spec.dataset_id, None)
                 if not scheduled_in_try:
                     self._push_schedule_locked(spec.dataset_id, spec.priority, fallback_due, force=True)
+
+    def _write_subsources(self, dataset_id: str, res: DatasetRunResult, now: datetime) -> None:
+        """Step R (P12): never raises; a locked store only loses this run's sub-source rows."""
+        if res.subsources is None:
+            return
+        try:
+            self.store.write_subsources(
+                dataset_id, res.subsources, known_ids=res.known_subsource_ids, now_utc=now
+            )
+        except Exception:
+            logger.exception("writing sub-sources failed for %s", dataset_id)
 
     # -------------------------------------------------------------- DAG engine
 

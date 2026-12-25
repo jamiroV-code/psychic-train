@@ -324,6 +324,9 @@ def fetch_equity_ohlcv(symbol: str, timeframe: str, transport=None, now=None) ->
     daily, status, reason = _request_daily(ticker, key, now, transport)
     if daily is None:
         return _with_cached(ticker, timeframe, status, reason)
+    daily = audited_daily(ticker, daily, now)
+    if daily is None:
+        return _with_cached(ticker, timeframe, "unavailable", "bad-payload")
 
     weekly = _publish_daily(ticker, daily, now)
     return _finish(ticker, timeframe, daily if timeframe == "1d" else weekly, now, reason)
@@ -338,6 +341,32 @@ def _finish(symbol: str, timeframe: str, df: pd.DataFrame, now: pd.Timestamp, re
     if now - newest > STALE_AFTER:
         return EquityOhlcvResult(symbol, timeframe, df, "stale", "newest-bar-old")
     return EquityOhlcvResult(symbol, timeframe, df, "ok", reason)
+
+
+def audited_daily(ticker, daily, now, *, provider=SOURCE, root=CACHE_DIR, subsource=None):
+    """Step R (R1): the daily bars that may be written, or None when the audit refuses the batch.
+
+    The feed sends its full history and overwrites the stored file, so a malformed newest bar refuses the batch and an
+    older one is replaced by its stored row (the writer would otherwise erase a good value). A row without a volume is
+    refused: one empty volume makes the whole stored file unreadable (A20)."""
+    from api.data.reliability import audit
+
+    stored, _ = read_cache_pair(ticker, "1d", root)
+    verdict = audit.audit_batch(
+        "equities_bars",
+        daily,
+        audit.AuditContext(
+            provider=provider,
+            subsource_id=subsource or f"{ticker}/{provider}/1d",
+            now_utc=now,
+            history=stored,
+            timeframe="1d",
+            full_history=True,
+        ),
+    )
+    if verdict.verdict == "quarantine":
+        return None
+    return verdict.accepted
 
 
 def _publish_daily(ticker, daily, now):
@@ -411,6 +440,9 @@ def refresh_equity(symbol: str, transport=None, now=None) -> EquityOhlcvResult:
             _known_bad_tickers.discard(ticker)
         if daily is None:
             return _with_cached(ticker, "1d", status, reason)
+        daily = audited_daily(ticker, daily, now)
+        if daily is None:
+            return _with_cached(ticker, "1d", "unavailable", "bad-payload")
 
         _publish_daily(ticker, daily, now)
         return _finish(ticker, "1d", daily, now, reason)

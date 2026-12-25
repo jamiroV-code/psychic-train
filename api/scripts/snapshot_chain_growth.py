@@ -31,9 +31,11 @@ from pathlib import Path
 from typing import Callable
 
 import httpx
+import pandas as pd
 
 from api.data import cache, growthepie_adapter, l2beat_adapter
 from api.data.chain_growth_config import load_chains
+from api.data.reliability import audit
 
 REQUEST_SPACING_SECONDS = 6.0
 DEFAULT_MAX_WALL_SECONDS = 120.0
@@ -72,6 +74,26 @@ def utc_now() -> datetime:
 
 def _merge(source: str, chain_id: str, metric: str, points: list[tuple[str, float]],
            today: str, now_iso: str, window_days: int) -> SeriesSummary:
+    # Step R (R1): Write-Audit-Publish. The archive never corrects a value older than its revision window, so a
+    # wrong value stored here would be permanent.
+    key = f"{source}/{chain_id}/{metric}"
+    batch = pd.DataFrame(points, columns=["date", "value"])
+    verdict = audit.audit_batch(
+        "onchain_growth",
+        batch,
+        audit.AuditContext(
+            provider=source,
+            subsource_id=key,
+            now_utc=now_iso,
+            history=cache.read_onchain_series(source, chain_id, metric),
+            time_column="date",
+            series_classes={"value": "flow_volume"},
+        ),
+    )
+    if verdict.verdict == "quarantine":
+        return SeriesSummary(source, chain_id, metric, ok=False, reason=verdict.note)
+    if verdict.accepted is not batch:
+        points = [(str(d)[:10], float(v)) for d, v in zip(verdict.accepted["date"], verdict.accepted["value"])]
     res = cache.merge_onchain_series(source, chain_id, metric, points, today=today,
                                      now_utc=now_iso, window_days=window_days)
     stored = cache.read_onchain_series(source, chain_id, metric)

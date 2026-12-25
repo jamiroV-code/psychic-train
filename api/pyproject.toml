@@ -19,6 +19,7 @@ dependencies = [
     "exchange-calendars==4.13.3",
     "pytrends==4.9.2",
     "orjson==3.11.9",
+    "pandera==0.37.1",
 ]
 
 [dependency-groups]
