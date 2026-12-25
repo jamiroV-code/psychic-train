@@ -16,10 +16,10 @@ date: 24-12-26
 ## Repository (read)
 
 - Step 12A (#339, Hyperliquid account archive) is merged. It has nothing to archive until the owner writes an `accounts.json`; the `/portfolio` page is not built.
-- One workflow, `ci.yml`, with three checks: `api — pytest (1/2)`, `api — pytest (2/2)`, `web — vitest, tsc, island build`. On `8fa7200b` the web check and `(2/2)` passed and `(1/2)` was still running when this was written. Code scanning runs through GitHub's own default setup, without a file.
+- One workflow, `ci.yml`, with three checks: `api — pytest (1/2)`, `api — pytest (2/2)`, `web — vitest, tsc, island build`. All three passed on `8fa7200b`. Code scanning runs through GitHub's own default setup, without a file.
 - No data job runs on GitHub (D-36).
 - Next.js is 15.5.31 since #345. `web/next-env.d.ts` is no longer tracked; `web/next-types.d.ts` must stay, CI's type check needs it.
-- `decisions.md` ends at D-38. D-39 to D-52 are approved; each is added by the first build PR that needs it (`planning/big-upgrade-map.md`). The next free number is D-53.
+- `decisions.md` holds D-0 to D-38 and D-53. D-39 to D-52 are approved; each is added by the first build PR that needs it (`planning/big-upgrade-map.md`). The next free number is D-54.
 - Since 22-12-26: code scanning fixes (#349, #351, #353, #356), the Timeline answers 422 to an unknown narrative and CI fails when a page is missing from `route-inventory.ts` (#355), the narrative night run (#354, #357).
 
 ## What runs (reported, owner's PC)

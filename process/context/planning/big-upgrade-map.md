@@ -56,6 +56,15 @@ Steps 12A and 12B (D-47) wait until the owner trades again. V-0a (option prices)
 | V, Q, C | `step-V-direction-model`, `step-Q-ui-craft-and-verification`, `step-C-repository-cleanup` |
 | ops, MF | `ops-linux-laptop-server-spec.md`, `momentum-factor_SPEC_14-12-26.md` |
 
+## How a step is built (D-53)
+
+1. **One builder.** One session reads the spec and the code, writes the plan and builds the step, without helper agents. If it runs out of room, a new session continues from the plan and the branch.
+2. **Plan check, before the build.** A fresh session that did not write the plan compares it with the spec and today's code, and writes the validate-contract with its `Gate:` line. The builder repairs the plan until the gate is PASS.
+3. **Code review, before each merge.** Another fresh session, which built no part of the step, reviews the PR's exact head and runs the contract's tests itself. This is the EVL run and the independent review of the merge gates. The builder fixes every finding; the reviewer checks those fixes.
+4. **Outside review.** The owner's outside agent also reviews Step 1, Steps 5 to 7 and Steps 9 to 11.
+
+The owner's two approvals stay: one to write the plan, then ENTER EXECUTE MODE. Phases, merge gates and the model policy stay too; the builder skips the strategy comparison, which only chooses between helpers. A reviewer gets the spec, the plan and the PR, not the builder's reasoning, and changes no code.
+
 ## Every build PR
 
 - Appends its decision to decisions.md, word for word from the governance file, and moves its row in north-star.md from "approved, not built" to "in force".

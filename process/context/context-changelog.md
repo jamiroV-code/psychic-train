@@ -13,6 +13,10 @@ Read this file only when you need the history of a decision, a past finding, or 
 
 ---
 
+## 2026-12-24 — One session per big upgrade step (D-53)
+
+- CLAUDE.md, AGENTS.md, master-planner.md and orchestration.md: the session that builds a big upgrade step works without helper agents; fresh sessions check the plan and the code. The rule itself is in `planning/big-upgrade-map.md`.
+
 ## 2026-12-24 — Context files aligned with the big upgrade (branch claude/project-thread-5asuh4)
 
 - north-star.md names what the approved upgrade adds, where, and under which decision; the present non-goals still apply until each step's PR. New `planning/big-upgrade-map.md`: order, spec files, decision per PR.

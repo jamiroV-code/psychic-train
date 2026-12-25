@@ -18,6 +18,8 @@ This block is byte-identical in CLAUDE.md and AGENTS.md. It decides what a sessi
 - **WORKER:** the first message is a task envelope whose first line is exactly `ROLE: WORKER`. Work in the direct lane. The envelope is your EXECUTE approval: do not wait for ENTER EXECUTE MODE, do not orchestrate, do not spawn sessions or subagent chains, and load only the files the envelope names. The envelope overrides any orchestrator wording elsewhere in this file, but never the hard rules at the end of this block.
 - **PLANNER:** any other first message (a session the user opened, or the Master Planner). Read the PLANNER set. Read master-planner.md only when dispatching, accepting or merging tasks, spawning workers or updating the registry. Rules in this file marked "In planner posture" apply to PLANNER sessions only.
 
+**Building a big upgrade step (D-53):** the session the user opens for it plans and builds the step itself, without helper agents. A fresh session checks the plan first; another reviews and tests each PR. Read "How a step is built" in `process/context/planning/big-upgrade-map.md`; it replaces the planner-posture rules on delegating and spawning.
+
 **PLANNER set** (cap 64,000 bytes):
 
 1. this file (CLAUDE.md or AGENTS.md)
@@ -154,7 +156,6 @@ No agent pushes directly to `main` (D-28). Sessions commit and push task branche
 
 | Former section | Now |
 |---|---|
-| Before Any Substantial Task (`find` ritual) | removed; replaced by the entry set (decisions.md D-9) |
 | Orchestrator role, delegation list, execute-agent preflight | master-planner.md section 2 |
 | /goal block format, strategy-compare, pre-spawn recommendation, autonomous /goal | `08-validate.md`, orchestration.md §Autonomy Mode, `vc-agent-strategy-compare` |
 | Mode detection, intent routing, QUICK FIX detail | orchestration.md §Intent Routing, §QUICK FIX Lane |
@@ -163,4 +164,3 @@ No agent pushes directly to `main` (D-28). Sessions commit and push task branche
 | Available skills, mode and specialist agents | `discover-skills.mjs`, `.claude/agents/` |
 | Validator registry, Tier-1 audits | all-context.md; `vc-system-behavior/12-reference.md` |
 | PostToolUse hooks, 10-field Context Envelope | `.claude/settings.json` hooks; `vc-context-discovery` skill §Context Envelope |
-| Quick Start, Resources | this file's tables plus the routers |
