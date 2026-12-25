@@ -66,6 +66,7 @@ tree. History only, never by default: context-changelog.md.
 | Pair Trading or Timeline work | `all-context.md` | `process/features/pair-trading/_GUIDE.md` |
 | on-chain work | `all-context.md` | `process/features/onchain-activity/_GUIDE.md` |
 | narrative / mindshare work | `all-context.md`, `data-sources/all-data-sources.md` | `process/features/narrative-mindshare/_GUIDE.md` |
+| data reliability / self-healing feeds (Step R) | `all-context.md`, architecture.md | `process/features/data-reliability/_GUIDE.md` |
 | creating a new plan | `all-context.md`, `planning/all-planning.md` | the example PRD that matches the plan size |
 | testing or verification | `all-context.md`, operating-instructions.md | `tests/all-tests.md` |
 | fresh checkout to populated cache / manual refresh runbook | `all-context.md` | `api/scripts/BOOTSTRAP.md` |
