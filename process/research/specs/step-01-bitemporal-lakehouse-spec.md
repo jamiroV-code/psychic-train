@@ -320,6 +320,8 @@ incremental. `FRED_API_KEY` (free key, owner decision 1) is stored with DPAPI by
 `reason="fred_key_missing"`; the keyless `fred_liquidity` dataset is unaffected. Units unchanged (RRPONTSYD stays in
 billions in the lake).
 
+**Terms line, approved by the owner 25-12-26:** FRED® API Terms of Use (https://fred.stlouisfed.org/docs/api/terms_of_use.html, read in full 25-12-26). Scope: one person's private research store on the owner's machine, with the owner's own key. Series whose FRED notes say "Copyright" stay personal (Property Rights; Step V (c) item 6); any sharing needs the data owner's permission. **Notice (Requirements), owner 25-12-26:** from the PR that first uses the key, one small line at the bottom of every page (`web/app/layout.tsx`, which has no site-wide footer today): "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis." One test checks the text.
+
 ### b2. Deep OHLCV, decoupled from the Screener's 200-bar cap (`gap-kept`, never `gap-replaced`)
 
 - **Live mirror** (`lake_ohlcv_mirror`, after each `screener_ohlcv` cycle): for every `cache/ohlcv/<KEY>/<tf>.parquet`
@@ -682,7 +684,7 @@ All five r2 open questions are resolved; none remain for Step 1.
 
 | # | Topic | Decision | Applied in |
 |---|---|---|---|
-| 1 | FRED API key | Approved: free key, DPAPI via `deploy/set-fred-key.ps1`, loaded only by `start-api.ps1`; `0600 EnvironmentFile=` on Linux. | b1 |
+| 1 | FRED API key | Approved: free key, DPAPI via `deploy/set-fred-key.ps1`, loaded only by `start-api.ps1`; `0600 EnvironmentFile=` on Linux. Terms line and notice at the bottom of every page approved 25-12-26. | b1 |
 | 2 | DuckDB extensions | Approved: `api/scripts/install_duckdb_extensions.py` run once per machine and by one explicit `ci.yml` step; runtime `LOAD` only. | (a) attach, (e) touched |
 | 3 | Raw payloads | Parsed-cache snapshots accepted for Step 1; adapters untouched; on-chain drift > 14 days is an accepted gap. | b3 |
 | 4 | `exchange_close` | Kept as explicit opt-in, only for `quality_flag='backfill'` rows earlier than `first_live_mirror` with `interval ≠ '-'`. | Read rules |
