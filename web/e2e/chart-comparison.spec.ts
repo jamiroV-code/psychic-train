@@ -289,7 +289,7 @@ test("real global marker CRUD persists across pages, browsers and a fresh guarde
   } finally { await context.close(); }
 });
 
-test.describe("intentional error state: Brussels gaps reject without rounding; f", () => {
+test.describe("intentional error state: Brussels gaps and folds", () => {
   test.use({
     allowExpectedErrors: {
       http: [{ url: /\/api\/chart-markers\b/, status: 422 }],
@@ -517,7 +517,7 @@ test("actual SVG crossing, early endpoint, singleton hit and empty-y annotation 
   await expect(root).toHaveAttribute("data-visible-from", new Date(from).toISOString().replace(".000Z", "Z"));
 });
 
-test.describe("intentional error state: late real GET cannot roll back create/de", () => {
+test.describe("intentional error state: late GET and conflict draft", () => {
   test.use({
     allowExpectedErrors: {
       http: [{ url: /\/api\/chart-markers\b/, status: 409 }],
@@ -876,7 +876,7 @@ test("real compact axes retain tiny nonzero prices and distinct signed percentag
   }
 });
 
-test.describe("intentional error state: real marker load failure exposes retry o", () => {
+test.describe("intentional error state: marker load and mutation failure", () => {
   test.use({
     allowExpectedErrors: {
       http: [{ url: /\/api\/chart-markers\b/, status: 503 }],

@@ -17,6 +17,9 @@ async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = DEFA
   if (isGet) {
     const existing = inFlightGets.get(path);
     if (existing) return existing as Promise<T>;
+  } else {
+    // Invalidate any pre-mutation in-flight GETs so post-mutation callers never receive stale data.
+    inFlightGets.clear();
   }
   const run = (async (): Promise<T> => {
     try {
@@ -36,7 +39,11 @@ async function requestJson<T>(path: string, init?: RequestInit, timeoutMs = DEFA
       throw error;
     }
   })();
-  if (!isGet) return run;
+  if (!isGet) {
+    return run.finally(() => {
+      inFlightGets.clear();
+    });
+  }
   inFlightGets.set(path, run);
   return run.finally(() => {
     if (inFlightGets.get(path) === run) inFlightGets.delete(path);
