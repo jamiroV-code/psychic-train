@@ -1,0 +1,29 @@
+{
+  "description": "One narrative source answers for some keys only.",
+  "kind": "subsources",
+  "handler": "narrative",
+  "summaries": [
+    {
+      "source": "pytrends",
+      "written": 7,
+      "failed": 5,
+      "total": 12,
+      "reason": "429"
+    },
+    {
+      "source": "coingecko",
+      "written": 12,
+      "total": 12
+    }
+  ],
+  "expected_rows": {
+    "pytrends": [
+      "warning",
+      "429"
+    ],
+    "coingecko": [
+      "current",
+      null
+    ]
+  }
+}

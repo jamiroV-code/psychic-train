@@ -1,0 +1,19 @@
+{
+  "description": "FRED sends the whole WALCL history in billions instead of millions at once.",
+  "kind": "audit",
+  "dataset_id": "fred_liquidity",
+  "time_column": "date",
+  "context": {
+    "provider": "fred",
+    "subsource_id": "WALCL",
+    "now_utc": "2026-11-20T12:00:00Z",
+    "full_history": true
+  },
+  "expected": {
+    "verdict": "shadow_fail",
+    "reasons_include": [
+      "unit-shift"
+    ],
+    "written_rows": 45
+  }
+}

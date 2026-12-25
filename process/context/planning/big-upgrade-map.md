@@ -7,7 +7,7 @@ date: 24-12-26
 
 # Big Upgrade Map
 
-**Status: specs final, nothing started. The owner says "go" for each step, first for Step R phase R1; no new PLAN without the owner's approval.** This page is a pointer. When it and the handover differ, the handover wins: `quant-upgrade-handover_14-12-26.md`, sections 0 to 7 (sections 8 to 17 are history).
+**Status: Step R phase R1 built (D-48 and D-50 recorded, `retirement-ledger.md` created); Step Q E-1 planned. The owner says "go" for each step; no new PLAN without the owner's approval.** This page is a pointer. When it and the handover differ, the handover wins: `quant-upgrade-handover_14-12-26.md`, sections 0 to 7 (sections 8 to 17 are history).
 
 ## Read a spec cheaply
 
@@ -40,7 +40,7 @@ Two files are never needed for a build: `momentum-factor-research-source_14-12-2
 | 11 | Step Q, the rest | - | - |
 | 12 | Step C | - | - |
 
-Steps 12A and 12B (D-47) wait until the owner trades again. V-0a (option prices) may start any time after its own go. D-50 is recorded with the first PR that adds something temporary.
+Steps 12A and 12B (D-47) wait until the owner trades again. V-0a (option prices) may start any time after its own go. D-50 was recorded by R1, which also created `retirement-ledger.md`; later PRs add their rows to it.
 
 ## Which file
 

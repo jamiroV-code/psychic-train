@@ -416,7 +416,11 @@ def _audit(dataset_id: str, df: pd.DataFrame, ctx: AuditContext) -> tuple[AuditV
     new = df if bool(good.all()) else df[good]
     new_times = times if bool(good.all()) else times[good]
     shadow_hit = False
-    series_cls = dict(ctx.series_classes) if ctx.series_classes is not None else classes.columns_for(dataset_id)
+    if ctx.series_classes is not None:
+        series_cls = dict(ctx.series_classes)
+    else:
+        # A one-value feed names its series by the sub-source id (FRED's WALCL); bar frames map their columns.
+        series_cls = classes.columns_for(dataset_id, ctx.subsource_id) or classes.columns_for(dataset_id)
     h = ctx.history
     shift_cols = [c for c, cls in series_cls.items() if cls in classes.UNIT_SHIFT_CLASSES and c in new.columns]
     if "close" in shift_cols:

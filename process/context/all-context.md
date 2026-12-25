@@ -54,8 +54,9 @@ tree. History only, never by default: context-changelog.md.
 | any step of the big upgrade (R, O, 1 to 12, V, Q, C, ops, momentum) | `all-context.md` | `planning/big-upgrade-map.md`, then only that step's spec |
 | what to work on next, task status, lanes | `all-context.md` | `process/MASTER-PLAN.md` |
 | why something was decided | `all-context.md` | decisions.md |
+| adding or removing something temporary (shadow mode, compatibility shim, one-time script) | `all-context.md` | retirement-ledger.md (D-50) |
 | architecture, layout, stack, runtimes or data flow | `all-context.md` | architecture.md |
-| adding a new page, router, chart, dataset, database, or collector (CI fitness contract) | `all-context.md`, architecture.md | operating-instructions.md, `api/tests/tooling_guards/test_freshness_coverage_guards.py` |
+| adding a new page, router, chart, dataset, database, or collector (CI fitness contract) | `all-context.md`, architecture.md | operating-instructions.md, `api/tests/tooling_guards/test_freshness_coverage_guards.py`; a new feed also `test_audit_coverage_guard.py` (Step R audit before its writes) |
 | commands, test tiers, worktree/branch/merge rules | `all-context.md` | operating-instructions.md |
 | sourcing a new dataset: REA findings, scrapling, scrape approval | `all-context.md`, `data-sources/all-data-sources.md` | the section 'New dataset workflow' there |
 | picking or changing a market-data provider | `all-context.md`, `data-sources/all-data-sources.md` | the provider's own docs |

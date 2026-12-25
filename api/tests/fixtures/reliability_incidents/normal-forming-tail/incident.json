@@ -1,0 +1,17 @@
+{
+  "description": "Healthy 1h tail: the newest bar is still forming and one hour has a 100x volume spike. Must pass untouched.",
+  "kind": "audit",
+  "dataset_id": "screener_ohlcv",
+  "time_column": "timestamp",
+  "context": {
+    "provider": "hyperliquid",
+    "subsource_id": "BTC/1h",
+    "now_utc": "2026-11-20T07:20:00Z",
+    "timeframe": "1h"
+  },
+  "expected": {
+    "verdict": "pass",
+    "reasons_include": [],
+    "written_rows": 10
+  }
+}

@@ -41,7 +41,7 @@ Nothing below is allowed in code until the owner says go and the step's own PR r
 | Orders on Hyperliquid | A separate `mysite-exec` process, armed by the owner; never the API, a page or an LLM | D-42 |
 | One Linux laptop as host, with an outside heartbeat | Still Tailscale only | D-43, D-45 |
 | The owner's own trades and PnL | `/portfolio` | D-47 |
-| Feeds that check and repair themselves; free AI that adds coins | Behind the scenes; the owner merges code and can undo | D-48, D-49 |
+| Feeds that check and repair themselves; free AI that adds coins | Behind the scenes; the owner merges code and can undo. **In force for R1 (D-48):** every write of provider data is audited first; malformed data is refused and the last good value stays. Second sources, repairs and AI come with R2 to R5 | D-48, D-49 |
 | Pages that answer first; checks that run in CI | Every page | D-51 |
 | Calculated direction readings beside confirmed ones | Direction area on `/`, `/research/direction`; real money follows confirmed readings only | D-52 |
 
