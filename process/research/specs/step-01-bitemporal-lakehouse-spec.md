@@ -51,7 +51,7 @@ with a throwaway test before relying on it (the documented fallback applies if t
 | F6 | `hyperliquid_narrative_adapter.parse_tickers` and `pair_trading_identity_probe._hyperliquid` skip `isDelisted: true`; `cache.write_exchange_market_snapshot` archives active names only; `perp/hl_snapshot.py` stores BTC/ETH contexts only `[SYNCED 14-12-26: slice A left these four unchanged on main 5d4b4b7e; probe skip at pair_trading_identity_probe.py:284, parse_tickers skip at hyperliquid_narrative_adapter.py:94; log S1-02]` `[SYNCED 14-12-26 (slice B, 1c6bb9fd): probe() gains keyword-only acquire_timeout_s (pair_trading_identity_probe.py:447); the isDelisted skip is kept, now at :286 (was :284); parse_tickers :94, cache.write_exchange_market_snapshot and perp/hl_snapshot.py untouched; log S1-04]`. | No store keeps delisted contracts today: survivorship bias (roadmap §1.1). |
 | F7 | `mysite-api` runs FastAPI and `FreshnessSupervisor` (`ThreadPoolExecutor(max_workers=4)`, 15 s heartbeat) in one process; `mysite-watch-api` (every 2 min) restarts it when unresponsive. | FastAPI is `mysite-api`; `mysite-watch-api` is its watchdog. Heavy compute in `mysite-api` would trip the watchdog (roadmap §1.3). |
 | F8 | `supervisor.sqlite3`: WAL, `synchronous=NORMAL`, `busy_timeout=15000`, `BEGIN IMMEDIATE`, 8 jittered retries; 9 tables. `direction/history.sqlite3`: opened only by `direction_store.py`. | Step 1 adds no new process that opens either file (the supervisor's own lake handlers reuse its existing store for `first_seen_audit`). |
-| F9 | `uv.lock` pins `duckdb==1.5.5`. DuckLake release calendar (read 09-12-26): DuckDB 1.5.2+ → DuckLake extension 1.0 / spec 1.0; spec 1.1 ships with DuckDB 2.0. | Step 1 targets DuckLake spec 1.0 on DuckDB 1.5.x; no DuckDB upgrade. DuckDB 1.5 is supported until 01-03-2027 (2.0 LTS came out on 21-10-2026). Staying on 1.5.5 is on purpose; the PLAN names a date to look again. |
+| F9 | `uv.lock` pins `duckdb==1.5.5`. Releases (read 25-12-26): 1.5.6 (28-09-2026), 2.0.0 LTS (21-10-2026), 2.0.1 LTS (20-11-2026); DuckDB 1.5 is supported until 01-03-2027. DuckLake: DuckDB 1.5.2 to 1.5.6 → extension 1.0 / spec 1.0; DuckDB 2.0.0+ → extension 2.0 / spec 1.1 by default. No further DuckLake release for 1.5 is planned (DuckLake maintainer, issue 1825, 03-11-2026). A 1.5 reader cannot open a spec 1.1 catalog. | **Owner decision 25-12-26:** Step 1 is built on **DuckDB 2.0.1 LTS**. The pin moves in its own PR **before** Step 1's PLAN (the "DuckDB 2.0.1 pin" PR: whole test suite in CI, live check, because Pair Trading's bar store and `cache._connect` use DuckDB too). The catalog is written in **spec 1.0** (`DUCKLAKE_VERSION '1.0'`), so a way back to 1.5 stays open. Not 1.5.6: it fixes none of the DuckLake or SQLite gaps of Step 1. |
 | F10 | DuckLake docs: SQLite catalog is the choice for "multiple local clients"; "SQLite allows only one writer at a time. DuckLake retries lock conflicts". ATTACH options include `DATA_PATH`, `DATA_INLINING_ROW_LIMIT` (default **10**, inlining on by default), `DUCKLAKE_VERSION`, `META_<param>` (passed to the catalog), `OVERRIDE_DATA_PATH`, `SNAPSHOT_VERSION`/`SNAPSHOT_TIME`. | Pin every option explicitly (section a). |
 | F11 | Guards: `DUCKDB_CONNECT_ALLOWLIST` = `cache.py`, `pair_trading/bar_store.py`; `SQLITE_CONNECT_ALLOWLIST` = `cache.py`, `direction_store.py`, `htf_checkpoint.py`, `htf_store.py`, `supervisor_store.py`, `scripts/refresh_htf.py` (and since PR #339 `portfolio/store.py`: 7 on main); scans cover `api/{data,analytics,routers,scripts}`; wheel packages pinned to `analytics, data, models, routers`. Sync 14-12-26: `api/middleware/` (Timetable v2 Slice 1a, `5c39156`; pure ASGI, opens no storage) is in neither the scans nor the wheel list. `DatasetSpec.domain` must be in `VALID_DOMAINS` (`dataset_registry.py`, 11 domains); the web types the freshness summary's domains as `Record<string, DomainFreshnessSummary>` (`web/lib/types/freshness.ts:64`). | A new domain is a one-line `dataset_registry.py` change and needs no web type change. |
 | F13 | (addendum A1, read on `main` at `916f1a58`) `api/data/perp/` stores BTC and ETH only (`paths.SYMBOLS`). Funding events: append-only header-less CSV `events/<venue>/<SYMBOL>/funding/<YYYY>.csv` (`funding_time_utc,rate,source_premium,collected_at_utc,origin`), venues `Binance`, `Bybit`, `Hyperliquid`, `origin ∈ {backfill, forward}` (forward = collected ≤ 48 h after the event); read with `daily_store.read_events`, which never parses torn or malformed lines and reports `conflict_times`. Hyperliquid snapshots: monthly JSONL `hl_snapshot/<COIN>/<YYYY-MM>.jsonl`, one verbatim `metaAndAssetCtxs` context per collection (`ctx.oraclePx`, `ctx.impactPxs`, …), collected by `perp_positioning` (TTL 1 h); `snapshot_scan.scan_snapshots` gives the strict per-day close-window value (latest record in `(23:00, 24:00]` UTC), with impact spread via `analytics.perp.volatility.impact_price_spread` (bps). Root: `perp.paths.perp_root()`. | The lake can mirror these stores through their own readers without touching `api/data/perp/**` or calling any provider. |
@@ -80,21 +80,29 @@ with a throwaway test before relying on it (the documented fallback applies if t
 ### Extensions and attach (runtime never installs)
 
 - **Install (one-time, never at runtime):** `python -m api.scripts.install_duckdb_extensions` runs
-  `INSTALL ducklake; INSTALL sqlite;` for the pinned DuckDB version and verifies both with `LOAD`. It is run by the
+  `INSTALL ducklake; INSTALL sqlite; INSTALL parquet;` for the pinned DuckDB version and verifies each with `LOAD`. It is run by the
   owner once per machine (documented in `deploy/README.md` / `BOOTSTRAP.md`) and by exactly one explicit step in
   `.github/workflows/ci.yml` (owner decision 2). Runtime code contains no `INSTALL`, only `LOAD` (guarded), so `mysite-research-worker` and `mysite-api` make no extension download.
-- **Runtime load:** `LOAD sqlite; LOAD ducklake; SET TimeZone='UTC';` (ADR-6 / `cache._connect` precedent). A failed
+- **Runtime load:** `LOAD parquet; LOAD sqlite; LOAD ducklake; SET TimeZone='UTC';` (ADR-6 / `cache._connect` precedent; parquet explicitly, because DuckLake issue 1943 is a crash on scan when parquet is not loaded). A failed
   `LOAD` makes lake datasets `unavailable` (`reason="duckdb_extension_missing"`) and the canary **fail**.
 - **Catalog bootstrap (writer, first run only, under the writer lock, no DuckDB lake connection open):** Python
-  `sqlite3` creates `catalog.sqlite3` and sets `PRAGMA journal_mode=WAL` (persistent in the file); then DuckDB
-  attaches without `DUCKLAKE_VERSION`: the extension of DuckDB 1.5.5 does not know that option, and 1.0 is its only version (tried 24-12-26).
+  `sqlite3` creates `catalog.sqlite3` and sets `PRAGMA journal_mode=WAL` (persistent in the file); then DuckDB 2.0.1
+  attaches with `DUCKLAKE_VERSION '1.0'` (without it a new catalog is spec 1.1, which no 1.5 reader can open) and runs
+  `CALL lake.set_option('data_inlining_row_limit', 0)`: a value saved in the catalog beats the attach option, and the docs
+  give two defaults (attach 0, feature 10), so both are pinned. `[SPIKE: DuckDB 2.0.1 accepts DUCKLAKE_VERSION '1.0'
+  and the catalog reports version 1.0 afterwards]`. (DuckDB 1.5.5 did not know `DUCKLAKE_VERSION`, tried 24-12-26.)
 - **Attach (writer):**
   `ATTACH 'ducklake:sqlite:<ABS>/lake/catalog.sqlite3' AS lake (DATA_PATH '<ABS>/lake/data/', DATA_INLINING_ROW_LIMIT 0, META_BUSY_TIMEOUT 15000);`
   where `<ABS>` is `cache.data_root()` resolved to an absolute, canonical path (`Path.resolve()`, forward slashes,
   trailing `/` on `DATA_PATH`). Never a relative path, because `mysite-api` and `mysite-research-worker` start from
-  different working directories. After a data-root migration the first attach uses `OVERRIDE_DATA_PATH true` once and
-  records it in `ingest_runs`. `META_BUSY_TIMEOUT` is passed through to the SQLite catalog `[SPIKE: if the 1.5.x
-  sqlite scanner ignores it, rely on DuckLake's documented lock-conflict retries plus the single-writer lock (M2)]`.
+  different working directories. **A data-root move is not "override once":** `OVERRIDE_DATA_PATH true` applies to that
+  attach only and does not rewrite the stored path (DuckLake docs, issue 1957). `[SPIKE before the laptop move: prove a
+  path change that still holds on the next attach without any override: either every attach passes the option, or a
+  documented catalog edit; record which in ingest_runs]`. `META_BUSY_TIMEOUT` is passed through to the SQLite catalog
+  (DuckDB 2.0's sqlite extension documents `BUSY_TIMEOUT`, default 5000 ms) `[SPIKE: the value reaches the catalog
+  connection; if not, rely on DuckLake's lock-conflict retries plus the single-writer lock (M2)]`. DuckLake does not
+  retry a lock conflict on the final `COMMIT` of the SQLite catalog in any release (fix PR 1420 is on main only), so the
+  single-writer lock (M2) stays the guard. `sqlite_keep_database_open` is not used.
   `META_JOURNAL_MODE 'WAL'` is also passed when supported `[SPIKE]`; the bootstrap pragma above makes WAL hold either way.
 - **Attach (readers):** the same statement plus `READ_ONLY`. It works with a SQLite catalog and refuses writes; WAL set at bootstrap stays on (tried 24-12-26).
 - **Inlining is off** (`DATA_INLINING_ROW_LIMIT 0`): every committed row lives in an immutable Parquet file, and the
@@ -528,8 +536,12 @@ transaction per ingest run (W1), target < 5 s.
 M3. Readers attach `READ_ONLY`; `cache._connect()` never attaches the lake; `bar_store._connect()` is untouched.
 M4. Writer connection in `mysite-api`: `threads = 1`, `memory_limit = '512MB'`, so lake jobs cannot starve HTTP routes
 or the 15 s supervisor heartbeat.
-M5. Versions pinned: `duckdb 1.5.5` (`uv.lock`) with the **`ducklake` (1.0 / spec 1.0) and `sqlite` extensions**, both
-installed only by `install_duckdb_extensions.py` (machine bootstrap) and the CI step; runtime only `LOAD`s them.
+M5. Versions pinned: `duckdb 2.0.1` (`uv.lock`, moved by the pin PR before Step 1) with the **`ducklake` (extension 2.0,
+catalog written as spec 1.0), `sqlite` and `parquet` extensions**, all installed only by `install_duckdb_extensions.py`
+(machine bootstrap) and the CI step; runtime only `LOAD`s them. The pin is reviewed again before 01-10-2027 (2.0 LTS
+support ends 22-10-2027). Extra spikes for the PLAN: `SELECT sqlite_version()` on the installed sqlite extension;
+`DUCKLAKE_VERSION '1.0'` and `BUSY_TIMEOUT` as above; orphan-file delete with `dry_run` and a trailing `/` on Windows
+(source fix PR 863) before any real delete.
 M6. `[SPIKE]` before PLAN freezes: two processes (writer appending every 1 s, worker reading every 0.2 s) for 10 min
 on Windows: zero failed commits after DuckLake's retries, zero reader errors, catalog WAL < 64 MB. This is a one-off
 spike, not a CI test (CI runs the short burst in G7).
@@ -628,8 +640,8 @@ A1); `api/data/direction_store.py`; `api/data/htf_*`; all
 ### Step 1 non-goals
 
 Series Catalog API or any lake router/endpoint; Polars or any transform; charting, Quant Mode, `/workbench`,
-`/backtest`, `/research`; backtesting, CPCV/DSR, trial ledger; AI discovery; execution (`mysite-exec`); DuckDB 2.0 /
-DuckLake 1.1; PostgreSQL catalog; migrating or rewriting any existing store or cache; changing the Screener's 200-bar
+`/backtest`, `/research`; backtesting, CPCV/DSR, trial ledger; AI discovery; execution (`mysite-exec`); the DuckDB pin
+move itself (its own PR before Step 1); DuckLake spec 1.1; PostgreSQL catalog; migrating or rewriting any existing store or cache; changing the Screener's 200-bar
 cache, `gap-replaced` behaviour or refresh path; Pair Trading deep storage, pruning or a `legacy_pair_trading_bars`
 view; 1m bars, tick or L2 data; perp coins beyond `perp.paths.SYMBOLS`, perp daily series (premium, open interest,
 long/short) and any new perp collection; HIP-3 DEX universes; backfilling delisted coins' OHLCV; raw-payload archiving for
