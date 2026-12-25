@@ -40,7 +40,7 @@ EXECUTE tests-first > EVL > owner preview > merge.
 | # | Main line | Beside it | Why here |
 |---|---|---|---|
 | 1 | **Step R, phase R1** (check every feed's data before it is saved) | nothing | Step 1's writer calls R1's `audit_batch` |
-| 2 | **Step 1** + MF-1b | R2, R3; Step O phase O-0; MF-2a; Step V phase V-0 (with MF-1b) | Everything after it reads the lake. O-0 needs R1 only |
+| 2 | **Step 1** + MF-1b | R2, R3; Step O phase O-0; MF-2a; Step V phase V-0 (with MF-1b) | Everything after it reads the lake. O-0 needs R1 only. First, before Step 1's PLAN: the DuckDB 2.0.1 pin PR (owner 25-12-26, Step 1 F9) |
 | 3 | **Step 2** + MF-3 + S34 | O-1, then R4a; MF-2b | O-1 builds the shared Groq ledger once, R4a uses it |
 | Q early | **Step Q, early part** (E-1, E-2; about 8 PRs) | any row before it, as long as no open PR touches the same files | Any time after j's go for its PLAN; **at the latest before Step 3**. Steps 3 and 4 rely on browser tests that do not run today |
 | 4 | **Step 5** + MF-4 | Step 3, then Step 4 (web only); O-2 | Both sides need only Step 2 |
@@ -58,7 +58,7 @@ EXECUTE tests-first > EVL > owner preview > merge.
 | Phase | When | Needs | PRs | Content |
 |---|---|---|---|---|
 | **Block 1, the core** | | **j's go to build** | **13** | |
-| V-0a | Any time after the go | The terms line of `eapi.binance.com` and a probe from the PC | 1 | Keep option prices, which nobody can fetch later |
+| V-0a | Any time after the go | Terms line approved 25-12-26 (private research only); probe from the PC passed 25-12-26 | 1 | Keep option prices, which nobody can fetch later |
 | V-0 | Row 2, with Step 1 and MF-1b | Step 1's writer, R1 | 2 | Hourly Binance data; new FRED series, two MF fields, 15-minute bars |
 | V-1 | Row 5 | Step 5, V-0 | 5 | Calculated readings, the fast lane, the list of sources, the replay, the page `/research/direction` |
 | V-2 | Row 6 | V-1, Step Q's early part | 5 | The new instrument and editor on Home |
@@ -169,7 +169,7 @@ There is no Q-D6; it was withdrawn.
 | Action | Needed for | Holds back |
 |---|---|---|
 | Say "go" for the build | R1, then each step's PLAN and EXECUTE | that step |
-| Run the DuckDB extension install once on the PC | Step 1 going live (not its build) | the lake on the PC |
+| Run the DuckDB extension install once on the PC (ducklake, sqlite, parquet) | Step 1 going live (not its build) | the lake on the PC |
 | Free FRED key | Step 1's FRED history dataset | that one dataset |
 | Read the CoinGecko, Gate and Coinbase terms, and those of the open interest venues that pass probe S9 (Bitget, Bitfinex, WhiteBIT, Gate); one card for all of them, after the probe (Step O A13b) | O-2 | hourly prices for the few coins those venues serve (they keep a daily price), and open interest for the coins that no other venue has |
 | Buy the laptop, NVMe drive and router mini-UPS with cable; router and Tailscale settings; heartbeat accounts | ops cutover | 8A, R4b, R5, O-4, Step 11 |
@@ -183,7 +183,7 @@ There is no Q-D6; it was withdrawn.
 | Look at the before and after pictures (six sets), and say yes to three short runs on the laptop | Step Q, phases Q-2 to Q-5 | the page group in question |
 | Have the outside agent review at the four fixed moments; read the final list of small defects | Step Q | its close |
 | Sign the measured strength of the order program's tests | Step 11, before each raise of the capital limit | that raise |
-| Say yes to the terms line of `eapi.binance.com` | V-0a | that one capture |
+| Say yes to the terms line of `eapi.binance.com` (done 25-12-26: private research only, no live order input) | V-0a | that one capture |
 | Set the limits of the fast lane and choose inputs in the editor | Using V-1 and V-2 | only that lane; it shows "Not set up" until then |
 | Look at the preview of the instrument | V-2 | its merge |
 | Lock the map of the states, and give the second go (after 60 days of live history) | Step V block 2 | block 2 only |
@@ -198,7 +198,7 @@ There is no Q-D6; it was withdrawn.
 2. After j approves it: Step 1 PLAN (with addendum A3 = MF-1b and the remaining MF-0 checks as step zero), written against main after R1.
 3. Beside Step 1: R2, R3, O-0 and MF-2a, each as its own small PR.
 4. After j approves it: the PLAN of Step Q's early part. It may also come first; it waits for nothing but j's go, and must be merged before Step 3.
-5. After j approves it: the PLAN of V-0a (option prices). It needs no lake and no laptop, only its terms line and a probe from the PC. Every month without it is lost.
+5. After j approves it: the PLAN of V-0a (option prices). It needs no lake and no laptop, only its terms line and a probe from the PC (both done 25-12-26). Every month without it is lost.
 
 ## 6. Dependencies on other work
 
