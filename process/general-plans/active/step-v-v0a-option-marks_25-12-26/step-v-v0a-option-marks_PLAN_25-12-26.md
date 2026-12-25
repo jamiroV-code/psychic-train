@@ -171,9 +171,9 @@ A fresh session that did not write this plan checks it against the spec and `mai
 
 - **Plan validator:** Antigravity (fresh session; did not write the plan, D-53)
 - **Date:** 2026-12-25
-- **Checked commit:** `7bdd46c9` on `claude/step-v-v0a-option-marks` (against `main` `f015a32d` and `origin/claude/quant-step1-specs` `a46f0ef3`)
-- **Report:** `~/Documents/v0a-plan-check-r1_25-12-26.md`
-- **Gate:** `CONDITIONAL`
+- **Checked commits:** r1 `7bdd46c9` (`CONDITIONAL`, `7ccf298f`); r2 `be21eda7` (against `main` `f015a32d` and `origin/claude/quant-step1-specs` `a46f0ef3`)
+- **Reports:** `~/Documents/v0a-plan-check-r1_25-12-26.md`, `~/Documents/v0a-plan-check-r2_25-12-26.md`
+- **Gate:** `PASS` (all round-1 findings F-1 to F-3 verified repaired in r2; P6 hysteresis/quiet-hours bypass and P9 zero web-test breakage verified against `main` `f015a32d`)
 
 ### Required plan updates before `ENTER EXECUTE MODE`
 
