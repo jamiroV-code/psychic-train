@@ -281,3 +281,111 @@ def test_s1_busy_first_run_repo_falls_back_to_28d_and_writes_yesterday_only(
     rows = web_evidence.read_rows("github_dev_ev", "ETH")
     assert set(rows) == {YESTERDAY}
     assert rows[YESTERDAY].backfilled is False
+
+
+# --- organisation fallback (owner 25-12-26 "keep optimizing") ------------------------------------------------------
+
+def _org_node(names: list[tuple[str, bool]]) -> dict:
+    return {"repositories": {"nodes": [{"nameWithOwner": n, "isArchived": a} for n, a in names]}}
+
+
+def _org_setup(tmp_path, monkeypatch, isolated_cache, coin_repos, platforms):
+    from api.data.attention import dex_contracts, onboarding_store
+
+    monkeypatch.setenv("NARRATIVE_GITHUB_TOKEN", "fake-gh-tok-0009")
+    approve_rows(tmp_path, monkeypatch, ["github-graphql"])
+    _seed_repos(isolated_cache, tmp_path, monkeypatch, coin_repos)
+    real = onboarding_store.read_json
+    monkeypatch.setattr(onboarding_store, "read_json",
+                        lambda name: {"coins": platforms} if name == dex_contracts.DEX_PLATFORMS_FILE else real(name))
+
+
+def _org_handler(queries: list[str], orgs: dict[str, list[tuple[str, bool]]], repos: dict[str, dict]):
+    """Answers org queries from `orgs` (by login) and repo queries from `repos` (by owner/name)."""
+    import re as _re
+
+    def h(req: httpx.Request) -> httpx.Response:
+        q = json.loads(req.content)["query"]
+        queries.append(q)
+        data: dict = {"rateLimit": {"cost": 1, "remaining": 4999, "resetAt": "2026-12-16T02:00:00Z"}}
+        if "repositoryOwner" in q:
+            for alias, login in _re.findall(r'(o\d+): repositoryOwner\(login: "([^"]+)"\)', q):
+                data[alias] = _org_node(orgs.get(login, [])) if login in orgs else None
+        else:
+            for alias, owner, name in _re.findall(r'(r\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\)', q):
+                data[alias] = repos.get(f"{owner}/{name}", _repo_node([]))
+        return httpx.Response(200, json={"data": data})
+    return h
+
+
+def _run(symbols, handler):
+    from api.data.attention import github_dev
+
+    clock = FakeClock(NOW.timestamp())
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        return github_dev.run(symbols, client, TODAY, clock.sleep, clock=clock, now=NOW,
+                              universe_counts={s: 1 for s in symbols})
+
+
+def test_org_login_reads_only_links_that_name_no_repository():
+    from api.data.attention import github_dev
+
+    assert github_dev.org_login("https://github.com/bnb-chain") == "bnb-chain"
+    assert github_dev.org_login("https://www.github.com/shytoshikusama/") == "shytoshikusama"
+    assert github_dev.org_login("https://github.com/aave/aave-v3-core") is None
+    assert github_dev.org_login("https://gitlab.com/x") is None
+
+
+def test_org_only_link_reads_the_orgs_most_recently_pushed_live_repos(isolated_cache, tmp_path, monkeypatch):
+    from api.data.attention import github_dev
+
+    _org_setup(tmp_path, monkeypatch, isolated_cache, {},
+               {"binancecoin": {"symbol": "bnb", "repos": ["https://github.com/bnb-chain"]}})
+    queries: list[str] = []
+    h = _org_handler(queries, {"bnb-chain": [("bnb-chain/old", True), ("bnb-chain/bsc", False)]},
+                     {"bnb-chain/bsc": _repo_node([("2026-12-15T10:00:00Z", "alice")])})
+    line = _run(["BNB"], h)
+    assert line.startswith("ok coins=1")
+    assert dict(store.read_points("github_dev_ev", "BNB"))[YESTERDAY] == 1.0
+    from api.data.attention import onboarding_store
+
+    saved = onboarding_store.read_json(github_dev.ORG_CACHE_FILE)
+    assert saved["bnb-chain"] == {"checked": TODAY.isoformat(), "repos": ["bnb-chain/bsc"]}  # archived one dropped
+
+    # Within ORG_RECHECK_DAYS the cached list is used: no second organisation query.
+    store_path_points = store.read_points("github_dev_ev", "BNB")
+    assert store_path_points
+    queries.clear()
+    from api.data.attention import github_dev as gd
+    org, stop = gd._resolve_orgs(["bnb-chain"], today=TODAY + timedelta(days=13), client=None, tok="t",
+                                 clk=lambda: 0.0, sleep=lambda _s: None, deadline=1.0, now_utc=NOW)
+    assert (org, stop, queries) == ({"bnb-chain": [("bnb-chain", "bsc")]}, None, [])
+
+
+def test_old_or_archived_repo_falls_back_to_its_owners_live_repos(isolated_cache, tmp_path, monkeypatch):
+    _org_setup(tmp_path, monkeypatch, isolated_cache, {"AAVE": ["aave/aave-protocol"]}, {})
+    queries: list[str] = []
+    h = _org_handler(queries, {"aave": [("aave/aave-v3-origin", False)]},
+                     {"aave/aave-protocol": _repo_node([("2026-12-15T10:00:00Z", "zed")], is_archived=True),
+                      "aave/aave-v3-origin": _repo_node([("2026-12-15T10:00:00Z", "alice"),
+                                                         ("2026-12-15T11:00:00Z", "bob")])})
+    assert _run(["AAVE"], h).startswith("ok coins=1")
+    assert dict(store.read_points("github_dev_ev", "AAVE"))[YESTERDAY] == 2.0
+    assert any("repositoryOwner" in q for q in queries)
+
+
+def test_a_coin_whose_own_repos_give_data_never_reads_its_org(isolated_cache, tmp_path, monkeypatch):
+    _org_setup(tmp_path, monkeypatch, isolated_cache, {"ETH": ["ethereum/go-ethereum"]},
+               {"ethereum": {"symbol": "eth", "repos": ["https://github.com/ethereum"]}})
+    queries: list[str] = []
+    h = _org_handler(queries, {"ethereum": [("ethereum/other", False)]},
+                     {"ethereum/go-ethereum": _repo_node([("2026-12-15T10:00:00Z", "alice")])})
+    assert _run(["ETH"], h).startswith("ok coins=1")
+    assert not any("repositoryOwner" in q for q in queries)
+
+
+def test_org_without_live_repos_stays_na(isolated_cache, tmp_path, monkeypatch):
+    _org_setup(tmp_path, monkeypatch, isolated_cache, {},
+               {"x": {"symbol": "ghost", "repos": ["https://github.com/ghost-org"]}})
+    line = _run(["GHOST"], _org_handler([], {"ghost-org": []}, {}))
+    assert line == "ok coins=0 written=0 na=1 partial=0"
