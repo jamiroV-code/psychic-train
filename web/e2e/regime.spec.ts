@@ -14,9 +14,9 @@
  * - `data-gap-dates` / `data-gap-count`: grid dates where a line is broken by
  *   the API's `gap_before` flag.
  */
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import fs from "node:fs";
-import path from "node:path";
+import { expect, test } from "./test-base";
+import type { Locator, Page } from "@playwright/test";
+import { readFixtureManifest } from "./fixture-config";
 
 interface RegimeFacts {
   today: string;
@@ -27,11 +27,16 @@ interface RegimeFacts {
   panel_ids: string[];
 }
 
-const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, ".fixture-manifest.json"), "utf-8")) as {
-  regime: RegimeFacts;
-  seeded_at: string;
-};
-const facts = manifest.regime;
+let cachedManifest: { regime: RegimeFacts; seeded_at: string } | null = null;
+function getManifest(): { regime: RegimeFacts; seeded_at: string } {
+  if (!cachedManifest) {
+    cachedManifest = readFixtureManifest<{ regime: RegimeFacts; seeded_at: string }>();
+  }
+  return cachedManifest;
+}
+function getFacts(): RegimeFacts {
+  return getManifest().regime;
+}
 
 interface ComponentsResponse {
   grid_dates: string[];
@@ -59,7 +64,7 @@ function chart(page: Page, id: string): Locator {
 
 async function ranges(page: Page): Promise<VisibleRange[]> {
   const out: VisibleRange[] = [];
-  for (const id of facts.panel_ids) {
+  for (const id of getFacts().panel_ids) {
     const raw = await chart(page, id).getAttribute("data-visible-range");
     expect(raw, `panel ${id} has no data-visible-range`).not.toBeNull();
     out.push(JSON.parse(raw as string) as VisibleRange);
@@ -91,7 +96,7 @@ async function openRegime(page: Page, consoleErrors: string[]): Promise<Componen
   expect(response.status()).toBe(200);
   const body = (await response.json()) as ComponentsResponse;
   await expect(page.getByTestId("regime-dashboard")).toBeVisible();
-  for (const id of facts.panel_ids) {
+  for (const id of getFacts().panel_ids) {
     await expect(chart(page, id).locator("canvas").first()).toBeVisible();
     await expect(chart(page, id)).toHaveAttribute("data-visible-range", /fromDate/);
   }
@@ -112,15 +117,15 @@ test.describe("/regime end to end", () => {
   test("seven panels render from a real, cache-served /api/regime/components", async ({ page }) => {
     const body = await openRegime(page, consoleErrors);
 
-    for (const id of facts.panel_ids) await expect(page.getByTestId(`regime-panel-${id}`)).toBeVisible();
-    expect(body.components.map((c) => c.id)).toEqual(facts.panel_ids.filter((id) => id !== "composite"));
+    for (const id of getFacts().panel_ids) await expect(page.getByTestId(`regime-panel-${id}`)).toBeVisible();
+    expect(body.components.map((c) => c.id)).toEqual(getFacts().panel_ids.filter((id) => id !== "composite"));
     for (const c of body.components) expect(c.status, `${c.id}: ${c.status}`).toBe("ok");
     expect(body.composite.reproduced.points.length).toBeGreaterThan(0);
     expect(body.composite.published.status).toBe("ok");
 
     // No provider was contacted: every cached input is at most as new as the
     // seed. A live FRED/DefiLlama refresh would have rewritten its file later.
-    const seededAt = Date.parse(manifest.seeded_at);
+    const seededAt = Date.parse(getManifest().seeded_at);
     for (const c of body.components) {
       expect(c.last_fetched_utc, `${c.id} last_fetched_utc`).not.toBeNull();
       expect(Date.parse(c.last_fetched_utc as string), `${c.id} was re-fetched after seeding`).toBeLessThanOrEqual(seededAt);
@@ -130,13 +135,13 @@ test.describe("/regime end to end", () => {
     const firstDates = new Set(body.components.map((c) => c.first_date));
     expect(firstDates.size).toBeGreaterThan(3);
     const dollar = body.components.find((c) => c.id === "broad_dollar");
-    expect(dollar?.first_date && dollar.first_date >= facts.input_first_dates.DTWEXBGS).toBeTruthy();
+    expect(dollar?.first_date && dollar.first_date >= getFacts().input_first_dates.DTWEXBGS).toBeTruthy();
   });
 
   test("default view is the last three years, identical on every panel", async ({ page }) => {
     const body = await openRegime(page, consoleErrors);
     const last = body.grid_dates[body.grid_dates.length - 1];
-    const cutoff = shiftYears(last, facts.default_years);
+    const cutoff = shiftYears(last, getFacts().default_years);
     // The grid must be longer than the default window, or this proves nothing.
     expect(body.grid_dates[0] < cutoff).toBe(true);
 
@@ -198,24 +203,24 @@ test.describe("/regime end to end", () => {
 
   test("the seeded hole is flagged by the API and breaks the line on the panel", async ({ page }) => {
     const body = await openRegime(page, consoleErrors);
-    const component = body.components.find((c) => c.id === facts.gap.component);
+    const component = body.components.find((c) => c.id === getFacts().gap.component);
     expect(component).toBeDefined();
     const flagged = component!.points.filter((p) => p.gap_before).map((p) => p.date);
-    expect(flagged).toContain(facts.gap.expected_gap_date);
+    expect(flagged).toContain(getFacts().gap.expected_gap_date);
     // Nothing inside the hole was plotted.
-    expect(component!.points.some((p) => p.date >= facts.gap.hole_start && p.date < facts.gap.hole_end_exclusive)).toBe(false);
+    expect(component!.points.some((p) => p.date >= getFacts().gap.hole_start && p.date < getFacts().gap.hole_end_exclusive)).toBe(false);
 
-    const panel = chart(page, facts.gap.component);
+    const panel = chart(page, getFacts().gap.component);
     const drawn = ((await panel.getAttribute("data-gap-dates")) ?? "").split(",").filter(Boolean);
-    expect(drawn).toContain(facts.gap.expected_gap_date);
+    expect(drawn).toContain(getFacts().gap.expected_gap_date);
     expect(drawn).toEqual(flagged);
     await expect(chart(page, "net_liquidity")).toHaveAttribute("data-gap-count", "0");
   });
 
   test("ETF panel explains it does not apply before launch", async ({ page }) => {
     const body = await openRegime(page, consoleErrors);
-    await expect(page.getByTestId("regime-panel-notes-etf_flows")).toContainText(`Not applicable before ${facts.etf_first_date}`);
+    await expect(page.getByTestId("regime-panel-notes-etf_flows")).toContainText(`Not applicable before ${getFacts().etf_first_date}`);
     const etf = body.components.find((c) => c.id === "etf_flows");
-    expect(etf?.first_date && etf.first_date >= facts.etf_first_date).toBeTruthy();
+    expect(etf?.first_date && etf.first_date >= getFacts().etf_first_date).toBeTruthy();
   });
 });

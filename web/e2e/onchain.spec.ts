@@ -5,7 +5,7 @@
  * `/api/onchain/growth`, real DuckDB reads. Wired to `./offline-fixture` and
  * `readFixtureManifest()` inside `web/playwright.config.ts`.
  */
-import { expect, test } from "./offline-fixture";
+import { expect, humanHover, test } from "./test-base";
 import type { Page, Response } from "@playwright/test";
 import { readFixtureManifest } from "./fixture-config";
 
@@ -430,7 +430,7 @@ test("19. AC-3 & AC-4: sparse non-overlapping log ticks, right-rail labels, and 
   }
 
   // Hover spotlight dims non-hovered lines
-  await page.getByTestId("onchain-toggle-ethereum").hover();
+  await humanHover(page, page.getByTestId("onchain-toggle-ethereum"));
   const ethOpacity = await comp.locator('g[data-series-key="ethereum"]').evaluate((el) => Number(el.getAttribute("opacity")));
   const baseOpacity = await comp.locator('g[data-series-key="base"]').evaluate((el) => Number(el.getAttribute("opacity")));
   expect(ethOpacity).toBe(1);

@@ -8,7 +8,7 @@
  * from the last Sunday of March 01:00Z to the last Sunday of October 01:00Z),
  * never from Intl, so the oracle cannot share a bug with the page.
  */
-import { expect, test } from "./offline-fixture";
+import { expect, test } from "./test-base";
 
 import { API_BASE_URL, E2E_EPOCH } from "./fixture-config";
 

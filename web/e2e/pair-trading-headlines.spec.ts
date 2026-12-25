@@ -5,7 +5,8 @@
  * the E2E cache root through `append_new_item()` (guarded by COMPARISON_E2E=1 and the E2E root) and `page.clock`
  * drives the poll interval. The headline seed needs no DPAPI or other Windows-only input.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "./test-base";
+import type { Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { REPO_ROOT, fixtureEnv } from "./fixture-config";
 
@@ -66,7 +67,6 @@ test.describe("Pair Trading headline lanes (Phase 05b)", () => {
   });
 
   test("a new item appears after one interval without reload; the interval and update time hold", async ({ page }) => {
-    await page.clock.install();
     await page.goto("/pair-trading?pt_tab=headlines");
     const official = page.getByTestId("pt-headlines-list-official");
     await expect(official.getByTestId("pt-headline-item").first()).toBeVisible();

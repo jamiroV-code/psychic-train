@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test } from "./test-base";
+import type { BrowserContext, Page } from "@playwright/test";
 import { E2E_EPOCH } from "./fixture-config";
 import { createRouteInventory } from "./route-inventory";
 
@@ -23,7 +24,7 @@ function trackErrors(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
   page.on("console", (msg) => {
-    if (msg.type() === "error" && !msg.text().includes("hydration-mismatch")) {
+    if (msg.type() === "error") {
       errors.push(`console.error: ${msg.text()}`);
     }
   });
@@ -93,7 +94,6 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
   }) => {
     test.setTimeout(180_000);
     const external = await enforceLoopbackOnly(context);
-    await page.clock.install({ time: new Date(E2E_EPOCH) });
     const errors = trackErrors(page);
 
     const routes = createRouteInventory().filter((r) => !r.path.startsWith("/pair-trading"));
@@ -191,13 +191,20 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
     expect(external).toEqual([]);
   });
 
+  test.describe("FreshnessStrip error states", () => {
+    test.use({
+      allowExpectedErrors: {
+        console: [/Failed to load resource: net::ERR_FAILED/],
+        reason: "Intentional route.abort('failed') to verify FreshnessStrip unreachable state",
+      },
+    });
+
   test("FreshnessStrip renders unreachable, supervisor stopped, bootstrapping, degraded+quarantine, and refreshing auto-refresh states", async ({
     context,
     page,
   }) => {
     test.setTimeout(120_000);
     const external = await enforceLoopbackOnly(context);
-    await page.clock.install({ time: new Date(E2E_EPOCH) });
 
     let mode: "ok" | "unreachable" | "stopped" | "bootstrapping" | "other_degraded" | "degraded" | "refreshing" | "other_in_flight" = "ok";
     let rev = 1;
@@ -341,5 +348,6 @@ test.describe("RFC-004 unified freshness strip and ChartStatus across all pages"
     await expect(page.getByTestId("spaghetti-legend")).toBeVisible();
 
     expect(external).toEqual([]);
+  });
   });
 });

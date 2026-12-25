@@ -1,4 +1,4 @@
-import { expect, test } from "./offline-fixture";
+import { expect, test } from "./test-base";
 
 const BANNED_STANCE = /\b(?:aggressive|delta-neutral|delta\s+neutral|passive|bullish|bearish)\b/i;
 

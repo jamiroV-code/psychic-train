@@ -1126,7 +1126,7 @@ def main() -> int:
         "min_bars_required": 60,
         "bars_written": written,
         "btc_signals": btc_signals,
-        "seeded_at": (pd.Timestamp(os.environ["E2E_EPOCH"]) if os.environ.get("E2E_EPOCH") else pd.Timestamp.now(tz="UTC")).isoformat(),
+        "seeded_at": pd.Timestamp.now(tz="UTC").isoformat(),
     }
     manifest_path = Path(os.environ["E2E_FIXTURE_MANIFEST"]).resolve() if os.environ.get("E2E_FIXTURE_MANIFEST") else MANIFEST_PATH
     if os.environ.get("E2E_FIXTURE_MANIFEST") and not manifest_path.is_relative_to(root):

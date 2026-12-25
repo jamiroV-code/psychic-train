@@ -6,7 +6,7 @@
  * analytics and refuses to start the server if a designed state did not come out. Counts and dates are read from
  * its manifest (web/e2e/.pair-trading-manifest.json, generated, never committed).
  */
-import { expect, test } from "@playwright/test";
+import { expect, humanHover, test } from "./test-base";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -540,7 +540,7 @@ test.describe("/pair-trading Screen table (PT-UI-2b2)", () => {
     await point.click();
     expect(await shownRows(page)).toEqual([symbol]);
     await expect(page.getByTestId("pt-brush-note")).toContainText("Showing the 1 coins");
-    await page.getByTestId(`pt-coin-row-${symbol}`).hover();
+    await humanHover(page, page.getByTestId(`pt-coin-row-${symbol}`));
     await expect(page.getByTestId(`pt-scatter-point-${symbol}`)).toHaveAttribute("data-hover", "true");
     await expect(page.getByTestId("pt-scatter-readout-coin")).toHaveText(symbol);
     await expect(page.getByTestId("pt-scatter-readout-x")).not.toHaveText("");

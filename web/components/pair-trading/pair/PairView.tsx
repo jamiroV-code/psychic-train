@@ -142,10 +142,23 @@ export function PairView({ fetchers = REAL, canvasFoot = null }: { fetchers?: Pa
   const now = useMemo(() => (keys.asof ? Date.parse(keys.asof) : Date.now()),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a data version moves the present
   [keys.asof, dataVersion]);
+  const [lastCursorMs, setLastCursorMs] = useState<number | null>(null);
+  useEffect(() => setLastCursorMs(null), [long, short]);
+  useEffect(() => {
+    if (!bus) return;
+    const initial = bus.get().cursorMs;
+    if (initial !== null) setLastCursorMs(initial);
+    return bus.subscribe((state) => {
+      if (state.cursorMs !== null) {
+        setLastCursorMs((prev) => (prev === state.cursorMs ? prev : state.cursorMs));
+      }
+    });
+  }, [bus]);
   const anchorHere = () => {
-    const t = bus?.get().cursorMs ?? null;
+    const t = bus?.get().cursorMs ?? lastCursorMs;
     if (t !== null) keys.setAnchor(`${new Date(t).toISOString().slice(0, 16)}Z`);
   };
+  const anchorTargetLabel = lastCursorMs !== null ? utc(new Date(lastCursorMs).toISOString()) : null;
 
   if (!ready) {
     return <p className="pt-pair-empty" data-testid="pt-pair-empty">{EMPTY_TEXT}</p>;
@@ -185,7 +198,9 @@ export function PairView({ fetchers = REAL, canvasFoot = null }: { fetchers?: Pa
         <span className="pt-pair-anchor" data-testid="pt-canvas-anchor">
           anchor {anchor ?? "month (default)"}{" "}
           <button type="button" data-testid="pt-anchor-here" title="Anchor at the bar under the pointer"
-            onClick={anchorHere}>Anchor here</button>
+            onClick={anchorHere}>
+            {anchorTargetLabel ? `Anchor here (${anchorTargetLabel})` : "Anchor here"}
+          </button>
           {keys.tlAnchor && <button type="button" data-testid="pt-anchor-reset" onClick={() => keys.setAnchor(null)}>default</button>}
         </span>
         <AsofNotApplied />

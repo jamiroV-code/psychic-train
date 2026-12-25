@@ -5,7 +5,8 @@
  * seeder wrote through the real archive writer (`api/scripts/pair_trading_seed/supply.py`). Expected figures are
  * the manifest's hand-worked FIL values (web/e2e/.pair-trading-manifest.json, generated, never committed).
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "./test-base";
+import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 

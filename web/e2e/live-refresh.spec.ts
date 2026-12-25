@@ -1,4 +1,4 @@
-import { expect, test } from "./offline-fixture";
+import { expect, test } from "./test-base";
 import { API_BASE_URL, fixtureAction, readFixtureManifest } from "./fixture-config";
 
 test.afterEach(() => { fixtureAction("baseline"); });

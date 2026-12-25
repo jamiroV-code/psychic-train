@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "./test-base";
+import type { Page } from "@playwright/test";
 import { createRouteInventory, type AuditRoute } from "./route-inventory";
 
 // The owner-approved direction landmark is the only homepage exception.

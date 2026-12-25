@@ -7,7 +7,7 @@
  * Each test leaves the seeded state behind it (afterEach): the manifest's
  * tickers in their order and no saved equities layout.
  */
-import { expect, test } from "./offline-fixture";
+import { expect, test } from "./test-base";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import fs from "node:fs";
 import { API_BASE_URL, E2E_FIXTURE_MANIFEST } from "./fixture-config";

@@ -4,7 +4,8 @@
  * seeded fixture. R2 deviation (owner choice "other-legs"): the legs are a screen-seeded USD pair with 1h bars,
  * passed in the URL, not the timeline seed's FIL/POL.
  */
-import { expect, test, type Page, type Response } from "@playwright/test";
+import { expect, test } from "./test-base";
+import type { Page, Response } from "@playwright/test";
 import type { TimelineResponseV2 } from "@/lib/types/pair-trading/timeline";
 import type { ContextSeriesResponse } from "@/lib/types/pair-trading/timeline-context";
 import type { PairResponse } from "@/lib/types/pair-trading/pair";
@@ -28,6 +29,13 @@ async function visibleText(page: Page): Promise<string> {
     return (copy.textContent ?? "").toLowerCase();
   });
 }
+
+test.use({
+  allowExpectedErrors: {
+    http: [{ url: /\/api\/catalog\/series\b/, status: 404 }],
+    reason: "/pair-trading/timeline probes optional Step-2 /api/catalog/series endpoint (404 until Step 2)",
+  },
+});
 
 test.describe("/pair-trading/timeline context (Timetable v2 Slice 2)", () => {
   test("the default anchor is the Pair view's anchor (TT-18)", async ({ page }) => {

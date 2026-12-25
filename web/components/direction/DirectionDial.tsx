@@ -9,7 +9,7 @@ const RINGS = RADII.map(radius => Array.from({ length: 181 }, (_, i) => {
 }).join(" ") + " Z");
 const TICKS = Array.from({ length: 72 }, (_, i) => {
   const a = i * Math.PI / 36, inner = i % 3 ? 255 : 246;
-  return `M${CENTER + Math.cos(a) * inner},${CENTER + Math.sin(a) * inner} L${CENTER + Math.cos(a) * 265},${CENTER + Math.sin(a) * 265}`;
+  return `M${(CENTER + Math.cos(a) * inner).toFixed(2)},${(CENTER + Math.sin(a) * inner).toFixed(2)} L${(CENTER + Math.cos(a) * 265).toFixed(2)},${(CENTER + Math.sin(a) * 265).toFixed(2)}`;
 }).join(" ");
 const TRACKS: Record<DirectionLane, number> = { cycle: 242, htf: 198, mtf: 148, ltf: 100 };
 const ANGLES = { "-1": -135, "0": -90, "1": -45 };
@@ -23,7 +23,7 @@ export function DirectionDial({ lanes, selected }: { lanes: Record<DirectionLane
         <path className="direction-dial__etching" d="M90 430 Q145 375 220 423 M94 435 Q150 383 216 429 M380 423 Q455 375 510 430 M384 429 Q450 383 506 435 M125 404 L119 389 M150 398 L148 378 M177 402 L181 382 M475 404 L481 389 M450 398 L452 378 M423 402 L419 382" />
         {([-135, -90, -45] as const).flatMap(angle => [198, 148, 100].map(radius => {
           const radians = angle * Math.PI / 180;
-          return <circle key={`${angle}-${radius}`} cx={CENTER + Math.cos(radians) * radius} cy={CENTER + Math.sin(radians) * radius} r="3" />;
+          return <circle key={`${angle}-${radius}`} cx={(CENTER + Math.cos(radians) * radius).toFixed(2)} cy={(CENTER + Math.sin(radians) * radius).toFixed(2)} r="3" />;
         }))}
       </g>
       {(["cycle", "htf", "mtf", "ltf"] as const).map(lane => {

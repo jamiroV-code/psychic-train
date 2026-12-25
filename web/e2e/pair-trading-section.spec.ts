@@ -6,7 +6,8 @@
  * tests (`test_section_source_failure.py`, `test_section_staleness.py`); this walk proves the wording reaches the
  * screen on all three views.
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "./test-base";
+import type { Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Suspense } from "react";
 import { fetchError, forbiddenIn, shownText } from "@/components/pair-trading/__tests__/fixtures";
 import { ActivityTable } from "@/components/pair-trading/pair/ActivityTable";
 import { ContextBlock } from "@/components/pair-trading/pair/ContextBlock";
 import { PairView, type PairFetchers } from "@/components/pair-trading/pair/PairView";
+import { EpochSyncProvider, useEpochSync } from "@/components/pair-trading/shared/EpochSyncProvider";
+import type { EpochSync } from "@/components/pair-trading/shared/epoch-sync";
 import { SinceAnchorBox } from "@/components/pair-trading/pair/SinceAnchorBox";
 import { headerLine, splitText } from "@/components/pair-trading/pair/pair-format";
 import { SectionNav } from "@/components/pair-trading/SectionNav";
@@ -104,6 +106,33 @@ describe("header and controls", () => {
     expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading/pair?long=SOL&short=ETH&n=2500", { scroll: false });
     fireEvent.change(screen.getByTestId("pt-amount"), { target: { value: "-1" } });
     expect(nav.replace).toHaveBeenCalledTimes(3);
+  });
+
+  it("Anchor here retains the last pointed bar after pointerleave and displays its target date (F27 / PT-22)", async () => {
+    const syncFrames = { request: (cb: () => void) => { cb(); return 1; }, cancel: () => undefined };
+    let capturedBus: EpochSync | null = null;
+    function BusProbe() {
+      capturedBus = useEpochSync();
+      return null;
+    }
+    render(
+      <EpochSyncProvider frames={syncFrames}>
+        <BusProbe />
+        <Suspense fallback={null}><PairView fetchers={fetchers()} /></Suspense>
+      </EpochSyncProvider>,
+    );
+    await screen.findByTestId("pt-since-box");
+    const targetMs = Date.parse("2026-11-10T12:00:00Z");
+    act(() => {
+      capturedBus!.set({ cursorMs: targetMs });
+      // Simulate pointer leaving the chart on the way to the Anchor here button.
+      capturedBus!.set({ cursorMs: null });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("pt-anchor-here").textContent).toContain("2026-11-10 12:00 UTC");
+    });
+    fireEvent.click(screen.getByTestId("pt-anchor-here"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/pair-trading/pair?long=SOL&short=ETH&tl_anchor=2026-11-10T12:00Z", { scroll: false });
   });
 });
 

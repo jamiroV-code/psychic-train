@@ -9,7 +9,8 @@
  *
  * Screenshots go to E2E_SHOT_DIR when set (never into the repo).
  */
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test } from "./test-base";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { API_BASE_URL } from "./fixture-config";
 const WIDTHS = [375, 768, 1280] as const;
 const SHOT_DIR = process.env["E2E_SHOT_DIR"];
@@ -90,6 +91,13 @@ async function shot(page: Page, name: string, width: number, fullPage = true): P
 }
 
 test.describe("narrative: My baskets", () => {
+  test.use({
+    allowExpectedErrors: {
+      http: [{ url: /\/api\/narrative\//, status: 500 }],
+      console: [/Error: <rect> attribute (?:width|height): A negative value is not valid/],
+      reason: "My baskets seeded-states tests intentionally trigger a 500 error state, and LayerChart emits a pre-existing negative rect warning during 375/768px screener layout",
+    },
+  });
   test.beforeEach(async ({ request }) => {
     await resetBaskets(request, { Majors: ["BTC", "ETH"], Layer2: ["THIN"] });
   });
@@ -280,6 +288,15 @@ function sourcesBody() {
 }
 
 test.describe("narrative: Discovery", () => {
+  test.use({
+    allowExpectedErrors: {
+      http: [
+        { url: /\/api\/narrative\//, status: 404 },
+        { url: /\/api\/narrative\//, status: 500 },
+      ],
+      reason: "Discovery every-state tests intentionally exercise 404 history-missing and 500 error states",
+    },
+  });
   const noData = (reason: string) => discoveryBody({ status: "no-data", reason, categories: [] });
   for (const width of WIDTHS) {
     test(`every state at ${width}px: no horizontal scroll, screenshots`, async ({ page }) => {

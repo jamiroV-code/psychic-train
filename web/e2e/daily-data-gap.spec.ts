@@ -1,4 +1,4 @@
-import { test, expect } from "./offline-fixture";
+import { test, expect } from "./test-base";
 import fs from "node:fs";
 import path from "node:path";
 import { API_BASE_URL, E2E_CACHE_ROOT, E2E_FIXTURE_MANIFEST, fixtureAction } from "./fixture-config";

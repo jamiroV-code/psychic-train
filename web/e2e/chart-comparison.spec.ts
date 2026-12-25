@@ -1,4 +1,4 @@
-import { expect, test } from "./offline-fixture";
+import { expect, humanClick, humanHover, installBaseHooks, test } from "./test-base";
 import type { Page } from "@playwright/test";
 import type { SimpleLinesProps, SimpleLinesHandle } from "../lib/island-loader";
 import { readFileSync } from "node:fs";
@@ -146,7 +146,7 @@ test("identity changes presentation only; keyboard and rail gestures cannot chan
   await tag.focus();
   await expect(root).toHaveAttribute("data-highlight", key!);
   const other = root.getByRole("button", { name: /^Highlight / }).nth(1);
-  await other.hover();
+  await humanHover(page, other);
   await expect(root).toHaveAttribute("data-highlight", (await other.getAttribute("data-series-key"))!);
   await page.mouse.move(0, 0);
   await expect(root).toHaveAttribute("data-highlight", key!);
@@ -271,9 +271,9 @@ test("real global marker CRUD persists across pages, browsers and a fresh guarde
   const context = await browser.newContext();
   try {
     const other = await context.newPage();
-    await other.clock.install({ time: new Date(E2E_EPOCH) });
+    await installBaseHooks(other);
     await other.goto("/equities");
-    await other.getByRole("button", { name: /^Time markers \(/ }).click();
+    await humanClick(other, other.getByRole("button", { name: /^Time markers \(/ }));
     const otherDialog = other.getByRole("dialog", { name: "Time markers", exact: true });
     await expect(otherDialog.getByRole("button", { name: `Delete marker ${label}`, exact: true })).toBeVisible();
     await other.reload();
@@ -383,7 +383,7 @@ test("touch identity exits on outside touch/cancel and rail never captures a pan
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 900 } });
   try {
     const page = await context.newPage();
-    await page.clock.install({ time: new Date(E2E_EPOCH) });
+    await installBaseHooks(page);
     await page.goto("/screener");
     const root = page.getByTestId("spaghetti-chart").locator('[data-chart-profile="comparison"]');
     const tag = root.getByRole("button", { name: /^Highlight / }).first();
@@ -731,7 +731,7 @@ test("interactive Place line sweeps synced guide with Brussels readout, saves on
     const touchCtx = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 812 } });
     try {
       const tp = await touchCtx.newPage();
-      await tp.clock.install({ time: new Date(E2E_EPOCH) });
+      await installBaseHooks(tp);
       await tp.goto("/screener");
       const plot = tp.getByTestId("mini-chart").first().locator(".simple-lines");
       await expect(plot.locator("[data-price-path]").first()).toBeVisible();

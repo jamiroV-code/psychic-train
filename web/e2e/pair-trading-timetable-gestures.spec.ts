@@ -4,7 +4,7 @@
  * never `none` (a unitless `--x` would make it `none` and stack every mark at x = 0). jsdom does not compute `calc`.
  * Same seeded stack as `pair-trading-timeline.spec.ts`.
  */
-import { expect, test } from "@playwright/test";
+import { expect, humanClick, test } from "./test-base";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -12,11 +12,18 @@ function facts(): { long: string; short: string } {
   return JSON.parse(fs.readFileSync(path.join(__dirname, ".pair-trading-manifest.json"), "utf-8")).timeline;
 }
 
+test.use({
+  allowExpectedErrors: {
+    http: [{ url: /\/api\/catalog\/series\b/, status: 404 }],
+    reason: "/pair-trading/timeline probes optional Step-2 /api/catalog/series endpoint (404 until Step 2)",
+  },
+});
+
 test.describe("/pair-trading/timeline gesture units (TT-68)", () => {
   test("the three units are registered and every mounted mark is a matrix during a zoom preview", async ({ page }) => {
     const f = facts();
     await page.goto(`/pair-trading/timeline?long=${f.long}&short=${f.short}`);
-    await page.getByRole("button", { name: "All", exact: true }).click();
+    await humanClick(page, page.getByRole("button", { name: "All", exact: true }));
     await expect(page.locator(".pt-tl-marks [data-mark]").first()).toBeVisible();
     const r = await page.evaluate(async () => {
       const declared = (name: string, value: string) => {

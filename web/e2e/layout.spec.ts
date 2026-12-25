@@ -8,7 +8,7 @@
  * watchlist in its order and no saved layout. A 60 s live tick may refetch
  * the board in the middle of a test; it must not change the order.
  */
-import { expect, test } from "./offline-fixture";
+import { expect, test } from "./test-base";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import fs from "node:fs";
 import { API_BASE_URL, E2E_CACHE_ROOT, E2E_FIXTURE_MANIFEST } from "./fixture-config";
