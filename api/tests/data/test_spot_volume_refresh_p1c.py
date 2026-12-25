@@ -54,7 +54,7 @@ def _make_handler(seen: list[str]):
 def test_switch_off_makes_zero_dex_volume_requests_and_fees_unchanged(isolated_cache, tmp_path, monkeypatch):
     approve_rows(tmp_path, monkeypatch, ["defillama-dex-volume"])
     set_toggle(tmp_path, monkeypatch, [])
-    _seed_defillama_map(isolated_cache, {"UNI": {"kind": "protocol", "name": "uniswap"}})
+    _seed_defillama_map(isolated_cache, {"UNI": {"kind": "protocol", "name": "uniswap", "v": 2}})
     seen: list[str] = []
 
     with httpx.Client(transport=httpx.MockTransport(_make_handler(seen))) as client:
@@ -70,7 +70,7 @@ def test_switch_off_makes_zero_dex_volume_requests_and_fees_unchanged(isolated_c
 def test_switch_on_writes_dex_volume_ctx_and_keeps_fees_unchanged(isolated_cache, tmp_path, monkeypatch):
     approve_rows(tmp_path, monkeypatch, ["defillama-dex-volume"])
     set_toggle(tmp_path, monkeypatch, ["attention_dex_volume_ctx"])
-    _seed_defillama_map(isolated_cache, {"UNI": {"kind": "protocol", "name": "uniswap"}})
+    _seed_defillama_map(isolated_cache, {"UNI": {"kind": "protocol", "name": "uniswap", "v": 2}})
     seen: list[str] = []
 
     with httpx.Client(transport=httpx.MockTransport(_make_handler(seen))) as client:
