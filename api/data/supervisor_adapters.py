@@ -1717,6 +1717,34 @@ def run_lake_hl_ctx_hourly(ctx: JobContext) -> DatasetRunResult:
     return _hl_archive_result(hl_ctx_hourly_adapter.run(ctx.now_utc))
 
 
+def direction_option_marks_result(outcome: Any) -> DatasetRunResult:
+    """Map a V-0a run (`binance_option_marks_adapter.Outcome`) to the supervisor's result. Its own retry times and
+    lost-slot alerts decide the schedule, never the breaker."""
+    logger.info(
+        "binance_option_marks run: status=%s reason=%s requests=%s records=%s used_weight_1m=%s lost_7d=%s",
+        outcome.status, outcome.reason, outcome.requests, outcome.records, outcome.used_weight,
+        len(outcome.permanent_gaps),
+    )
+    return DatasetRunResult(
+        status=outcome.status,
+        reason=outcome.reason,
+        last_bar_utc=outcome.last_bar_utc,
+        expiry_utc=outcome.expiry_utc,
+        next_attempt_utc=outcome.next_attempt_utc,
+        action_required=outcome.action_required,
+        permanent_gaps=list(outcome.permanent_gaps),
+        updated=outcome.updated,
+        skip_breaker=True,
+    )
+
+
+def run_direction_option_marks(ctx: JobContext) -> DatasetRunResult:
+    """Step V V-0a: one bounded run of the Binance option-mark capture."""
+    from api.data import binance_option_marks_adapter
+
+    return direction_option_marks_result(binance_option_marks_adapter.run(ctx.now_utc))
+
+
 def run_portfolio_hl(ctx: JobContext) -> DatasetRunResult:
     """Step 12A: one bounded run of the owner's Hyperliquid account archive (public info API, address only)."""
     from api.data.portfolio import hl_account
@@ -1745,5 +1773,6 @@ def build_default_handlers() -> dict[str, Callable[[JobContext], DatasetRunResul
         "lake_hl_perp_bars": run_lake_hl_perp_bars,
         "lake_hl_funding_all": run_lake_hl_funding_all,
         "lake_hl_ctx_hourly": run_lake_hl_ctx_hourly,
+        "direction_option_marks": run_direction_option_marks,
         "portfolio_hl": run_portfolio_hl,
     }

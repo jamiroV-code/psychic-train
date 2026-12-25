@@ -35,6 +35,7 @@ EXEMPT: dict[str, str] = {
     "lake_hl_ctx_hourly": "raw copy; the lake audits on ingest (Step 1)",
     "lake_hl_funding_all": "raw copy; the lake audits on ingest (Step 1)",
     "lake_hl_perp_bars": "raw copy; the lake audits on ingest (Step 1)",
+    "direction_option_marks": "raw copy; the lake audits on ingest (Step 1)",
     "portfolio_hl": "raw copy of the owner's own account",
     "narrative_proxies": "narrative thread (F10)",
     "pair_trading_collector": "own process, observe_only; joins with R2",

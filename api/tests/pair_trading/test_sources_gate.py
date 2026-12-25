@@ -24,6 +24,7 @@ NARRATIVE_P1B_APPROVED_IDS = {"telegram-preview", "news-feeds", "discourse-forum
 NARRATIVE_P1C_APPROVED_IDS = {"binance-vision-archive", "defillama-dex-volume"}  # P1c (OH-P1c-1)
 NARRATIVE_V4_APPROVED_IDS = {"binance-usdm-activity", "hyperliquid-activity", "dexscreener-pairs", "github-graphql",
                              "youtube-data-api", "neynar", "monid"}  # owner terms decision 2026-12-20 (v4 switch)
+V0A_APPROVED_IDS = {"binance-option-marks"}  # Step V V-0a terms line (owner 2026-12-25)
 
 
 def _row(sid, status="pending", **scope):
@@ -73,6 +74,8 @@ def test_real_file_rows_pending_except_probe_and_internal():
     approved -= NARRATIVE_V4_APPROVED_IDS
     for sid in NARRATIVE_V4_APPROVED_IDS:
         assert rows[sid].approval["scope"] == {"collect": True, "retain": False, "display": False, "retain_raw": False}
+    assert V0A_APPROVED_IDS <= approved                                     # Step V V-0a (owner 2026-12-25)
+    approved -= V0A_APPROVED_IDS
     for sid in PHASE05B_APPROVED_IDS:                                       # Phase 05b (CR-P05-11)
         r = rows[sid]                                                       # Phase 05b
         assert (r.phase, r.approval["date"], r.key_required) == ("05", "2026-12-09", False)      # Phase 05b

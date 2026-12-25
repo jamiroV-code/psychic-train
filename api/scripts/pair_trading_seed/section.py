@@ -62,6 +62,8 @@ STATUS_ONLY |= {sid: "narrative P1c source; collect-only, not served in pair-tra
 STATUS_ONLY |= {sid: "narrative v4 source; collect-only, not served in pair-trading" for sid in (
     "binance-usdm-activity", "hyperliquid-activity", "dexscreener-pairs", "github-graphql", "youtube-data-api",
     "neynar", "monid")}
+# Step V V-0a source (owner 2026-12-25): collect-only archive of option marks, not served in the Pair Trading section.
+STATUS_ONLY["binance-option-marks"] = "Step V V-0a source; collect-only archive, not served in pair-trading"
 # Stores outside `cache/pair_trading/`. `attention-narratives` reads a committed config file, so it has no store
 # this helper may move.
 EXTERNAL_STORES = {"attention-universe": ("attention", "universe.json")}

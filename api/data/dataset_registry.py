@@ -748,6 +748,22 @@ DEFAULT_SPECS: tuple[DatasetSpec, ...] = (
         report_group="Research Archive (Hyperliquid)",
         serves_sections=("/system",),
     ),
+    # Step V V-0a (owner 25-12-26): BTC and ETH option marks every 4 hours, archive-only; lost if not stored.
+    DatasetSpec(
+        dataset_id="direction_option_marks",
+        domain="research_lake",
+        provider="binance_options",
+        recovery_mode="forward_only",
+        calendar_profile="crypto_24x7",
+        freshness_ttl_seconds=14400,
+        stale_after_seconds=28800,
+        proactive_lead_seconds=0,
+        priority=3,
+        handler_id="direction_option_marks",
+        display_name="Binance Option Marks Archive (BTC/ETH, 4h)",
+        report_group="Research Archive (Binance options)",
+        serves_sections=("/system",),
+    ),
     DatasetSpec(
         dataset_id="portfolio_hl",
         domain="portfolio",
