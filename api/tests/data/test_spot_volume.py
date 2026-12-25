@@ -59,6 +59,8 @@ def _llama(url: httpx.URL) -> httpx.Response:
         ])
     if url.path == "/v2/chains":
         return httpx.Response(200, json=[{"name": "Ethereum", "gecko_id": "ethereum"}])
+    if url.path == "/lite/protocols2":
+        return httpx.Response(200, json={"protocols": [], "parentProtocols": []})
     if url.path == "/summary/fees/btc-old":
         return httpx.Response(200, json=_fees_chart(1.0))
     if url.path == "/summary/fees/btc-main":
@@ -190,24 +192,24 @@ def test_env_switches_turn_the_worker_off():
 def test_defillama_picks_the_candidate_with_most_recent_fees_and_remembers_it(isolated_cache, client):
     s = defillama.fetch_series("BTC", client, TODAY)
     assert s.state == "ok" and {v for _, v in s.points} == {7.0} and len(s.points) == DAYS
-    assert defillama._read_map()["BTC"] == {"kind": "protocol", "name": "btc-main"}
+    assert defillama._read_map()["BTC"] == {"kind": "protocol", "name": "btc-main", "v": 2}
 
     # The saved choice is used from now on, even if another candidate would win today.
-    defillama._save_choice("BTC", {"kind": "protocol", "name": "btc-old"})
+    defillama._save_choice("BTC", {"kind": "protocol", "name": "btc-old", "v": 2})
     assert {v for _, v in defillama.fetch_series("BTC", client, TODAY).points} == {1.0}
 
 
 def test_defillama_matches_a_chain_on_its_gecko_id(isolated_cache, client):
     s = defillama.fetch_series("ETH", client, TODAY)
     assert s.state == "ok" and {v for _, v in s.points} == {50.0}
-    assert defillama._read_map()["ETH"] == {"kind": "chain", "name": "Ethereum"}
+    assert defillama._read_map()["ETH"] == {"kind": "chain", "name": "Ethereum", "v": 2}
 
 
 @pytest.mark.parametrize("sym", ["DEAD", "UNMAPPED"])
 def test_defillama_coin_without_fees_is_no_protocol_not_an_outage(isolated_cache, client, sym):
     s = defillama.fetch_series(sym, client, TODAY)
     assert (s.state, s.reason, s.points) == ("unavailable", "no protocol", [])
-    assert sym in defillama._read_map()  # remembered: not looked up again until the map is deleted
+    assert defillama._read_map()[sym] == {"none": True, "checked": TODAY.isoformat(), "v": 2}  # asked again in 7 days
 
 
 def test_defillama_outage_is_reported_and_not_remembered(isolated_cache):
@@ -307,3 +309,92 @@ def test_defillama_candidate_server_error_is_no_protocol_and_asked_again(isolate
         s = defillama.fetch_series("TAO", c, TODAY)
     assert (s.state, s.reason) == ("unavailable", "no protocol")
     assert "TAO" not in defillama._read_map()
+
+
+# --- parent groups and re-checks (narrative coverage, 25-12-26) ---------------------------------------------------
+
+def _parent_handler(seen: list[str], lite_status: int = 200):
+    """Shapes as DefiLlama served them to the owner's PC on 25-12-26: the parent's gecko_id sits only in
+    /lite/protocols2, children name the parent slug, and the plain parent slug's fees cover every child."""
+    def h(request):
+        path = request.url.path
+        seen.append(path)
+        if path == "/protocols":
+            return httpx.Response(200, json=[
+                {"slug": "aave-v3", "gecko_id": None, "parentProtocol": "parent#aave", "parentProtocolSlug": "aave",
+                 "tvl": 9},
+                {"slug": "aave-v2", "gecko_id": "aave", "parentProtocol": "parent#aave", "parentProtocolSlug": "aave",
+                 "tvl": 1},
+                {"slug": "uniswap-v3", "gecko_id": None, "parentProtocol": "parent#uniswap",
+                 "parentProtocolSlug": "uniswap", "tvl": 5},
+                {"slug": "sky-lending", "gecko_id": None, "parentProtocol": "parent#maker",
+                 "parentProtocolSlug": "sky", "tvl": 5},
+            ])
+        if path == "/v2/chains":
+            return httpx.Response(200, json=[])
+        if path == "/lite/protocols2":
+            if lite_status != 200:
+                return httpx.Response(lite_status)
+            return httpx.Response(200, json={"protocols": [], "parentProtocols": [
+                {"id": "parent#aave", "name": "Aave", "gecko_id": "aave"},
+                {"id": "parent#uniswap", "name": "Uniswap", "gecko_id": "uniswap"},
+                {"id": "parent#maker", "name": "Sky", "gecko_id": "sky"},
+                {"id": "parent#nogecko", "name": "No gecko"},
+            ]})
+        if path == "/summary/fees/aave":
+            return httpx.Response(200, json=_fees_chart(80.0))
+        if path == "/summary/fees/aave-v2":
+            return httpx.Response(200, json=_fees_chart(0.1))
+        if path == "/summary/fees/uniswap":
+            return httpx.Response(200, json=_fees_chart(50.0))
+        if path == "/summary/fees/sky":
+            return httpx.Response(200, json=_fees_chart(30.0))
+        return httpx.Response(404)
+    return h
+
+
+@pytest.fixture
+def parent_ids(monkeypatch):
+    monkeypatch.setattr(defillama, "_ids_cache", {"AAVE": "aave", "UNI": "uniswap", "SKY": "sky"})
+
+
+def test_defillama_reads_the_parent_group_when_only_the_parent_has_the_gecko_id(isolated_cache, parent_ids):
+    with httpx.Client(transport=httpx.MockTransport(_parent_handler([]))) as c:
+        uni, sky = defillama.fetch_series("UNI", c, TODAY), defillama.fetch_series("SKY", c, TODAY)
+    assert uni.state == "ok" and {v for _, v in uni.points} == {50.0}
+    assert sky.state == "ok" and {v for _, v in sky.points} == {30.0}  # parent#maker: slug from its children
+    assert defillama._read_map()["SKY"] == {"kind": "protocol", "name": "sky", "v": 2}
+
+
+def test_defillama_parent_beats_an_old_child_and_an_old_saved_choice_is_resolved_once(isolated_cache, parent_ids):
+    defillama._save_choice("AAVE", {"kind": "protocol", "name": "aave-v2"})  # saved before parents were read
+    seen: list[str] = []
+    with httpx.Client(transport=httpx.MockTransport(_parent_handler(seen))) as c:
+        s = defillama.fetch_series("AAVE", c, TODAY)
+        assert {v for _, v in s.points} == {80.0} and len(s.points) == DAYS  # whole history replaced
+        assert defillama._read_map()["AAVE"] == {"kind": "protocol", "name": "aave", "v": 2}
+        seen.clear()
+        defillama.fetch_series("AAVE", c, TODAY)
+    assert seen == ["/summary/fees/aave"]  # resolved once, then the saved choice is used
+
+
+def test_defillama_old_bare_none_is_resolved_again_and_a_new_none_waits_7_days(isolated_cache, parent_ids):
+    defillama._save_choice("UNI", None)  # the old "none" saved before parents were read
+    defillama._save_choice("NOPE", {"none": True, "checked": (TODAY - timedelta(days=6)).isoformat(), "v": 2})
+    seen: list[str] = []
+    with httpx.Client(transport=httpx.MockTransport(_parent_handler(seen))) as c:
+        assert defillama.fetch_series("UNI", c, TODAY).state == "ok"
+        seen.clear()
+        assert defillama.fetch_series("NOPE", c, TODAY).reason == "no protocol"
+        assert seen == []  # checked 6 days ago: not asked yet
+        later = TODAY + timedelta(days=1)
+        assert defillama.fetch_series("NOPE", c, later).reason == "no protocol"
+    assert defillama._read_map()["NOPE"] == {"none": True, "checked": later.isoformat(), "v": 2}
+    assert defillama.saved_choice("NOPE") is None
+
+
+def test_defillama_without_the_parent_list_still_resolves_children(isolated_cache, parent_ids):
+    with httpx.Client(transport=httpx.MockTransport(_parent_handler([], lite_status=503))) as c:
+        s = defillama.fetch_series("AAVE", c, TODAY)
+    assert s.state == "ok" and {v for _, v in s.points} == {0.1}
+    assert "v" not in defillama._read_map()["AAVE"]  # not final: resolved again once the parent list answers
