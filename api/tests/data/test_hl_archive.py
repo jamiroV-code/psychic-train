@@ -258,7 +258,8 @@ def test_ctx_hourly_archives_both_dexes(isolated_cache):
 
 def test_registry_and_handlers_wired():
     specs = {s.dataset_id: s for s in dataset_registry.REGISTRY.all() if s.domain == "research_lake"}
-    assert set(specs) == {"lake_hl_perp_bars", "lake_hl_funding_all", "lake_hl_ctx_hourly"}
+    # Pin move (Step V V-0a, 25-12-26): the option-marks archive shares the research_lake domain.
+    assert set(specs) == {"lake_hl_perp_bars", "lake_hl_funding_all", "lake_hl_ctx_hourly", "direction_option_marks"}
     assert all(s.enabled and s.serves_sections == ("/system",) for s in specs.values())
     handlers = supervisor_adapters.build_default_handlers()
     assert all(handlers[s.handler_id] for s in specs.values())

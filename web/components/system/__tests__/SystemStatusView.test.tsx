@@ -223,4 +223,34 @@ describe("SystemStatusView", () => {
     expect(screen.getByTestId("system-retry-narrative_proxies")).toBeDisabled();
     expect(container.textContent ?? "").not.toMatch(BANNED_STANCE);
   });
+
+  it("shows lost slots of the last 7 days and the slot time of intraday data (Step V V-0a)", async () => {
+    const base = makeStatus().datasets[0];
+    const fetchStatus = vi.fn(async () =>
+      makeStatus({
+        server_time: "2026-12-26T09:00:00Z",
+        datasets: [
+          {
+            ...base,
+            dataset_id: "direction_option_marks",
+            domain: "research_lake",
+            data_day: "2026-12-26",
+            last_bar_utc: "2026-12-26T08:10:00Z",
+            permanent_gaps: ["2026-12-17T04:10:00Z", "2026-12-24T04:10:00Z"],
+          },
+          { ...base, dataset_id: "daily_feed", data_day: "2026-12-25", last_bar_utc: "2026-12-25T00:00:00Z" },
+        ],
+      }),
+    );
+
+    render(<SystemStatusView fetchStatus={fetchStatus} />);
+    const marks = await screen.findByTestId("system-dataset-direction_option_marks");
+    expect(screen.getByTestId("system-lost-direction_option_marks")).toHaveTextContent("Lost (7 days): 1 · 24 Dec 04:10");
+    expect(screen.getByTestId("system-lost-direction_option_marks")).not.toHaveTextContent("17 Dec");
+    expect(marks).toHaveTextContent("2026-12-26 08:10 UTC");
+    const daily = screen.getByTestId("system-dataset-daily_feed");
+    expect(screen.queryByTestId("system-lost-daily_feed")).toBeNull();
+    expect(daily).toHaveTextContent("2026-12-25");
+    expect(daily).not.toHaveTextContent("00:00 UTC");
+  });
 });

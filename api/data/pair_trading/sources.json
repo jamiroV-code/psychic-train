@@ -1647,6 +1647,29 @@
         "record_ref": "process/features/pair-trading/active/pair-trading_16-11-26/phase-05-headlines_PLAN_16-11-26.md#phase-05b-plan-supplement-09-12-26 (owner answers 2026-12-09, CR-P05-11)"
       },
       "stale_after_seconds": 5400
+    },
+    {
+      "id": "binance-option-marks",
+      "label": "Binance options marks (BTC/ETH, every 4 hours)",
+      "family": "options",
+      "hosts": [
+        "eapi.binance.com"
+      ],
+      "docs_url": null,
+      "key_required": false,
+      "phase": "V-0a",
+      "approval": {
+        "status": "approved",
+        "date": "2026-12-25",
+        "scope": {
+          "collect": true,
+          "retain": true,
+          "display": false,
+          "retain_raw": true
+        },
+        "record_ref": "Step V spec (c) V-0a terms line, owner 25-12-26: Binance API Market Data Terms v1.0 (04-12-2026) clauses 1.4, 3.1, 3.3, 4.1, 4.2, 4.3, 6.1, 7.1; Prohibited Use Policy (05-01-2026) section I. Private, non-production research store only; not a live order input without written yes from data.licensing@binance.com (clause 6.1)"
+      },
+      "stale_after_seconds": null
     }
   ]
 }

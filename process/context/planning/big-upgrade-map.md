@@ -7,7 +7,7 @@ date: 24-12-26
 
 # Big Upgrade Map
 
-**Status: Step R phase R1 built (D-48 and D-50 recorded, `retirement-ledger.md` created); Step Q E-1 planned. The owner says "go" for each step; no new PLAN without the owner's approval.** This page is a pointer. When it and the handover differ, the handover wins: `quant-upgrade-handover_14-12-26.md`, sections 0 to 7 (sections 8 to 17 are history).
+**Status: Step R phase R1 built (D-48 and D-50 recorded, `retirement-ledger.md` created); Step Q E-1 PR 1 merged; Step V phase V-0a (option marks) built. The owner says "go" for each step; no new PLAN without the owner's approval.** This page is a pointer. When it and the handover differ, the handover wins: `quant-upgrade-handover_14-12-26.md`, sections 0 to 7 (sections 8 to 17 are history).
 
 ## Read a spec cheaply
 
@@ -62,6 +62,8 @@ Steps 12A and 12B (D-47) wait until the owner trades again. V-0a (option prices)
 2. **Plan check, before the build.** A fresh session that did not write the plan compares it with the spec and today's code, and writes the validate-contract with its `Gate:` line. The builder repairs the plan until the gate is PASS.
 3. **Code review, before each merge.** Another fresh session, which built no part of the step, reviews the PR's exact head and runs the contract's tests itself. This is the EVL run and the independent review of the merge gates. The builder fixes every finding; the reviewer checks those fixes.
 4. **Outside review.** The owner's outside agent also reviews Step 1, Steps 5 to 7 and Steps 9 to 11.
+
+**Outside facts (owner 25-12-26):** whenever a version, limit, term, API behaviour or method would help, the session writes a Gemini Deep Research prompt itself and hands it to the owner, without waiting to be asked (primary sources, dates, UNVERIFIED marks). The result goes through a change note that the other app judges.
 
 The owner's two approvals stay: one to write the plan, then ENTER EXECUTE MODE. Phases, merge gates and the model policy stay too; the builder skips the strategy comparison, which only chooses between helpers. A reviewer gets the spec, the plan and the PR, not the builder's reasoning, and changes no code.
 

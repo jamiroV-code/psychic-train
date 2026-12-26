@@ -93,4 +93,6 @@ def test_existing_dataset_rows_are_literally_unchanged():
         "lake_hl_perp_bars", "lake_hl_funding_all", "lake_hl_ctx_hourly",
         # Pin move (Step 12A, 21-12-26): the owner's Hyperliquid account archive.
         "portfolio_hl",
+        # Pin move (Step V V-0a, 25-12-26): Binance option marks archive.
+        "direction_option_marks",
     }
