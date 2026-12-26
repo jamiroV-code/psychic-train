@@ -74,6 +74,13 @@ def _connect() -> duckdb.DuckDBPyConnection:
     return conn
 
 
+def _first_row(conn: duckdb.DuckDBPyConnection, sql: str, params: list) -> tuple | None:
+    """The first row, or None. Reads the whole result: on DuckDB 2 a `fetchone()` leaves it open, and the next `sql()`
+    or `register()` on the connection fails (`ResourceInUseException`)."""
+    rows = conn.execute(sql, params).fetchall()
+    return rows[0] if rows else None
+
+
 class StoreError(ValueError):
     """A write that would break the store's rules; nothing is written."""
 
@@ -222,7 +229,7 @@ def write_bars(coin_id: str, source_id: str, market: str, interval: str, rows, *
         with budget._Lock(path=d / LOCK):
             existing = sorted(d.glob("*.parquet"))
             with _connect() as conn:
-                stored = conn.execute("SELECT quote FROM read_parquet(?) LIMIT 1", [str(existing[0])]).fetchone()
+                stored = _first_row(conn, "SELECT quote FROM read_parquet(?) LIMIT 1", [str(existing[0])])
         if stored:
             quotes.add(stored[0])
     if len(quotes) != 1:
@@ -352,7 +359,7 @@ def last_bar(coin_id: str, source_id: str, market: str, interval: str) -> pd.Tim
     if not files:
         return None
     with _connect() as conn:
-        t, = conn.execute("SELECT max(ts_open)::TIMESTAMP FROM read_parquet(?)", [str(files[-1])]).fetchone()
+        t, = _first_row(conn, "SELECT max(ts_open)::TIMESTAMP FROM read_parquet(?)", [str(files[-1])])
     return pd.Timestamp(t, tz="UTC") if t is not None else None
 
 
@@ -362,7 +369,7 @@ def first_bar(coin_id: str, source_id: str, market: str, interval: str) -> pd.Ti
     if not files:
         return None
     with _connect() as conn:
-        t, = conn.execute("SELECT min(ts_open)::TIMESTAMP FROM read_parquet(?)", [str(files[0])]).fetchone()
+        t, = _first_row(conn, "SELECT min(ts_open)::TIMESTAMP FROM read_parquet(?)", [str(files[0])])
     return pd.Timestamp(t, tz="UTC") if t is not None else None
 
 
@@ -460,8 +467,7 @@ def read_bars(coin_id: str, interval: str, start, end, *, source_id: str | None 
         return _empty("not-collected-yet", interval, source_id=sid, market=mkt)
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     with _connect() as conn:
-        first, = conn.execute("SELECT min(ts_open)::TIMESTAMP FROM read_parquet(?)",
-                              [[str(p) for p in files]]).fetchone()
+        first, = _first_row(conn, "SELECT min(ts_open)::TIMESTAMP FROM read_parquet(?)", [[str(p) for p in files]])
         step = STEP_S[interval]
         first_bar = pd.Timestamp(first, tz="UTC")
         if interval != base:

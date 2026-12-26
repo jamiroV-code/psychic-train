@@ -11,7 +11,7 @@ from api.data.pair_trading import bar_store
 
 
 def _setting(conn) -> str:
-    return conn.sql("SELECT value FROM duckdb_settings() WHERE name = 'enable_external_file_cache'").fetchone()[0]
+    return conn.sql("SELECT value FROM duckdb_settings() WHERE name = 'enable_external_file_cache'").fetchall()[0][0]
 
 
 def test_the_cache_connection_reads_files_from_disk():
