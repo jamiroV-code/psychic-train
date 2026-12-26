@@ -193,6 +193,13 @@ def test_429_and_418_lose_the_slot_at_once(isolated_cache):
     assert fake.calls == ["/eapi/v1/mark"]
     assert (banned.reason, banned.next_attempt_utc) == ("slot_lost:ip_banned", at(26, 18, 10))
     assert banned.permanent_gaps == ["2026-12-26T04:10:00Z", "2026-12-26T08:10:00Z"]
+    fake.calls.clear()
+    fake.fail.clear()
+    during = run(fake, at(26, 12, 10, 5))  # a manual Retry or the next slot inside the 10-hour ban
+    assert fake.calls == [] and during.reason == "slot_lost:ip_banned" and during.next_attempt_utc == at(26, 18, 10)
+    after = run(fake, at(26, 20, 10, 5))  # after the ban: captures again, and reports 16:10, lost inside the ban
+    assert after.updated and fake.calls == ["/eapi/v1/mark", "/eapi/v1/exchangeInfo"]
+    assert json.loads(bom.ledger_path().read_text())["lost"]["2026-12-26T16:10:00Z"] == "slot_lost:ip_banned"
 
 
 def test_451_stops_capture_until_marker_removed(isolated_cache):
@@ -275,6 +282,38 @@ def test_exchange_info_failure_filters_by_symbol_name(isolated_cache):
     [mark] = read_lines(path)
     assert mark["request"]["expiry_from"] == "symbol"
     assert {r["symbol"] for r in mark["body"]} == KEPT
+
+
+@pytest.mark.parametrize("response, reason", [
+    (httpx.Response(451), "region_blocked"),
+    (httpx.Response(401), "key_or_payment_required"),
+    (httpx.Response(400, json={"code": -2014, "msg": "API-key format invalid."}), "key_or_payment_required"),
+])
+def test_exchange_info_stop_keeps_the_slot_and_stops(isolated_cache, response, reason):
+    fake = FakeBinance()
+    fake.fail["/eapi/v1/exchangeInfo"] = response
+    out = run(fake, at(26, 4, 10, 5))
+    assert (out.status, out.reason, out.updated) == ("unavailable", reason, True)
+    assert out.action_required and "stopped.json" in out.action_required
+    assert out.next_attempt_utc == at(26, 8, 10) and out.last_bar_utc == "2026-12-26T04:10:00Z"
+    assert json.loads(bom.stop_path().read_text())["reason"] == reason
+    [path] = archive_files()
+    assert {r["symbol"] for r in read_lines(path)[0]["body"]} == KEPT
+    assert out.permanent_gaps == []
+    fake.calls.clear()
+    assert run(fake, at(26, 8, 10, 5)).reason == reason and fake.calls == []
+
+
+def test_exchange_info_ban_keeps_the_slot_and_waits(isolated_cache):
+    fake = FakeBinance()
+    fake.fail["/eapi/v1/exchangeInfo"] = httpx.Response(418, headers={"Retry-After": "36000"})
+    out = run(fake, at(26, 4, 10, 5))
+    assert (out.status, out.reason, out.updated) == ("warning", "expiry_from_symbol:ip_banned", True)
+    assert out.next_attempt_utc == at(26, 14, 10, 5) and out.expiry_utc == at(26, 14, 10, 5)
+    assert len(archive_files()) == 1 and out.permanent_gaps == []
+    assert not bom.stop_path().exists()
+    fake.calls.clear()
+    assert run(fake, at(26, 8, 10, 5)).reason == "slot_lost:ip_banned" and fake.calls == []
 
 
 def test_shape_drift_archives_raw_body(isolated_cache):

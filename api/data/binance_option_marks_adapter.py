@@ -128,6 +128,7 @@ def _read_json(path: Path) -> dict | None:
 class _Ledger:
     newest_handled: datetime | None
     lost: dict[str, str]
+    banned_until: datetime | None = None
 
     @classmethod
     def load(cls) -> "_Ledger":
@@ -135,8 +136,10 @@ class _Ledger:
         newest = doc.get("newest_handled_utc")
         raw = doc.get("lost")
         lost = raw if isinstance(raw, dict) else {}
+        banned = doc.get("banned_until_utc")
         return cls(_parse(newest) if isinstance(newest, str) else None,
-                   {str(k): str(v) for k, v in lost.items()})
+                   {str(k): str(v) for k, v in lost.items()},
+                   _parse(banned) if isinstance(banned, str) else None)
 
     def save(self, now: datetime) -> None:
         cutoff = iso(now - KEEP)
@@ -144,7 +147,8 @@ class _Ledger:
         path = ledger_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         cache._atomic_write_json({"schema": SCHEMA, "newest_handled_utc": iso(self.newest_handled)
-                                  if self.newest_handled else None, "lost": dict(sorted(self.lost.items()))}, path)
+                                  if self.newest_handled else None, "lost": dict(sorted(self.lost.items())),
+                                  "banned_until_utc": iso(self.banned_until) if self.banned_until else None}, path)
 
     def gaps(self, now: datetime) -> list[str]:
         cutoff = iso(now - KEEP)
@@ -215,9 +219,10 @@ def _kept(underlying: str, expiry_ms: int, slot_ms: int) -> bool:
     return underlying in UNDERLYINGS and 0 <= expiry_ms - slot_ms <= MAX_DAYS * _DAY_MS
 
 
-def _capture(client: httpx.Client, slot: datetime, out: Outcome) -> tuple[str, str | None]:
-    """Fetch, filter and write one slot; returns its status and reason. Raises `_Failed` only when the mark call
-    fails."""
+def _capture(client: httpx.Client, slot: datetime, out: Outcome) -> tuple[str, str | None, _Failed | None]:
+    """Fetch, filter and write one slot; returns its status, reason and the `exchangeInfo` failure if any (the slot is
+    written either way; the caller still obeys a stop or a ban from that call). Raises `_Failed` only when the mark
+    call fails."""
     mark = _get(client, MARK_PATH, out)
     request: dict[str, Any] = {"path": MARK_PATH, "slot_utc": iso(slot), "filtered": True, "max_days": MAX_DAYS,
                                "underlyings": list(UNDERLYINGS)}
@@ -228,8 +233,9 @@ def _capture(client: httpx.Client, slot: datetime, out: Outcome) -> tuple[str, s
         writer.add(Response(request=request, received_at_utc=received, body=mark))
         writer.flush()
         out.records = writer.records_written
-        return "warning", "shape_drift"
+        return "warning", "shape_drift", None
     info_rows: dict[str, dict] = {}
+    info_failure: _Failed | None = None
     try:
         info = _get(client, INFO_PATH, out)
         rows = info.get("optionSymbols") if isinstance(info, dict) else None
@@ -239,6 +245,7 @@ def _capture(client: httpx.Client, slot: datetime, out: Outcome) -> tuple[str, s
     except _Failed as exc:
         logger.warning("binance_option_marks: exchangeInfo failed (%s); expiry taken from symbol names", exc.kind)
         request["expiry_from"] = "symbol"
+        info_failure = exc
     slot_ms = int(slot.timestamp() * 1000)
     kept: list[str] = []
     for row in mark:
@@ -260,7 +267,12 @@ def _capture(client: httpx.Client, slot: datetime, out: Outcome) -> tuple[str, s
             body=[{k: info_rows[s].get(k) for k in SYMBOL_FIELDS} for s in kept if s in info_rows]))
     writer.flush()
     out.records = writer.records_written
-    return ("current", None) if info_rows else ("warning", "expiry_from_symbol")
+    if info_rows:
+        return "current", None, None
+    reason = "expiry_from_symbol"
+    if info_failure is not None and (info_failure.kind in _LOSE_NOW or info_failure.kind in _STOP):
+        reason = f"expiry_from_symbol:{info_failure.kind}"
+    return "warning", reason, info_failure
 
 
 def _lose(ledger: _Ledger, slot: datetime, reason: str, out: Outcome) -> None:
@@ -290,7 +302,8 @@ def run(now: datetime | None = None, *, transport: httpx.BaseTransport | None = 
         t = max(ledger.newest_handled + PERIOD, slot_of(now - KEEP) + PERIOD)
         while t <= last_closed:
             if not slot_file(t).exists() and iso(t) not in ledger.lost:
-                ledger.lost[iso(t)] = lost_reason
+                banned = ledger.banned_until is not None and t < ledger.banned_until
+                ledger.lost[iso(t)] = "slot_lost:ip_banned" if banned else lost_reason
                 missed.append(t)
             t += PERIOD
         ledger.newest_handled = max(ledger.newest_handled, last_closed)
@@ -332,6 +345,13 @@ def run(now: datetime | None = None, *, transport: httpx.BaseTransport | None = 
             out.last_bar_utc = iso(slot)
             out.next_attempt_utc = nxt if missed else None
             return out
+        if ledger.banned_until is not None and now < ledger.banned_until:  # a 418 ban holds, also for a manual Retry
+            ledger.lost.setdefault(iso(slot), "slot_lost:ip_banned")
+            ledger.newest_handled = slot
+            out.status, out.reason = "unavailable", ledger.lost[iso(slot)]
+            out.action_required = _lost_message(slot, out.reason)
+            out.next_attempt_utc = max(nxt, ledger.banned_until)
+            return out
         if iso(slot) in ledger.lost:  # lost earlier in this window (429/418): wait for the next slot
             out.status, out.reason = "unavailable", ledger.lost[iso(slot)]
             out.action_required = _lost_message(slot, out.reason)
@@ -346,29 +366,46 @@ def run(now: datetime | None = None, *, transport: httpx.BaseTransport | None = 
             return out
         with client:
             try:
-                status, reason = _capture(client, slot, out)
+                status, reason, info_failure = _capture(client, slot, out)
             except _Failed as exc:
                 _handle_failure(exc, ledger, slot, now, nxt, out)
                 return out
         ledger.newest_handled = slot
         out.updated = True
         out.last_bar_utc = iso(slot)
-        if missed:  # this slot is stored, but earlier ones were lost: keep the alert (P6) until the next slot
+        if info_failure is not None and info_failure.kind in _STOP:  # slot kept; the stop still holds (R1-1)
+            _write_stop(info_failure.kind, now)
+            out.status, out.reason = "unavailable", info_failure.kind
+            out.action_required = _stop_message(info_failure.kind)
             out.next_attempt_utc = nxt
+            return out
+        wait = nxt
+        if info_failure is not None and info_failure.retry_after:  # 418 on exchangeInfo: never call before it ends
+            wait = max(nxt, now + timedelta(seconds=info_failure.retry_after))
+            out.expiry_utc = wait
+            ledger.banned_until = now + timedelta(seconds=info_failure.retry_after)
+        if missed:  # this slot is stored, but earlier ones were lost: keep the alert (P6) until the next slot
+            out.next_attempt_utc = wait
         else:
             out.status, out.reason, out.action_required = status, reason, None
+            if wait != nxt:
+                out.next_attempt_utc = wait
         return out
     finally:
         ledger.save(now)
         out.permanent_gaps = ledger.gaps(now)
 
 
+def _write_stop(reason: str, now: datetime) -> None:
+    path = stop_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cache._atomic_write_json({"schema": SCHEMA, "reason": reason, "since_utc": iso(now)}, path)
+
+
 def _handle_failure(exc: _Failed, ledger: _Ledger, slot: datetime, now: datetime, nxt: datetime,
                     out: Outcome) -> None:
     if exc.kind in _STOP:
-        path = stop_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        cache._atomic_write_json({"schema": SCHEMA, "reason": exc.kind, "since_utc": iso(now)}, path)
+        _write_stop(exc.kind, now)
         ledger.lost[iso(slot)] = exc.kind
         ledger.newest_handled = slot
         out.status, out.reason = "unavailable", exc.kind
@@ -379,7 +416,8 @@ def _handle_failure(exc: _Failed, ledger: _Ledger, slot: datetime, now: datetime
         _lose(ledger, slot, f"slot_lost:{exc.kind}", out)
         out.next_attempt_utc = nxt
         if exc.retry_after:
-            out.next_attempt_utc = max(nxt, now + timedelta(seconds=exc.retry_after))
+            ledger.banned_until = now + timedelta(seconds=exc.retry_after)
+            out.next_attempt_utc = max(nxt, ledger.banned_until)
         return
     for offset in RETRY_AT:
         if now < slot + offset:
