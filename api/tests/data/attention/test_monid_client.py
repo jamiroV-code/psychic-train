@@ -100,3 +100,29 @@ def test_a_429_keeps_monids_limit_headers_and_words_in_the_reason():
     assert res.kind == "halt" and res.status == 429
     assert res.reason.startswith("http-429:retry-after=1800,x-ratelimit-limit=50")
     assert res.reason.endswith(":Too many requests: hourly limit")
+
+
+def test_a_short_429_wait_is_waited_out_and_asked_once_more():
+    """PC 26-12-26: "Rate limited. Retry after 65s" after 33 calls in the hour stopped TikTok for the day."""
+    answers = [httpx.Response(429, json={"error": "Rate limited. Retry after 65s"}),
+               httpx.Response(200, json={"status": "COMPLETED", "output": [{"a": 1}]})]
+    sleeps: list[float] = []
+    with _client(lambda _r: answers.pop(0)) as c:
+        res = monid_client.run(c, "k", "/x", {}, sleep=sleeps.append)
+    assert res.kind == "ok" and sleeps == [66.0] and answers == []
+
+
+def test_a_second_refusal_or_a_long_wait_still_halts():
+    calls: list[int] = []
+
+    def twice(_r):
+        calls.append(1)
+        return httpx.Response(429, headers={"Retry-After": "30"})
+
+    with _client(twice) as c:
+        assert monid_client.run(c, "k", "/x", {}, sleep=lambda _s: None).kind == "halt"
+    assert len(calls) == 2  # one retry only
+    calls.clear()
+    with _client(lambda _r: (calls.append(1), httpx.Response(429, headers={"Retry-After": "1800"}))[1]) as c:
+        assert monid_client.run(c, "k", "/x", {}, sleep=lambda _s: None).kind == "halt"
+    assert len(calls) == 1  # 30 minutes is not waited out
