@@ -450,7 +450,7 @@ def run_liqtide(ctx: JobContext) -> DatasetRunResult:
 def run_regime_composite(ctx: JobContext) -> DatasetRunResult:
     from api.analytics.regime import components
 
-    with fred_adapter.cached_reads_only(), defillama_adapter.cached_reads_only():
+    with fred_adapter.cached_reads_only(), defillama_adapter.cached_reads_only(), etf_flows_adapter.cached_reads_only():
         result = components.build_regime_components()
 
     if result.reproduced is not None and not result.reproduced.empty:

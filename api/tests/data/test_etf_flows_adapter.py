@@ -192,3 +192,45 @@ def test_etf_live_farside_single_request(isolated_cache):
         pytest.fail(f"Farside {result.status}: {result.reason}")
     assert result.df["date"].min() == pd.Timestamp("2024-01-11")
     assert len(result.df) > 600
+
+
+class TestCachedReadsOnly:
+    """Step R R1-L1: pages and the regime job read the ETF cache only, so the day's single Farside fetch is made by
+    the supervisor's `liqtide` run, inside its audit scope (counted), as FRED and DefiLlama already are."""
+
+    def test_no_request_and_status_from_the_cache(self, isolated_cache):
+        never = _client(lambda r: pytest.fail("cache-only read made a request"))
+        with etf.cached_reads_only():
+            empty = etf.fetch_btc_spot_flows(client=never, force=True)
+        assert empty.status == "unavailable" and empty.df.empty and "supervisor" in empty.reason
+        etf.fetch_btc_spot_flows(client=_client(lambda r: httpx.Response(200, text=FIXTURE)))
+        with etf.cached_reads_only():
+            ok = etf.fetch_btc_spot_flows(client=never)
+        assert ok.status == "ok" and ok.df["date"].min() == pd.Timestamp("2024-01-11")
+
+    def test_failed_attempt_today_reads_as_stale(self, isolated_cache):
+        etf.fetch_btc_spot_flows(client=_client(lambda r: httpx.Response(200, text=FIXTURE)))
+
+        def boom(request):
+            raise httpx.ConnectTimeout("timed out", request=request)
+
+        etf.fetch_btc_spot_flows(client=_client(boom), force=True)
+        with etf.cached_reads_only():
+            stale = etf.fetch_btc_spot_flows(client=_client(lambda r: pytest.fail("request")))
+        assert stale.status == "stale" and "timed out" in stale.reason and not stale.df.empty
+
+
+def test_regime_paths_never_fetch_farside(isolated_cache, monkeypatch):
+    from api.analytics.regime import components
+    from api.data import refresh_worker, supervisor_adapters
+
+    monkeypatch.setattr(etf, "_fetch_html", lambda *a, **k: pytest.fail("regime path fetched Farside"))
+    seen = []
+    real = components.build_regime_components
+    monkeypatch.setattr(components, "build_regime_components",
+                        lambda: seen.append(etf.fetch_btc_spot_flows().status) or real())
+    supervisor_adapters.run_regime_composite(None)
+    monkeypatch.setattr(refresh_worker, "is_running", lambda: True)
+    with refresh_worker.reads_cache_only_if_running():
+        seen.append(etf.fetch_btc_spot_flows().status)
+    assert seen == ["unavailable", "unavailable"]
