@@ -188,4 +188,12 @@ The next PR starts after that. Test context: `process/context/all-context.md` an
 
 ## Validate Contract
 
-Status: not written (the plan check writes it).
+- **Validator:** Antigravity (D-53 independent plan check, round 1, 26-12-26)
+- **Checked head:** `4a6cab10` on `claude/step1-lakehouse` (base `main` `cdeb25ef`)
+- **Report:** `~/Documents/step1-plan-check-r1_26-12-26.md`
+- **Gate: CONDITIONAL**
+- **Required repairs before `Gate: PASS`:**
+  - **F-1 (HIGH):** P3's `received_at_utc >= go_live` live rule misclassifies `lake_backfill_funding.py` (P7) runs after `go_live` as live (`ok`) instead of `backfill`, breaking `as_of(..., availability='exchange_close')` visibility and `first_live_mirror`. Exempt backfill-origin writes, enforce chronological archive processing, and state `knowledge_ts_utc = commit_time` (W6).
+  - **F-2 (HIGH — lookahead/off-by-one):** F9 floors funding `time` to the payment hour `h` instead of rounding to nearest hour and subtracting `1h` (`event_ts_utc = payment_hour - 1h`, S1 A3-1 / MF 4.2); negative millisecond jitter causes a 1-hour lookahead. State the same period-open rule (`- 8h`) for PR 6 Binance funding (S1 A3-7).
+  - **F-3 (MEDIUM):** Change P4 from `T < received_at_utc` to `t + step <= received_at_utc` (1 ms forming-bar edge); clarify P6 so W3 withdrawal checks load all active stored dates `>= min(batch.event_ts_utc)` (no upper bound that misses a withdrawn trailing date).
+  - **F-4 (MEDIUM):** Specify `lake_archive_ingest`'s cadence/upstream (P2) and 20-min `HEAVY_LOCK` yield (P9); account for `AC-MF-2`, `AC-MF-3`, and `AC-MF-35`; record the S1 (c) N5 `deploy/migrate-data-root.ps1` verification; add `lake_backfill_funding.py` to `require_single_root()` / `test_cache_split_roots.py` and `enable_external_file_cache=false` for legacy views.
