@@ -110,4 +110,13 @@ A fresh session that did not write this plan checks it against the spec, the cha
 
 ## Validate Contract
 
-Status: not written (the plan check writes it).
+- **Plan validator:** Antigravity (fresh session; did not write the plan, D-53)
+- **Date:** 2026-12-26
+- **Checked commit:** `c7c54e5d` on `claude/duckdb-201-pin` (against `main` `cdeb25ef` and `origin/claude/quant-step1-specs` `000fc63d`)
+- **Report:** `~/Documents/duckdb-pin-plan-check-r1_26-12-26.md`
+- **Gate:** `PASS`
+
+### Non-blocking notes for EXECUTE
+
+- **N1 (F5 / D3 count):** `bar_store.py:183, 301, 463, 599, 602` + `cache.py:474` are **6** multi-file `read_parquet` call sites across 5 functions; ensure the guard allowlists all 6 call sites (or all 5 functions) explicitly.
+- **N2 (P3 guard scope):** Consider scanning any module calling `cache._connect()` (e.g. `api/data/etf_flows_adapter.py:111`) alongside `cache.py` and `bar_store.py` for `.fetchone(`/`.fetchmany(`.
