@@ -10,6 +10,9 @@ owner's own connection.
 * A coin whose store already holds yesterday is skipped, so a restart costs no requests. A coin a venue does not list
   is a fact (`not listed`), not a failure, and is retried only on the next daily pass.
 * Stores are written with the usual first-observation-wins merge (`store.write_series`), so a re-run is harmless.
+  DefiLlama is the exception (`REPLACE_HISTORY`): it revises recent days for a while (23-12-26 HYPE stored $0.19M,
+  later $5.09M) and a coin's choice can move to its parent group, so each coin is read once per UTC day, even when
+  current, and its whole history is replaced ("replace-history").
 * Nothing leaves the thread: every coin and every pass is isolated, and logs carry counts and reason classes only.
 * `SCREENER_REFRESH_WORKER=0` turns it off with the other workers; `SPOT_VOLUME_REFRESH=0` turns off just this one.
 
@@ -46,6 +49,18 @@ SOURCES = {
     **{v: (f, spot_volume.STORES[v], spot_volume.PACE_SECONDS[v]) for v, f in spot_volume.FETCHERS.items()},
     "defillama": (defillama.fetch_series, defillama.SOURCE, 0.3),
 }
+
+
+REPLACE_HISTORY = frozenset({"defillama"})
+
+
+def _rewritten_today(source: str, symbol: str, now: datetime) -> bool:
+    """True when the store file was written on this UTC day (a replace-history coin is read once a day)."""
+    try:
+        mtime = store.store_path(source, symbol).stat().st_mtime
+    except OSError:
+        return False
+    return datetime.fromtimestamp(mtime, tz=timezone.utc).date() >= now.date()
 
 
 def _utc_now() -> datetime:
@@ -109,10 +124,15 @@ def refresh_once(symbols: list[str], *, today: date, client: httpx.Client, sleep
                 if facts_dirty:
                     _write_facts(venue, today_iso, facts)
                 return out
-            newest = _newest(store_name, sym)
-            if newest is not None and newest >= today - timedelta(days=1):
-                counts["skipped"] += 1
-                continue
+            if venue in REPLACE_HISTORY:
+                if _rewritten_today(store_name, sym, _utc_now()):
+                    counts["skipped"] += 1
+                    continue
+            else:
+                newest = _newest(store_name, sym)
+                if newest is not None and newest >= today - timedelta(days=1):
+                    counts["skipped"] += 1
+                    continue
             if sym in facts:
                 counts["fact"] += 1
                 continue
@@ -145,7 +165,8 @@ def refresh_once(symbols: list[str], *, today: date, client: httpx.Client, sleep
             if effect == venue_classifier.EFFECT_DATA:
                 consecutive_transient = 0
                 try:
-                    counts["written"] += store.write_series(series, today=today)
+                    mode = "replace-history" if venue in REPLACE_HISTORY else "first"
+                    counts["written"] += store.write_series(series, today=today, mode=mode)
                     counts["ok"] += 1
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("spot volume store write failed for %s %s: %s", venue, sym, type(exc).__name__)
