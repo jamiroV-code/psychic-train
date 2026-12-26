@@ -7,7 +7,7 @@ date: 24-12-26
 
 # Big Upgrade Map
 
-**Status: Step R phase R1 built (D-48 and D-50 recorded, `retirement-ledger.md` created); Step Q E-1 PR 1 merged; Step V phase V-0a (option marks) built. The owner says "go" for each step; no new PLAN without the owner's approval.** This page is a pointer. When it and the handover differ, the handover wins: `quant-upgrade-handover_14-12-26.md`, sections 0 to 7 (sections 8 to 17 are history).
+**Status: Step R phase R1 built (D-48 and D-50 recorded, `retirement-ledger.md` created); Step Q E-1 PR 1 merged; Step V phase V-0a (option marks) built; DuckDB pin on 2.0.1 LTS, the PR that comes before Step 1. The owner says "go" for each step; no new PLAN without the owner's approval.** This page is a pointer. When it and the handover differ, the handover wins: `quant-upgrade-handover_14-12-26.md`, sections 0 to 7 (sections 8 to 17 are history).
 
 ## Read a spec cheaply
 

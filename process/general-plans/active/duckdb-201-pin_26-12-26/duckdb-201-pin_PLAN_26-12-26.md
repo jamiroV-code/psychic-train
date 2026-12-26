@@ -2,7 +2,7 @@
 name: plan:duckdb-201-pin
 description: "Move the api's DuckDB pin from 1.5.5 to 2.0.1 LTS in its own PR before Step 1's PLAN (owner 25-12-26), with the scope of Step 1 spec M5a: open results, multi-file types (#28070), SQL search, transactions, Linux fix, live check."
 date: 26-12-26
-status: written 26-12-26; waits for the plan check (D-53), then the owner's ENTER EXECUTE MODE
+status: built 26-12-26 (steps 1 to 4); PR in review; live check D7 after the merge
 metadata:
   node_type: memory
   type: plan
@@ -11,7 +11,7 @@ metadata:
 # DuckDB 2.0.1 pin - PLAN
 
 **Date**: 26-12-26
-**Status**: written; waits for the plan check of a fresh session (D-53), then ENTER EXECUTE MODE
+**Status**: built 26-12-26 (steps 1 to 4); PR in review; live check D7 after the merge
 **Complexity**: SIMPLE (about 2 to 3 h, 5 steps, no new dependency, no data change)
 
 Spec: `process/research/specs/step-01-bitemporal-lakehouse-spec.md` on the spec branches (commit `21c56a32` or newer), F9, M5 and **M5a** (the scope of this PR); change note `~/Documents/duckdb-201-pin-change-note_25-12-26.md`, judged APPROVE by agy (`~/Documents/change-notes-judgement-2_25-12-26.md`). Owner decision 25-12-26: Step 1 is built on DuckDB 2.0.1 LTS, the pin moves first in its own PR. Owner go to write this plan: 26-12-26. Written against `main` at `cdeb25ef`. Builder: Claude; reviewer: agy (D-53).
@@ -103,10 +103,10 @@ A fresh session that did not write this plan checks it against the spec, the cha
 ## Resume and Execution Handoff
 
 1. Selected plan file: `process/general-plans/active/duckdb-201-pin_26-12-26/duckdb-201-pin_PLAN_26-12-26.md`
-2. Last completed step: plan written 26-12-26; nothing built.
-3. Validate-contract status: not written.
+2. Last completed step: checklist step 4 (26-12-26). N1 and N2 of the contract are in the guard.
+3. Validate-contract status: `Gate: PASS`.
 4. Supporting files: Step 1 spec F9, M5, M5a; the change note and its judgement; `api/data/cache.py:170-185`, `api/data/pair_trading/bar_store.py`; `scripts/pc-sync/sync-main.ps1`.
-5. Next step: plan check. After `Gate: PASS` and ENTER EXECUTE MODE: re-read the touchpoints on current `main`, start at checklist step 1.
+5. Next step: CI green on the exact head, review, the owner's merge, then the live check D7. No full test run on the owner's PC: on 26-12-26 the load of test runs stalled the live API from about 12:03 to 12:24 UTC.
 
 ## Validate Contract
 
