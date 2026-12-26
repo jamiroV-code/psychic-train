@@ -12,6 +12,7 @@ The key is passed in by the caller, sent only in the header, and never logged or
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -26,6 +27,10 @@ USER_AGENT = "my-site-narrative-voices/1.0 (+https://github.com/jamiroV-code/psy
 REQUEST_TIMEOUT_S = 30.0
 MAX_POLLS = 6
 POLL_SLEEP_S = 5.0
+# A 429 that names a short wait ("Rate limited. Retry after 65s", PC 26-12-26 after 33 calls in the hour, under our
+# own 40/h) is waited out and the run asked once more; only a second refusal, or a longer or missing wait, halts.
+MAX_RETRY_WAIT_S = 120.0
+_RETRY_AFTER_RE = re.compile(r"retry\s+after\s+(\d+(?:\.\d+)?)\s*s", re.IGNORECASE)
 DONE = frozenset({"SUCCEEDED", "SUCCESS", "COMPLETED", "DONE", "OK"})
 FAILED = frozenset({"FAILED", "ERROR", "TIMED_OUT", "ABORTED", "CANCELLED", "CANCELED"})
 
@@ -67,6 +72,21 @@ def _refusal_detail(resp: httpx.Response) -> str:
     doc = _body(resp)
     detail = _error_detail(doc) if doc else ""
     return (":" + ",".join(parts) if parts else "") + detail
+
+
+def retry_wait_s(resp: httpx.Response) -> float | None:
+    """Seconds Monid asks us to wait on a 429 (Retry-After header in seconds, or "Retry after Ns" in its text)."""
+    if resp.status_code != 429:
+        return None
+    raw = (resp.headers.get("retry-after") or "").strip()
+    try:
+        if raw:
+            return max(0.0, float(raw))
+    except ValueError:
+        pass
+    doc = _body(resp)
+    m = _RETRY_AFTER_RE.search(json.dumps(doc) if doc else resp.text[:500])
+    return float(m.group(1)) if m else None
 
 
 def _classify(resp: httpx.Response) -> RunResult | None:
@@ -117,9 +137,13 @@ def _output(doc: dict) -> RunResult | None:
 def run(client: httpx.Client, key: str, endpoint: str, payload: dict, *,
         sleep: Callable[[float], None] = time.sleep, provider: str = PROVIDER) -> RunResult:
     """One run of `endpoint` with `payload` as its input; polls an accepted (202) run up to MAX_POLLS times."""
+    body = {"provider": provider, "endpoint": endpoint, "input": payload, "maxCost": 0}
     try:
-        resp = client.post(f"{BASE_URL}{RUN_PATH}", headers=_headers(key), timeout=REQUEST_TIMEOUT_S,
-                           json={"provider": provider, "endpoint": endpoint, "input": payload, "maxCost": 0})
+        resp = client.post(f"{BASE_URL}{RUN_PATH}", headers=_headers(key), timeout=REQUEST_TIMEOUT_S, json=body)
+        wait = retry_wait_s(resp)
+        if wait is not None and wait <= MAX_RETRY_WAIT_S:
+            sleep(wait + 1.0)
+            resp = client.post(f"{BASE_URL}{RUN_PATH}", headers=_headers(key), timeout=REQUEST_TIMEOUT_S, json=body)
     except httpx.HTTPError as exc:
         return RunResult("error", reason=type(exc).__name__)
     bad = _classify(resp)
