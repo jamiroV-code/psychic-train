@@ -56,6 +56,10 @@ Spec: `process/research/specs/step-01-bitemporal-lakehouse-spec.md` on the spec 
 
 Not touched: `cache.py` (already reads every result whole), every other module, the deploy scripts.
 
+## Blast Radius
+
+Every DuckDB read of the site: the Screener's price files and LiqTide (`cache.py`), Pair Trading bars (`bar_store.py`), ETF flows and the other `cache._connect()` readers. A wrong result would show as wrong or empty charts, not as stored damage: DuckDB writes nothing (F3). Risks: (1) a 2.0 behaviour change outside the tests: the full suite (F2) and the live check D7 are the nets; (2) the PC restart after `uv sync` takes longer than the sync script's wait, as with R1 (F8): the script retries and alerts; (3) a revert is one PR, clean (F3).
+
 ## Implementation Checklist (failing test first, one commit each)
 
 1. `test_duckdb_2_rules.py` and the `test_duckdb_file_cache_off.py` change, on 1.5.5: the guard fails on the four `fetchone()` calls (red), the rest passes.
