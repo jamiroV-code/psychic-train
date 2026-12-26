@@ -41,7 +41,7 @@ from typing import Callable, Iterator
 
 import pandas as pd
 
-from api.data import cache, ccxt_adapter, defillama_adapter, fred_adapter, freshness, pairs_universe
+from api.data import cache, ccxt_adapter, defillama_adapter, etf_flows_adapter, fred_adapter, freshness, pairs_universe
 from api.data import watchlist as watchlist_store
 
 logger = logging.getLogger(__name__)
@@ -542,7 +542,8 @@ def is_running() -> bool:
 def reads_cache_only_if_running() -> Iterator[None]:
     """Cache-only reads while the worker or supervisor runs; S1 fetch-through otherwise."""
     if is_running():
-        with ccxt_adapter.cached_reads_only(), fred_adapter.cached_reads_only(), defillama_adapter.cached_reads_only():
+        with ccxt_adapter.cached_reads_only(), fred_adapter.cached_reads_only(), defillama_adapter.cached_reads_only(), \
+                etf_flows_adapter.cached_reads_only():
             yield
     else:
         yield

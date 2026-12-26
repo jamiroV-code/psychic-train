@@ -30,11 +30,13 @@ written all-or-nothing through `cache._atomic_to_parquet` (KG5).
 from __future__ import annotations
 
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Literal
+from typing import Iterator, Literal
 
 import httpx
 import pandas as pd
@@ -62,6 +64,19 @@ HEADERS = {
 CHALLENGE_MARKERS = ("just a moment", "checking your browser", "cf-error", "cf-chl-", "captcha")
 
 Status = Literal["ok", "unavailable", "stale"]
+
+_cached_reads_only: ContextVar[bool] = ContextVar("etf_flows_cached_reads_only", default=False)
+
+
+@contextmanager
+def cached_reads_only() -> Iterator[None]:
+    """Serve from cache only, without a Farside request (pages and the regime job). The supervisor's `liqtide` run
+    makes the day's fetch inside its audit scope, so every audit of this feed is counted (Step R R1-L1)."""
+    token = _cached_reads_only.set(True)
+    try:
+        yield
+    finally:
+        _cached_reads_only.reset(token)
 
 
 @dataclass
@@ -280,6 +295,13 @@ def fetch_btc_spot_flows(client: httpx.Client | None = None, force: bool = False
     """
     try:
         cached = read_cached()
+        if _cached_reads_only.get():
+            _, earlier_failure = _todays_attempt()
+            if cached.empty:
+                return EtfFlowsResult(cached, "unavailable", earlier_failure or "not fetched yet (the supervisor fetches it)")
+            if earlier_failure:
+                return EtfFlowsResult(cached, "stale", f"today's fetch failed ({earlier_failure}); showing cached data")
+            return EtfFlowsResult(cached, "ok")
         if not force:
             attempted, earlier_failure = _todays_attempt()
             if attempted:
