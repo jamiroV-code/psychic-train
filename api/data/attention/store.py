@@ -3,7 +3,8 @@
 Only COMPLETED UTC days (date < today) are kept: a partial day would freeze a
 wrong value. One row per day; the first observation wins, except for Trends, whose
 daily pull replaces the whole series (mode "replace-series") and is also frozen per
-pull date. Paths resolve at call time so tests can redirect `cache.CACHE_ROOT`.
+pull date. DefiLlama fees use mode "replace-history": its daily read returns the whole history, and the provider
+revises recent days for a while, so each good read replaces the stored series. Paths resolve at call time so tests can redirect `cache.CACHE_ROOT`.
 """
 from __future__ import annotations
 
@@ -40,7 +41,10 @@ def read_points(source: str, symbol: str) -> list[tuple[date, float]]:
         raise StoreReadError(f"unreadable store file {path.name}") from exc
 
 
-WRITE_MODES = ("first", "replace-series")
+WRITE_MODES = ("first", "replace-series", "replace-history")
+# A replace-history pull may not shrink the stored series by more than this share (a cut-off answer must not erase
+# good history).
+MAX_HISTORY_SHRINK = 0.1
 # A replace-series pull shorter than this never replaces (a short pull must not shrink a good series).
 MIN_REPLACE_DAYS = 90
 
@@ -61,12 +65,25 @@ def _replaceable(points: list[tuple[date, float]]) -> bool:
     return all((b[0] - a[0]).days == 1 for a, b in pairwise(points))
 
 
+def _history_ok(points: list[tuple[date, float]], stored: int) -> bool:
+    """A replace-history pull: non-empty, increasing days, finite values >= 0 (no bool), and not much shorter than
+    what is stored."""
+    if not points or len(points) < stored * (1 - MAX_HISTORY_SHRINK):
+        return False
+    if not all(not isinstance(v, bool) and isinstance(v, (int, float)) and 0 <= v < float("inf") for _, v in points):
+        return False
+    return all(b[0] > a[0] for a, b in pairwise(points))
+
+
 def write_series(series: SourceSeries, today: date | None = None, mode: str = "first") -> int:
     """Store completed days; return the number of new rows.
 
     mode "first": merge, the first observation of a day wins (every source but Trends).
     mode "replace-series": the stored series becomes exactly this pull's completed days (one request
     scale, nothing stitched); a pull that fails `_replaceable` changes nothing.
+    mode "replace-history": the same for full-history sources in their own unit (DefiLlama fees, USD): the file is
+    rewritten on every good pull, even when nothing changed, and the return value counts new or changed days. A pull
+    that fails `_history_ok` changes nothing.
     """
     if mode not in WRITE_MODES:
         raise ValueError(f"unknown store mode {mode!r}")
@@ -78,6 +95,16 @@ def write_series(series: SourceSeries, today: date | None = None, mode: str = "f
             return 0
         _write_frame(path, [d for d, _ in pulled], [float(v) for _, v in pulled])
         return len(pulled)
+    if mode == "replace-history":
+        pulled = sorted({d: v for d, v in series.points if d < today}.items())
+        try:
+            old = dict(read_points(series.source, series.symbol))
+        except StoreReadError:
+            old = {}
+        if not _history_ok(pulled, len(old)):
+            return 0
+        _write_frame(path, [d for d, _ in pulled], [float(v) for _, v in pulled])
+        return sum(1 for d, v in pulled if old.get(d) != float(v))
     merged: dict[date, float] = dict(read_points(series.source, series.symbol))
     existing = len(merged)
     for d, v in series.points:

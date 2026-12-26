@@ -9,6 +9,7 @@ import pytest
 
 from api.data import spot_volume_refresh
 from api.data.attention import defillama, registry, spot_volume, store
+from api.data.attention.types import SourceSeries
 
 TODAY = date(2026, 10, 31)
 DAYS = 100  # completed days returned by the fake venues: above the 90-day Discovery gate
@@ -398,3 +399,36 @@ def test_defillama_without_the_parent_list_still_resolves_children(isolated_cach
         s = defillama.fetch_series("AAVE", c, TODAY)
     assert s.state == "ok" and {v for _, v in s.points} == {0.1}
     assert "v" not in defillama._read_map()["AAVE"]  # not final: resolved again once the parent list answers
+
+
+# --- replace-history for DefiLlama (26-12-26: AAVE kept its old small v2 fees and the new parent fees were appended) --
+
+def test_replace_history_corrects_stored_days_and_never_shrinks_much(isolated_cache):
+    old = [(TODAY - timedelta(days=k), 1.0) for k in range(20, 0, -1)]
+    assert store.write_series(SourceSeries("defillama", "AAVE", old, "ok"), today=TODAY) == 20
+    new = [(d, 100.0) for d, _ in old]
+    assert store.write_series(SourceSeries("defillama", "AAVE", new, "ok"), today=TODAY, mode="replace-history") == 20
+    assert {v for _, v in store.read_points("defillama", "AAVE")} == {100.0}
+    # Same pull again: nothing changed, file still rewritten (so the refresh reads the coin once a day).
+    assert store.write_series(SourceSeries("defillama", "AAVE", new, "ok"), today=TODAY, mode="replace-history") == 0
+    # A cut-off answer (half the days) or a bad value never replaces.
+    assert store.write_series(SourceSeries("defillama", "AAVE", new[10:], "ok"), today=TODAY,
+                              mode="replace-history") == 0
+    assert store.write_series(SourceSeries("defillama", "AAVE", new[:-1] + [(new[-1][0], float("nan"))], "ok"),
+                              today=TODAY, mode="replace-history") == 0
+    assert len(store.read_points("defillama", "AAVE")) == 20
+
+
+def test_refresh_rereads_a_current_defillama_coin_once_a_day_and_replaces_revised_days(isolated_cache, client,
+                                                                                     monkeypatch):
+    stale = [(d, 2.0) for d in [TODAY - timedelta(days=k) for k in range(DAYS, 0, -1)]]
+    store.write_series(SourceSeries("defillama", "BTC", stale, "ok"), today=TODAY)  # current, but revised since
+    import os
+    path = store.store_path("defillama", "BTC")
+    os.utime(path, (0, 0))  # written on an earlier day
+    defillama._save_choice("BTC", {"kind": "protocol", "name": "btc-main", "v": 2})
+    first = spot_volume_refresh.refresh_once(["BTC"], today=TODAY, client=client, sleep=lambda _s: None)
+    assert first["defillama"]["ok"] == 1 and first["defillama"]["written"] > 0
+    assert {v for _, v in store.read_points("defillama", "BTC")} == {7.0}
+    again = spot_volume_refresh.refresh_once(["BTC"], today=TODAY, client=client, sleep=lambda _s: None)
+    assert again["defillama"]["skipped"] == 1  # read once per UTC day
