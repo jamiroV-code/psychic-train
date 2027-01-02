@@ -141,14 +141,15 @@ def digest(rules: RuleSet) -> str:
 # ---------------------------------------------------------------- what gives less room
 
 WHOLE = {"strategies.*.what", "selection", "order", "required_feeds", "limits.shock.not_alone"}              # one thing, however much stands in it
+# The sizes of the shocks wait: a larger crash counts a short as a larger gain, so it gives the longs beside it more room.
 LESS: dict[str, Literal["smaller", "larger", "waits"]] = {
     "v": "waits", "decision_time": "waits", "perps_usd": "smaller", "spot_usd": "smaller", "order": "waits", "selection": "waits", "required_feeds": "waits",
     "strategies.*.what": "waits", "strategies.*.share": "smaller", "strategies.*.largest": "smaller", "strategies.*.warn": "smaller", "strategies.*.pause": "smaller",
     "strategies.*.orders_a_day": "smaller", "strategies.*.turnover_a_week": "smaller", "strategies.*.wait_hours": "larger",
     "room.table.*.*": "smaller", "room.max_age_hours": "smaller", "reductions.*": "smaller", "funding_hours": "waits", "leverage": "smaller",
     "limits.one_side": "waits", "limits.one_strategy": "waits", "limits.gross": "smaller", "limits.shorts": "smaller", "limits.funding.long": "smaller", "limits.funding.short": "smaller",
-    "limits.shock.limit": "smaller", "limits.shock.crash.*": "larger", "limits.shock.crash_others": "larger", "limits.shock.shorts_that_stay": "smaller",
-    "limits.shock.rise.*": "larger", "limits.shock.rise_others": "larger", "limits.shock.one_coin": "larger", "limits.shock.not_alone": "waits",
+    "limits.shock.limit": "smaller", "limits.shock.crash.*": "waits", "limits.shock.crash_others": "waits", "limits.shock.shorts_that_stay": "smaller",
+    "limits.shock.rise.*": "waits", "limits.shock.rise_others": "waits", "limits.shock.one_coin": "larger", "limits.shock.not_alone": "waits",
     "limits.change_usd": "waits", "limits.change_part": "waits", "limits.order_usd": "waits",
     "fall.on": "smaller", "fall.off": "smaller", "fall.room": "smaller", "floor_usd": "larger", "closes_at_fall": "smaller", "day_nothing_new": "smaller", "day_closes": "smaller",
     "band_open": "smaller", "band_close": "waits", "outage_locks_s": "smaller", "compass_version": "waits", "compass_age_hours": "smaller",

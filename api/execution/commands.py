@@ -84,6 +84,8 @@ def read(raw: bytes, state: State, *, now_ms: int, owner: Ed25519PublicKey, used
 
 def nonce_of(raw: bytes) -> str | None:
     """Only to ask the ledger whether it was used; nothing is believed here."""
+    if len(raw) > LARGEST:
+        return None
     try:
         return str(json.loads(raw)["command"]["nonce"])
     except (ValueError, KeyError, TypeError, RecursionError):

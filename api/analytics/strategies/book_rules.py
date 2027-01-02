@@ -53,6 +53,9 @@ class Funding:
     long: float
     short: float
 
+    def __post_init__(self) -> None:
+        check(0 <= self.long < math.inf and 0 <= self.short < math.inf, "the cost of holding lies from zero on")
+
 
 @dataclass(frozen=True)
 class Limits:

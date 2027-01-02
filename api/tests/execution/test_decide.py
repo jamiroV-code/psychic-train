@@ -7,8 +7,9 @@ import random
 import pytest
 
 from api.analytics.strategies import book as books
+from api.analytics.strategies.room import Leg
 from api.execution import canonical
-from api.execution.decide import decide
+from api.execution.decide import _perp, decide
 from api.execution.inputs import Inputs, Reading
 from api.execution.ledger import AlreadyThere, Ledger
 from api.execution.state import fold
@@ -31,7 +32,7 @@ def test_a_first_day():
     a = perps["AAA"]
     assert (a.buy, a.size, a.limit, a.reduce_only, a.purpose) == (True, "2.5", "102", False, "open") and 80 < float(a.stop) < 100
     assert perps["CCC"].buy is False and perps["CCC"].limit == "98" and float(perps["CCC"].stop) > 100
-    assert {o.coin: (o.size, o.limit, o.stop) for o in got.orders if o.market == "spot"} == {"BTC": ("0.00416", "61200", None), "ETH": ("0.08333", "3060", None)}
+    assert {o.coin: (o.size, o.limit, o.stop) for o in got.orders if o.market == "spot"} == {"BTC": ("0.00408", "61200", None), "ETH": ("0.08161", "3060", None)}          # both payable at their worst price
     assert got.day_ms == AT - 50 * 60_000 - DAY and len({o.id for o in got.orders}) == len(got.orders) and all(len(o.id) == 32 for o in got.orders)
 
 
@@ -62,8 +63,8 @@ def test_a_day_is_decided_once_also_after_a_restart(tmp_path):
     assert len(names) == 1
 
 
-@pytest.mark.parametrize("reading", [None, Reading(state="up", t_ms=AT - 8 * 3_600_000 - 1, version=V), Reading(state="up", t_ms=AT + 1, version=V), Reading(state="up", t_ms=AT, version="e" * 64),
-                                     Reading(state="sideways", t_ms=AT, version=V)])
+@pytest.mark.parametrize("reading", [None, Reading(state="up", t_ms=AT - 8 * 3_600_000 - 1, version=V, allowed=True), Reading(state="up", t_ms=AT + 1, version=V, allowed=True), Reading(state="up", t_ms=AT, version="e" * 64, allowed=True),
+                                     Reading(state="sideways", t_ms=AT, version=V, allowed=True)])
 def test_without_a_good_reading_nothing_is_opened_and_closing_goes_on(reading):
     falls = coin(0.05).model_copy(update={"close": [*coin(0.05).close[:-1], 60.0], "low": [*coin(0.05).low[:-1], 59.0]})
     i = inputs(compass=reading, coins=inputs().coins | {"AAA": falls}, legs=[leg("trend_legs", "AAA", 2.5)])
@@ -77,10 +78,63 @@ def test_a_reduction_of_the_playbook_makes_smaller():
     assert not [o for o in decide(none).orders if o.market == "perp"]
 
 
+def _turn(had: float, goal: float, stop: float, **fact):
+    i = inputs(coins=inputs().coins | {"AAA": coin(0.05, **fact)})
+    order = books.Order(("trend_legs", "AAA"), books.Ask(size=goal, stop=stop), had, None, Leg(1 if goal > 0 else -1, 1.0, 1.0, 1.0, stop, AT, 100.0))
+    made, notes = _perp(i, "f" * 64, order)
+    return [(o.purpose, o.part, o.buy, o.size, o.limit, o.reduce_only, o.stop) for o in made], [n.code for n in notes]
+
+
 def test_to_the_other_side_is_two_orders_and_the_second_waits():
-    i = inputs(legs=[leg("trend_legs", "AAA", -2.0)])
-    got = [(o.purpose, o.part, o.buy, o.size, o.reduce_only, o.stop is None) for o in decide(i).orders if o.coin == "AAA" and o.market == "perp"]
-    assert got[0] == ("close", 0, True, "2", True, True) and all(o[1] == 1 for o in got[1:])
+    assert _turn(-2.0, 1.5, 90.0) == ([("close", 0, True, "2", "108", True, None), ("open", 1, True, "1.5", "102", False, "90")], [])
+    assert _turn(2.0, -1.5, 110.0) == ([("close", 0, False, "2", "92", True, None), ("open", 1, False, "1.5", "98", False, "110")], [])
+    assert _turn(-0.004, 1.5, 90.0) == ([], ["size-zero"])           # what cannot go out first leaves the other side alone
+
+
+@pytest.mark.parametrize(("goal", "stop"), [(1.5, 100.0), (1.5, 101.0), (-1.5, 100.0), (-1.5, 99.0)])
+def test_nothing_is_opened_past_its_own_stop(goal, stop):
+    assert _turn(0.0, goal, stop) == ([], ["opened-past-its-stop"])
+
+
+def test_a_coin_whose_steps_are_wider_than_the_band():
+    i = inputs(coins=inputs().coins | {"AAA": coin(0.05, price=0.000011, size_decimals=0)})
+    assert ("AAA", "no-valid-tick") in codes(i)
+
+
+def _spot(amount: float, kept: float, **change):
+    i = inputs(**change)
+    spot = {"BTC": i.spot["BTC"].model_copy(update=dict(amount=amount, kept=kept)), "ETH": i.spot["ETH"]}
+    return [(o.coin, o.buy, o.size, o.limit) for o in decide(i.model_copy(update=dict(spot=spot))).orders if o.market == "spot"]
+
+
+def test_the_share_of_spot_counts_and_a_price_that_moved():
+    assert _spot(0.0, 0.0, rules=rules(strategies__spot_season__share=0.0)) == []
+    assert [s for _, _, s, _ in _spot(0.0, 0.0, rules=rules(strategies__spot_season__share=0.5))] == ["0.00204", "0.0408"]
+    far = {c: s.model_copy(update=dict(mark=s.mark * 1.2)) for c, s in inputs().spot.items()}
+    bought = [o for o in decide(inputs(spot=far)).orders if o.market == "spot"]
+    assert len(bought) == 2 and sum(float(o.size) * float(o.limit) for o in bought) <= 500.0
+
+
+@pytest.mark.parametrize(("fact", "why"), [(dict(passive_only=True), "only-passive-orders"), (dict(leaving_ms=AT + DAY), "leaves-the-exchange"), (dict(third_party=True), "leaves-the-exchange")])
+def test_spot_that_is_not_bought(fact, why):
+    i = inputs()
+    btc = i.spot["BTC"].model_copy(update=dict(fact=i.spot["BTC"].fact.model_copy(update=fact)))
+    got = decide(i.model_copy(update=dict(spot=i.spot | {"BTC": btc})))
+    assert ("BTC", why) in {(n.coin, n.code) for n in got.notes} and not [o for o in got.orders if o.coin == "BTC"]
+
+
+def test_a_sale_of_spot_keeps_what_is_never_sold():
+    got = _spot(0.00417, 0.002085, compass=Reading(state="down", t_ms=AT, version=V, allowed=True))
+    assert got == [("BTC", False, "0.00208", "55200")] and 0.00417 - 0.00208 >= 0.002085                     # and with the wide band: a sale must succeed
+
+
+def test_the_inputs_of_sixty_coins_stay_small():
+    """D17: below 300 KB a day they stand in the ledger themselves."""
+    import zlib
+    rng = random.Random(1)
+    walk = lambda n: [round(100 * rng.uniform(0.9, 1.1), 4) for _ in range(n)]  # noqa: E731
+    some = {f"C{k:02}": coin(0.01).model_copy(update=dict(high=walk(61), low=walk(61), close=walk(61), volume=walk(61), rate=[round(rng.uniform(-1e-4, 1e-4), 10) for _ in range(73)])) for k in range(60)}
+    assert len(zlib.compress(inputs(coins=some).raw(), 6)) < 200_000
 
 
 @pytest.mark.parametrize(("fact", "why"), [(dict(passive_only=True), "only-passive-orders"), (dict(size_decimals=0), None)])
@@ -95,7 +149,7 @@ def test_a_size_of_nothing_is_never_sent():
     dear = coin(0.05, price=60_000.0, size_decimals=1)
     i = inputs(coins=inputs().coins | {"AAA": dear})
     assert ("AAA", "size-zero") in codes(i) and not [o for o in decide(i).orders if o.coin == "AAA"]
-    held = inputs(coins=inputs().coins | {"AAA": dear}, legs=[leg("trend_legs", "AAA", 0.04, stop=1.0)], compass=Reading(state="down", t_ms=AT, version=V))
+    held = inputs(coins=inputs().coins | {"AAA": dear}, legs=[leg("trend_legs", "AAA", 0.04, stop=1.0)], compass=Reading(state="down", t_ms=AT, version=V, allowed=True))
     assert all(float(o.size) > 0 for o in decide(held).orders)
 
 
@@ -113,8 +167,17 @@ def test_what_is_told_about_what_is_held():
 def test_a_paused_strategy_opens_nothing_and_still_closes():
     i = inputs(paused=["trend_legs", "strong_weak", "spot_season"])
     assert orders(i) == [] and {c for _, c in codes(i)} >= {"paused"}
-    i = inputs(paused=["spot_season"], compass=Reading(state="down", t_ms=AT, version=V), spot={c: s.model_copy(update={"amount": 1.0, "kept": 0.5}) for c, s in inputs().spot.items()})
+    i = inputs(paused=["spot_season"], compass=Reading(state="down", t_ms=AT, version=V, allowed=True), spot={c: s.model_copy(update={"amount": 1.0, "kept": 0.5}) for c, s in inputs().spot.items()})
     assert [(o.coin, o.purpose, o.size) for o in decide(i).orders if o.market == "spot"] == [("BTC", "reduce", "0.5"), ("ETH", "reduce", "0.5")]
+
+
+def test_who_came_first_stays_first():
+    """Each fill is taken in by itself; the order in which coins were opened decides who gets the last room."""
+    memory = books.Memory({("trend_legs", c): Leg(1, 1.0, 1.0, 1.0, 50.0, AT, 100.0) for c in ("AAA", "BBB")}, {})
+    after = memory.legs["trend_legs", "AAA"]._replace(size=0.5)
+    order = books.Order(("trend_legs", "AAA"), books.Ask(size=1.0), 2.0, memory.legs["trend_legs", "AAA"], after)
+    got = books.settled(memory, ("trend_legs", "AAA"), order, goal=1.0, held=1.0, was_there=True)
+    assert list(got.legs) == list(memory.legs) and got.legs["trend_legs", "AAA"] == after
 
 
 def test_five_thousand_states_and_never_more_than_was_signed():
@@ -131,7 +194,7 @@ def test_five_thousand_states_and_never_more_than_was_signed():
             usd = rng.choice([-1, 1]) * rng.uniform(10, 0.4 * r.perps_usd)
             legs.append(leg(rng.choice(["trend_legs", "strong_weak"]), n, round(usd / coins[n].mark, 2), stop=coins[n].mark * (0.5 if usd > 0 else 2.0)))
         equity = r.perps_usd * rng.uniform(0.5, 1.5)
-        i = inputs(rules=r, coins=coins, legs=legs, equity=equity, braking=rng.random() < 0.3, compass=Reading(state=rng.choice(["up", "down", "other"]), t_ms=AT, version=V),
+        i = inputs(rules=r, coins=coins, legs=legs, equity=equity, braking=rng.random() < 0.3, compass=Reading(state=rng.choice(["up", "down", "other"]), t_ms=AT, version=V, allowed=True),
                    paused=rng.choice([[], ["trend_legs"], ["trend_legs", "strong_weak"]]))
         got = decide(i)
         now = {leg_.coin: leg_.held * coins[leg_.coin].mark for leg_ in legs}

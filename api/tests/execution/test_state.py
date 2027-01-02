@@ -56,7 +56,8 @@ def test_every_command_in_every_state(cmd, name):
     ("stop", dict(what="close_and_pause", strategy="trend_legs", request_id="x", reason=""), ("DISARMED", "ARMED", "THROTTLED", "LOCKED")),
     ("locked", dict(code="stop-missing"), ("LOCKED",) * 4),
     ("throttled", dict(code="feed-old", about=None), ("DISARMED", "THROTTLED", "THROTTLED", "LOCKED")),
-    ("eased", dict(code=REPLAY), ("DISARMED", "ARMED", "ARMED", "LOCKED")),
+    ("eased", dict(code=REPLAY), ("DISARMED", "ARMED", "THROTTLED", "LOCKED")),                    # only the signature takes this one away
+    ("eased", dict(code="feed-old"), ("DISARMED", "ARMED", "THROTTLED", "LOCKED")),
     ("strategy_paused", dict(strategy="trend_legs", code="budget"), ("DISARMED", "ARMED", "THROTTLED", "LOCKED")),
     ("strategy_closed", dict(strategy="trend_legs"), ("DISARMED", "ARMED", "THROTTLED", "LOCKED")),
     ("file_refused", dict(why="bad-signature"), ("DISARMED", "ARMED", "THROTTLED", "LOCKED")),
@@ -66,8 +67,24 @@ def test_every_event_in_every_state(kind, body, after):
     for (name, state), want in zip(STATES.items(), after):
         got = apply(state, event(kind, body))
         assert got.status == want, name
-        assert not (got.may_open("trend_legs") and not state.may_open("trend_legs"))               # no event of its own gives room
+        assert not (got.may_open("strong_weak") and not state.may_open("strong_weak"))             # no event of its own gives room
         assert got.seq == 7
+
+
+@pytest.mark.parametrize("strategy", [None, "strong_weak"])
+def test_closing_for_all_or_for_one_comes_to_an_end(ledger, strategy):
+    """Asked, closed, and begun again with a signature; and asking for it over and over makes no command of the owner old."""
+    def more(state: State, *new: New) -> State:
+        return fold(ledger.append(T0, new), state)
+    s = more(replace(READY, armed=True, mode="dry_run"), stop("close_and_pause", strategy))
+    assert not s.may_open("strong_weak") and refusal(s, command("resume_strategy", strategy=strategy, head=s.head)) == "still-closing"
+    s = more(s, New("strategy_closed", {"strategy": strategy}))
+    head = s.head
+    for _ in range(3):
+        s = more(s, stop("close_and_pause", strategy), New("strategy_closed", {"strategy": strategy}))
+    assert s.head == head and not s.closing
+    c = command("resume_strategy", strategy=strategy, head=head)
+    assert refusal(s, c) is None and done(s, c).may_open("strong_weak")
 
 
 def test_nothing_that_did_nothing_makes_a_command_old():

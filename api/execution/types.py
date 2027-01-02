@@ -18,7 +18,7 @@ What = Literal["pause", "close_and_pause", "stop_all"]
 
 
 class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True, allow_inf_nan=False)
 
 
 class Command(Strict):
@@ -80,8 +80,8 @@ class StrategyPaused(Strict):
 
 
 class StrategyClosed(Strict):
-    """What `close_and_pause` asked is done: no position of this strategy is left."""
-    strategy: Name
+    """What `close_and_pause` asked is done: no position of this strategy is left, or of any when it was asked for all."""
+    strategy: Name | None
 
 
 class Made(Strict):
