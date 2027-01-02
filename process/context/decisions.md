@@ -58,16 +58,18 @@ Abbreviations for sources: **RECOVERY** = `process/general-plans/completed/maste
 | D-38 | LLM provider for narrative onboarding | 07-12-26 | active |
 | D-39 | Deep bitemporal retention and DuckLake allowlist | 21-12-26 | active (Step 1 PR 1 built the store; everything ships turned off) |
 | D-40 | Backtesting and Quant Mode exception to D-2, confined to research routes | 21-12-26 | active (recorded by Step 3 PR 1) |
+| D-42 | Isolated deterministic execution, by `mysite-exec` only | 21-12-26 | active (recorded by Step 9 PR 2; amended by D-55) |
 | D-48 | Data reliability layer and 0 USD repair agent | 21-12-26 | active (R1 built; R2 to R5 to come) |
 | D-50 | What may be removed, and how | 22-12-26 | active (amendments take effect with Step C phase C4) |
 | D-51 | Pages that answer first, and checks that run | 23-12-26 | active |
 | D-53 | One session builds a big upgrade step; fresh sessions check it | 24-12-26 | active |
 | D-54 | Every session the owner opens works directly; strong models check; gates open on solved findings | 26-12-26 | active |
+| D-55 | One trading system: several strategies, long and short, automatic after a signature | 30-12-26 | active (recorded by Step 9 PR 2) |
 | D-56 | BTC war room: one page with the cycles and the owner's own drawings | 30-12-26 | active (recorded by Step F F-3 PR 1) |
 
 D-32 and D-33 were each given out twice. Next to D-2, "D-32" means the BTC markers (1) and "D-33" the Perp exception (2); in collector and proxy documents they mean the other one.
 
-**Approved, not in this file yet:** D-41, D-42, D-44, D-46, D-47, D-49 and D-52 (owner, 14-12-26 to 23-12-26), and D-55 (trading system) (owner, 30-12-26), for the big upgrade. D-57 is only a proposal. D-48 and D-50 were added by Step R phase R1; D-51 by Step Q E-1; D-39 by Step 1 PR 1; D-40 by Step 3 PR 1; D-43 and D-45 by the server's piece S1; D-56 by Step F F-3 PR 1. Each is appended here, word for word, by the first PR of its step. Their text: `governance-d39-d42-draft.md`; which PR records which: `process/context/planning/big-upgrade-map.md`. Until then nothing in the code may rely on them. **The next free number is D-58.**
+**Approved, not in this file yet:** D-41, D-44, D-46, D-47, D-49 and D-52 (owner, 14-12-26 to 23-12-26), for the big upgrade. D-57 is only a proposal. D-48 and D-50 were added by Step R phase R1; D-51 by Step Q E-1; D-39 by Step 1 PR 1; D-40 by Step 3 PR 1; D-43 and D-45 by the server's piece S1; D-56 by Step F F-3 PR 1; D-42 and D-55 by Step 9 PR 2. Each is appended here, word for word, by the first PR of its step. Their text: `governance-d39-d42-draft.md`; which PR records which: `process/context/planning/big-upgrade-map.md`. Until then nothing in the code may rely on them. **The next free number is D-58.**
 
 ## Entries
 
@@ -559,3 +561,82 @@ monitoring-page module imports research/backtest modules; every backtest data re
 - **Alternatives:** the page under `/research` (rejected: it is for daily looking, not for results of tests); computed phase names on the page (rejected by the owner, 30-12-26); uploading pictures only (rejected by the owner, 30-12-26: drawing on the own chart; uploading stays possible).
 - **Consequences:** one new route in the lists and guards; Step 3 gets a drawing layer; one new store for owner data, in the backup.
 - **Status:** **APPROVED 30-12-26 by the owner** (same words as D-55). Recorded in `decisions.md` and the North Star with the first PR of Step F that adds the store or the page.
+
+### D-42 Isolated deterministic execution; optional private Tailscale-only Linux host
+- **Decision:** (owner, 21-12-26)
+  1. **Scoped exception** to the North Star non-goal "Trade execution or order placement": orders may be placed only
+     by a dedicated **`mysite-exec`** process with its own ledger **`<SCREENER_DATA_ROOT>/state/exec_ledger.sqlite3`**,
+     never by `mysite-api`, the FreshnessSupervisor, `mysite-research-worker`, a web route or an LLM.
+  2. **Determinism:** the same (approved rule version, lake knowledge cut-off, market inputs, parameters) gives the
+     same intended orders; every decision is recorded in the ledger with those inputs.
+  3. **Isolation:** the execution package never imports an LLM module; `api/routers/` and `api/analytics/` never
+     import Hyperliquid signing keys or the signing client. Keys encrypted at rest (DPAPI / `0600`
+     `EnvironmentFile=`), never committed, unreadable by the API process. Off by default, armed only by an explicit
+     owner action, dry-run first, with kill switches the API can trigger but not bypass. Venues, wallets, sleeves,
+     limits and rollout phases are fixed by the Step 9–11 SPECs (execution scope table below); each still needs its
+     own owner approval.
+  4. **Host option (amended 14-12-26, Ops Q1 = B):** all live tranches (`P3` and `P4*`) run co-hosted on the single home
+     Linux server laptop (`justowling`) reachable solely over Tailscale, using `deploy/systemd/` units,
+     `exec-isolated.slice`, separate `/var/lib/my_site_exec*` roots, and Healthchecks.io off-host alerting (D-45). No
+     second dedicated exec host or VPS is used. The hard stops stay: no cloud or paid hosting, no Tailscale Funnel, no
+     port forwarding/dynamic DNS/subnet router/exit node, no bind to `0.0.0.0`. D-1 and "no public endpoint" unchanged.
+     `mysite-exec` binds no IP socket and reaches only Hyperliquid, Telegram and the laptop's tailnet address. The
+     Windows PC may run `live` for the Phase 3 tranche only (Step 11 r2.1, Q2).
+- **Date:** 21-12-26. **Reason:** roadmap §1.3/§6; isolation keeps a fault in research or display from reaching an
+  order; determinism makes every order auditable.
+- **Alternatives:** execution inside the API (rejected: blast radius; "CORS is not authentication", Perp S3 note);
+  public cloud host (rejected: D-1, North Star); no execution (keeps the non-goal; owner's choice).
+- **Consequences:** North Star gains an "Exception (D-42, …)" paragraph. D-33's page rules (no sizing, leverage,
+  levels, shorts on PERP) stay for pages; any execution beyond D-33's long-only scope needs its own decision.
+- **Status:** **APPROVED 21-12-26 by the owner** (decisions brief, option A). Approval starts no build and moves no money: every live tranche, and any scope beyond BTC/ETH long-only, still needs its own explicit owner sign-off.
+
+| Touched rule | Effect | Must NOT be weakened |
+|---|---|---|
+| Non-goal "Trade execution or order placement" | Scoped exception for `mysite-exec` only. | No order from any other process, route, model or LLM. |
+| Non-goal "Public deployment or a publicly reachable URL"; D-1 | Kept. | Tailscale-only; all other `deploy/README.md` hard stops. |
+| Non-goal "Auth, billing, multi-tenancy or any second user" | Kept. | One user. |
+| `deploy/README.md` "Do NOT move this to a cloud host or anything paid" | Kept (Ops Q1 = B, 14-12-26: single home Linux laptop, no VPS). | Funnel, port forwarding, `0.0.0.0` binds, cloud/paid hosting stay forbidden. |
+| D-33 | Kept for pages. | Pages never show size, leverage or levels. |
+| D-28, D-36, D-37 | Kept. | No execution job on GitHub; nothing runs from the live checkout. |
+
+**Execution scope (synced 10-12-26 from `step-09-execution-core-allocator-spec.md` r2, `step-10-nautilus-hyperliquid-paper-spec.md` r2 and `step-11-live-rollout-tca-decay-spec.md` r2.1; resolves this entry's `[ROADMAP CHECK]`):**
+
+| Item | Resolution |
+|---|---|
+| Venues | Hyperliquid perps only, BTC and ETH. HIP-3, spot and other venues need a new decision. |
+| Wallets | One isolated subaccount; one agent wallet per environment while the installed `nautilus_trader` (1.231.0) has no `scheduleCancel` call (Step 10 a5; a second wallet for that call only with a later version); the master key never on a my_site machine; agents cannot withdraw. |
+| Sleeves | `htf` / `mtf` / `ltf`, long-only (`allow_short = false`, D-33). A live sleeve needs a Step 6 `clears` report or a Step 8 `approved_for_paper` dossier, carried into a signed `approve_rule_set` by hand (never automatic), plus a passing 42-day Phase 2 shadow report for the same strategy. |
+| Limits | Firewall F1–F7; kill switches at 2 % / 4 % daily loss and 10 % drawdown on flow-neutral NAV units; capital tranches hard-coded in code: Phase 3 $500–$2,000 equity, $2,000 gross notional cap, 1.0×; Phase 4 $5k → $12.5k → $25k at 1.0×, one signed step at a time after ≥ 30 days, ≥ 20 fills, zero incidents and a passing 30-day TCA. Raising a ceiling is a code PR. |
+| Rollout phases | Dry run (Step 9) → Phase 1 testnet ≥ 14 days + drills → Phase 2 mainnet-data shadow 42 days (Step 10) → Phase 3 micro-live → Phase 4 tranches (Step 11). |
+| Package location (open question 1) | `api/execution/` (Step 9 r2 X1). |
+| Paid host (open question 1) | Superseded 14-12-26 by Ops Q1 = B: single home Linux laptop (`justowling`) for `P3` and `P4*`; no second box or VPS. |
+| Feedback loops | TCA and alpha-decay reports are read-only; nothing changes rule sets, Step 5 constants or the lake automatically. A decay breach only throttles (Tier 1). |
+
+**Guards:** new AST import-boundary guard modelled on `test_import_boundary.py`: the execution package imports no LLM
+module; `api/routers/` and `api/analytics/` import no signing key/client (`test_execution_boundary.py`, Step 9 r2,
+with Step 10/11 named exceptions `hl_info.py` and `feed_client.py` and no `bind` / `listen` in `api/execution/`).
+`execution` is added to `test_api_wheel_packages_unchanged` and both scan tuples (corrections table). Unchanged and must stay green:
+`test_git_flow_guard.py`, `test_no_github_data_jobs.py`, `test_cloud_guard.py`, `test_resource_host_guard.py`,
+`test_perp_label_scope.py`, `test_perp_local_guards.py`. New at those steps: `api/tests/deploy/test_systemd_units_guard.py` (Step 11: per-unit profiles, no `0.0.0.0`
+bind, no Funnel or exposure words, keys only in `0600 EnvironmentFile=`, `SocketBindDeny=any`);
+`exec_ledger.sqlite3`'s single opener added to `SQLITE_CONNECT_ALLOWLIST` by name.
+
+### D-55 One trading system: several strategies, long and short, automatic after a signature (APPROVED 30-12-26 by the owner; specified in `trading-system-amendments_28-12-26.md`)
+
+- **Decision:** (owner, 30-12-26)
+  1. One page shows what the system trades and why. **This amends D-2, D-33 and D-40** and the North Star non-goals "Signal generation" and "Trade execution": sides, sizes, stops, largest losses and results may appear on that page only. No probability and no confidence anywhere.
+  2. The system has three layers: direction model, strategy, asset selection. Several strategies use one compass, the calculated readings of Step V. **This amends D-52 points 5 and 6** for these strategies: the compass sets how much of the owner's size may be used, also with real money.
+  3. **This amends D-33 and the scope of D-42:** long and short, in perpetuals of Hyperliquid that pass locked limits on trade, history and data, and spot BTC and ETH on Hyperliquid too (the tokens UBTC and UETH; choice of the owner, 29-12-26: everything in one place), all ordered by `mysite-exec` and followed on the site.
+  4. The owner sets sizes and limits, with his signature. No calculation makes a position larger than that.
+  5. **A strategy trades by itself after the owner has signed its start** (owner, 30-12-26: no yes or no per trade), and only after 42 days of pretend trading of exactly that version. The site can pause, close and stop, never start. Every trade is reported at once.
+  6. **This amends D-44 point 2 (for the trade page) and point 3:** the asset selection may use the momentum measure, and data of Narrative, Screener, Perp and Pair Trading. Its order of coins appears on the trade page and on research pages only. As long as the order rests on prices alone, the order program works it out itself from Hyperliquid's candles and compares; any other component needs its own check there, or a signed list. A label or text made by an AI is no part of it.
+  7. Borrowing stays at most 1.0. Higher needs a decision of its own.
+  8. For these strategies the two grades (28-12-26) replace the hard gate on DSR and PBO of Step 6. A rule from the owner's own drawing, note or picture may trade before it has a grade, after 42 days of pretend trading and at least 10 events after its cutoff, together positive after 1.5 times the costs and without an unexplained difference in the replay; always labelled `unproven, owner's choice`, with its own loss budget inside every common limit, kept apart in the statistics, all such rules together with at most 10% of the money for strategies (owner, 30-12-26).
+  9. The order program uses its own thin gateway instead of NautilusTrader. On Hyperliquid stands only money for the strategies, spot included, never the rest of the owner's savings: a stolen trade key can lose all of it, though it cannot withdraw. Spot is never margin for a perpetual. **This amends D-42 point 3:** the key reaches the program through systemd's `LoadCredential=`.
+  10. **More strategies follow, on one fixed road** (amendments 3.3). The strategy finder of D-41 and D-46 (Step 8A) searches by itself and stays as approved; what it finds may, after the owner's yes at Zones 2 and 3, become a strategy: 42 days of pretend trading, a small signed share, then the full share. **This widens `executable_under_d42` in Step 8A** to what point 3 allows. AI gives no opinion on a trade, has no veto, and sees no text from outside.
+  11. **Limits that hold for all strategies together:** the loss of the perpetual pocket in a common shock (coins falling together, stops not counted; spot is shown beside it, not counted), own margin per position, a loss budget and pause per strategy, a largest number of orders and turnover per strategy, half the room at half of the fall that closes everything, never larger after a loss, and a larger size only 24 hours after the signature. A new strategy adds no room for risk.
+  12. The strategy of strong against weak coins starts without real money.
+- **Stays as it is:** orders come only from `mysite-exec`; no page, model or AI makes an order; the program is switched on by signature only; the loss limits; D-41, D-43, D-45, D-47, D-51, and the locked campaign T of Step V. No strategies on real prices before their rules are locked.
+- **Reason:** the owner confirmed on 28-12-26 what the system is for; the older decisions were written for a program that trades BTC and ETH, long only, by itself, and for a site that proposes nothing.
+- **Alternatives:** a yes or no per trade at first, signed with a passkey (chosen on 28-12-26, taken back by the owner on 30-12-26; studies find that it mostly makes a tested strategy worse, and it asks for a road from the site to the order program); a yes that places the order from the site (rejected: then the site could trade).
+- **Status:** **APPROVED 30-12-26 by the owner** ("make sure the whole upgrade adopts this new change"). It starts no build and moves no money: every step keeps its own go, and every strategy its own signature. Recorded in `decisions.md` and the North Star with the first PR of the trade page; the earlier steps read it from here.

@@ -29,7 +29,7 @@ def test_api_lock_has_no_tooling_package():
 
 def test_api_wheel_packages_unchanged():
     data = tomllib.loads((API_DIR / "pyproject.toml").read_text(encoding="utf-8"))
-    assert data["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["analytics", "data", "models", "routers"]
+    assert data["tool"]["hatch"]["build"]["targets"]["wheel"]["packages"] == ["analytics", "data", "execution", "models", "routers"]
 
 
 def mentions_tooling_dir(text: str) -> bool:
