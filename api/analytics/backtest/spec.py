@@ -218,7 +218,7 @@ class StrategyBook(_Backtest):
     `order`: which strategy goes first when two want opposite sides, fixed beforehand."""
     kind: Literal["strategy_book"]
     sizing: BookSizing
-    coins: list[Name] = Field(min_length=1, max_length=600)
+    coins: list[Name] = Field(min_length=1, max_length=1_200)
     order: list[Literal["trend_legs", "strong_weak"]]
     trend_legs: TrendLegsPart | None
     strong_weak: StrongWeakPart | None
@@ -273,7 +273,7 @@ class StrategyBook(_Backtest):
 class XsFactor(_Backtest):
     """The momentum factor. `coins`: every contract the exchange ever had, also those that are gone; who takes part is decided anew every day."""
     kind: Literal["xs_factor"]
-    coins: list[Name] = Field(min_length=10, max_length=600)
+    coins: list[Name] = Field(min_length=10, max_length=1_200)
     factor: Factor
 
     @model_validator(mode="after")

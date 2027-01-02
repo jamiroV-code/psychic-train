@@ -38,7 +38,8 @@ def may_be_tried(spec: specs.AnySpec) -> None:
 
 
 def read(raw: str | bytes) -> dict[str, Any]:
-    """What `trial_ledger.register` takes. All descriptions are about the same days and the same load of the store."""
+    """What `trial_ledger.register` takes. All descriptions are about the same load of the store, and all that count about the same days. What only
+    tries the sturdiness may look at a part of them: a second exchange that began later stands here from the first day, and its days cannot be moved."""
     try:
         file = CampaignFile.model_validate_json(raw)
     except ValidationError as e:
@@ -51,8 +52,8 @@ def read(raw: str | bytes) -> dict[str, Any]:
             raise specs.SpecError("fixed-size-required", f"{one.name}: the proof asks one fixed size for the whole period")
         specs.check(spec, tiers.highest)                             # what can be known now must not cost a look later
         found.append((spec, trial_ledger.Registered(specs.text(spec), one.role, one.name)))
-    same = {(s.period.start, s.period.end, s.ingest_cutoff) for s, _ in found}
-    if len(same) != 1:
+    same = {(s.period.start, s.period.end, s.ingest_cutoff) for s, r in found if r.role != "robustness"}
+    if len(same) != 1 or any(s.ingest_cutoff != cutoff or s.period.start < start or s.period.end > end for start, end, cutoff in same for s, _ in found):
         raise specs.SpecError("campaign-mismatch", "every try has the same period and the same ingest_cutoff")
     start, end, cutoff = same.pop()
     return {"name": file.name, "hypothesis": file.hypothesis, "stage": file.stage, "human_prior_cutoff": file.human_prior_cutoff, "carried_from": file.carried_from,

@@ -78,6 +78,8 @@ def _place(rule: SelectionRule, name: str, coin: Coin, closed: int, at_ms: int) 
     days, close, usd = (part[closed - n:closed] for part in (coin.t_ms, coin.close, coin.usd))
     if int(days[-1]) - int(days[0]) != (n - 1) * DAY_MS or not (np.isfinite(close).all() and np.isfinite(usd).all() and (close > 0).all()):
         return "hole-in-history"
+    if not (usd > 0).all():
+        return "days-without-trade"                                  # some exchanges give flat days from before a coin was there
     traded = float(np.median(usd[-rule.median_days:]))
     if traded < rule.min_usd_a_day:
         return "too-little-trade"

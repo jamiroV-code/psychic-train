@@ -220,6 +220,8 @@ def register(con: sqlite3.Connection, *, now: str, name: str, hypothesis: str, s
     """A campaign, closed from the moment it is written: what is not in it now can never be tried in it."""
     digests = [s.sha256 for s in specs]
     candidates_fit(specs)
+    if only_explains(specs) and carried_from is None:
+        raise Refused("explains-what")
     if len(set(digests)) != len(digests):
         raise Refused("duplicate-spec")
     if any(s.role not in ROLES or s.role == "look" or not s.name.strip() for s in specs):
@@ -242,9 +244,16 @@ def register(con: sqlite3.Connection, *, now: str, name: str, hypothesis: str, s
     return campaign_id
 
 
+def only_explains(specs: Sequence[Registered]) -> bool:
+    """A campaign that asks why, about the one it goes on from. Nothing in it can earn anything, so nothing in it is sealed."""
+    return bool(specs) and all(s.role == "explains" for s in specs)
+
+
 def candidates_fit(specs: Sequence[Registered]) -> None:
     """One candidate; or strategy books, each strategy once, and beside them at most one combination of all of them (D21). What only explains a
-    combination, or tries its sturdiness, may stand beside it."""
+    combination, or tries its sturdiness, may stand beside it. Or explanations alone, of one strategy each."""
+    if only_explains(specs) and all(len(s.strategies) == 1 for s in specs):
+        return
     candidates = [s for s in specs if s.role == "candidate"]
     if not candidates or len(candidates) > 1 and not all(s.strategies for s in candidates):
         raise Refused("one-candidate-needed")
@@ -397,7 +406,7 @@ def trials(con: sqlite3.Connection, campaign_id: str, *, names: Iterable[str] = 
     found = campaign(con, campaign_id)
     if found is None:
         raise Refused("unknown-campaign")
-    opened = decided(con, campaign_id)
+    opened = decided(con, campaign_id) or only_explains(found.specs)
     out, known, wanted = [], {s.sha256: s for s in found.specs}, set(names)
     for r in con.execute("SELECT l.job_id, l.spec_sha256, t.* FROM looks l LEFT JOIN trials t USING (look_id) WHERE l.campaign_id = ? AND (? IS NULL OR t.trial_id = ?) ORDER BY l.seq",
                          (campaign_id, only, only)).fetchall():
