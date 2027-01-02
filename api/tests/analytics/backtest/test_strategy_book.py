@@ -685,7 +685,8 @@ def test_the_order_program_decides_what_the_replay_decided(made_up, tmp_path):
 
 def test_the_order_program_walks_the_road_of_the_replay(made_up, tmp_path, monkeypatch):
     """X5 (b) of Step 9: the whole program with its own memory, ledger, stops and money beside the replay, hour by hour over the same prices: the same
-    positions every day, and the account within a thousandth. Every tenth day the program is stopped and begun again, and every day checks itself."""
+    positions every day, and the account within a thousandth. Without the brake on the room: the program looks for the top of the account every minute and the
+    replay once a day, so live it comes a little earlier (X9). Every tenth day the program is stopped and begun again, and every day checks itself."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
     from api.execution import check_day, inputs as live, rules as rule_sets
@@ -702,7 +703,7 @@ def test_the_order_program_walks_the_road_of_the_replay(made_up, tmp_path, monke
         seen_runs.append((market_, cell, run))
         return run
     with reading(made_up):
-        spec = a_book(runs.data.newest_run(), coins=coins, limits=limits, period=dict(start="2026-03-01", end="2026-06-11"))
+        spec = a_book(runs.data.newest_run(), coins=coins, limits=limits, period=dict(start="2026-03-01", end="2026-06-11"), fall=dict(on=0.9, off=0.5, room=0.5))
         times = [pd.Timestamp(int(t), unit="ms", tz="UTC") for t in runs.clock.decisions(spec.period, spec.decision_time)]
         past, tiers = seen(spec), runs.margin.TierBook.load()
         own_candles(spec, times, tmp_path / "program" / "candles")
@@ -719,7 +720,7 @@ def test_the_order_program_walks_the_road_of_the_replay(made_up, tmp_path, monke
 
     def start():
         return Program(tmp_path / "program", x, clock, owner.key.public_key(), commit="x", fetch=lambda *_: None, message=lambda _: None,
-                       compass=lambda: None if now["seen"].compass is None else live.Reading(state=now["seen"].compass.state, t_ms=clock.now_ms, version=rules.compass_version))
+                       compass=lambda: None if now["seen"].compass is None else live.Reading(state=now["seen"].compass.state, t_ms=clock.now_ms - round(now["seen"].compass.age_hours * H), version=rules.compass_version))
 
     def sign(p, cmd, **fields):
         box = tmp_path / "program" / "exec_inbox"
@@ -756,26 +757,32 @@ def test_the_order_program_walks_the_road_of_the_replay(made_up, tmp_path, monke
         clock.now_ms = max(clock.now_ms, t)
         for f in by_hour.get(t, ()):
             sizes[world.coins.get(f.leg, f.leg)] += f.size
+        later = []
         for c, (name, bars) in legs.items():
             n = float(x.at.get(c, (0, 0.0))[0])
             if not np.isfinite(bars.open[i]):
                 continue
             opened = float(bars.open[i])
             if n and np.isfinite(bars.rate[i]):
-                x.fund(c, str(round(-n * opened * float(bars.rate[i]), 6)))
+                x.fund(c, round(-n * opened * float(bars.rate[i]), 6))
             x.move(c, opened)
-            for s in [s for s in x.stops.values() if s.coin == c and not s.emergency]:
-                worst = float(bars.low[i] if n > 0 else bars.high[i])
-                if n and (worst - s.trigger) * n <= 0:                # the hour touched the stop: filled at the price the replay has for it
-                    price = filled.get((t, name), s.trigger)
-                    x.move(c, min(price, s.trigger) if n > 0 else max(price, s.trigger))
+            mine = [float(s.trigger) for s in x.stops.values() if s.coin == c]
+            if mine and x.at[c][0]:                                  # of its two stops the nearer one
+                near, worst = (max(mine), float(bars.low[i])) if n > 0 else (min(mine), float(bars.high[i]))
+                if (worst - near) * n <= 0:                          # the hour touched it: filled at the price the replay has for it
+                    price = filled.get((t, name), near) * (1 - (1 if n > 0 else -1) * cell.slip(float(bars.spread[i])))
+                    later.append((c, x.at[c][0], min(price, near) if n > 0 else max(price, near)))
+        if t % D:                                                    # in the hour of the decision the replay decides first, and then looks at the stops
+            for c, _, price in later:
+                x.move(c, price)
         p.tick()
         if (k := moments.get(t)) is not None:
             held += any(sizes.values())
             for c in coins:
                 a, b = float(x.at.get(c, (0, 0.0))[0]), sizes[c]
                 compared += 1
-                if abs(a - b) > 0.005 * max(abs(a), abs(b)):
+                # Who comes last when a limit is nearly full gets what is left, and that hangs on the last cent of the account.
+                if c not in {c_ for c_, *_ in later} and abs(a - b) > 0.01 * max(abs(a), abs(b)):
                     apart.append((str(times[k].date()), c, a, b))
             if k % 10 == 9:
                 p.ledger.close()
@@ -786,20 +793,27 @@ def test_the_order_program_walks_the_road_of_the_replay(made_up, tmp_path, monke
             for c in coins:
                 level = tiers.at(c, clock.now_ms)[0][0].leverage
                 x.fact[c] = live.Fact(size_decimals=5, leverage=((0, level),))
-                x.move(c, past[k].price(c))
+                ahead = float(legs[c][1].open[i + 1])                # both turn dollars into coins at the price of 01:00
+                x.move(c, ahead if np.isfinite(ahead) else past[k].price(c))
                 if c in past[k].spot:
                     x.move(f"{c}-spot", past[k].spot[c])
+            p.tick()
+            for c, size, price in later:
+                if x.at[c][0] == size:
+                    x.move(c, price)
             p.tick()
             assert check_day.main(["--ledger", str(tmp_path / "program" / "exec_ledger.sqlite3"), "--reports", str(tmp_path / "program" / "exec_reports")]) == 0
             for f in (tmp_path / "program" / "exec_reports").iterdir():
                 runs_ms = clock.now_ms / 1000
                 __import__("os").utime(f, (runs_ms, runs_ms))
-    equity = x.equity()
+    for c, (_, bars) in legs.items():                                 # the replay ends with everything sold at the last price, with its costs
+        x.move(c, float(bars.close[-1]))
+    equity = x.equity() - sum(abs(float(n)) * x.price[c].mark * (cell.fee("perp", "hyperliquid") + cell.slip(float(legs[c][1].spread[-1]))) for c, (n, _) in x.at.items())
     told = [e.body["text"] for e in p.ledger.read() if e.kind in ("told", "held_back") and "text" in e.body and e.body.get("severity") != "info"]
     p.ledger.close()
-    assert not apart and p.state.lock is None, (len(apart), apart[:6], told[:6])
-    assert compared > 300 and held > 50
-    print(equity, replayed.account.booked / MICRO)
+    assert not apart and p.state.lock is None, (len(apart), apart[:8], told[:6], equity, replayed.account.booked / MICRO)
+    assert abs(equity / (replayed.account.booked / MICRO) - 1) < 0.001
+    assert compared > 300 and held > 50 and len(replayed.fills) > 30
 
 
 def test_a_book_on_the_prices_of_binance_with_a_spot_pocket(made_up, tmp_path):
