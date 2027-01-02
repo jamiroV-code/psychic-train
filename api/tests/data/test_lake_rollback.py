@@ -16,7 +16,7 @@ STORE_JOBS = {"lake_ohlcv_mirror", "lake_snapshot_archive", "lake_hl_universe", 
               "lake_treasury_bills", "lake_kraken_history", "lake_perp_mirror", "lake_maintenance",
               "lake_archive_ingest", "lake_hl_funding_backfill", "lake_xv_binance_usdm", "lake_xv_binance_hourly"}
 NOW = dt.datetime(2026, 12, 20, 12, 0, tzinfo=dt.timezone.utc)
-OWN_VIEW = {"/api/freshness/summary", "/api/system/status"}              # these list the datasets themselves
+OWN_VIEW = {"/api/freshness/summary", "/api/system/status", "/api/war-room/config"}              # these list the datasets themselves
 
 
 @pytest.fixture(autouse=True)

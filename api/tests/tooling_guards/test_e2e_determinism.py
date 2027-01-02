@@ -46,6 +46,7 @@ EXCLUDED_GET_ROUTES: dict[str, str] = {
     "/api/pair-trading/screen/co-movement/grid": "requires query parameter: symbol",
     "/api/pair-trading/screen/events": "requires query parameters: start, end",
     "/api/pair-trading/screen/pairs": "requires query parameter: set",
+    "/api/war-room/flows": "requires query parameters: series, window",
     "/api/pair-trading/supply/evidence": "requires query parameter: coin",
     "/api/pair-trading/supply/unlocks": "requires query parameter: coin",
     "/api/pair-trading/supply/unlocks/revisions": "requires query parameter: coin",
