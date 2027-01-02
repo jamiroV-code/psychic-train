@@ -70,7 +70,7 @@ def test_names_that_windows_does_not_know_apart(tmp_path):
     assert len({p.name.lower() for p in tmp_path.iterdir()}) == 6
 
 
-@pytest.mark.parametrize("line", ['["day",true,2.0,1.0,1.5,5.0,9]', '["day",1,2.0,1.0,1.5,5.0,99999999999]', '["day",0,2.0,1.0,NaN,5.0,99999999999]', '["day",0,2.0,1.0,1.5,5.0,"x"]', '["day",0,2.0,1.0,1.5,5.0,9]'])
+@pytest.mark.parametrize("line", ['["day",true,2.0,1.0,1.5,5.0,9]', '["day",1,2.0,1.0,1.5,5.0,99999999999]', '["day",0,2.0,1.0,NaN,5.0,99999999999]', '["day",0,2.0,1.0,1.5,5.0,"x"]', '["day",0,2.0,1.0,1.5,5.0,9]', '["week",0,1.0,99999999999]'])
 def test_a_line_that_cannot_be_right(tmp_path, line):
     (tmp_path / "c_SOL.jsonl").write_text(line + "\n")
     with pytest.raises(CandlesBroken):
@@ -97,6 +97,6 @@ def test_spot_has_more_places_and_a_size_is_cut_off():
     assert text(floor_price(0.000123456, 0, "spot")) == "0.00012345"
     assert [text(cut_size(x, 2)) for x in (1.239, -1.239, 0.009, 5.0)] == ["1.23", "1.23", "0", "5"] and cut_size(0.1 + 0.2, 1) == Decimal("0.3")
     assert [text(part_of(x, 5.0, 2)) for x in (1.231, -1.23, 4.999, 5.0, 7.0)] == ["1.24", "1.23", "5", "5", "5"]
-    assert [text(cut_size(0.3 - 0.1, 1)), text(part_of(0.7 - 1.0, 1.0, 1))] == ["0.2", "0.3"]                              # the noise of a subtraction is no step
+    assert [text(cut_size(0.3 - 0.1, 1)), text(part_of(0.7 - 1.0, 1.0, 1))] == ["0.2", "0.3"] and text(cut_size(1.99996, 0)) == "1" and text(cut_size(0.00417 - 0.0020800004, 5)) == "0.00208"                              # the noise of a subtraction is no step
     with pytest.raises(ValueError):
         floor_price(0.0, 2)

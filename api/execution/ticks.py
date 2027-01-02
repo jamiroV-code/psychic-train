@@ -37,7 +37,7 @@ def ceil_price(x: float | Decimal, size_decimals: int, market: str = "perp") -> 
 
 def _size(x: float | Decimal, size_decimals: int) -> Decimal:
     """Without the last digits of a subtraction (0.7 - 1.0 is not quite -0.3): they would make it a whole step more or less."""
-    return abs(exact(round(x, size_decimals + 4) if isinstance(x, float) else x))
+    return abs(exact(round(x, size_decimals + 9) if isinstance(x, float) else x))
 
 
 def cut_size(x: float | Decimal, size_decimals: int) -> Decimal:

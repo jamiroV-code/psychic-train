@@ -139,7 +139,10 @@ def _spot(i: Inputs, sha: str) -> tuple[list[Out], tuple[Note, ...]]:
         change *= part if buy else 1.0
         size = ticks.cut_size(change, x.fact.size_decimals)          # also of a sale: what is never sold stays whole
         why = "paused" if buy and SPOT in i.paused else "size-zero" if not size else "below-smallest-order" if float(size) * x.mark < rules.limits.order_usd else (
-            "larger-than-signed" if buy and ask.size * x.mark > rules.strategies[SPOT].largest * rules.spot_usd * (1 + SAME) else None)
+            "larger-than-signed" if buy and (x.amount + float(size)) * x.mark > rules.strategies[SPOT].largest * rules.spot_usd * (1 + SAME) else None)
+        limit = _worst(buy, x.mark, rules.band_open if buy else rules.band_close, x.fact.size_decimals, "spot")
+        if not why and (not float(limit) or buy and float(limit) <= x.mark):
+            why = "no-valid-tick"
         if not why and buy and (x.fact.passive_only or x.fact.leaving_ms is not None or x.fact.third_party):
             why = "only-passive-orders" if x.fact.passive_only else "leaves-the-exchange"
         if why:
@@ -147,7 +150,7 @@ def _spot(i: Inputs, sha: str) -> tuple[list[Out], tuple[Note, ...]]:
             continue
         purpose = "close" if not ask.size else "open" if not x.amount else "enlarge" if buy else "reduce"
         out.append(Out(_id(sha, SPOT, coin, purpose, 0), SPOT, coin, "spot", purpose, 0, buy, ticks.text(size),
-                       _worst(buy, x.mark, rules.band_open if buy else rules.band_close, x.fact.size_decimals, "spot"), None, False))
+                       limit, None, False))
     return out, tuple(left)
 
 

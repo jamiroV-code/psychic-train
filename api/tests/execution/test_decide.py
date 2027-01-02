@@ -63,7 +63,7 @@ def test_a_day_is_decided_once_also_after_a_restart(tmp_path):
     assert len(names) == 1
 
 
-@pytest.mark.parametrize("reading", [None, Reading(state="up", t_ms=AT - 8 * 3_600_000 - 1, version=V, allowed=True), Reading(state="up", t_ms=AT + 1, version=V, allowed=True), Reading(state="up", t_ms=AT, version="e" * 64, allowed=True),
+@pytest.mark.parametrize("reading", [None, Reading(state="up", t_ms=AT, version=V, allowed=False), Reading(state="up", t_ms=AT - 8 * 3_600_000 - 1, version=V, allowed=True), Reading(state="up", t_ms=AT + 1, version=V, allowed=True), Reading(state="up", t_ms=AT, version="e" * 64, allowed=True),
                                      Reading(state="sideways", t_ms=AT, version=V, allowed=True)])
 def test_without_a_good_reading_nothing_is_opened_and_closing_goes_on(reading):
     falls = coin(0.05).model_copy(update={"close": [*coin(0.05).close[:-1], 60.0], "low": [*coin(0.05).low[:-1], 59.0]})
@@ -121,6 +121,15 @@ def test_spot_that_is_not_bought(fact, why):
     btc = i.spot["BTC"].model_copy(update=dict(fact=i.spot["BTC"].fact.model_copy(update=fact)))
     got = decide(i.model_copy(update=dict(spot=i.spot | {"BTC": btc})))
     assert ("BTC", why) in {(n.coin, n.code) for n in got.notes} and not [o for o in got.orders if o.coin == "BTC"]
+
+
+def test_spot_at_exactly_what_was_signed_and_a_step_too_wide():
+    far = {c: s.model_copy(update=dict(mark=s.mark * 1.01)) for c, s in inputs().spot.items()}
+    assert len([o for o in decide(inputs(rules=rules(strategies__spot_season__largest=0.5), spot=far)).orders if o.market == "spot"]) == 2
+    i = inputs()
+    btc = i.spot["BTC"].model_copy(update=dict(mark=10.0, close=10.0, fact=i.spot["BTC"].fact.model_copy(update=dict(size_decimals=8))))
+    got = decide(i.model_copy(update=dict(spot=i.spot | {"BTC": btc})))
+    assert ("BTC", "no-valid-tick") in {(n.coin, n.code) for n in got.notes}
 
 
 def test_a_sale_of_spot_keeps_what_is_never_sold():

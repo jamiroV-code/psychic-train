@@ -76,7 +76,7 @@ class RuleSet(Strict):
     funding_hours: int = Field(ge=1, le=336)
     leverage: float
     fall: Fall
-    floor_usd: Dollars                                               # at or below it everything closes, for good
+    lose_usd: Dollars                                                # of the money the owner put in, at most; then everything closes, for good
     closes_at_fall: Part
     day_nothing_new: Part
     day_closes: Part
@@ -108,6 +108,8 @@ class RuleSet(Strict):
             raise ValueError("all positions together are at most the account")
         if not (self.limits.one_strategy and self.limits.one_side):
             raise ValueError("one strategy per coin")
+        if self.lose_usd > self.perps_usd:
+            raise ValueError("nobody loses more than there is")
         if self.day_nothing_new > self.day_closes:
             raise ValueError("nothing new comes before closing")
         return self
@@ -149,7 +151,7 @@ LESS: dict[str, Literal["smaller", "larger", "waits"]] = {
     "limits.shock.limit": "smaller", "limits.shock.crash.*": "waits", "limits.shock.crash_others": "waits", "limits.shock.shorts_that_stay": "smaller",
     "limits.shock.rise.*": "waits", "limits.shock.rise_others": "waits", "limits.shock.one_coin": "larger", "limits.shock.not_alone": "waits",
     "limits.change_usd": "waits", "limits.change_part": "waits", "limits.order_usd": "waits",
-    "fall.on": "smaller", "fall.off": "smaller", "fall.room": "smaller", "floor_usd": "larger", "closes_at_fall": "smaller", "day_nothing_new": "smaller", "day_closes": "smaller",
+    "fall.on": "smaller", "fall.off": "smaller", "fall.room": "smaller", "lose_usd": "smaller", "closes_at_fall": "smaller", "day_nothing_new": "smaller", "day_closes": "smaller",
     "band_open": "smaller", "band_close": "waits", "outage_locks_s": "smaller", "compass_version": "waits", "compass_age_hours": "smaller",
 }
 
