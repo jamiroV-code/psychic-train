@@ -249,6 +249,17 @@ def test_a_campaign_is_about_the_same_days(real):
     assert e.value.code == "campaign-mismatch"
 
 
+@pytest.mark.parametrize("period, fits", [(dict(start="2026-06-10", end="2026-06-23"), True), (dict(start="2026-01-01", end="2026-06-23"), False), (dict(start="2026-06-10", end="2026-12-30"), False)])
+def test_what_tries_the_sturdiness_may_look_at_a_part_of_the_days(real, period, fits):
+    tries = dict(mine=("candidate", a_spec(1)), other=("robustness", a_spec(1, period=period)))
+    if fits:
+        assert a_campaign(**tries)
+        return
+    with pytest.raises(SpecError) as e:
+        a_campaign(**tries)
+    assert e.value.code == "campaign-mismatch"
+
+
 def test_an_empty_store_with_the_mark_is_closed(isolated_cache, monkeypatch):
     cs.register_series([CLOSE], "raw_exchange", dataset_id="x")
     (cs.lake_root() / data.MARK).write_text("")

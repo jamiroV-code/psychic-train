@@ -46,6 +46,7 @@ def test_two_lists_and_equal_strength_by_name():
     (coin(0.1, leverage=()), "low-leverage"),
     (coin(0.1, days=7, first=13), "short-history"),
     (coin(0.1, usd=999), "too-little-trade"),
+    (coin(0.1)._replace(usd=np.where(np.arange(20) < 15, 0.0, 9e6)), "days-without-trade"),
     (coin(0.1)._replace(close=np.where(np.arange(20) == 15, math.nan, 100.0)), "hole-in-history"),
     (Coin(*(np.delete(part, 15) for part in coin(0.1)[:3]), ((0, 10),), None, False), "hole-in-history"),
 ])

@@ -88,6 +88,40 @@ def test_a_campaign_that_is_refused_leaves_nothing(clock, change, code):
         assert tl.verify(con)["campaigns"] == 0
 
 
+def _book(*names: str, days: int = 20) -> str:
+    return json.dumps({"kind": "strategy_book"} | {n: {"rule": {"days": days}} for n in names})
+
+
+def test_a_campaign_that_only_explains(clock):
+    """It goes on from another one, holds no combination, and hides nothing: nothing in it can earn anything."""
+    why = [tl.Registered(_book("trend_legs", days=d), "explains", f"{d}") for d in (10, 30)]
+    with pytest.raises(tl.Refused, match="explains-what"):
+        register(specs=why)
+    before = register()
+    tried(before, A)
+    with pytest.raises(tl.Refused, match="one-candidate-needed"):
+        register(specs=[*why, tl.Registered(_book("trend_legs", "strong_weak"), "explains", "both")], carried_from=before)
+    campaign = register(specs=why, carried_from=before)
+    tried(campaign, why[0].sha256, change=0.5)
+    [got] = trials(campaign)
+    assert not got.sealed and got.numbers == {"change": 0.5}
+    with q.read_ledger() as con:
+        assert tl.looks_before(con, campaign) == 1
+
+
+def test_the_second_exchange_stands_in_the_same_campaign(clock):
+    """Registered before the first look, run after it, no try of its own; also the combination."""
+    here = [tl.Registered(_book(*names), "candidate", "here " + "+".join(names)) for names in (("trend_legs",), ("strong_weak",), ("trend_legs", "strong_weak"))]
+    there = [tl.Registered(s.text.replace('"kind"', '"venue": "other", "kind"'), "robustness", s.name.replace("here", "there")) for s in here]
+    campaign = register(specs=[*here, *there])
+    for s in (*here, *there):
+        tried(campaign, s.sha256)
+    assert [t.role for t in trials(campaign)] == ["candidate"] * 3 + ["robustness"] * 3
+    on = register(carried_from=campaign)
+    with q.read_ledger() as con:
+        assert tl.looks_before(con, on) == 3
+
+
 @pytest.mark.parametrize("table, column", [("campaigns", "name"), ("looks", "begun_utc"), ("trials", "numbers_json"), ("validation_reports", "results_json"), ("trial_series", "data")])
 def test_no_row_is_ever_changed_or_removed(clock, table, column):
     campaign = register()
