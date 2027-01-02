@@ -18,6 +18,7 @@ from api.analytics.strategies.rules import DAY_MS, check
 class SelectionRule:
     median_days: int                    # the trade of a day is the median over so many days
     min_usd_a_day: float
+    largest: int | None                 # of those that may take part, only so many: the most traded
     history_days: int                   # so many days without a hole
     max_age_hours: float                # of the newest closed day
     leverage_above: float               # the highest leverage must be above this
@@ -29,6 +30,7 @@ class SelectionRule:
     def __post_init__(self) -> None:
         check(min(self.median_days, self.lookback_days) > 0 and self.vol_days > 1 and self.skip_days >= 0, "the numbers of days are too small")
         check(self.history_days >= max(self.median_days, self.lookback_days + self.skip_days + 1, self.vol_days + 1), "the history is shorter than what is measured on it")
+        check(self.largest is None or self.largest > 0, "the number of largest coins lies above zero")
         check(self.max_age_hours >= 0 and self.min_usd_a_day >= 0 and self.leverage_above >= 0 and self.vol_floor > 0, "a limit is below zero")
 
 
@@ -50,7 +52,7 @@ class Place(NamedTuple):
 class Lists(NamedTuple):
     long: tuple[Place, ...]             # strongest first
     short: tuple[Place, ...]            # weakest first
-    out: Mapping[str, str]              # why the others do not take part
+    out: Mapping[str, str] | Mapping[str, int]                       # why each of the others takes no part; in a replay how many per reason
 
 
 def strength(rule: SelectionRule, close: np.ndarray) -> float:
@@ -94,6 +96,10 @@ def lists(rule: SelectionRule, coins: Mapping[str, Coin], at_ms: int) -> Lists:
             out[name] = place
         else:
             places.append(place)
+    if rule.largest is not None:
+        places.sort(key=lambda p: (-p.usd_a_day, p.coin))
+        out |= dict.fromkeys((p.coin for p in places[rule.largest:]), "not-among-the-largest")
+        del places[rule.largest:]
     return Lists(tuple(sorted(places, key=lambda p: (-p.strength, p.coin))), tuple(sorted(places, key=lambda p: (p.strength, p.coin))), out)
 
 

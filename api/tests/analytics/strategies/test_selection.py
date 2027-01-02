@@ -11,7 +11,7 @@ from api.analytics.strategies.rules import DAY_MS, SettingError
 from api.analytics.strategies.selection import Coin, SelectionRule, lists, most_traded, strength
 
 HOUR = 3_600_000
-RULE = SelectionRule(median_days=3, min_usd_a_day=1000, history_days=8, max_age_hours=2, leverage_above=3, lookback_days=4, skip_days=1, vol_days=5, vol_floor=0.001)
+RULE = SelectionRule(median_days=3, min_usd_a_day=1000, largest=None, history_days=8, max_age_hours=2, leverage_above=3, lookback_days=4, skip_days=1, vol_days=5, vol_floor=0.001)
 AT = 20 * DAY_MS + HOUR                                              # day 19 closed an hour ago
 
 
@@ -73,6 +73,16 @@ def test_a_list_of_a_past_day_never_changes():
     later["NEW"] = coin(0.5, first=20)                               # listed on the day that is still running
     assert lists(RULE, later, AT) == before
     assert lists(RULE, later, AT + 1).out == dict.fromkeys(COINS, "leaves-the-exchange")
+
+
+def test_only_the_largest_of_those_that_may():
+    """The most traded coin of all is too young: it takes no place. Equal trade goes by name."""
+    some = {"UP": coin(0.03, usd=4000), "FLAT": coin(0.0, usd=6000), "DOWN": coin(-0.03, usd=5000), "TWIN": coin(0.0, usd=5000), "NEW": coin(0.1, days=3, first=17, usd=9e9)}
+    got = lists(replace(RULE, largest=2), some, AT)
+    assert names(got.long) == ["FLAT", "DOWN"] and got.out == {"NEW": "short-history", "UP": "not-among-the-largest", "TWIN": "not-among-the-largest"}
+    assert lists(replace(RULE, largest=4), some, AT)[:2] == lists(RULE, some, AT)[:2]
+    with pytest.raises(SettingError):
+        replace(RULE, largest=0)
 
 
 def test_the_yardstick_goes_by_trade():

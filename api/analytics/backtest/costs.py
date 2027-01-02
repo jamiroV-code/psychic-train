@@ -16,30 +16,37 @@ IMPACT_NOTIONAL = {"BTC": 20_000.0, "ETH": 20_000.0}                 # the size 
 IMPACT_NOTIONAL_OTHERS = 6_000.0
 PRIOR_PATH = Path(__file__).with_name("spread_prior.json")
 PRIOR = json.loads(PRIOR_PATH.read_text(encoding="utf-8"))
+FACTOR_PATH = Path(__file__).with_name("xs_factor") / "constants.json"
+FACTOR = json.loads(FACTOR_PATH.read_text(encoding="utf-8"))
 
 
 class Cell(NamedTuple):
     """`times` multiplies the measured spread. A maker order is taken to fill at the reference price: it pays no spread, so
-    its three cells are equal. Whether it would have been filled is not modelled."""
+    its three cells are equal. Whether it would have been filled is not modelled. `half`: half of every order as maker, half as taker."""
     role: str
     times: float
 
     def fee(self, market: str = "perp", venue: str = "hyperliquid") -> float:
+        if self.role == "half":
+            maker = FACTOR["maker_share"]
+            return (1 - maker) * FEES[venue, market, "taker"] + maker * FEES[venue, market, "maker"]
         return FEES[venue, market, self.role]
 
     def slip(self, spread_bps: float) -> float:
         """Half the spread, as a share of the price."""
-        return 0.0 if self.role == "maker" else self.times * spread_bps / 2 / 10_000
+        part = {"taker": 1.0, "half": 1 - FACTOR["maker_share"], "maker": 0.0}[self.role]
+        return part * self.times * spread_bps / 2 / 10_000
 
 
 CELLS = tuple(Cell(role, times) for role in ("taker", "maker") for times in (1.0, 1.5, 2.0))
+FACTOR_CELLS = tuple(Cell(role, times) for role in ("taker", "half") for times in (1.0, 1.5, 2.0))
 HEADLINE = CELLS[0]
 
 
 def measured(kind: str) -> bool:
-    """Every spread that a description of this kind pays was measured. A strategy book takes the table for days without a measured one, and that table is a guess
+    """Everything that a description of this kind pays was measured. The factor has a mark of its own. A strategy book takes the table for days without a measured one, and that table is a guess
     until it is held against 30 days of contexts and frozen."""
-    return kind != "strategy_book" or PRIOR["frozen"]
+    return FACTOR["measured"] and PRIOR["frozen"] if kind == "xs_factor" else kind != "strategy_book" or PRIOR["frozen"]
 
 
 def prior_spread_bps(daily_notional: float) -> float:

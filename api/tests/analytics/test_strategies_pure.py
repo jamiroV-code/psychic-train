@@ -38,7 +38,7 @@ def found(name: str, source: str) -> list[str]:
 
 
 def test_the_folder_is_pure():
-    assert len(FILES) == 8
+    assert len(FILES) == 9
     assert {f.name: bad for f in FILES if (bad := found(f.name, f.read_text(encoding="utf-8")))} == {}
 
 
@@ -61,4 +61,4 @@ def test_every_setting_must_be_given():
                 assert all(f.default is MISSING and f.default_factory is MISSING for f in fields(thing)), thing
                 with pytest.raises(TypeError):
                     thing()
-    assert seen == 13
+    assert seen == 14

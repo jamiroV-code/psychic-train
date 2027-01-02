@@ -19,12 +19,14 @@ import pyarrow as pa
 
 from api.analytics.backtest import basket, book_report, clock, compass, costs, data, direction_single, engine, margin, market, report, slow_mix, spec as specs, strategy_book
 from api.analytics.backtest.ledger import Account
-from api.analytics.backtest.series import BARS, BINANCE_FUNDING, DAYS, OWN_FUNDING
+from api.analytics.backtest.series import BARS, BINANCE_FUNDING, DAYS, FOURS, OWN_FUNDING
+from api.analytics.backtest.xs_factor import panel, report as of_factor, weights
 from api.data import cache
 from api.data.attention.collector_heartbeat import code_version
 from api.data.trial_ledger import Days
 
 Record = Callable[[dict[str, Any], dict[str, Days]], None]           # the result, and of every run its days
+MOST_NOT_KNOWN = 0.02                                                # of the coins of the factor, over all decisions (AC-MF-35)
 MARKS = ("mark-proxy", "oracle-proxy")                               # bars of trades stand in for the exchange's own two prices
 
 
@@ -72,7 +74,7 @@ def _basket(spec: specs.Basket, readings: Sequence[compass.Reading], times: Sequ
 
 
 def run_digest(spec: specs.AnySpec, commit: str | None) -> str:
-    tables = [hashlib.sha256(path.read_bytes()).hexdigest() for path in (margin.PATH, costs.PRIOR_PATH)]
+    tables = [hashlib.sha256(path.read_bytes()).hexdigest() for path in (margin.PATH, costs.PRIOR_PATH, *((costs.FACTOR_PATH, costs.FACTOR_PATH.with_name("hyperps.json")) if spec.kind == "xs_factor" else ()))]
     versions = [np.__version__, pd.__version__, pa.__version__, duckdb.__version__]
     return hashlib.sha256(json.dumps([specs.digest(spec), commit, versions, tables]).encode()).hexdigest()
 
@@ -89,7 +91,7 @@ def run(spec: specs.AnySpec, folder: Path, *, walk: type[compass.Compass] = comp
         raise specs.SpecError("ingest-cutoff-required", f"the newest load is {newest}")
     book = margin.TierBook.load()
     specs.check(spec, book.highest)
-    if spec.kind != "strategy_book":
+    if spec.kind not in ("strategy_book", "xs_factor"):
         market.names(spec.instruments, spec.venue)
     start, end = _ms(spec.period.start), _ms(spec.period.end) + market.DAY
     moments = clock.decisions(spec.period, spec.decision_time)
@@ -103,6 +105,8 @@ def run(spec: specs.AnySpec, folder: Path, *, walk: type[compass.Compass] = comp
     between()
     if spec.kind == "strategy_book":
         return _book(spec, folder, moments, times, readings, seen if spec.direction_config is not None else None, book, start, end, token, between, record)
+    if spec.kind == "xs_factor":
+        return _factor(spec, folder, moments, times, book, start, end, token, between, record)
     plan = _single(spec, readings) if spec.kind == "direction_single" else _basket(spec, readings, times)
     if all(k is None for k in plan.known):
         raise specs.SpecError("no-causal-history", "nothing was known yet at any decision of this period")
@@ -148,7 +152,7 @@ def _head(spec: specs.AnySpec, readings: Sequence[compass.Reading], decisions: i
     commit = code_version()
     late = Counter(sid for r in readings for sid, source in r.sources.items() if source["status"] != "ok")
     return {"label": report.LABEL, "run_digest": run_digest(spec, commit), "spec_sha256": specs.digest(spec), "commit": commit,
-            "inputs": sorted({sid for r in readings for sid in r.sources} | _signal(spec)), "ingest_cutoff": spec.ingest_cutoff, "spec": spec.model_dump(mode="json"), "decisions": decisions, "source_not_ready": dict(sorted(late.items()))}
+            "inputs": sorted({sid for r in readings for sid in r.sources} | _signal(spec)), "ingest_cutoff": spec.ingest_cutoff, "made_up": data.made_up(), "spec": spec.model_dump(mode="json"), "decisions": decisions, "source_not_ready": dict(sorted(late.items()))}
 
 
 def _signal(spec: specs.AnySpec) -> set[str]:
@@ -159,6 +163,8 @@ def _signal(spec: specs.AnySpec) -> set[str]:
     out = of(spec.instruments, spec.venue)
     if spec.kind == "basket" and isinstance(spec.signal, specs.TargetSeries):
         out |= {spec.signal.series, *(sid for step in spec.signal.steps for sid in step.inputs.values())}
+    if spec.kind == "xs_factor" and spec.venue == "hyperliquid":
+        out |= {FOURS.format(c) for c in spec.coins}
     if spec.kind == "strategy_book":
         out |= of(spec.spot_season.rule.weights if spec.spot_season else (), strategy_book.SPOT_VENUE)
         out |= of([spec.compass.coin] if isinstance(spec.compass, specs.Averages) else (), spec.venue)
@@ -171,12 +177,71 @@ def _book(spec: specs.StrategyBook, folder: Path, moments: np.ndarray, times: Se
     """Several strategies on one account: everything that was known first, and only then what happened."""
     states = strategy_book.states(spec, walked, times, readings)
     past = strategy_book.seen(spec, times, states, readings, tiers)
-    if all(s.known is None for s in past):
+    if all(s.known_ms is None for s in past):
         raise specs.SpecError("no-causal-history", "nothing was known yet at any decision of this period")
-    player = book_report.Player(spec, book_report.world(spec, start, end, token), past, moments.tolist(), tiers, between)
+    player = book_report.Player(spec, book_report.world(spec, start, end, token, past), past, moments.tolist(), tiers, between)
     parts, tables, marks, series = book_report.play(player, (end - start) // market.DAY)
     tables["decisions"] = strategy_book.decisions(past, moments)
     result = {**_head(spec, readings, len(times)), "without_a_reading": sum(s.compass is None for s in past), "marks": sorted({*MARKS, *marks}), **parts}
+    return _write(folder, tables, result, series, start, record)
+
+
+def _factor(spec: specs.XsFactor, folder: Path, moments: np.ndarray, times: Sequence[pd.Timestamp], tiers: margin.TierBook, start: int, end: int, token: str | None,
+            between: Callable[[], None], record: Record) -> dict[str, Any]:
+    """The momentum factor: all decisions first, then twelve replays and the yardstick."""
+    scores = panel.scores(spec, times)
+    wanted = weights.targets(spec, moments.tolist(), scores)
+    table = pd.DataFrame([{"t_ms": int(t), **w.table} for t, w in zip(moments, wanted) if w])
+    traded = sorted({c for w in wanted if w for c in w.weights})
+    if not traded:
+        raise specs.SpecError("no-causal-history", "no decision of this period had enough coins")
+    about = of_factor.of_the_decisions(table)
+    if about["share_not_known_yet"] > MOST_NOT_KNOWN:
+        raise specs.SpecError("too-much-came-late", f"{about['share_not_known_yet']:.1%} of the coins had no newest bar yet at their decision")
+    between()
+    quiet = market.several(traded, spec.venue, start, end, ingest_cutoff=spec.ingest_cutoff, token=token, decided_at=spec.decision_time.hour)
+    saturday = ((start // market.DAY + np.arange((end - start) // market.HOUR + 1) // 24 + 3) % 7) >= weights.SATURDAY
+    weekend = quiet.wider(saturday, costs.FACTOR["weekend_times"])
+    days = (end - start) // market.DAY
+    exact = spec.sizing.mode == "fixed_notional"
+    held, notes = slow_mix.Positions(start, days, spec.initial_equity if exact else None), []
+
+    def replay(world: market.Market, cell: costs.Cell, decide: Callable[[Account], engine.Decide], watch: slow_mix.Positions | None = None) -> engine.Run:
+        between()
+        account = Account(spec.initial_equity)
+        return engine.replay(world, moments.tolist(), decide(account), account, cell, venue=spec.venue, leverage=spec.margin.leverage, execution=spec.execution, tiers=tiers,
+                             knowledge=scores.known_ms, keep_rest=spec.after_liquidation == "by_the_exchange", watch=watch)
+
+    runs: dict[str, engine.Run] = {}
+    for world, name in ((weekend, ""), (quiet, "-weekend-as-a-day")):
+        for cell in costs.FACTOR_CELLS:
+            first = world is weekend and cell == costs.HEADLINE
+            runs[f"{cell.role}-{cell.times:g}x{name}"] = replay(world, cell, lambda account, first=first: weights.decider(spec, wanted, scores, account, notes if first else None),
+                                                               held if first else None)
+    headline, beside = next(iter(runs.values())), {}
+    before = held.before(moments)
+    try:
+        runs["slow-mix"] = replay(weekend, costs.HEADLINE, lambda account: lambda k, equity: {c: p * (spec.initial_equity if exact else equity) for c, p in before[k].items()})
+    except engine.DataGap as e:
+        beside["slow-mix"] = {"not_possible": str(e)}
+    tables, found, series = {}, {}, {}
+    for name, done in runs.items():
+        rows = report.ledger(done)
+        per_day = report.by_day(rows, start, days, done.account.start)
+        (beside if name == "slow-mix" else found)[name] = report.summary(done, rows, per_day, quiet.hours, exact=exact) | {"mean_log_return_a_year": of_factor.growth(per_day, done.account.start)}
+        tables[f"days-{name}"], series[name] = per_day, (done.account.start, report.gains(per_day))
+        if done is headline:
+            tables |= {"ledger": rows, "fills": pd.DataFrame(done.fills, columns=engine.Fill._fields)}
+            legs = of_factor.legs(done, rows, weights.HEDGE if spec.factor.hedge != "none" else None)
+    left = {n["k"]: n["left_by_the_dead_zone"] for n in notes}
+    at = [k for k, w in enumerate(wanted) if w]
+    tables["decisions"] = table.assign(known_ms=pd.array([scores.known_ms[k] for k in at], "Int64"), left_by_the_dead_zone=pd.array([left.get(k) for k in at], "Float64"))
+    tables["weights"] = pd.DataFrame([(int(t), c, x) for t, w in zip(moments, wanted) if w for c, x in w.weights.items()], columns=["t_ms", "coin", "weight"])
+    coarse = {"fill-4h": sum(h.fours for h in quiet.legs.values()), "fill-1d": sum(h.days_only for h in quiet.legs.values())}            # hours times coins
+    marks = {*MARKS, *headline.marks, *(m for bar in ("4h", "1d") if coarse[f"fill-{bar}"] for m in (f"fill-{bar}", f"oracle-proxy-{bar}", f"liquidation-check-{bar}"))}
+    result = {**_head(spec, [], len(times)), "factor": spec.factor.name, "marks": sorted(marks), "results": found, "yardsticks": beside, "legs": legs, "about_the_decisions": about,
+              "jumps_against_a_short": of_factor.jumps(headline, quiet), "coins_traded": len(traded),
+              "coarse_bars": coarse}
     return _write(folder, tables, result, series, start, record)
 
 

@@ -84,6 +84,10 @@ class Account:
             held.size += change
         return change
 
+    def size(self, leg: str) -> float:
+        held = self.positions.get(leg)
+        return held.size if held is not None else 0.0
+
     def fund(self, t_ms: int, leg: str, price: float, rate: float, *, fallback: bool = False) -> None:
         """The payment at the end of an hour, for the position held over it. A long pays when `rate` is above zero."""
         held = self.positions.get(leg)

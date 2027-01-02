@@ -1,0 +1,7 @@
+{
+ "source": "Momentum factor spec 8.7 and 8.8",
+ "measured": false,
+ "note": "Becomes true with the frozen spread prior and the measured size of the store, not before 30 January 2027 (Step 5, PR 7b). Until then the factor runs on made-up prices only.",
+ "weekend_times": 2.0,
+ "maker_share": 0.5
+}

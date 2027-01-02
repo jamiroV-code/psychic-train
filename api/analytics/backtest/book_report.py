@@ -12,9 +12,11 @@ import numpy as np
 import pandas as pd
 
 from api.analytics.backtest import costs, engine, market, report, slow_mix, strategy_book as books
-from api.analytics.backtest.ledger import COSTS, FUNDING, MICRO, Account
+from api.analytics.backtest.ledger import MICRO, Account
 from api.analytics.backtest.margin import TierBook
 from api.analytics.backtest.spec import StrategyBook
+from api.analytics.strategies.book import Seen
+from api.analytics.strategies.book_rules import Note
 
 PART_OF_THE_HOUR = 0.01                                              # an order below it moves the price little (trading system, section 4)
 
@@ -32,11 +34,13 @@ class Played(NamedTuple):
     pocket: books.SpotPocket | None
 
 
-def world(spec: StrategyBook, start: int, end: int, token: str | None = None) -> World:
+def world(spec: StrategyBook, start: int, end: int, token: str | None = None, past: Sequence[Seen] | None = None) -> World:
+    """`past`: what was known at every decision; only coins that could be traded are read then."""
     perps = spot = None
     if spec.order:
-        perps = market.several(spec.coins, spec.venue, start, end, ingest_cutoff=spec.ingest_cutoff, token=token).named(
-            {f"{s}/{c}": c for s in spec.order for c in spec.coins})
+        coins = (books.taking_part(spec, past) if past else None) or spec.coins[:1]
+        perps = market.several(coins if past else spec.coins, spec.venue, start, end, ingest_cutoff=spec.ingest_cutoff, token=token).named(
+            {f"{s}/{c}": c for s in spec.order for c in (coins if past else spec.coins)})
     if spec.spot_season:
         spot = market.several(spec.spot_season.rule.weights, books.SPOT_VENUE, start, end, ingest_cutoff=spec.ingest_cutoff, token=token)
     return World(perps, spot)
@@ -47,7 +51,7 @@ class Player:
 
     def __init__(self, spec: StrategyBook, there: World, past: Sequence[books.Seen], moments: Sequence[int], tiers: TierBook, between: Callable[[], None] = lambda: None) -> None:
         self.spec, self.world, self.past, self.moments, self.tiers = spec, there, past, moments, tiers
-        self.known = [None if s.known is None else int(s.known.value // 1_000_000) for s in past]
+        self.known = [s.known_ms for s in past]
         self.between = between                                       # before each run: here a job may be stopped
 
     def perps(self, cell: costs.Cell, *, only: str | None = None, follow: Sequence[books.Blocked] | None = None, wild: bool = True, **how: Any) -> tuple[engine.Run, books.Perpetuals]:
@@ -75,12 +79,17 @@ class Player:
         return Played(perps, spot, book, pocket)
 
 
+def _evenly(there: market.Market | None, whole: float) -> dict[str, float]:
+    coins = sorted(set(there.coins.values())) if there else []
+    return dict.fromkeys(coins, whole / len(coins)) if coins else {}
+
+
 def _yardsticks(player: Player, held: Mapping[str, slow_mix.Positions], told: Any) -> dict[str, Any]:
-    """Always long: the largest total, in equal parts over the coins (spot: all the money by the weights). Constant mix: every day the
+    """Always long: the largest total, in equal parts over the coins that took part, which nobody knew before (spot: all the money by the weights). Constant mix: every day the
     same part per coin as the headline held on average. Slow mix: what it held on average on all days before. All pay what the strategies pay."""
     spec, out = player.spec, {}
     moving = spec.sizing.mode == "compounding"
-    long = {"perps": dict.fromkeys(spec.coins, (spec.limits.gross or 1.0) / len(spec.coins)), "spot": spec.spot_season.rule.weights if spec.spot_season else {}}
+    long = {"perps": _evenly(player.world.perps, spec.limits.gross or 1.0), "spot": spec.spot_season.rule.weights if spec.spot_season else {}}
     for name in ("always-long", "constant-mix", "slow-mix"):
         runs = {}
         for pocket, average in held.items():
@@ -92,7 +101,7 @@ def _yardsticks(player: Player, held: Mapping[str, slow_mix.Positions], told: An
                 return {legs[c]: part * (equity if moves else money) for c, part in parts[k].items()}
             player.between()
             try:
-                runs[pocket] = engine.replay(world_, player.moments, decide, Account(money), costs.HEADLINE, venue=spec.venue, leverage=spec.margin.leverage if pocket == "perps" else 1.0,
+                runs[pocket] = engine.replay(world_, player.moments, decide, Account(money), costs.HEADLINE, venue=spec.venue if pocket == "perps" else "hyperliquid", leverage=spec.margin.leverage if pocket == "perps" else 1.0,
                                              execution=spec.execution, tiers=player.tiers, knowledge=player.known, spot=pocket == "spot")
             except engine.DataGap as e:                              # it holds a coin in hours where the strategies had none
                 runs[pocket] = str(e)
@@ -154,7 +163,7 @@ def play(player: Player, days: int) -> tuple[dict[str, Any], dict[str, pd.DataFr
             name = worst.worst()
             out["shocks"] = {"limit": spec.limits.shock.limit, "worst": name, "found": worst.found}
         tables |= _tables(head.perps, "")
-        tables["notes"] = pd.DataFrame([(player.moments[k], *note) for k, note in head.book.notes], columns=["t_ms", *books.Note._fields])
+        tables["notes"] = pd.DataFrame([(player.moments[k], *note) for k, note in head.book.notes], columns=["t_ms", *Note._fields])
     if head.spot:
         out["spot_limits"] = books.counted(head.pocket.notes)
         tables |= _tables(head.spot, "spot-")
@@ -206,9 +215,9 @@ def _missed(player: Player, blocked: Sequence[books.Blocked]) -> dict[str, dict[
     """What the blocked trades would have made: each is followed by the rules of its strategy until it ends."""
     run, book = player.perps(costs.HEADLINE, follow=blocked)
     out = {}
-    for name in dict.fromkeys(b.strategy for b in blocked):
+    for name in dict.fromkeys(b.trade.strategy for b in blocked):
         micro = sum(e.micro for e in run.account.entries if e.leg.startswith(f"{name}/"))
-        out[name] = {"trades": sum(f.leg.startswith(f"{name}/") for f in _openings(run)), "days": sum(b.strategy == name for b in blocked), "would_have_made": micro / MICRO}
+        out[name] = {"trades": sum(f.leg.startswith(f"{name}/") for f in _openings(run)), "days": sum(b.trade.strategy == name for b in blocked), "would_have_made": micro / MICRO}
     return out
 
 

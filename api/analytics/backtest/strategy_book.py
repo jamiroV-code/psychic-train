@@ -1,48 +1,38 @@
 """Several strategies on one account (trading system, section 4 "Step 5"; plan items 29 to 34).
 
-What a strategy wants comes from `api/analytics/strategies/`, the code that the order program will run. Here is only what it is given: closed
-bars, funding, the lists of the day and the reading of the compass, all as they were known at the decision, and its own book as the account
-says it is. A position has the name `strategy/coin`: two strategies in one coin have two positions, each with its own stop.
-
-Perpetuals and spot are two accounts. No money goes from one to the other, so they are two replays of the same hours."""
+What the strategies want comes from `api/analytics/strategies/book.py`, the code that the order program will run. Here is only what it is given:
+closed bars, funding, the lists of the day and the reading of the compass, all as they were known at the decision."""
 from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
-import math
+from dataclasses import fields, replace
+from functools import partial
 from typing import Any, NamedTuple
 
 import numpy as np
 import pandas as pd
 
 from api.analytics.backtest import compass as walker, funding, series
-from api.analytics.backtest.data import history, there
-from api.analytics.backtest.engine import Ask
+from api.analytics.backtest.data import there
+from api.analytics.backtest.known import Table
 from api.analytics.backtest.ledger import Account
 from api.analytics.backtest.margin import TierBook
 from api.analytics.backtest.spec import Averages, LaneSignal, SpecError, StrategyBook
 from api.analytics.direction_state.state import UNKNOWN
-from api.analytics.strategies import selection, spot_season, strong_weak, trend_legs
-from api.analytics.strategies.book_rules import Allowed, Note, allowed
-from api.analytics.strategies.room import Compass, Leg, Wish, by_averages, room_now
-from api.analytics.strategies.rules import Bars, yearly
+from api.analytics.strategies import book as books, selection, spot_season
+from api.analytics.strategies.book import Ask, Lazy, Seen
+from api.analytics.strategies.book_rules import Limits, Note
+from api.analytics.strategies.room import Compass, by_averages
+from api.analytics.strategies.rules import Bars
+from api.analytics.strategies.strong_weak import StrongWeak
 
-DAY = pd.Timedelta(days=1)
+DAY_MS = 86_400_000
 FIELDS = ("high", "low", "close", "volume")
 SPOT_VENUE = "binance"                                               # its futures bars stand in for spot prices (`spot-price-proxy`)
+NO_LIMITS = Limits(**{f.name: None for f in fields(Limits)})
+SHOWN = 10                                                           # places of each list in the table of decisions
 FUNDING_LATE = 25                                                    # hours: the payments of a live day are stored after it ended
-
-
-class Seen(NamedTuple):
-    """What one decision had."""
-    day_ms: int                                                      # the day that closed last
-    bars: Mapping[str, Bars]
-    rates: Mapping[str, Sequence[float]]                             # hourly, newest last
-    lists: selection.Lists
-    compass: Compass | None
-    spot: Mapping[str, float]                                        # the last close of every spot coin
-    known: pd.Timestamp | None
 
 
 # ---------------------------------------------------------------- what was known
@@ -53,74 +43,101 @@ def _days_back(spec: StrategyBook) -> int:
 
 
 def seen(spec: StrategyBook, times: Sequence[pd.Timestamp], states: Sequence[str | None], readings: Sequence[walker.Reading], tiers: TierBook) -> list[Seen]:
-    """`states`: the reading of the compass at each moment; not used with two averages in its place."""
+    """`states`: the reading of the compass at each moment; not used with two averages in its place. Bars and funding are made when they are asked for."""
+    if not spec.decision_time.minute:
+        raise SpecError("clock-before-availability", "a book decides at least one minute after the hour: only then is every bar of the hour before known")
     coins, back = tuple(spec.coins) if spec.order else (), _days_back(spec)
     spots = tuple(spec.spot_season.rule.weights) if spec.spot_season else ()
     also = (spec.compass.coin,) if isinstance(spec.compass, Averages) else ()
     perps, spot_days = series.DAYS[spec.venue], series.DAYS[SPOT_VENUE]
     daily = {perps.format(c) + f for c in {*coins, *also} for f in FIELDS} | {spot_days.format(c) + "close" for c in spots}
-    paid = {s.format(c) for c in coins for s in (series.OWN_FUNDING, *series.BINANCE_FUNDING.values())}
-    known = there(daily | paid)
-    if missing := sorted(s for s in daily - known if not s.endswith("volume")):
+    paid = {name: every for c in coins for name, every in _paid(c, spec.venue)}
+    there_is = there(daily | set(paid))
+    if missing := sorted(s for s in daily - there_is if not s.endswith("volume")):
         raise SpecError("series-not-in-lake", ", ".join(missing[:4]))
-    first, last = times[0].normalize(), times[-1]
-    bars = history(sorted(daily & known), last, ingest_cutoff=spec.ingest_cutoff, start=first - (back + 1) * DAY, availability="exchange_close")
+    at = np.array([int(t.value // 1_000_000) for t in times], "int64")
+    first_day = int(at[0]) // DAY_MS * DAY_MS - (back + 1) * DAY_MS
+    days = Table(sorted(daily & there_is), first_day, DAY_MS, at).read(ingest_cutoff=spec.ingest_cutoff)
     hours = max(spec.funding_hours, spec.trend_legs.rule.funding.hours if spec.trend_legs and spec.trend_legs.rule.funding else 0) + FUNDING_LATE
-    rates = history(sorted(paid & known), last, ingest_cutoff=spec.ingest_cutoff, start=first - pd.Timedelta(hours=hours + 24), availability="exchange_close")
-    out = []
+    rates = {every: Table(names, int(at[0]) - (hours + 24) * funding.HOUR, every * funding.HOUR, at).read(ingest_cutoff=spec.ingest_cutoff)
+             for every in sorted(set(paid.values())) if (names := sorted(n for n in there_is if paid.get(n) == every))}
+    axis, out = days.axis, []
     for k, (t, state) in enumerate(zip(times, states)):
-        today = t.normalize()
-        frame = bars.at(t, start=today - back * DAY)
-        table = _table(frame.rows, pd.date_range(today - back * DAY, periods=back, freq="D"))
-        t_ms = table.index.to_numpy("datetime64[ms]").astype("int64")
-        payments = rates.at(t, start=t.floor("h") - pd.Timedelta(hours=hours + 8))
+        last = (int(at[k]) // DAY_MS * DAY_MS - DAY_MS - first_day) // DAY_MS                     # yesterday
+        t_ms = axis[last - back + 1:last + 1]
+        bars = Lazy(coins, partial(_bars, days, perps, k, last, back, t_ms))
         read = None if state is None else Compass(state, 0.0)
         if isinstance(spec.compass, Averages):
-            line = _column(table, perps.format(spec.compass.coin) + "close")
+            line = days.window(perps.format(spec.compass.coin) + "close", k, last, back)
             state = by_averages(line, spec.compass.short, spec.compass.long)
             read = None if state is None else Compass(state, 0.0)
-        by_coin = {c: Bars(t_ms, *(_column(table, perps.format(c) + f) for f in ("high", "low", "close"))) for c in coins}
-        out.append(Seen(int(t_ms[-1]), by_coin, _rates(payments.rows, coins, t, hours), _lists(spec, by_coin, table, perps, t, tiers), read,
-                        {c: float(_column(table, spot_days.format(c) + "close")[-1]) for c in spots},
-                        max((at for at in (frame.known, payments.known, readings[k].known if readings else None) if at is not None), default=None)))
+        known = (days.known(k, last, back), *(table.known(k, *_back(table, k, hours)) for table in rates.values()),
+                 int(readings[k].known.value // 1_000_000) if readings and readings[k].known is not None else None)
+        out.append(Seen(int(t_ms[-1]), bars, Lazy(coins, partial(_rates, rates, spec.venue, k, hours)), _lists(spec, days, perps, k, last, back, t_ms, at[k], tiers), read,
+                        {c: float(days.window(spot_days.format(c) + "close", k, last, 1)[0]) for c in spots}, max((w for w in known if w is not None), default=None)))
     return out
 
 
-def _table(rows: pd.DataFrame, days: pd.DatetimeIndex) -> pd.DataFrame:
-    return rows.pivot(index="event_ts_utc", columns="series_id", values="value").reindex(days.rename(None))
+def _bars(days: Table, perps: str, k: int, last: int, back: int, t_ms: np.ndarray, coin: str) -> Bars:
+    return Bars(t_ms, *(days.window(perps.format(coin) + f, k, last, back) for f in ("high", "low", "close")))
 
 
-def _column(table: pd.DataFrame, name: str) -> np.ndarray:
-    return table[name].to_numpy("float64") if name in table else np.full(len(table), np.nan)
+def _paid(coin: str, venue: str) -> list[tuple[str, int]]:
+    """The series that say what holding cost, the coin's own exchange first, with the hours of one payment."""
+    own = [(series.OWN_FUNDING.format(coin), 1)] if venue == "hyperliquid" else []
+    return own + [(name.format(coin), every) for every, name in series.BINANCE_FUNDING.items()]
 
 
-def _rates(rows: pd.DataFrame, coins: Sequence[str], t: pd.Timestamp, hours: int) -> dict[str, list[float]]:
-    """Per coin what every hour cost, up to the newest payment that was known. The coin's own exchange, else Binance."""
-    end = int(t.floor("h").value // 1_000_000)
-    start = end - hours * funding.HOUR
-    ends = funding.hour_ends(start, end)
-    by_name = {sid: (g["event_ts_utc"].to_numpy("datetime64[ms]").astype("int64"), g["value"].to_numpy("float64")) for sid, g in rows.groupby("series_id", sort=False, observed=True)}
-    out = {}
-    for c in coins:
-        line = np.full(len(ends), np.nan)
-        for name, every in ((series.OWN_FUNDING.format(c), 1), *((s.format(c), h) for h, s in series.BINANCE_FUNDING.items())):
-            if name in by_name:
-                line = np.where(np.isnan(line), funding.from_periods(ends, *by_name[name], every), line)
-        there_is = np.flatnonzero(np.isfinite(line))
-        out[c] = line[:there_is[-1] + 1].tolist() if len(there_is) and there_is[-1] >= len(line) - FUNDING_LATE else []
-    return out
+def _back(table: Table, k: int, hours: int) -> tuple[int, int]:
+    """The newest place of this table, and how many reach over the last `hours`."""
+    return table.closed(k), (hours + 8) * funding.HOUR // table.step + 1
 
 
-def _lists(spec: StrategyBook, bars: Mapping[str, Bars], table: pd.DataFrame, perps: str, t: pd.Timestamp, tiers: TierBook) -> selection.Lists:
-    if not bars:
+def _rates(rates: Mapping[int, Table], venue: str, k: int, hours: int, coin: str) -> list[float]:
+    """What every hour cost, up to the newest payment that was known. The coin's own exchange, else Binance."""
+    line, ends = np.full(hours, np.nan), None
+    for name, every in _paid(coin, venue):
+        if every not in rates or name not in rates[every].names:
+            continue
+        table = rates[every]
+        if ends is None:
+            ends = int(table.times[k]) // funding.HOUR * funding.HOUR - funding.HOUR * np.arange(hours - 1, -1, -1, dtype="int64")
+        last, size = _back(table, k, hours)
+        opens = table.start + table.step * np.arange(last - size + 1, last + 1, dtype="int64")
+        value = table.window(name, k, last, size)
+        good = np.isfinite(value)
+        if good.any():
+            line = np.where(np.isnan(line), funding.from_periods(ends, opens[good], value[good], every), line)
+    there_is = np.flatnonzero(np.isfinite(line))
+    return line[:there_is[-1] + 1].tolist() if len(there_is) and there_is[-1] >= len(line) - FUNDING_LATE else []
+
+
+def _lists(spec: StrategyBook, days: Table, perps: str, k: int, last: int, back: int, t_ms: np.ndarray, at_ms: int, tiers: TierBook) -> selection.Lists:
+    if not spec.order:
         return selection.Lists((), (), {})
-    at_ms, coins = int(t.value // 1_000_000), {}
-    for c, b in bars.items():
-        good = np.isfinite(b.close)
-        usd = b.close * _column(table, perps.format(c) + "volume")
-        coins[c] = selection.Coin(b.t_ms[good], b.close[good], usd[good], [(0, tiers.at(c, at_ms)[0][0].leverage)], None, False)
-    got = selection.lists(spec.selection, coins, at_ms)
-    return selection.most_traded(got) if spec.select_by == "trade" else got
+    coins = {}
+    for c in spec.coins:
+        close = days.window(perps.format(c) + "close", k, last, back)
+        good = np.isfinite(close)
+        if good.any():
+            usd = close * days.window(perps.format(c) + "volume", k, last, back)
+            coins[c] = selection.Coin(t_ms[good], close[good], usd[good], [(0, tiers.at(c, int(at_ms))[0][0].leverage)], None, False)
+    got = selection.lists(spec.selection, coins, int(at_ms))
+    got = selection.most_traded(got) if spec.select_by == "trade" else got
+    most = max(SHOWN, _places(spec))                                 # no strategy looks further, and seven years of whole lists fill the memory
+    return selection.Lists(got.long[:most], got.short[:most], Counter(got.out.values()))
+
+
+def _places(spec: StrategyBook) -> int:
+    """How far down a list any strategy looks."""
+    return max((rule.each_side if isinstance(rule, StrongWeak) else rule.places for rule in spec.rules.values()), default=0)
+
+
+def taking_part(spec: StrategyBook, past: Sequence[Seen]) -> list[str]:
+    """The coins that stood high enough on a list at any decision to be traded: only what happened to those is read."""
+    most = _places(spec)
+    high = {p.coin for s in past for places in (s.lists.long, s.lists.short) for p in places[:most]}
+    return [c for c in spec.coins if c in high]
 
 
 def states(spec: StrategyBook, walked: walker.Compass | None, times: Sequence[pd.Timestamp], readings: Sequence[walker.Reading]) -> list[str | None]:
@@ -134,150 +151,68 @@ def states(spec: StrategyBook, walked: walker.Compass | None, times: Sequence[pd
 
 def decisions(past: Sequence[Seen], moments: Sequence[int]) -> pd.DataFrame:
     """What every decision knew, in short: the state, and the first places of both lists."""
-    known = pd.array([None if s.known is None else int(s.known.value // 1_000_000) for s in past], "Int64")
-    first = lambda places: " ".join(p.coin for p in places[:10])                              # noqa: E731
-    return pd.DataFrame({"t_ms": np.asarray(moments), "known_ms": known, "state": [s.compass.state if s.compass else None for s in past],
-                         "long": [first(s.lists.long) for s in past], "short": [first(s.lists.short) for s in past], "left_out": [len(s.lists.out) for s in past]})
+    first = lambda places: " ".join(p.coin for p in places[:SHOWN])                              # noqa: E731
+    return pd.DataFrame({"t_ms": np.asarray(moments), "known_ms": pd.array([s.known_ms for s in past], "Int64"), "state": [s.compass.state if s.compass else None for s in past],
+                         "long": [first(s.lists.long) for s in past], "short": [first(s.lists.short) for s in past], "left_out": [sum(s.lists.out.values()) for s in past]})
 
 
-# ---------------------------------------------------------------- the perpetuals
+# ---------------------------------------------------------------- what the decider remembers between two days of a replay
 
 class Blocked(NamedTuple):
-    """A trade that another strategy's opposite position kept from beginning."""
+    """A trade that another strategy in the same coin kept from beginning, and at which decision."""
     k: int
-    strategy: str
-    coin: str
-    leg: Leg
-    dollars: float
-
-
-@dataclass
-class _Own:
-    """What one strategy knows of itself."""
-    legs: dict[str, Leg]
-    last: dict[str, int]                                             # the side of the last leg of a coin that has none now
-    decided: dict[str, int]                                          # when the leg was asked for
+    trade: books.Blocked
 
 
 class Perpetuals:
-    """The decider of one replay; a new one for every run, because it remembers. `only`: one strategy by itself. `follow`: the trades that were
+    """One replay of the decider; a new one for every run, because it remembers. `only`: one strategy by itself. `follow`: the trades that were
     blocked in another run, each followed by the rules of its strategy until it ends, without any limit."""
 
     def __init__(self, spec: StrategyBook, past: Sequence[Seen], moments: Sequence[int], account: Account, *, only: str | None = None,
                  follow: Sequence[Blocked] | None = None) -> None:
-        self.spec, self.past, self.moments, self.account, self.follow = spec, past, moments, account, follow
-        self.order = [name for name in spec.order if only in (None, name)]
-        self.own = {name: _Own({}, {}, {}) for name in self.order}
+        order = [name for name in spec.order if only in (None, name)]
+        self.book = replace(spec.book, order=tuple(order), rules={n: spec.rules[n] for n in order}, shares={n: getattr(spec, n).share for n in order},
+                            limits=spec.limits if follow is None else NO_LIMITS)
+        self.past, self.moments, self.account, self.follow = past, moments, account, follow
+        self.memory, self.asked, self.since = books.NOTHING, {}, 0
         self.notes: list[tuple[int, Note]] = []
         self.blocked: list[Blocked] = []
         self.top, self.braking = 0.0, False
 
     def decide(self, k: int, equity: float) -> dict[str, Ask]:
-        spec, now = self.spec, self.past[k]
         self.top = max(self.top, equity)
-        if spec.fall:
-            self.braking = spec.fall.braking(self.braking, 1 - equity / self.top)
-        room = room_now(spec.room, now.compass, spec.fall.room if spec.fall and self.braking else 1.0)
-        held: dict[tuple[str, str], float] = {}
-        wanted: dict[tuple[str, str], float] = {}
-        wishes: dict[tuple[str, str], Wish] = {}
-        for strategy, own in self.own.items():
-            self._see(strategy, own)
-            for coin in own.legs:
-                held[strategy, coin] = self._size(strategy, coin) * self._price(now, coin)
-            got = self._ask(strategy, own, now, room)
-            money = getattr(spec, strategy).share * (spec.initial_equity if spec.sizing.mode == "fixed_notional" else max(equity, 0.0))
-            if self.follow is not None:
-                got = {c: w for c, w in got.items() if c in own.legs}
-                got |= {b.coin: Wish(b.leg, "blocked") for b in self.follow if b.k == k and b.strategy == strategy and b.coin not in own.legs}
-            for coin, wish in got.items():
-                key, before = (strategy, coin), own.legs.get(coin)
-                wishes[key] = wish
-                if wish.leg is None:
-                    wanted[key] = 0.0
-                elif before is not None:                             # the coins that are held, more or less of them: no new dollars
-                    wanted[key] = held[key] if wish.leg.position == before.position else held[key] * wish.leg.position / before.position
-                else:
-                    wanted[key] = wish.leg.position * money
-            if self.follow is not None:
-                wanted |= {(strategy, b.coin): b.dollars for b in self.follow if b.k == k and b.strategy == strategy and b.coin not in own.legs}
-        given = Allowed(dict(wanted), []) if self.follow is not None else allowed(
-            spec.limits, held, wanted, self.order, equity=max(equity, 0.0), leverage=spec.margin.leverage,
-            funding={c: yearly(rates, spec.funding_hours) for c, rates in now.rates.items()})
-        for note in given.notes:
-            self.notes.append((k, note))
-            leg = wishes[note.strategy, note.coin].leg
-            if note.code == "blocked-opposite" and note.coin not in self.own[note.strategy].legs:
-                self.blocked.append(Blocked(k, note.strategy, note.coin, leg, note.wanted))
-        return self._orders(k, now, held, wanted, wishes, given.book)
+        if self.book.fall:
+            self.braking = self.book.fall.braking(self.braking, 1 - equity / self.top)
+        for key in {**self.memory.legs, **self.asked}:
+            leg, order = "/".join(key), self.asked.get(key)
+            self.memory = books.settled(self.memory, key, order, goal=order.goal if order else None, held=self.account.size(leg),
+                                        was_there=self.account.opened.get(leg, -1) >= self.since)
+        held = {key: self.account.size("/".join(key)) for key in self.memory.legs}
+        got = self._decide(k, held, equity)
+        self.memory, self.asked, self.since = got.memory, {o.key: o for o in got.orders}, int(self.moments[k])
+        self.notes += [(k, n) for n in got.notes]
+        self.blocked += [Blocked(k, b) for b in got.blocked]
+        return {"/".join(o.key): o.ask for o in got.orders}
 
-    def _ask(self, strategy: str, own: _Own, now: Seen, room: Any) -> dict[str, Wish]:
-        rule = self.spec.rules[strategy]
-        if strategy == "trend_legs":
-            return trend_legs.decide(rule, {c: trend_legs.CoinNow(b, now.rates[c]) for c, b in now.bars.items()}, own.legs, own.last, now.lists, room)
-        return strong_weak.decide(rule, now.bars, own.legs, now.lists, room, now.day_ms)
+    def _decide(self, k: int, held: Mapping[books.Key, float], equity: float) -> books.Decision:
+        if self.follow is None:
+            return books.decide(self.book, self.past[k], self.memory, held, equity, braking=self.braking, paused=())
+        return books.followed(self.book, self.past[k], self.memory, held, equity, [b.trade for b in self.follow if b.k == k], braking=self.braking)
 
-    def _see(self, strategy: str, own: _Own) -> None:
-        """What the account really holds. A leg that is gone was stopped, or never filled; only the first is a last leg."""
-        for coin in [c for c in own.legs if not self._size(strategy, c)]:
-            leg = own.legs.pop(coin)
-            if self.account.opened.get(f"{strategy}/{coin}", -1) >= own.decided[coin]:
-                own.last[coin] = leg.side
-
-    def _size(self, strategy: str, coin: str) -> float:
-        p = self.account.positions.get(f"{strategy}/{coin}")
-        return p.size if p is not None else 0.0
-
-    @staticmethod
-    def _price(now: Seen, coin: str) -> float:
-        """The last close that was known. A held coin always has one: its bars begin before the leg did."""
-        close = now.bars[coin].close
-        return float(close[np.flatnonzero(np.isfinite(close))[-1]])
-
-    def _orders(self, k: int, now: Seen, held: Mapping, wanted: Mapping, wishes: Mapping[tuple[str, str], Wish], book: Mapping) -> dict[str, Ask]:
-        out = {}
-        for key, wish in wishes.items():
-            strategy, coin = key
-            own, name, before, after = self.own[strategy], f"{strategy}/{coin}", held.get(key, 0.0), book.get(key, 0.0)
-            old, leg = own.legs.get(coin), wish.leg
-            if not before:
-                if after:                                            # the limits may have left a part of it
-                    own.legs[coin] = leg._replace(size=leg.size * after / wanted[key])
-                    own.decided[coin] = int(self.moments[k])
-                    out[name] = Ask(dollars=after, stop=leg.stop)
-            elif not after:
-                out[name] = Ask()
-            elif after == before:                                    # nothing changes; a wish that was refused is asked again
-                own.legs[coin] = old._replace(best=leg.best) if leg else old
-            else:
-                own.legs[coin] = leg._replace(size=leg.size * after / wanted[key])
-                out[name] = Ask(size=self._size(strategy, coin) * after / before)
-        return out
-
-
-# ---------------------------------------------------------------- spot
 
 class SpotPocket:
-    """The decider of the spot account."""
+    """The same for the spot account."""
 
     def __init__(self, spec: StrategyBook, past: Sequence[Seen], account: Account) -> None:
-        self.rule, self.past, self.account = spec.spot_season.rule, past, account
-        self.limits = replace(spec.limits, one_side=None, gross=None, shorts=None, funding=None, shock=None)
-        self.held = {c: spot_season.Spot(0.0, 0.0) for c in self.rule.weights}
+        self.book, self.past, self.account = spec.book, past, account
+        self.held = {c: spot_season.Spot(0.0, 0.0) for c in self.book.spot.weights}
         self.notes: list[tuple[int, Note]] = []
 
     def decide(self, k: int, equity: float) -> dict[str, Ask]:
-        now = self.past[k]
-        self.held = {c: spot_season.filled(self.rule, h, p.size if (p := self.account.positions.get(c)) is not None else 0.0) for c, h in self.held.items()}
-        price = now.spot
-        if not all(map(math.isfinite, price.values())):
-            return {}
-        want = spot_season.decide(self.rule, now.compass, self.held, price, self.account.cash)
-        before = {("spot_season", c): h.amount * price[c] for c, h in self.held.items() if h.amount}
-        after = {("spot_season", c): before.get(("spot_season", c), 0.0) if w.amount == self.held[c].amount else w.amount * price[c] for c, w in want.items()}
-        given = allowed(self.limits, before, after, ("spot_season",), equity=equity, leverage=1.0, funding={})
-        self.notes += [(k, n) for n in given.notes]
-        return {c: Ask(size=w.amount) for c, w in want.items() if given.book.get(("spot_season", c), 0.0) != before.get(("spot_season", c), 0.0)}
+        self.held = {c: spot_season.filled(self.book.spot, h, self.account.size(c)) for c, h in self.held.items()}
+        asks, notes = books.decide_spot(self.book, self.past[k], self.held, self.account.cash, equity)
+        self.notes += [(k, n) for n in notes]
+        return asks
 
 
 # ---------------------------------------------------------------- the three shocks at every hour

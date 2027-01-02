@@ -11,6 +11,8 @@ from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 
+from api.analytics.backtest.xs_factor.rules import Factor
+from api.analytics.strategies.book import Book
 from api.analytics.strategies.book_rules import Fall, Funding, Limits, Shock
 from api.analytics.strategies.room import RoomRule
 from api.analytics.strategies.rules import Adding, Exit, Trail
@@ -193,7 +195,7 @@ class StrongWeakPart(StrictModel):
 
 
 class SpotPart(StrictModel):
-    """A pocket of its own. No money goes from one pocket to the other."""
+    """A pocket of its own, always with Hyperliquid's spot fees. No money goes from one pocket to the other."""
     money: Above0
     rule: SpotSeason
 
@@ -216,7 +218,7 @@ class StrategyBook(_Backtest):
     `order`: which strategy goes first when two want opposite sides, fixed beforehand."""
     kind: Literal["strategy_book"]
     sizing: BookSizing
-    coins: list[Name] = Field(min_length=1, max_length=60)
+    coins: list[Name] = Field(min_length=1, max_length=600)
     order: list[Literal["trend_legs", "strong_weak"]]
     trend_legs: TrendLegsPart | None
     strong_weak: StrongWeakPart | None
@@ -246,8 +248,6 @@ class StrategyBook(_Backtest):
             raise ValueError("Every coin once")
         if isinstance(self.compass, Averages) == (self.direction_config is not None):
             raise ValueError("A lane or a state needs the compass model it is calculated with, two averages have none")
-        if self.spot_season and self.venue != "hyperliquid":
-            raise ValueError("Only Hyperliquid's spot fees are known")
         if self.late_hours + self.execution.latency_bars + (self.execution.twap_bars or 1) > 24:
             raise ValueError("Also the late run is filled before the next decision")
         if self.loss_budget.warn > self.loss_budget.pause:
@@ -262,8 +262,45 @@ class StrategyBook(_Backtest):
     def rules(self) -> dict[str, TrendLegs | StrongWeak]:
         return {name: getattr(self, name).rule for name in self.order}
 
+    @property
+    def book(self) -> Book:
+        """What the decider asks."""
+        return Book(tuple(self.order), self.rules, {name: getattr(self, name).share for name in self.order}, self.initial_equity,
+                    self.sizing.mode == "fixed_notional", self.margin.leverage, self.limits, self.funding_hours, self.room, self.fall,
+                    self.spot_season.rule if self.spot_season else None)
 
-AnySpec = DirectionSingle | Basket | StrategyBook
+
+class XsFactor(_Backtest):
+    """The momentum factor. `coins`: every contract the exchange ever had, also those that are gone; who takes part is decided anew every day."""
+    kind: Literal["xs_factor"]
+    coins: list[Name] = Field(min_length=10, max_length=600)
+    factor: Factor
+
+    @model_validator(mode="after")
+    def whole(self):
+        if len(set(self.coins)) != len(self.coins):
+            raise ValueError("Every coin once")
+        if self.factor.hedge == "btc_beta" and "BTC" not in self.coins:
+            raise ValueError("The hedge is Bitcoin, which is not among the coins")
+        at = dt.time(1) if self.venue == "binance" or self.factor.rebalance == "weekly_saturday" else dt.time(17)
+        if self.decision_time != at:
+            raise ValueError(f"This version decides at {at:%H:%M}")
+        if self.execution != Execution(mode="next_open", latency_bars=0):
+            raise ValueError("The factor is filled at the next open")
+        if self.sizing.gross_exposure != 1.0 or self.margin.leverage != 2.0:
+            raise ValueError("The factor holds 1.0 times the account, long and short together, with leverage 2 per coin")
+        return self
+
+    @property
+    def direction_config(self) -> None:
+        return None
+
+    @property
+    def instruments(self) -> tuple[str, ...]:
+        return tuple(self.coins)
+
+
+AnySpec = DirectionSingle | Basket | StrategyBook | XsFactor
 BacktestSpec = Annotated[AnySpec, Field(discriminator="kind")]
 _ADAPTER: TypeAdapter[AnySpec] = TypeAdapter(BacktestSpec)
 

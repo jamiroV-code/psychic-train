@@ -9,7 +9,7 @@ from api.analytics.strategies.book_rules import Fall, Funding, Limits, Shock, al
 from api.analytics.strategies.room import Compass, Leg, RoomRule, by_averages, resized, room_now
 from api.analytics.strategies.rules import SettingError
 
-NONE = Limits(one_side=None, gross=None, shorts=None, funding=None, shock=None, change_usd=None, change_part=None, order_usd=None)
+NONE = Limits(one_side=None, one_strategy=None, gross=None, shorts=None, funding=None, shock=None, change_usd=None, change_part=None, order_usd=None)
 SHOCK = Shock(limit=0.15, crash={"BTC": 0.20, "ETH": 0.25}, crash_others=0.50, shorts_that_stay=0.5, rise={"BTC": 0.15, "ETH": 0.20}, rise_others=0.40,
               one_coin=1.0, not_alone=("BTC", "ETH"))
 
@@ -74,6 +74,7 @@ def test_the_smallest_change_needs_both():
     assert ask(limits, {("a", "SOL"): 115.0}, held).book == {("a", "SOL"): 115.0}
     assert codes(ask(limits, {("a", "SOL"): 114.9}, held)) == [("a", "small-change")]
     assert codes(ask(limits, {("a", "SOL"): 85.1}, held)) == [("a", "small-change")]
+    assert ask(limits, {("a", "SOL"): 10.5}, {}).book == {("a", "SOL"): 10.5}                            # opening is no change of a position
     big = {("a", "SOL"): 900.0}
     assert ask(limits, {("a", "SOL"): 999.0}, big).book == big       # 99 dollars is less than a tenth of 999
     assert ask(limits, {("a", "SOL"): 1000.0}, big).book == {("a", "SOL"): 1000.0}
@@ -148,6 +149,14 @@ def test_the_first_one_in_keeps_the_side():
     assert ask(limits, {("a", "SOL"): -50.0, ("b", "SOL"): -100.0}, held).book == {("a", "SOL"): -50.0, ("b", "SOL"): -100.0}
     assert ask(limits, {("a", "SOL"): 50.0, ("b", "SOL"): -100.0}, order=("b", "a")).book == {("b", "SOL"): -100.0}
     assert ask(NONE, {("a", "SOL"): 50.0, ("b", "SOL"): -100.0}, held).notes == []
+
+
+def test_a_coin_belongs_to_the_strategy_that_is_in_it():
+    limits = replace(NONE, one_strategy=True)
+    held = {("b", "SOL"): 100.0}
+    assert codes(ask(limits, {("a", "SOL"): 50.0, ("b", "SOL"): 100.0}, held)) == [("a", "coin-taken")]
+    assert ask(limits, {("a", "SOL"): 50.0, ("b", "SOL"): 150.0}, held).book == {("b", "SOL"): 150.0}                # the one that is in may add
+    assert ask(limits, {("a", "SOL"): 50.0, ("b", "SOL"): 50.0}).book == {("a", "SOL"): 50.0}                       # at once: the fixed order
 
 
 def test_turning_around():

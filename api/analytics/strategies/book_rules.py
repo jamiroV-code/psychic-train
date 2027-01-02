@@ -57,11 +57,12 @@ class Funding:
 @dataclass(frozen=True)
 class Limits:
     one_side: bool | None               # one side per coin: the strategy that is in keeps it
+    one_strategy: bool | None           # the same, and another strategy does not come in on the same side either
     gross: float | None                 # of the account, long and short added up
     shorts: float | None
     funding: Funding | None
     shock: Shock | None
-    change_usd: float | None            # a change below this, or ...
+    change_usd: float | None            # a change of a position that is there, below this, or ...
     change_part: float | None           # ... below this part of the wanted position, is left
     order_usd: float | None             # the smallest order the exchange takes
 
@@ -113,7 +114,7 @@ def allowed(limits: Limits, held: Mapping[Key, float], wanted: Mapping[Key, floa
         change = abs(after - before)
         if limits.order_usd is not None and after and change < limits.order_usd:
             return "below-smallest-order"
-        if after and ((limits.change_usd is not None and change < limits.change_usd) or (limits.change_part is not None and change < limits.change_part * abs(after))):
+        if before and after and ((limits.change_usd is not None and change < limits.change_usd) or (limits.change_part is not None and change < limits.change_part * abs(after))):
             return "small-change"
         return None
 
@@ -143,6 +144,9 @@ def allowed(limits: Limits, held: Mapping[Key, float], wanted: Mapping[Key, floa
         def refuse(code: str) -> None:
             notes.append(Note(strategy, coin, code, want, before))
 
+        if limits.one_strategy and any(other != strategy for other, _ in sides.get(coin, ())):
+            refuse("coin-taken")
+            continue
         if limits.one_side and any(other != strategy and theirs == -side for other, theirs in sides.get(coin, ())):
             refuse("blocked-opposite")
             continue

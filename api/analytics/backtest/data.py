@@ -83,6 +83,11 @@ def outcome_frame(series_ids: Iterable[str], start: Any, end: Any, *, ingest_cut
     return OutcomeFrame(cs.latest(series_ids, start=start, end=end, ingest_cutoff=ingest_cutoff), ingest_cutoff)
 
 
+def in_ms(known: pd.Series) -> np.ndarray:
+    """A moment of knowing in whole milliseconds, rounded up: what came half a millisecond after a decision came after it."""
+    return -(-known.to_numpy("datetime64[ns]").astype("int64") // 1_000_000)
+
+
 def there(series_ids: Iterable[str]) -> set[str]:
     """Which of these the store knows by name."""
     with cs.reader() as con:

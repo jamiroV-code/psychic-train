@@ -24,7 +24,7 @@ def test_the_site_never_loads_it():
     got = subprocess.run([sys.executable, "-c", code], cwd=REPO_ROOT, capture_output=True, text=True, timeout=300, env={**os.environ, "SCREENER_REFRESH_WORKER": "0"})
     # It may read a description and register it (Step 6, H13): nothing that calculates, and nothing that opens the store for a replay.
     assert got.stdout.strip().splitlines()[-1] == str(["api.analytics.backtest", "api.analytics.backtest.campaigns", "api.analytics.backtest.costs", "api.analytics.backtest.margin",
-                                                       "api.analytics.backtest.spec",
+                                                       "api.analytics.backtest.spec", "api.analytics.backtest.xs_factor", "api.analytics.backtest.xs_factor.rules",
                                                        "api.analytics.backtest_desk"]), got.stderr[-500:]
     asks = [p.name for p in walk_py(API_DIR / "routers") if any(m.startswith("api.analytics.backtest.") for m in imports(p))]
     assert asks == []
@@ -35,7 +35,7 @@ def test_the_part_that_calculates_reads_nothing():
     for name in PURE:
         assert not [m for m in imports(folder / name) if m.startswith(READS)], name
     # The settings of the strategies stand beside their rules (plan P8), in a folder that is pure itself: `test_strategies_pure.py`.
-    assert not [m for m in imports(folder / "spec.py") if m.startswith("api.") and not m.startswith(("api.models.direction", "api.analytics.strategies"))]
+    assert not [m for m in imports(folder / "spec.py") if m.startswith("api.") and not m.startswith(("api.models.direction", "api.analytics.strategies", "api.analytics.backtest.xs_factor.rules"))]
     for name in ("compass.py", "direction_single.py", "basket.py", "strategy_book.py", "clock.py", "spec.py"):                # what decides never sees what happened
         assert not [m for m in imports(folder / name) if m.endswith(("outcome_frame", "OutcomeFrame", ".market"))], name
 
