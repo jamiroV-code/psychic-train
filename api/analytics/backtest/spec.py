@@ -309,4 +309,9 @@ def check(spec: AnySpec, max_leverage: Callable[[str, dt.date], float]) -> None:
 
 def digest(spec: AnySpec) -> str:
     """The name of this exact description."""
-    return hashlib.sha256(json.dumps(spec.model_dump(mode="json"), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return hashlib.sha256(text(spec).encode()).hexdigest()
+
+
+def text(spec: AnySpec) -> str:
+    """This exact description in the one way it is written."""
+    return json.dumps(spec.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))

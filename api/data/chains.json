@@ -74,8 +74,8 @@
       "enabled": true,
       "launch_date": null,
       "metrics": {
-        "active_addresses": {"source": "none", "unavailable_reason": "source-unavailable"},
-        "transactions": {"source": "none", "unavailable_reason": "source-unavailable"}
+        "active_addresses": {"source": "solana-substreams", "source_key": "solana"},
+        "transactions": {"source": "solana-substreams", "source_key": "solana"}
       }
     },
     {

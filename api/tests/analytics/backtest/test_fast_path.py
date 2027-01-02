@@ -96,7 +96,7 @@ def test_a_whole_replay_is_the_same_bytes_on_both_paths(made_up, tmp_path, chang
         runs.run(spec, tmp_path / "slow", walk=compass.Compass)
         runs.run(spec, tmp_path / "again")
     assert files(tmp_path / "quick") == files(tmp_path / "slow") == files(tmp_path / "again")
-    assert got["results"]["taker-1x"]["fills"] > 5 and len(files(tmp_path / "quick")) == 12
+    assert got["results"]["taker-1x"]["fills"] > 5 and len(files(tmp_path / "quick")) == 14
     net = {k: v["change"] for k, v in got["results"].items()}
     assert net["taker-1x"] > net["taker-1.5x"] > net["taker-2x"] and net["maker-1x"] == net["maker-2x"] > net["taker-1x"]
     assert got["label"] == "hypothetical"

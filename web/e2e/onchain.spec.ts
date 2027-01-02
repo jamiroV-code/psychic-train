@@ -253,7 +253,7 @@ test("12. unavailable chains render as labelled cards, never a zero", async ({ p
   for (const id of facts.unavailable_ids) {
     expect(body.chains.find((c) => c.id === id)?.status).toBe("unavailable");
     const card = page.getByTestId(`onchain-unavailable-${id}`);
-    await expect(card).toHaveAttribute("data-reason", "source-unavailable");
+    await expect(card).toHaveAttribute("data-reason", "no-archived-data");
     await expect(page.getByTestId(`onchain-panel-${id}`)).toHaveCount(0);
     expect((await card.textContent()) ?? "").not.toMatch(/(^|[^\d])0([^\d]|$)/);
   }

@@ -15,7 +15,6 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, time as dt_time, timedelta, timezone
 import hashlib
-import json
 import math
 import time
 from typing import Any
@@ -217,12 +216,8 @@ def _latest_stored_day() -> date | None:
     Any other read error (busy lock, corrupt catalog, I/O error) propagates so the run fails cleanly as
     `unavailable` instead of re-fetching full history as `backfill`.
     """
-    if not (cs.lake_root() / "catalog.sqlite3").is_file():
-        return None
-    stored = cs.latest([SERIES_ID])
-    if stored.empty:
-        return None
-    return pd.Timestamp(stored["event_ts_utc"].max()).date()
+    newest = cs.series_state(DATASET_ID)["last_event"].get(SERIES_ID)
+    return None if pd.isna(newest) else pd.Timestamp(newest).tz_convert("UTC").date()
 
 
 def pull(

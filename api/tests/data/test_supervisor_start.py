@@ -130,6 +130,7 @@ def onchain_frame(rows: int = 3) -> pd.DataFrame:
     ("defillama_stablecoins", lambda: [cache.liquidity_series_path(defillama_adapter.SERIES_ID)], frame),
     ("onchain_growth", lambda: onchain_paths("onchain_growth"), onchain_frame),
     ("onchain_bnb", lambda: onchain_paths("onchain_bnb"), onchain_frame),
+    ("onchain_solana", lambda: onchain_paths("onchain_solana"), onchain_frame),
     ("narrative_proxies", lambda: [cache.narrative_series_path("pytrends", "ai"), cache.exchange_series_path("ai")], frame),
 ])
 @pytest.mark.parametrize("damage", ["none", "gone", "empty", "broken"])

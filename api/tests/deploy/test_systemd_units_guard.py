@@ -38,7 +38,9 @@ WRITES = {
     BACKUP: {f"{DATA}_backup"},
     "mysite-attention-refresh": {DATA},                        # writes in the cache, the records, the budgets and the logs, as the API
     "mysite-attention-voices": {DATA},
+    "mysite-solana": {DATA},
 }
+BATCH = {WORKER, "mysite-solana"}                                # the slice that gives way to the site
 SLICES = {
     "prod-core.slice": {"CPUWeight": ["500"], "IOWeight": ["500"], "MemoryLow": ["2G"]},
     "research-batch.slice": {"CPUWeight": ["50"], "IOWeight": ["100"], "CPUQuota": ["400%"], "MemoryMax": ["3G"], "MemorySwapMax": ["1G"]},
@@ -93,7 +95,7 @@ def faults(name: str, text: str) -> list[str]:
         bad.append("wrong user")
     if unit.get("UMask") != [umask]:
         bad.append("wrong umask")
-    if unit.get("Slice") != ["research-batch.slice" if worker else "prod-core.slice"]:
+    if unit.get("Slice") != ["research-batch.slice" if stem in BATCH else "prod-core.slice"]:
         bad.append("wrong slice")
     if "MemoryMax" not in unit:
         bad.append("no memory limit")
@@ -131,7 +133,7 @@ def faults(name: str, text: str) -> list[str]:
         bad.append("sees the order program or the backups")
     if stem == BACKUP and (unit.get("IPAddressDeny") != ["any"] or unit.get("RestrictAddressFamilies") != ["AF_UNIX"]):
         bad.append("the backup has a network")
-    if stem.startswith("mysite-attention-") and unit.get("ConditionPathExists") != ["!/etc/my_site/trial.env"]:
+    if (stem.startswith("mysite-attention-") or stem == "mysite-solana") and unit.get("ConditionPathExists") != ["!/etc/my_site/trial.env"]:
         bad.append("fetches during the trial")
     if stem == BACKUP and unit.get("ReadOnlyPaths") != [DATA]:
         bad.append("the backup may write in the data")
@@ -165,7 +167,7 @@ def test_every_file_keeps_the_rules(name):
 
 
 def test_every_program_is_there():
-    assert set(FILES) == {f"{stem}.service" for stem in WRITES} | set(SLICES) | {"mysite-pair-archive.timer", "mysite-backup.timer", "mysite-attention-refresh.timer", "mysite-attention-voices.timer", *MONOTONIC}
+    assert set(FILES) == {f"{stem}.service" for stem in WRITES} | set(SLICES) | {"mysite-pair-archive.timer", "mysite-backup.timer", "mysite-attention-refresh.timer", "mysite-attention-voices.timer", "mysite-solana.timer", *MONOTONIC}
 
 
 @pytest.mark.parametrize("name, old, new, said", [
@@ -206,6 +208,8 @@ def test_every_program_is_there():
     ("mysite-research-worker.service", "BindReadOnlyPaths=", "BindReadOnlyPaths=/var/lib/my_site/state/direction_computed ", "the worker sees too much"),
     ("mysite-watch.service", "InaccessiblePaths=-/var/lib/my_site_exec ", "InaccessiblePaths=", "sees the order program or the backups"),
     ("mysite-attention-voices.service", "ConditionPathExists=!/etc/my_site/trial.env\n", "", "fetches during the trial"),
+    ("mysite-solana.service", "ConditionPathExists=!/etc/my_site/trial.env\n", "", "fetches during the trial"),
+    ("mysite-solana.service", "Slice=research-batch.slice", "Slice=prod-core.slice", "wrong slice"),
     ("mysite-backup.service", "User=mysite-backup", "User=mysite", "wrong user"),
     ("mysite-backup.service", "IPAddressDeny=any\n", "", "the backup has a network"),
     ("mysite-backup.service", "ReadOnlyPaths=/var/lib/my_site\n", "", "the backup may write in the data"),

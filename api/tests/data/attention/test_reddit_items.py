@@ -84,6 +84,10 @@ def test_missing_salt_without_create_fails_closed(tmp_path, monkeypatch):
     monkeypatch.setenv(ri.SALT_ENV, str(tmp_path / "none.bin"))
     with pytest.raises(ri.SaltError):
         ri.load_salt()
+    monkeypatch.setenv(ri.CREATE_ENV, "0")                          # the server
+    with pytest.raises(ri.SaltError, match="missing"):
+        ri.load_salt(create=True)
+    assert not (tmp_path / "none.bin").exists()
 
 
 def test_bad_rows_refused(attention_cache):

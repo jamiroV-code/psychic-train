@@ -747,6 +747,20 @@ def run_onchain_bnb(ctx: JobContext) -> DatasetRunResult:
     )
 
 
+def run_onchain_solana(ctx: JobContext) -> DatasetRunResult:
+    """Reads files only: `mysite-solana.timer` counts at night."""
+    from api.scripts import snapshot_solana_activity
+
+    summaries, reason = snapshot_solana_activity.summaries(ctx.now_utc)
+    rows = onchain_subsource_rows(summaries)
+    last = max((s.last for s in summaries if s.last), default=None)
+    return DatasetRunResult(
+        status="current" if reason is None else "warning" if last else "unavailable", reason=reason,
+        last_bar_utc=f"{last}T00:00:00Z" if last else None, updated=reason is None,
+        subsources=rows, known_subsource_ids=tuple(r["subsource_id"] for r in rows),
+    )
+
+
 def _read_perp_sidecar_problems(job: str) -> list[str]:
     try:
         sidecar = perp_paths.perp_root() / f"_last_run_{job}.json"
@@ -1859,6 +1873,7 @@ def build_default_handlers() -> dict[str, Callable[[JobContext], DatasetRunResul
         "attention_discovery": run_attention_discovery,
         "onchain_growth": run_onchain_growth,
         "onchain_bnb": run_onchain_bnb,
+        "onchain_solana": run_onchain_solana,
         "perp_positioning": run_perp_positioning,
         "direction_workbench": run_direction_workbench,
         "direction_state": run_direction_state,

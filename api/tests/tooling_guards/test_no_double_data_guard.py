@@ -50,6 +50,7 @@ DATASET_QUESTIONS: dict[str, tuple[str, str]] = {
     "htf_evidence": ("btc_htf_onchain_evidence", ""),
     "onchain_growth": ("l1_l2_onchain_activity", ""),
     "onchain_bnb": ("l1_l2_onchain_activity", "BNB Chain AWS public Parquet range reader alongside growthepie/ethbeat"),
+    "onchain_solana": ("l1_l2_onchain_activity", "Solana counted from the raw blocks; no other free source has it"),
 
     # Narrative & attention
     "narrative_proxies": ("narrative_sector_proxies", ""),

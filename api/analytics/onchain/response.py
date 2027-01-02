@@ -127,7 +127,7 @@ def _unavailable(chain: ChainConfig, reason: str, source: str | None = None) -> 
             "unavailable",
             source=source,
             reason=reason,
-            dataset_id="onchain_growth",
+            dataset_id=SOURCES[source].dataset_id if source else "onchain_growth",
         ),
     )
 

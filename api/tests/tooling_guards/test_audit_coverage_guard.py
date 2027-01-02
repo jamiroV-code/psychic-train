@@ -24,6 +24,7 @@ AUDITED: dict[str, tuple[str, str]] = {
     "onchain_growth": ("scripts/snapshot_chain_growth.py", "onchain_growth"),
     # Writes through merge_series, the audited write site of the other chains.
     "onchain_bnb": ("scripts/snapshot_chain_growth.py", "onchain_growth"),
+    "onchain_solana": ("scripts/snapshot_chain_growth.py", "onchain_growth"),
 }
 # The other equity and LiqTide write sites of the coverage table.
 EXTRA_AUDIT_SITES: tuple[tuple[str, str], ...] = (

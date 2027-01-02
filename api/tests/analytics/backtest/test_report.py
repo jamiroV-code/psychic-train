@@ -30,7 +30,9 @@ def test_days_months_and_the_deepest_fall():
     assert days["funding"].tolist() == [-10_000_000, 0, 0]                                   # 24:00 still belongs to the day
     assert days["costs"].tolist() == [0, -90_000_000, 10_000_000]
     assert days["account"].tolist() == [1_190_000_000, 900_000_000, 990_000_000]
+    run.account.liquidated = [START + 24 * H, START + 25 * H, START + 26 * H]                # midnight still belongs to the day
     got = report.summary(run, rows, days, 72, exact=True)
+    assert got["liquidated_on"] == [str(days["day"][0].date()), str(days["day"][1].date())]
     assert got["deepest_fall"] == pytest.approx(300 / 1_200)
     assert got["worst_month"] == {"month": "2026-01", "change": pytest.approx(-0.1)}
     assert (got["account_end"], got["change"], got["price"], got["funding"], got["costs"]) == (990, pytest.approx(-0.01), 80, -10, -80)

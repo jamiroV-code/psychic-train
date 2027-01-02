@@ -74,4 +74,19 @@ SOURCES: dict[str, Source] = {
         notes={"active_addresses": "Counted here from the raw data: senders only, failed transactions included."},
         dataset_id="onchain_bnb",
     ),
+    "solana-substreams": Source(
+        fetch=None,
+        all_metrics_in_one_request=True,
+        attribution="Solana: counted here with Substreams at Pinax and The Graph Market",
+        redistributable=False,
+        methods={
+            "active_addresses": "addresses that paid a fee per UTC day, votes left out (estimated from 1 in 16 addresses)",
+            "transactions": "transactions per UTC day, failed ones included, votes left out",
+        },
+        notes={
+            "active_addresses": "Estimated from 1 in 16 addresses, usually within 0.3%. Payers of a fee only, failed transactions included, votes left out.",
+            "transactions": "Votes of the validators are left out. Failed transactions count.",
+        },
+        dataset_id="onchain_solana",
+    ),
 }

@@ -11,7 +11,6 @@ Every write enforces:
 from __future__ import annotations
 
 import json
-import os
 import re
 from typing import Any, TypeVar
 
@@ -35,6 +34,8 @@ from api.models.observations import (
     StudySummary,
 )
 
+from api.write_guard import bounded_body, check_origin, media_type, require_json
+
 router = APIRouter(prefix="/api/observations", tags=["observations"])
 
 MAX_JSON_BYTES = 32 * 1024
@@ -42,7 +43,6 @@ MAX_PICTURE_BYTES = store.MAX_PICTURE_BYTES
 _ALLOWED_PICTURE_MIMES = frozenset({"image/png", "image/jpeg", "image/webp"})
 _SAFE_REV_RE = re.compile(r"0|[1-9][0-9]{0,15}")
 _MAX_SAFE_INT = 9007199254740991
-_DEFAULT_CORS_ORIGINS = "http://localhost:3000"
 
 _ModelT = TypeVar("_ModelT", bound=BaseModel)
 
@@ -57,39 +57,8 @@ class ObservationMutationResponse(BaseModel):
     observations: ObservationsResponse
 
 
-def _allowed_origins() -> list[str]:
-    raw = os.environ.get("SCREENER_CORS_ORIGINS")
-    value = _DEFAULT_CORS_ORIGINS if raw is None else raw
-    return [origin.strip() for origin in value.split(",") if origin.strip()]
-
-
-def _check_origin(request: Request) -> None:
-    origin = request.headers.get("origin")
-    if origin is not None and origin not in _allowed_origins():
-        raise HTTPException(
-            status_code=403,
-            detail={"code": "forbidden-origin", "message": "Cross-origin write refused."},
-        )
-
-
-def _media_type(request: Request) -> str:
-    raw = request.headers.get("content-type") or ""
-    return raw.split(";", 1)[0].strip().lower()
-
-
-def _require_json_content_type(request: Request) -> None:
-    if _media_type(request) != "application/json":
-        raise HTTPException(
-            status_code=415,
-            detail={
-                "code": "unsupported-media-type",
-                "message": "Expected Content-Type: application/json.",
-            },
-        )
-
-
 def _require_picture_content_type(request: Request) -> str:
-    mt = _media_type(request)
+    mt = media_type(request)
     if mt not in _ALLOWED_PICTURE_MIMES:
         raise HTTPException(
             status_code=415,
@@ -101,22 +70,10 @@ def _require_picture_content_type(request: Request) -> str:
     return mt
 
 
-async def _bounded_body(request: Request, max_bytes: int, code: str, message: str) -> bytes:
-    cl = request.headers.get("content-length")
-    if cl is not None and cl.strip().isdigit() and int(cl.strip()) > max_bytes:
-        raise HTTPException(status_code=413, detail={"code": code, "message": message})
-    chunks = bytearray()
-    async for chunk in request.stream():
-        if len(chunks) + len(chunk) > max_bytes:
-            raise HTTPException(status_code=413, detail={"code": code, "message": message})
-        chunks.extend(chunk)
-    return bytes(chunks)
-
-
 async def _parse_json_model(request: Request, model_cls: type[_ModelT]) -> _ModelT:
-    _check_origin(request)
-    _require_json_content_type(request)
-    raw = await _bounded_body(
+    check_origin(request)
+    require_json(request)
+    raw = await bounded_body(
         request,
         MAX_JSON_BYTES,
         "body-too-large",
@@ -218,8 +175,8 @@ async def delete_drawing(
     drawing_id: str,
     request: Request,
 ) -> DrawingMutationResponse:
-    _check_origin(request)
-    await _bounded_body(
+    check_origin(request)
+    await bounded_body(
         request,
         MAX_JSON_BYTES,
         "body-too-large",
@@ -287,10 +244,10 @@ async def update_observation(observation_id: str, request: Request) -> Observati
 
 @router.put("/{observation_id}/picture", response_model=ObservationMutationResponse)
 async def upload_picture(observation_id: str, request: Request) -> ObservationMutationResponse:
-    _check_origin(request)
+    check_origin(request)
     _require_picture_content_type(request)
     revision = _parse_revision_param(request)
-    raw = await _bounded_body(
+    raw = await bounded_body(
         request,
         MAX_PICTURE_BYTES,
         "picture-too-large",
@@ -305,8 +262,8 @@ async def upload_picture(observation_id: str, request: Request) -> ObservationMu
 
 @router.delete("/{observation_id}", response_model=ObservationMutationResponse)
 async def delete_observation(observation_id: str, request: Request) -> ObservationMutationResponse:
-    _check_origin(request)
-    await _bounded_body(
+    check_origin(request)
+    await bounded_body(
         request,
         MAX_JSON_BYTES,
         "body-too-large",

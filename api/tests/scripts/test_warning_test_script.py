@@ -44,11 +44,13 @@ def test_a_payment_of_monday_midnight_is_mondays():
     assert list(got.values()) == [3.0, 4.0]
 
 
-def test_the_last_whole_reading_of_sunday():
+def test_the_last_reading_of_sunday_and_the_two_ratios_from_one_moment():
     sunday = MONDAY - timedelta(days=1)
     head = "create_time,symbol,sum_open_interest,sum_open_interest_value,count_toptrader_long_short_ratio,sum_toptrader_long_short_ratio,count_long_short_ratio,sum_taker_long_short_vol_ratio\n"
-    text = head + f"{MONDAY} 00:00:00,X,9,9,9,9,9,9\n{sunday} 23:50:00,X,5,50,7,2,3,1\n{sunday} 23:55:00,X,0.00000000,0,7,2,3,1\n{sunday} 23:54:00,X,6,60,7,,3,1\n{sunday} 00:00:00,X,1,1,1,1,1,1\n"
-    assert script.position(zipped(text), sunday) == (5.0, 3.0, 2.0) and script.position(zipped(head), sunday) is None
+    text = head + f"{MONDAY} 00:00:00,X,9,9,9,9,9,9\n{sunday} 23:50:00,X,5,50,7,2,3,1\n{sunday} 23:55:00,X,0.00000000,0,7,,4,1\n{sunday} 23:54:00,X,6,60,7,,3,1\n{sunday} 00:00:00,X,1,1,1,1,1,1\n"
+    assert script.position(zipped(text), sunday) == (6.0, 3.0, 2.0) and script.position(zipped(head), sunday) == (None, None, None)
+    large_missing = head + f"{sunday} 23:55:00,X,6,60,,,3,\n"
+    assert script.position(zipped(large_missing), sunday) == (6.0, None, None)
 
 
 @pytest.mark.parametrize("market, coin", [("1000PEPEUSDT", "PEPE"), ("1000000MOGUSDT", "MOG"), ("1MBABYDOGEUSDT", "BABYDOGE"), ("BTCUSDT", "BTC"), ("1INCHUSDT", "1INCH"), ("1000XUSDT", "X")])
@@ -78,6 +80,8 @@ class Archive:
             return self.views and json.dumps({"items": [{"timestamp": f"{a + timedelta(days=i):%Y%m%d}00", "views": self.views} for i in range((b - a).days + 1)]}).encode()
         if "metrics" in url:
             day = url[-14:-4]
+            if day < "2022-12-01":                                   # as in the real archive: nothing of the large traders
+                return zipped(f"create_time,symbol,sum_open_interest,count_long_short_ratio,sum_toptrader_long_short_ratio\n{day} 23:55:00,X,7,2,\n")
             return None if day == "2023-01-01" else zipped("create_time,symbol,sum_open_interest,count_long_short_ratio,sum_toptrader_long_short_ratio\n" + f"{day} 23:55:00,X,6,2,3\n")
         month = date.fromisoformat(url[-11:-4] + "-01")
         days = [d for i in range(31) if (d := month + timedelta(days=i)).month == month.month]
@@ -108,6 +112,8 @@ def test_the_first_download_holds_nothing_of_the_second_part(folder):
     p = script.panel(path, script.ENDS["first"])
     assert p.markets == ("AAUSDT", "BBUSDT", "DEADUSDT") and p.close.shape[0] == (date(2024, 12, 29) - script.BEGIN).days + 1
     assert np.isnan(p.open_interest[p.row(date(2023, 1, 1))]).all() and p.open_interest[p.row(date(2023, 1, 8)), 0] == 6
+    early = p.row(date(2022, 5, 8))
+    assert p.open_interest[early, 0] == 7 and np.isnan(p.large[early, 0]), "the open interest counts without the large traders"
     assert np.isnan(p.close[p.row(date(2022, 4, 1)):, 2]).all() and p.close[p.row(date(2022, 3, 31)), 2] == 2 + 31 % 3
     again = len(archive.asked)
     script.fetch(path, "first", say=lambda *a, **k: None)

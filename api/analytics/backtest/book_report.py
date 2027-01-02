@@ -5,14 +5,13 @@ later, stops without the rule for a wild hour, coins that leave at the worst pri
 two yardsticks of Step F, 1.3."""
 from __future__ import annotations
 
-from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 import numpy as np
 import pandas as pd
 
-from api.analytics.backtest import costs, engine, market, report, strategy_book as books
+from api.analytics.backtest import costs, engine, market, report, slow_mix, strategy_book as books
 from api.analytics.backtest.ledger import COSTS, FUNDING, MICRO, Account
 from api.analytics.backtest.margin import TierBook
 from api.analytics.backtest.spec import StrategyBook
@@ -33,24 +32,26 @@ class Played(NamedTuple):
     pocket: books.SpotPocket | None
 
 
-def world(spec: StrategyBook, start: int, end: int) -> World:
+def world(spec: StrategyBook, start: int, end: int, token: str | None = None) -> World:
     perps = spot = None
     if spec.order:
-        perps = market.several(spec.coins, spec.venue, start, end, ingest_cutoff=spec.ingest_cutoff).named(
+        perps = market.several(spec.coins, spec.venue, start, end, ingest_cutoff=spec.ingest_cutoff, token=token).named(
             {f"{s}/{c}": c for s in spec.order for c in spec.coins})
     if spec.spot_season:
-        spot = market.several(spec.spot_season.rule.weights, books.SPOT_VENUE, start, end, ingest_cutoff=spec.ingest_cutoff)
+        spot = market.several(spec.spot_season.rule.weights, books.SPOT_VENUE, start, end, ingest_cutoff=spec.ingest_cutoff, token=token)
     return World(perps, spot)
 
 
 class Player:
     """All that stays the same between the runs of one description."""
 
-    def __init__(self, spec: StrategyBook, there: World, past: Sequence[books.Seen], moments: Sequence[int], tiers: TierBook) -> None:
+    def __init__(self, spec: StrategyBook, there: World, past: Sequence[books.Seen], moments: Sequence[int], tiers: TierBook, between: Callable[[], None] = lambda: None) -> None:
         self.spec, self.world, self.past, self.moments, self.tiers = spec, there, past, moments, tiers
         self.known = [None if s.known is None else int(s.known.value // 1_000_000) for s in past]
+        self.between = between                                       # before each run: here a job may be stopped
 
     def perps(self, cell: costs.Cell, *, only: str | None = None, follow: Sequence[books.Blocked] | None = None, wild: bool = True, **how: Any) -> tuple[engine.Run, books.Perpetuals]:
+        self.between()
         spec, rule = self.spec, self.spec.wild_hour
         # What was blocked is followed with money enough for all of it: nothing of it was limited, and only its result counts.
         account = Account(spec.initial_equity if follow is None else 1_000 * spec.initial_equity)
@@ -61,6 +62,7 @@ class Player:
         return run, book
 
     def spot(self, cell: costs.Cell, **how: Any) -> tuple[engine.Run, books.SpotPocket]:
+        self.between()
         spec, account = self.spec, Account(self.spec.spot_season.money)
         pocket = books.SpotPocket(spec, self.past, account)
         return engine.replay(self.world.spot, self.moments, pocket.decide, account, cell, venue="hyperliquid", leverage=1.0, execution=spec.execution,
@@ -73,65 +75,54 @@ class Player:
         return Played(perps, spot, book, pocket)
 
 
-class Average:
-    """The dollars per coin that a replay held on average, over all hours, all strategies added up; long minus short. With a size that moves
-    along, the parts of the account."""
-
-    def __init__(self, parts: bool) -> None:
-        self.parts, self.sum = parts, defaultdict(float)
-
-    def __call__(self, t: int, book: Mapping[str, float], account: float) -> None:
-        for leg, usd in book.items():
-            if account > 0:
-                self.sum[leg.split("/")[-1]] += usd / account if self.parts else usd
-
-    def per_hour(self, hours: int) -> dict[str, float]:
-        return {coin: total / hours for coin, total in sorted(self.sum.items())}
-
-
-def _yardsticks(player: Player, held: Mapping[str, Average], hours: int, told: Any) -> dict[str, Any]:
-    """Always long: the largest total, in equal parts over the coins (spot: all the money by the weights). Constant mix: every day the same
-    dollars per coin as the headline held on average. Both pay what the strategies pay."""
+def _yardsticks(player: Player, held: Mapping[str, slow_mix.Positions], told: Any) -> dict[str, Any]:
+    """Always long: the largest total, in equal parts over the coins (spot: all the money by the weights). Constant mix: every day the
+    same part per coin as the headline held on average. Slow mix: what it held on average on all days before. All pay what the strategies pay."""
     spec, out = player.spec, {}
     moving = spec.sizing.mode == "compounding"
     long = {"perps": dict.fromkeys(spec.coins, (spec.limits.gross or 1.0) / len(spec.coins)), "spot": spec.spot_season.rule.weights if spec.spot_season else {}}
-    for name in ("always-long", "constant-mix"):
+    for name in ("always-long", "constant-mix", "slow-mix"):
         runs = {}
         for pocket, average in held.items():
             world_, money = (player.world.perps, spec.initial_equity) if pocket == "perps" else (player.world.spot, spec.spot_season.money)
             legs = {world_.coins.get(leg, leg): leg for leg in world_.legs}                  # one leg per coin is enough
-            parts = long[pocket] if name == "always-long" else average.per_hour(hours)
-            fixed = name == "constant-mix" and not (moving and pocket == "perps")
+            parts = average.before(player.moments) if name == "slow-mix" else [long[pocket] if name == "always-long" else average.average()] * len(player.moments)
 
-            def decide(k: int, equity: float, parts=parts, legs=legs, money=money, fixed=fixed) -> dict[str, float]:
-                return {legs[c]: part if fixed else part * (equity if moving else money) for c, part in parts.items()}
+            def decide(k: int, equity: float, parts=parts, legs=legs, money=money, moves=moving and (pocket == "perps" or name == "always-long")) -> dict[str, float]:
+                return {legs[c]: part * (equity if moves else money) for c, part in parts[k].items()}
+            player.between()
             try:
                 runs[pocket] = engine.replay(world_, player.moments, decide, Account(money), costs.HEADLINE, venue=spec.venue, leverage=spec.margin.leverage if pocket == "perps" else 1.0,
                                              execution=spec.execution, tiers=player.tiers, knowledge=player.known, spot=pocket == "spot")
             except engine.DataGap as e:                              # it holds a coin in hours where the strategies had none
                 runs[pocket] = str(e)
         out[name] = {"not_possible": why} if (why := next((r for r in runs.values() if isinstance(r, str)), None)) else told(
-            Played(runs.get("perps"), runs.get("spot"), None, None))
+            Played(runs.get("perps"), runs.get("spot"), None, None), name)
     return out
 
 
-def play(player: Player, days: int) -> tuple[dict[str, Any], dict[str, pd.DataFrame], frozenset[str]]:
-    """The parts of the result, the tables, and the marks of the headline."""
+def play(player: Player, days: int) -> tuple[dict[str, Any], dict[str, pd.DataFrame], frozenset[str], dict[str, tuple[int, np.ndarray]]]:
+    """The parts of the result, the tables, the marks of the headline, and of each run and pocket the money it began with and what each day brought."""
     spec, start = player.spec, player.moments[0] // market.DAY * market.DAY
     hours, exact = days * 24, spec.sizing.mode == "fixed_notional"
     worst = books.Worst(spec) if spec.limits.shock and spec.order else None
     tables: dict[str, pd.DataFrame] = {}
+    series: dict[str, tuple[int, np.ndarray]] = {}
 
-    def told(played: Played) -> dict[str, Any]:
+    def told(played: Played, name: str | None = None) -> dict[str, Any]:
         out: dict[str, Any] = {}
         for pocket in ("perps", "spot"):
             if (run := getattr(played, pocket)) is not None:
                 rows = report.ledger(run)
-                out[pocket] = report.summary(run, rows, report.by_day(rows, start, days, run.account.start), hours, exact=exact)
+                per_day = report.by_day(rows, start, days, run.account.start)
+                out[pocket] = report.summary(run, rows, per_day, hours, exact=exact)
+                if name:
+                    series[f"{name}/{pocket}"] = run.account.start, report.gains(per_day)
         out["account_start"], out["account_end"] = (sum(p[at] for p in out.values() if isinstance(p, dict)) for at in ("account_start", "account_end"))
         return out
 
-    held = {pocket: Average(spec.sizing.mode == "compounding" and pocket == "perps") for pocket in ("perps", "spot") if getattr(player.world, pocket)}
+    money = {"perps": spec.initial_equity if exact else None, "spot": spec.spot_season.money if spec.spot_season else None}
+    held = {pocket: slow_mix.Positions(start, days, money[pocket]) for pocket in ("perps", "spot") if getattr(player.world, pocket)}
 
     def look(t: int, book: Mapping[str, float], account: float) -> None:
         held["perps"](t, book, account)
@@ -141,10 +132,11 @@ def play(player: Player, days: int) -> tuple[dict[str, Any], dict[str, pd.DataFr
     head = player.both(costs.HEADLINE, watch=look, watch_spot=held.get("spot"))
     results = {}
     for cell in costs.CELLS:
-        results[f"{cell.role}-{cell.times:g}x"] = told(head if cell == costs.HEADLINE else player.both(cell))
+        name = f"{cell.role}-{cell.times:g}x"
+        results[name] = told(head if cell == costs.HEADLINE else player.both(cell), name)
     beside: dict[str, Any] = {"late": {"hours": spec.late_hours, **told(player.both(costs.HEADLINE, late=spec.late_hours))}}
     marks = set().union(*(r.marks for r in (head.perps, head.spot) if r is not None))
-    out: dict[str, Any] = {"results": results, "yardsticks": _yardsticks(player, held, hours, told), "beside": beside, "limits": list(spec.limits.on)}
+    out: dict[str, Any] = {"results": results, "yardsticks": _yardsticks(player, held, told), "beside": beside, "limits": list(spec.limits.on)}
     if head.spot:
         marks.add("spot-price-proxy")
     if head.perps:
@@ -156,6 +148,8 @@ def play(player: Player, days: int) -> tuple[dict[str, Any], dict[str, pd.DataFr
         if any(h.days_only for h in player.world.perps.legs.values()):
             marks.add("stop-check-1d")
         out["strategies"] = _strategies(player, head, start, days, exact, tables)
+        for name in spec.order:
+            series[f"strategy/{name}"] = round(getattr(spec, name).share * spec.initial_equity * MICRO), report.gains(tables[f"days-{name}"])
         if worst:
             name = worst.worst()
             out["shocks"] = {"limit": spec.limits.shock.limit, "worst": name, "found": worst.found}
@@ -165,7 +159,7 @@ def play(player: Player, days: int) -> tuple[dict[str, Any], dict[str, pd.DataFr
         out["spot_limits"] = books.counted(head.pocket.notes)
         tables |= _tables(head.spot, "spot-")
     out["size"] = scale(spec, player.world, head, start)
-    return out, tables, frozenset(marks)
+    return out, tables, frozenset(marks), series
 
 
 def _tables(run: engine.Run, name: str) -> dict[str, pd.DataFrame]:

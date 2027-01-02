@@ -36,6 +36,11 @@ def by_day(rows: pd.DataFrame, start: int, days: int, first: int) -> pd.DataFram
     return out
 
 
+def gains(days: pd.DataFrame) -> np.ndarray:
+    """What every day brought, in whole micro-dollars, after all costs."""
+    return days[list(GROUPS)].to_numpy("int64").sum(axis=1)
+
+
 def deepest_fall(account: np.ndarray) -> float:
     """The largest loss from a high, as a share of that high."""
     high = np.maximum.accumulate(account)
@@ -61,5 +66,6 @@ def summary(run: Run, rows: pd.DataFrame, days: pd.DataFrame, hours: int, *, exa
         "traded": traded, "turnover_a_year": traded / (first / MICRO) / years, "fills": len(run.fills),
         "time_in_market": run.held / hours, "average_exposure": run.exposure, "ruined": run.ruined,
         "breakeven_bps": even, "breakeven_is": "path-dependent" if closed else "exact" if exact else "first-order",
+        "liquidated_on": sorted({str(pd.Timestamp(t - 1, unit="ms").date()) for t in run.account.liquidated}),
         "counts": {k: int(v) for k, v in sorted(run.account.counts.items()) if v}, "marks": sorted(run.marks),
     }

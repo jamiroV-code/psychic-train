@@ -515,12 +515,8 @@ def _latest_stored_day(instrument: str) -> date | None:
 
     Any store read error propagates (never treated as first run).
     """
-    if not (cs.lake_root() / "catalog.sqlite3").is_file():
-        return None
-    stored = cs.latest([f"ohlcv:{SOURCE_ID}:{instrument}:1d:close"])
-    if stored.empty:
-        return None
-    return pd.Timestamp(stored["event_ts_utc"].max()).date()
+    newest = cs.series_state(DATASET_ID)["last_event"].get(f"ohlcv:{SOURCE_ID}:{instrument}:1d:close")
+    return None if pd.isna(newest) else pd.Timestamp(newest).tz_convert("UTC").date()
 
 
 def inspect_archive_and_seam(

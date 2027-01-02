@@ -1340,6 +1340,12 @@ Check, with `SCREENER_DATA_ROOT` and `SCREENER_CACHE_ROOT` set as the launcher s
 `python -m api.scripts.research_worker enqueue canary_selftest`, and a minute later `... research_worker status`.
 On Linux: `deploy/systemd/mysite-research-worker.service`.
 
+**The ledger of the tests.** A replay on real prices runs only for a try that was registered before anybody saw a result, and every look is counted,
+also one that failed. `register <file.json>` writes a campaign: `name`, `hypothesis`, `stage`, `human_prior_cutoff`, `carried_from` and `tries`, each
+with `name`, `role` (`candidate` once, `registered`, `explains`, `robustness`) and `spec`. Then `enqueue backtest_run --campaign <name> --spec <file>`
+per try. `enqueue validation_run --campaign <name>` calculates the proof, once: after it the campaign is closed. `ledger` walks the whole ledger. Nothing in it can be changed or taken out; what a try of role `explains` found stays closed until the decision
+of its campaign is written. The ledger is in `state/research/experiments.sqlite3`, and so in the backup.
+
 ## Linux server
 
 The programs as systemd units: `deploy/systemd/` (rules: ops spec (c4) and (d), guard `api/tests/deploy/test_systemd_units_guard.py`).
@@ -1386,6 +1392,9 @@ Rules for the build of the libraries and the pages, each proven by a real run on
   Without it nothing starts and nothing listens.
 - **Keys:** one file per program in `/etc/my_site/`, `root:root 0600`, outside the repo. `api.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`,
   `LSE_API_KEY`, `FRED_API_KEY`. The names of the other files stand in the units; `web.env` and `research-worker.env` hold no key.
+- **The salt of the Narrative voices:** `/var/lib/my_site/attention/voice-salt`, `mysite:mysite 0640` (the backup must be able to read it). It hides the names of people who post; on the PC it is
+  `~/.screener-reddit-salt`. Keep the same one: with another the count of different people begins anew, so the
+  server never makes one by itself.
 
 Daily use:
 
@@ -1396,6 +1405,18 @@ Daily use:
 | Restart one | `sudo systemctl restart mysite-api` |
 | Stop everything | `sudo systemctl stop 'mysite-*'` |
 | Turn the heavy calculations on or off | edit `/var/lib/my_site/state/system_toggles.json`, then `sudo /usr/bin/python3 /opt/my_site/deploy/linux/install.py --apply` (an editor may make a new file with other rights) and `sudo systemctl restart mysite-research-worker`: it reads the file as it was at its start |
+
+### Solana, every night
+
+`mysite-solana.timer` counts the last finished day of Solana at 01:05 UTC: 170 MB and 10 to 27 minutes, in the slice that gives way to the site.
+It does nothing until the owner turns `onchain_solana` on in `/var/lib/my_site/state/system_toggles.json`.
+
+- **Keys** (`/etc/my_site/onchain.env`: `SOLANA_PINAX_KEY`, `SOLANA_MARKET_KEY`): on the PC `deploy\pc\send-keys.ps1 -Server <you>@<server> -Solana`, then the
+  command it names on the server.
+- **What the last run did**, and the blocks used this month per provider: `/var/lib/my_site/cache/onchain/solana/run.json`, and `journalctl -u mysite-solana`.
+- **It stopped because the two providers disagree:** look at it first. To go on: `sudo -u mysite env SCREENER_DATA_ROOT=/var/lib/my_site SCREENER_CACHE_ROOT=/var/lib/my_site/cache
+  /opt/my_site/api/.venv/bin/python -m api.scripts.snapshot_solana_activity --resume`, from `/opt/my_site`.
+- **Off:** set the switch to `false`. The stored days stay on the page.
 
 ## Stream keys
 

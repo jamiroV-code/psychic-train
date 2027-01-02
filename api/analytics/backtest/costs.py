@@ -36,6 +36,12 @@ CELLS = tuple(Cell(role, times) for role in ("taker", "maker") for times in (1.0
 HEADLINE = CELLS[0]
 
 
+def measured(kind: str) -> bool:
+    """Every spread that a description of this kind pays was measured. A strategy book takes the table for days without a measured one, and that table is a guess
+    until it is held against 30 days of contexts and frozen."""
+    return kind != "strategy_book" or PRIOR["frozen"]
+
+
 def prior_spread_bps(daily_notional: float) -> float:
     """For a day without a measured spread: a careful guess by how much a coin trades a day (mark `assumed-spread`)."""
     if not math.isfinite(daily_notional) or daily_notional < 0:
