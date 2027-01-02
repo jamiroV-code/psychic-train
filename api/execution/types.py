@@ -123,7 +123,7 @@ class Sent(Strict):
     buy: bool
     size: Short
     limit: Short
-    usd_micro: Micro = Field(ge=0)
+    usd_micro: Annotated[int, Field(ge=0, le=10**15)]
     losses: dict[str, float] | None
 
 

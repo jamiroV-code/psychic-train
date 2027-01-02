@@ -55,7 +55,7 @@ def apply(b: Brakes, e: Event) -> Brakes:
             equity, day = e.body["equity_micro"], max(e.t_ms // DAY, b.day)                         # a clock that was put back begins no new day
             top = equity if b.equity is None else max(b.top, equity)
             results = {n: (r, max(r, b.results.get(n, (0, 0))[1])) for n, r in e.body["results_micro"].items()}
-            return replace(b, equity=equity, top=top, day=day, day_start=b.day_start if day == b.day else b.equity if b.equity is not None else equity, braking=e.body["braking"],
+            return replace(b, equity=equity, top=top, day=day, day_start=b.day_start if day == b.day and b.day_start > 0 else equity if day == b.day else b.equity if b.equity is not None else equity, braking=e.body["braking"],
                            given=equity if b.equity is None else b.given,
                            results=dict(b.results) | results)
         case "moved" if b.equity is not None:
@@ -72,7 +72,7 @@ def apply(b: Brakes, e: Event) -> Brakes:
         case "warned":
             return replace(b, warned=b.warned | {e.body["strategy"]})
         case "throttled" if e.body["code"] == DAY_LOSS:
-            return replace(b, day_hit=e.t_ms // DAY)
+            return replace(b, day_hit=max(e.t_ms // DAY, b.day))
         case "commanded" if e.body["refused"] is None and e.body["command"]["cmd"] == "resume_strategy":
             return _again(b, e.body["command"]["strategy"])
     return b
@@ -83,7 +83,7 @@ def _again(b: Brakes, strategy: str | None) -> Brakes:
     budget is what it was."""
     if strategy not in b.spent_up:
         return b
-    return replace(b, results=dict(b.results) | {strategy: (b.results[strategy][0],) * 2}, warned=b.warned - {strategy}, spent_up=b.spent_up - {strategy})
+    return replace(b, results=dict(b.results) | {strategy: (b.results.get(strategy, (0, 0))[0],) * 2}, warned=b.warned - {strategy}, spent_up=b.spent_up - {strategy})
 
 
 def fold(events: Iterable[Event], b: Brakes | None = None) -> Brakes:
@@ -111,8 +111,7 @@ def what_follows(b: Brakes, rules: RuleSet, state: State) -> list[New]:
     if b.equity is None:
         return []
     out, stopped = [], DAY_LOSS in state.throttles
-    lose = rules.perps_usd - rules.floor_usd                         # the owner signed this much, whatever was put in or taken out since
-    if rules.floor_usd > 0 and b.equity <= b.given - micro(lose):
+    if b.equity <= b.given - micro(rules.lose_usd):                  # the owner signed this much, whatever was put in or taken out since
         out += [New("locked", {"code": OVER})] if not state.over else []
     elif not state.lock and _at(b.fall, rules.closes_at_fall):
         out.append(New("locked", {"code": FALL}))

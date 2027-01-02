@@ -119,13 +119,15 @@ def refused(o: Out, now: Now) -> str | None:
         return "one-balance"
     if o.market == "spot":
         return _buying_spot(o, now, price, limit, usd)
-    if o.stop is None:
+    if o.stop is None or not float(o.stop) > 0:
         return "without-a-stop"
     if price.oracle is None or not price.oracle > 0 or abs(price.mark / price.oracle - 1) > rules.band_open + SAME:
         return "mark-and-oracle-apart"
     if any(abs(limit / p - 1) > rules.band_open + SAME for p in (price.mark, price.oracle)):
         return "outside-the-band"
     held = now.account.positions.get(o.coin)
+    if (float(o.stop) - price.mark) * (1 if o.buy else -1) >= 0:
+        return "opened-past-its-stop"
     if _shared(now):
         return "shared-margin"
     if held is not None and held.size and (held.size > 0) is not o.buy:                            # the other half of a turn is not confirmed
@@ -142,14 +144,14 @@ def refused(o: Out, now: Now) -> str | None:
     after = (held.size if held else 0.0) + (1 if o.buy else -1) * float(o.size)
     if abs(after) * price.mark > strategy.largest * rules.perps_usd * (1 + MOVED):
         return "larger-than-signed"
+    if any(c not in now.prices or not now.prices[c].mark > 0 or now.t_ms - now.prices[c].t_ms > OLD_MS for c, p in now.account.positions.items() if p.size):
+        return "price-too-old"                                       # then nobody knows what the shocks would cost
     book = {c: p.size * now.prices[c].mark for c, p in now.account.positions.items() if c in now.prices} | {o.coin: after * price.mark}
     equity = now.account.perps_usd
     if sum(map(abs, book.values())) > min(rules.limits.gross * (1 + MOVED), 1.0) * equity * (1 + SAME):                       # never more than there is, also with a signature
         return "gross"
     if not o.buy and -sum(min(v, 0.0) for v in book.values()) > rules.limits.shorts * equity * (1 + MOVED):
         return "shorts"
-    if any(c not in now.prices or now.t_ms - now.prices[c].t_ms > OLD_MS for c, p in now.account.positions.items() if p.size):
-        return "price-too-old"                                       # then nobody knows what the shocks would cost
     with_it = shocks(now, {o.coin: (1 if o.buy else -1) * float(o.size)})
     return "shock" if max(with_it) > rules.limits.shock.limit * (1 + MOVED) else None
 
@@ -187,8 +189,11 @@ def _buying_spot(o: Out, now: Now, price: Price, limit: float, usd: float) -> st
         return "orders-of-the-day"
     if _too_much_turnover(SPOT, usd, now):
         return "turnover-of-the-week"
-    worth = {c: n * now.prices[f"{c}-spot"].mark for c, n in now.account.spot.items() if n and f"{c}-spot" in now.prices}
+    there = {c: now.prices.get(f"{c}-spot") for c, n in now.account.spot.items() if n}
+    if any(p is None or not p.mark > 0 or now.t_ms - p.t_ms > OLD_MS for p in there.values()):
+        return "price-too-old"                                       # then nobody knows how much of the signed money is in use
+    worth = {c: now.account.spot[c] * p.mark for c, p in there.items()}
     worth[o.coin] = worth.get(o.coin, 0.0) + usd
-    if worth[o.coin] > rules.strategies[SPOT].largest * rules.spot_usd * (1 + MOVED) or sum(worth.values()) > rules.spot_usd * (1 + MOVED):
+    if worth[o.coin] > rules.strategies[SPOT].largest * rules.spot_usd * (1 + MOVED) or sum(worth.values()) > rules.spot_usd * rules.strategies[SPOT].share * (1 + MOVED):
         return "larger-than-signed"
     return "not-enough-money" if float(o.size) * limit > now.account.spot_usd else None

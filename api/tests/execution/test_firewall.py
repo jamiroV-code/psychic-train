@@ -6,6 +6,7 @@ import random
 
 import pytest
 
+from api.execution import firewall
 from api.execution.decide import Out
 from api.execution.firewall import MOVED, Now, may_arm, refused, shocks, unexplained
 from api.execution.limits import Done, count
@@ -114,7 +115,7 @@ def test_what_is_called_closing_must_be_closing(change):
     assert refused(order(**(SPOT | dict(purpose="close", buy=False, size="0.02", limit="58800"))), now(account=account(spot={"BTC": 0.01}))) == "not-a-reduction"
 
 
-@pytest.mark.parametrize(("change", "why"), [(dict(size="0"), "size-zero"), (dict(limit="0"), "size-zero"), (dict(stop=None), "without-a-stop"), (dict(reduce_only=True), "not-of-this-strategy"),
+@pytest.mark.parametrize(("change", "why"), [(dict(size="0"), "size-zero"), (dict(limit="0"), "size-zero"), (dict(stop=None), "without-a-stop"), (dict(stop="0"), "without-a-stop"), (dict(stop="100"), "opened-past-its-stop"), (dict(buy=False, limit="98", stop="99"), "opened-past-its-stop"), (dict(reduce_only=True), "not-of-this-strategy"),
                                              (dict(strategy="momentum"), "not-of-this-strategy"), (dict(strategy="spot_season"), "not-of-this-strategy"), (dict(market="spot", coin="BTC"), "not-of-this-strategy")])
 def test_an_order_that_is_not_whole(change, why):
     assert refused(order(**change), now()) == why
@@ -144,7 +145,7 @@ def test_five_thousand_orders_and_never_more_than_was_signed():
             o = order(**(SPOT | dict(size=f"{rng.uniform(0, 0.015):.5f}", limit=f"{marks['BTC-spot'] * 1.01:.0f}")))
         else:
             c, buy = rng.choice(["AAA", "BBB", "BTC"]), rng.random() < 0.5
-            o = order(coin=c, buy=buy, size=f"{rng.uniform(0, 600) / marks[c]:.5f}", limit=repr(marks[c] * (1.01 if buy else 0.99)), stop="1")
+            o = order(coin=c, buy=buy, size=f"{rng.uniform(0, 600) / marks[c]:.5f}", limit=repr(marks[c] * (1.01 if buy else 0.99)), stop=repr(marks[c] * (0.9 if buy else 1.1)))
         if refused(o, now(rules=r, account=a, prices=prices, owner_of=dict.fromkeys(held, "trend_legs"))) is not None:
             continue
         passed += 1
@@ -177,6 +178,28 @@ def test_the_walls_of_spot(change, why):
     assert refused(order(**SPOT), now(**change)) == why
     sell = SPOT | dict(purpose="reduce", buy=False, limit="58800")
     assert refused(order(**sell), now(**(change | {"account": replace(change.get("account", account()), spot={"BTC": 0.002})}))) is None
+
+
+def test_spot_counts_its_share_and_every_coin_that_is_held():
+    half, buy = rules(strategies__spot_season__share=0.5), SPOT | dict(size="0.0041")
+    assert refused(order(**buy), now(rules=half)) is None and refused(order(**(SPOT | dict(size="0.0043"))), now(rules=half)) == "larger-than-signed"
+    for there in ({}, {"ETH-spot": replace(PRICES["BTC-spot"], mark=0.0)}, {"ETH-spot": replace(PRICES["BTC-spot"], t_ms=AT - 60_001)}):
+        held = now(account=account(spot={"ETH": 0.15}), prices=PRICES | there)
+        assert refused(order(**buy), held) in ("price-too-old", "balance-unexplained")
+        assert firewall._buying_spot(order(**buy), held, PRICES["BTC-spot"], 61_200.0, 246.0) == "price-too-old"
+
+
+def test_a_coin_that_is_held_without_a_price_opens_nothing():
+    a = account(positions={"BBB": Position(100.0, 20.0)})
+    zero = now(account=a, prices=PRICES | {"BBB": replace(PRICES["BBB"], mark=0.0)}, owner_of={"BBB": "trend_legs"})
+    assert refused(order(), zero) == "price-too-old"
+
+
+def test_what_is_sent_is_never_below_zero():
+    from api.execution.types import BODIES
+    body = dict(id="0" * 32, strategy="trend_legs", coin="AAA", market="perp", purpose="open", buy=True, size="1", limit="102", usd_micro=-1, losses=None)
+    with pytest.raises(ValueError, match="usd_micro"):
+        BODIES["sent"].model_validate(body)
 
 
 def test_who_may_be_switched_on():
