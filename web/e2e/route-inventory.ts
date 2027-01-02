@@ -55,6 +55,7 @@ export function createRouteInventory(): AuditRoute[] {
     { name: "research direction", path: "/research/direction", ready: '[data-testid="research-direction"]' },
     { name: "system", path: "/system", ready: '[data-testid="system-status-view"]' },
     { name: "workbench", path: "/workbench", ready: '[data-testid^="quant-pane-status-"]' },
+    { name: "backtest", path: "/backtest", ready: '[data-testid="backtest-page"]' },
   ];
 }
 

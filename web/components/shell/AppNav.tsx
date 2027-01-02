@@ -19,6 +19,7 @@ const ROUTES = [
   { href: "/research/direction", label: "Compass history" },
   { href: "/system", label: "System" },
   { href: "/workbench", label: "Workbench" },
+  { href: "/backtest", label: "Backtest" },
 ] as const;
 
 export function AppNav() {

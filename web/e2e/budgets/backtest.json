@@ -1,0 +1,11 @@
+{
+  "route": "/backtest",
+  "question": "Does this rule hold after costs, and after counting every try?",
+  "main_surface_selector": "[data-testid=\"backtest-main-surface\"]",
+  "max_first_screen_top_px": {
+    "1440": 300,
+    "1024": 360,
+    "375": 420
+  },
+  "max_layout_shift_px": 0
+}
