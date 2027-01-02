@@ -35,7 +35,7 @@ class World:
         self.folder, self.owner = folder, owner
         self.rules = rules(**(dict(day_nothing_new=1.0, day_closes=1.0, closes_at_fall=1.0) | change))
         self.clock = Clock(START)
-        self.x = FakeExchange(self.clock, PRICES)
+        self.x = FakeExchange(self.clock, PRICES, size_decimals=5)
         self.said, self.actions, self.die_at, self.p = [], 0, None, None
         self.reading = lambda: Reading(state="up", t_ms=self.clock.now_ms - HOUR, version=V)
         self.start()
@@ -139,9 +139,16 @@ def test_a_day_is_the_same_wherever_it_dies(world):
         me = world()
         me.on()
         me.die_at = me.actions + k
+        me.until(AT + 4 * 60_000)
+        assert {s.coin for s in me.x.stops.values()} == {c for c, (n, _) in me.x.at.items() if n}, k
+        if me.p.state.status == "DISARMED":                          # after a new start the owner signs first; then the rest of the same decision goes
+            me.command("arm", target=rule_sets.digest(me.rules), mode="dry_run")
         me.until(AT + 6 * 60_000)
+        if me.p.state.status == "DISARMED":                          # it died after the owner had signed
+            me.command("arm", target=rule_sets.digest(me.rules), mode="dry_run")
+        me.until(AT + 8 * 60_000)
         assert sorted(me.orders()) == want, k
-        assert {s.coin for s in me.x.stops.values()} == {"AAA", "BBB"} and len(me.events("made")) == 1 and me.p.state.status in ("ARMED", "DISARMED"), k
+        assert {s.coin for s in me.x.stops.values()} == {"AAA", "BBB"} and len(me.events("made")) == 1 and me.p.state.status == "ARMED", k
 
 
 def test_after_a_new_start_it_is_switched_off_and_guards_what_is_open(world):

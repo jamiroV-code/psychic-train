@@ -31,7 +31,7 @@ def test_a_first_day():
     a = perps["AAA"]
     assert (a.buy, a.size, a.limit, a.reduce_only, a.purpose) == (True, "2.5", "102", False, "open") and 80 < float(a.stop) < 100
     assert perps["CCC"].buy is False and perps["CCC"].limit == "98" and float(perps["CCC"].stop) > 100
-    assert {o.coin: (o.size, o.limit, o.stop) for o in got.orders if o.market == "spot"} == {"BTC": ("0.00416", "61200", None), "ETH": ("0.08333", "3060", None)}
+    assert {o.coin: (o.size, o.limit, o.stop) for o in got.orders if o.market == "spot"} == {"BTC": ("0.00408", "61200", None), "ETH": ("0.08161", "3060", None)}         # both payable at their worst price
     assert got.day_ms == AT - 50 * 60_000 - DAY and len({o.id for o in got.orders}) == len(got.orders) and all(len(o.id) == 32 for o in got.orders)
 
 

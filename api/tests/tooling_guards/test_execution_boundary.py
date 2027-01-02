@@ -16,7 +16,7 @@ INSIDE = "api.execution"
 NETWORK = {"httpx", "requests", "socket", "websockets", "urllib", "http", "ccxt", "aiohttp", "ssl", "ftplib", "smtplib", "asyncio"}
 AI = {"openai", "anthropic", "groq"}
 KEYS = ("cryptography.hazmat.primitives.asymmetric", "eth_account", "hyperliquid", "nautilus_trader")
-PURE = {"canonical.py", "types.py", "state.py", "ticks.py", "rules.py", "inputs.py", "decide.py", "brakes.py", "limits.py", "firewall.py", "world.py"}
+PURE = {"canonical.py", "types.py", "state.py", "ticks.py", "rules.py", "inputs.py", "decide.py", "brakes.py", "limits.py", "firewall.py", "world.py", "books.py", "core.py", "exchange.py"}
 CALCULATES = {"__future__", "collections", "dataclasses", "enum", "hashlib", "json", "math", "types", "typing", "pydantic", "api", "functools", "decimal", "numpy"}
 OWNERS_TOOL = "owner_cli.py"
 

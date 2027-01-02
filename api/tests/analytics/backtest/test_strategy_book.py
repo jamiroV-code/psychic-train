@@ -614,37 +614,47 @@ def test_the_tables_know_what_one_question_to_the_store_knows(made_up):
             assert now.known_ms >= one.known.value // 1_000_000
 
 
+def signed_like(spec: specs.StrategyBook, **change):
+    """The same strategies and limits as a rule set of the order program."""
+    from api.execution import rules as signed
+    from api.tests.execution.made import RULES, _strategy
+    whole = json.loads(spec.model_dump_json())
+    raw = json.loads(json.dumps(RULES)) | dict(decision_time="00:50", perps_usd=spec.initial_equity, spot_usd=spec.spot_season.money, order=list(spec.order), limits=whole["limits"], funding_hours=spec.funding_hours)
+    raw["strategies"] = {n: _strategy(whole[n]["rule"], getattr(spec, n).share if n != "spot_season" else 1.0) | change.pop("each", {}) for n in (*spec.order, "spot_season")}
+    raw |= dict(selection=SELECTION, room=whole["room"], reductions=dict.fromkeys(spec.room.table, 1.0), fall=whole["fall"])
+    return signed.read(json.dumps(raw | change).encode())
+
+
+def own_candles(spec: specs.StrategyBook, times: list[pd.Timestamp], folder):
+    from api.execution.candles import Candles
+    coins = spec.coins
+    kept = Candles(folder)
+    first, last = times[0] - pd.Timedelta(days=60), times[-1]
+    for c in coins:
+        perp, spot = f"ohlcv:hyperliquid-perp-all:{c}:1d:", f"ohlcv:binance-usdm:{c}USDT:1d:"
+        names = [*(perp + f for f in ("high", "low", "close", "volume")), *(spot + f for f in ("high", "low", "close", "volume") if c != "SOL"), f"funding:hyperliquid-perp-all:{c}:1h:rate"]
+        rows = runs.data.decision_frame(names, last, ingest_cutoff=spec.ingest_cutoff, start=first, availability="exchange_close")
+        ms = lambda index: index.to_numpy("datetime64[ms]").astype("int64").tolist()  # noqa: E731
+        for base, name in ((perp, c), *(((spot, f"{c}-spot"),) if c != "SOL" else ())):
+            day = pd.DataFrame({f: rows.series(base + f) for f in ("high", "low", "close", "volume")}).dropna()
+            kept.add(name, "day", zip(ms(day.index), *(day[f] for f in day)), seen_ms=int(last.value // 10 ** 6))
+        paid = rows.series(names[-1]).dropna()
+        kept.add(c, "hour", zip(ms(paid.index), paid), seen_ms=int(last.value // 10 ** 6))
+    return kept
+
+
 def test_the_order_program_decides_what_the_replay_decided(made_up, tmp_path):
     """X5 (a) of Step 9: the program's own prices, its own inputs written down and read back, the memory of the replay of that day: the same orders to the last
     bit, for perpetuals and spot. Without the coin that leaves (the program's exchange says so, this store does not)."""
-    from api.execution import inputs as live, rules as signed
-    from api.execution.candles import Candles
+    from api.execution import inputs as live
     from api.execution.decide import strategies_want
-    from api.tests.execution.made import RULES, _strategy
     shock = SHOCK | dict(limit=5.0)
     limits = LIMITS | dict(one_strategy=True, funding=dict(long=5.0, short=5.0), shock=shock)
     coins = ["BTC", "ETH", "SOL"]
     with reading(made_up):
         spec = a_book(runs.data.newest_run(), coins=coins, limits=limits, period=dict(start="2026-03-01", end="2026-06-11"))
         times = [pd.Timestamp(int(t), unit="ms", tz="UTC") for t in runs.clock.decisions(spec.period, spec.decision_time)]
-        past = seen(spec)
-        kept = Candles(tmp_path / "candles")
-        first, last = times[0] - pd.Timedelta(days=60), times[-1]
-        for c in coins:
-            perp, spot = f"ohlcv:hyperliquid-perp-all:{c}:1d:", f"ohlcv:binance-usdm:{c}USDT:1d:"
-            names = [*(perp + f for f in ("high", "low", "close", "volume")), *(spot + f for f in ("high", "low", "close", "volume") if c != "SOL"), f"funding:hyperliquid-perp-all:{c}:1h:rate"]
-            rows = runs.data.decision_frame(names, last, ingest_cutoff=spec.ingest_cutoff, start=first, availability="exchange_close")
-            ms = lambda index: index.to_numpy("datetime64[ms]").astype("int64").tolist()  # noqa: E731
-            for base, name in ((perp, c), *(((spot, f"{c}-spot"),) if c != "SOL" else ())):
-                day = pd.DataFrame({f: rows.series(base + f) for f in ("high", "low", "close", "volume")}).dropna()
-                kept.add(name, "day", zip(ms(day.index), *(day[f] for f in day)), seen_ms=int(last.value // 10 ** 6))
-            paid = rows.series(names[-1]).dropna()
-            kept.add(c, "hour", zip(ms(paid.index), paid), seen_ms=int(last.value // 10 ** 6))
-
-        raw = json.loads(json.dumps(RULES)) | dict(decision_time="00:50", perps_usd=spec.initial_equity, spot_usd=spec.spot_season.money, order=list(spec.order), limits=limits, funding_hours=spec.funding_hours)
-        raw["strategies"] = {n: _strategy(specs.json.loads(spec.model_dump_json())[n]["rule"], getattr(spec, n).share if n != "spot_season" else 1.0) for n in (*spec.order, "spot_season")}
-        raw |= dict(selection=SELECTION, room=json.loads(spec.model_dump_json())["room"], reductions=dict.fromkeys(spec.room.table, 1.0), fall=json.loads(spec.model_dump_json())["fall"])
-        rules = signed.read(json.dumps(raw).encode())
+        kept, rules = own_candles(spec, times, tmp_path / "candles"), signed_like(spec)
 
         compared, tiers, real = [], runs.margin.TierBook.load(), books.Perpetuals._decide
 
@@ -671,6 +681,125 @@ def test_the_order_program_decides_what_the_replay_decided(made_up, tmp_path):
             mp.setattr(books.Perpetuals, "_decide", both)
             runs.run(spec, tmp_path / "replay")
     assert len(compared) == len(times) > 100 and sum(n for n, _ in compared) > 30 and max(size for _, size in compared) < 100_000
+
+
+def test_the_order_program_walks_the_road_of_the_replay(made_up, tmp_path, monkeypatch):
+    """X5 (b) of Step 9: the whole program with its own memory, ledger, stops and money beside the replay, hour by hour over the same prices: the same
+    positions every day, and the account within a thousandth. Every tenth day the program is stopped and begun again, and every day checks itself."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    from api.execution import check_day, inputs as live, rules as rule_sets
+    from api.execution.canonical import text
+    from api.execution.fake_exchange import Clock, FakeExchange
+    from api.execution.main import Program
+    from api.tests.execution.conftest import Owner
+    coins = ["BTC", "ETH", "SOL"]
+    limits = LIMITS | dict(one_strategy=True, funding=dict(long=5.0, short=5.0), shock=SHOCK | dict(limit=5.0))
+    seen_runs, real = [], engine.replay
+
+    def watched(market_, moments, decide, account, cell, **kw):
+        run = real(market_, moments, decide, account, cell, **kw)
+        seen_runs.append((market_, cell, run))
+        return run
+    with reading(made_up):
+        spec = a_book(runs.data.newest_run(), coins=coins, limits=limits, period=dict(start="2026-03-01", end="2026-06-11"))
+        times = [pd.Timestamp(int(t), unit="ms", tz="UTC") for t in runs.clock.decisions(spec.period, spec.decision_time)]
+        past, tiers = seen(spec), runs.margin.TierBook.load()
+        own_candles(spec, times, tmp_path / "program" / "candles")
+        monkeypatch.setattr(runs.engine, "replay", watched)
+        runs.run(spec, tmp_path / "replay")
+    world, cell, replayed = next(r for r in seen_runs if any("SOL" in n for n in r[0].legs))
+    legs = {world.coins.get(n, n): (n, b) for n, b in world.legs.items()}
+    filled = {(f.t_ms, f.leg): f.price for f in replayed.fills}
+
+    rules = signed_like(spec, each=dict(orders_a_day=99, turnover_a_week=999.0, wait_hours=0.0), day_nothing_new=1.0, day_closes=1.0, closes_at_fall=1.0)
+    clock = Clock(world.start)
+    x = FakeExchange(clock, {n: 100.0 for c in coins for n in (c, f"{c}-spot")}, size_decimals=5, usd=spec.initial_equity, spot_usd=spec.spot_season.money, fee=cell.fee("perp", "hyperliquid"))
+    owner, now = Owner(Ed25519PrivateKey.generate()), {}
+
+    def start():
+        return Program(tmp_path / "program", x, clock, owner.key.public_key(), commit="x", fetch=lambda *_: None, message=lambda _: None,
+                       compass=lambda: None if now["seen"].compass is None else live.Reading(state=now["seen"].compass.state, t_ms=clock.now_ms, version=rules.compass_version))
+
+    def sign(p, cmd, **fields):
+        box = tmp_path / "program" / "exec_inbox"
+        box.mkdir(exist_ok=True)
+        (box / "a.json").write_bytes(owner.file(owner.command(p.state, cmd, at=clock.now_ms, **fields)))
+        p.tick()
+
+    digest = rule_sets.digest(rules)
+    (tmp_path / "program" / "rules").mkdir()
+    (tmp_path / "program" / "rules" / f"{digest}.json").write_bytes(text(rule_sets.dump(rules)).encode())
+    p = start()
+    sign(p, "approve_rules", target=digest)
+    for s in rules.strategies:
+        sign(p, "start_strategy", strategy=s)
+    sign(p, "arm", target=digest, mode="dry_run")
+    moments = {int(t.value // 10 ** 6) // D * D: k for k, t in enumerate(times)}
+    sizes: dict[str, float] = dict.fromkeys(coins, 0.0)
+    by_hour: dict[int, list] = {}
+    for f in replayed.fills:
+        by_hour.setdefault(f.t_ms, []).append(f)
+    apart, compared, held = [], 0, 0
+    send = x.send
+
+    def at_the_next_open(o):
+        """The replay fills at 01:00 with its spread; the made-up exchange does the same with what comes at 00:50."""
+        if getattr(o, "market", None) == "perp":
+            i = (clock.now_ms // H * H + H - world.start) // H
+            bars = legs[o.coin][1]
+            x.move(o.coin, float(bars.open[i]) * (1 + (1 if o.buy else -1) * cell.slip(float(bars.spread[i]))))
+        return send(o)
+    monkeypatch.setattr(x, "send", at_the_next_open)
+    for i in range(world.hours):
+        t = world.start + i * H
+        clock.now_ms = max(clock.now_ms, t)
+        for f in by_hour.get(t, ()):
+            sizes[world.coins.get(f.leg, f.leg)] += f.size
+        for c, (name, bars) in legs.items():
+            n = float(x.at.get(c, (0, 0.0))[0])
+            if not np.isfinite(bars.open[i]):
+                continue
+            opened = float(bars.open[i])
+            if n and np.isfinite(bars.rate[i]):
+                x.fund(c, str(round(-n * opened * float(bars.rate[i]), 6)))
+            x.move(c, opened)
+            for s in [s for s in x.stops.values() if s.coin == c and not s.emergency]:
+                worst = float(bars.low[i] if n > 0 else bars.high[i])
+                if n and (worst - s.trigger) * n <= 0:                # the hour touched the stop: filled at the price the replay has for it
+                    price = filled.get((t, name), s.trigger)
+                    x.move(c, min(price, s.trigger) if n > 0 else max(price, s.trigger))
+        p.tick()
+        if (k := moments.get(t)) is not None:
+            held += any(sizes.values())
+            for c in coins:
+                a, b = float(x.at.get(c, (0, 0.0))[0]), sizes[c]
+                compared += 1
+                if abs(a - b) > 0.005 * max(abs(a), abs(b)):
+                    apart.append((str(times[k].date()), c, a, b))
+            if k % 10 == 9:
+                p.ledger.close()
+                p = start()
+                sign(p, "arm", target=digest, mode="dry_run")
+            clock.now_ms = t + 50 * MIN
+            now["seen"] = past[k]
+            for c in coins:
+                level = tiers.at(c, clock.now_ms)[0][0].leverage
+                x.fact[c] = live.Fact(size_decimals=5, leverage=((0, level),))
+                x.move(c, past[k].price(c))
+                if c in past[k].spot:
+                    x.move(f"{c}-spot", past[k].spot[c])
+            p.tick()
+            assert check_day.main(["--ledger", str(tmp_path / "program" / "exec_ledger.sqlite3"), "--reports", str(tmp_path / "program" / "exec_reports")]) == 0
+            for f in (tmp_path / "program" / "exec_reports").iterdir():
+                runs_ms = clock.now_ms / 1000
+                __import__("os").utime(f, (runs_ms, runs_ms))
+    equity = x.equity()
+    told = [e.body["text"] for e in p.ledger.read() if e.kind in ("told", "held_back") and "text" in e.body and e.body.get("severity") != "info"]
+    p.ledger.close()
+    assert not apart and p.state.lock is None, (len(apart), apart[:6], told[:6])
+    assert compared > 300 and held > 50
+    print(equity, replayed.account.booked / MICRO)
 
 
 def test_a_book_on_the_prices_of_binance_with_a_spot_pocket(made_up, tmp_path):

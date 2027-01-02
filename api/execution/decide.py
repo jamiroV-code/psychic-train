@@ -16,6 +16,7 @@ from api.execution.inputs import Inputs, rates
 
 Purpose = Literal["open", "enlarge", "reduce", "close"]
 SAME = 1e-9
+FEES = 0.001                                                         # more than the exchange asks for one spot purchase
 
 
 class Out(NamedTuple):
@@ -122,7 +123,8 @@ def _spot(i: Inputs, sha: str) -> tuple[list[Out], tuple[Note, ...]]:
     rules = i.rules
     if SPOT not in rules.strategies:
         return [], ()
-    asks, notes = books.decide_spot(rules.book(), i.seen(), {c: Spot(s.amount, s.kept) for c, s in i.spot.items()}, min(i.spot_cash, rules.spot_usd), i.spot_equity)
+    cash = min(i.spot_cash, rules.spot_usd) / (1 + rules.band_open + FEES)        # every order must be payable at its worst price, the last one too
+    asks, notes = books.decide_spot(rules.book(), i.seen(), {c: Spot(s.amount, s.kept) for c, s in i.spot.items()}, cash, i.spot_equity)
     out, left = [], list(notes)
     for coin, ask in sorted(asks.items()):
         x, change = i.spot[coin], ask.size - i.spot[coin].amount
