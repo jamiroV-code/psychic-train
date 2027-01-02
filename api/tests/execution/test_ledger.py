@@ -157,3 +157,10 @@ def test_a_hundred_thousand_events(ledger):
     t = time.perf_counter()
     state = fold(events)
     assert time.perf_counter() - t < 2.0 and state.seq == 100_000
+
+
+@pytest.mark.parametrize(("t_ms", "new"), [(1000.0, {}), (True, {}), (1000, {"key": 123}), (1000, {"file_sha256": 123})])
+def test_what_the_store_would_change_is_not_written(ledger, t_ms, new):
+    with pytest.raises(ValueError):
+        ledger.append(t_ms, [New("file_refused", {"why": "x"}, **new)])
+    assert list(ledger.read()) == []

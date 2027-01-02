@@ -96,8 +96,12 @@ class Ledger:
 
     def append(self, t_ms: int, new: Sequence[New], blobs: Sequence[bytes] = ()) -> list[Event]:
         """All of them or none, on the disk when this returns. `blobs`: the exact inputs of a decision, which an event names by digest."""
+        if type(t_ms) is not int:
+            raise ValueError("the moment is not a whole number")
         rows = []
         for n in new:
+            if not all(x is None or type(x) is str for x in (n.key, n.file_sha256)):
+                raise ValueError("a key that is not a text")               # the store would change it, and then it is not what was written
             if n.kind not in BODIES:
                 raise ValueError(f"unknown kind of event: {n.kind}")
             try:
@@ -136,8 +140,8 @@ class Ledger:
     def blob(self, sha256: str) -> bytes:
         row = self._con.execute("SELECT data FROM blobs WHERE sha256 = ?", (sha256,)).fetchone()
         try:
-            data = zlib.decompress(row[0]) if row else None
-        except zlib.error as e:
+            data = zlib.decompressobj().decompress(row[0], LARGEST_BLOB + 1) if row else None
+        except (zlib.error, TypeError) as e:
             raise LedgerBroken("inputs that cannot be read") from e
         if data is None or canonical.sha256(data) != sha256:
             raise LedgerBroken("inputs that are gone or changed")

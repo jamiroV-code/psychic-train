@@ -80,8 +80,8 @@ class StrategyPaused(Strict):
 
 
 class StrategyClosed(Strict):
-    """What `close_and_pause` asked is done: no position of this strategy is left."""
-    strategy: Name
+    """What `close_and_pause` asked is done: no position of this strategy is left, or of any when it was asked for all."""
+    strategy: Name | None
 
 
 BODIES: dict[str, type[Strict]] = {
