@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import re
+import threading
 
 from api.data.perp import textlog
 
@@ -21,6 +22,8 @@ _ZERO = "0" * 64
 _EVENTS = {"confirm", "reject", "approve", "withdraw"}
 _BASE = {"event", "model_id", "model_name", "model_version"}
 _META = {"seq", "ts_utc", "prev", "hash"}
+_IN_LINE = threading.Lock()                                          # the lock file is looked at in turns without an order: who has bad luck for two seconds is refused
+_IN_LINE_SECONDS = 30
 
 
 @dataclass(frozen=True)
@@ -161,6 +164,16 @@ def _check_problems(handle) -> None:
 
 
 def _locked_operation(operation):
+    """The requests of this program wait in line; the lock file is for the other programs."""
+    if not _IN_LINE.acquire(timeout=_IN_LINE_SECONDS):
+        raise LogLockError("lock-held")
+    try:
+        return _with_lock_file(operation)
+    finally:
+        _IN_LINE.release()
+
+
+def _with_lock_file(operation):
     handle = None
     try:
         log_path().parent.mkdir(parents=True, exist_ok=True)
