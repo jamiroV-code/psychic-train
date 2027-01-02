@@ -46,7 +46,7 @@ class State:
 
     def may_open(self, strategy: str) -> bool:
         """May this strategy open or enlarge something, as far as the state is concerned?"""
-        return self.status == "ARMED" and strategy in self.started and not {strategy, EVERYTHING} & (self.paused.keys() | self.closing)
+        return self.status == "ARMED" and not self.over and strategy in self.started and not {strategy, EVERYTHING} & (self.paused.keys() | self.closing)
 
 
 def refusal(state: State, c: Command) -> str | None:
@@ -74,7 +74,7 @@ def refusal(state: State, c: Command) -> str | None:
         case "disarm":
             return None if state.armed and not state.lock else "not-armed"
         case "reset":
-            return None if state.lock and state.lock == c.target else "another-lock" if state.lock else "not-locked"
+            return "trial-over" if state.over else None if state.lock and state.lock == c.target else "another-lock" if state.lock else "not-locked"
         case "start_strategy":
             return "already-started" if c.strategy in state.started else None if state.rules else "rules-not-approved"
         case "resume_strategy":

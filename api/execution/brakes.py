@@ -14,7 +14,7 @@ from api.execution.state import OVER, State
 from api.execution.types import Event, New
 
 DAY, MICRO = 86_400_000, 1_000_000
-DAY_LOSS, BUDGET = "day-loss", "budget"
+DAY_LOSS, BUDGET, FALL = "day-loss", "budget", "fall"
 
 
 def micro(usd: float) -> int:
@@ -27,10 +27,12 @@ class Brakes:
     top: int = 0
     day: int = -1
     day_start: int = 0
-    moved: int = 0                                                   # put in less taken out, since the first look
+    given: int = 0                                                   # the money of the owner that is in it: what was there first, and put in less taken out
     braking: bool = False
     results: Mapping[str, tuple[int, int]] = field(default_factory=lambda: MappingProxyType({}))    # per strategy what it earned until now, and its top
     warned: frozenset[str] = frozenset()
+    spent_up: frozenset[str] = frozenset()                           # paused because the budget was used up
+    fell: bool = False                                               # closed by the fall from the top, and not opened since
     day_hit: int = -1                                                # the day on which the loss of the day stopped what is new
 
     @property
@@ -50,14 +52,23 @@ class Brakes:
 def apply(b: Brakes, e: Event) -> Brakes:
     match e.kind:
         case "looked":
-            equity, day = e.body["equity_micro"], e.t_ms // DAY
+            equity, day = e.body["equity_micro"], max(e.t_ms // DAY, b.day)                         # a clock that was put back begins no new day
             top = equity if b.equity is None else max(b.top, equity)
             results = {n: (r, max(r, b.results.get(n, (0, 0))[1])) for n, r in e.body["results_micro"].items()}
             return replace(b, equity=equity, top=top, day=day, day_start=b.day_start if day == b.day else b.equity if b.equity is not None else equity, braking=e.body["braking"],
+                           given=equity if b.equity is None else b.given,
                            results=dict(b.results) | results)
         case "moved" if b.equity is not None:
-            usd = e.body["usd_micro"]
-            return replace(b, equity=b.equity + usd, top=b.top + usd, day_start=b.day_start + usd, moved=b.moved + usd)
+            usd, now = e.body["usd_micro"], b.equity + e.body["usd_micro"]
+            # The top and the start of the day keep their distance in parts. Who takes money out takes the gain first.
+            top, start = ((x * now // b.equity for x in (b.top, b.day_start)) if b.equity > 0 and now > 0 else (max(now, 0),) * 2)
+            return replace(b, equity=now, top=top, day_start=start, given=b.given + (usd if usd > 0 else min(0, usd + max(0, b.equity - b.given))))
+        case "strategy_paused" if e.body["code"] == BUDGET:
+            return replace(b, spent_up=b.spent_up | {e.body["strategy"]})
+        case "locked" if e.body["code"] == FALL:
+            return replace(b, fell=True)
+        case "commanded" if e.body["refused"] is None and e.body["command"]["cmd"] == "reset" and b.fell:
+            return replace(b, fell=False, top=b.equity or 0)         # the owner goes on from here: else it would close again at the next look
         case "warned":
             return replace(b, warned=b.warned | {e.body["strategy"]})
         case "throttled" if e.body["code"] == DAY_LOSS:
@@ -68,9 +79,11 @@ def apply(b: Brakes, e: Event) -> Brakes:
 
 
 def _again(b: Brakes, strategy: str | None) -> Brakes:
-    """The owner lets a strategy go on: its budget begins again from where it is, or it would pause at once."""
-    names = [strategy] if strategy else list(b.results)
-    return replace(b, results=dict(b.results) | {n: (b.results[n][0],) * 2 for n in names if n in b.results}, warned=b.warned - set(names))
+    """The owner lets a strategy go on whose budget was used up: it begins again from where it is, or it would pause at once. After any other pause the
+    budget is what it was."""
+    if strategy not in b.spent_up:
+        return b
+    return replace(b, results=dict(b.results) | {strategy: (b.results[strategy][0],) * 2}, warned=b.warned - {strategy}, spent_up=b.spent_up - {strategy})
 
 
 def fold(events: Iterable[Event], b: Brakes | None = None) -> Brakes:
@@ -84,7 +97,7 @@ def look(b: Brakes, rules: RuleSet, equity_usd: float, results_usd: Mapping[str,
     """The account as it is now. The brake on the room goes on and off here, once, and the decider is told."""
     equity = micro(equity_usd)
     top = equity if b.equity is None else max(b.top, equity)
-    braking = rules.fall.braking(b.braking, 1 - equity / top if top > 0 else 1.0)
+    braking = rules.fall.braking(b.braking, round(max(0.0, 1 - equity / top), 9) if top > 0 else 0.0)          # exactly on the line counts
     return New("looked", {"equity_micro": equity, "results_micro": {n: micro(r) for n, r in sorted(results_usd.items())}, "braking": braking})
 
 
@@ -98,18 +111,21 @@ def what_follows(b: Brakes, rules: RuleSet, state: State) -> list[New]:
     if b.equity is None:
         return []
     out, stopped = [], DAY_LOSS in state.throttles
-    if b.equity <= micro(rules.floor_usd) + b.moved:
+    lose = rules.perps_usd - rules.floor_usd                         # the owner signed this much, whatever was put in or taken out since
+    if rules.floor_usd > 0 and b.equity <= b.given - micro(lose):
         out += [New("locked", {"code": OVER})] if not state.over else []
     elif not state.lock and _at(b.fall, rules.closes_at_fall):
-        out.append(New("locked", {"code": "fall"}))
+        out.append(New("locked", {"code": FALL}))
     elif not state.lock and _at(b.day_loss, rules.day_closes):
         out.append(New("locked", {"code": DAY_LOSS}))
-    if not stopped and _at(b.day_loss, rules.day_nothing_new):
+    if _at(b.day_loss, rules.day_nothing_new) and not (stopped and b.day == b.day_hit):                    # told once a day; also on the day after a bad one
         out.append(New("throttled", {"code": DAY_LOSS}))
     elif stopped and b.day > b.day_hit and not _at(b.day_loss, rules.day_nothing_new):                     # only a new day, not a price that came back
         out.append(New("eased", {"code": DAY_LOSS}))
     for name, s in rules.strategies.items():
-        spent = b.spent(name, s.share * (rules.spot_usd if name == SPOT else rules.perps_usd))
+        if name == SPOT:                                             # has no budget: its season decides, and a market that falls does not stop it
+            continue
+        spent = b.spent(name, s.share * rules.perps_usd)
         if _at(spent, s.pause) and name in state.started and name not in state.paused:
             out.append(New("strategy_paused", {"strategy": name, "code": BUDGET}))
         if _at(spent, s.warn) and name not in b.warned:

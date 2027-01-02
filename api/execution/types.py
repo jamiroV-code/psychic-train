@@ -123,7 +123,7 @@ class Sent(Strict):
     buy: bool
     size: Short
     limit: Short
-    usd_micro: Micro
+    usd_micro: Micro = Field(ge=0)
     losses: dict[str, float] | None
 
 
