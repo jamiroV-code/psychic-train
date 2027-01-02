@@ -23,6 +23,7 @@ WORDS = {
     "one-candidate-per-strategy": "Two versions of one strategy can not both be candidates.",
     "combination-after-the-look": "A combination must be registered together with each of its parts, before anybody has looked at one of them.",
     "duplicate-spec": "The same description stands in it twice.",
+    "explains-what": "A campaign that only explains must name the campaign it explains.",
     "unknown-campaign": "There is no such campaign.",
     "unknown-trial": "There is no such trial.",
     "unknown-role": "A role is candidate, registered, explains or robustness, and every try has a name.",
