@@ -5,7 +5,8 @@ from decimal import Decimal
 
 import pytest
 
-from api.execution.candles import DAY, HOUR, Candles, CandlesBroken, Difference, columns
+from api.execution.candles import Candles, CandlesBroken, Difference
+from api.execution.columns import DAY, HOUR, columns
 from api.execution.ticks import ceil_price, cut_size, floor_price, part_of, text
 
 D0 = 20_000 * DAY

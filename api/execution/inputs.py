@@ -13,7 +13,7 @@ from api.analytics.strategies.room import Compass, Leg
 from api.analytics.strategies.rules import Bars
 from api.analytics.strategies.spot_season import Spot
 from api.execution import canonical
-from api.execution.candles import DAY, HOUR, Candles, columns
+from api.execution.columns import DAY, HOUR, Kept, columns
 from api.execution.rules import RuleSet
 from api.execution.types import Digest, Strict
 
@@ -144,7 +144,7 @@ def back(rules: RuleSet) -> int:
     return max([rules.selection.history_days, *(s.what.rule.history_days for n, s in rules.strategies.items() if n in rules.order)]) + 1
 
 
-def gather(rules: RuleSet, candles: Candles, facts: Mapping[str, Fact], marks: Mapping[str, float], *, t_ms: int, code: str, compass: Reading | None, memory: Memory,
+def gather(rules: RuleSet, candles: Kept, facts: Mapping[str, Fact], marks: Mapping[str, float], *, t_ms: int, code: str, compass: Reading | None, memory: Memory,
            held: Mapping[tuple[str, str], float], equity: float, spot: Mapping[str, Spot], spot_cash: float, spot_equity: float, braking: bool, paused: Collection[str]) -> Inputs:
     """`facts` and `marks`: a perpetual by its coin, spot as `BTC-spot`. A coin without a price now takes no part, except when something is held in
     it: then there is no decision, and the caller waits (`price-missing`)."""

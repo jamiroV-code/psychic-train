@@ -4,21 +4,18 @@ The first version of a closed day or hour counts for ever, because that is what 
 is told: the daily check looks at it. A day that is not there stays a hole, and is never guessed."""
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 import json
 import math
 import os
 from pathlib import Path
 import re
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 from api.execution import canonical
+from api.execution.columns import FIELDS, STEP, Kind
 
-DAY, HOUR = 86_400_000, 3_600_000
 NAME = re.compile(r"[A-Za-z0-9]{1,20}(-spot)?")
-Kind = Literal["day", "hour"]
-FIELDS: dict[str, tuple[str, ...]] = {"day": ("high", "low", "close", "volume"), "hour": ("rate",)}
-STEP = {"day": DAY, "hour": HOUR}
 
 
 class Difference(NamedTuple):
@@ -108,7 +105,3 @@ def _right(kind: str, t: int, values: Sequence[float]) -> tuple[float, ...]:
     if type(t) is not int or t < 0 or t % STEP[kind] or len(new) != len(FIELDS[kind]) or not all(map(math.isfinite, new)) or kind == "day" and not (0 < new[1] <= new[2] <= new[0] and new[3] >= 0):
         raise ValueError
     return new
-
-
-def columns(rows: Sequence[tuple[float, ...] | None], kind: Kind) -> Mapping[str, list[float | None]]:
-    return {name: [None if r is None else r[i] for r in rows] for i, name in enumerate(FIELDS[kind])}
