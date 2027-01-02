@@ -22,6 +22,15 @@ class Position:
 
 
 @dataclass(frozen=True)
+class Resting:
+    id: str
+    coin: str
+    buy: bool
+    size: str
+    trigger: str
+
+
+@dataclass(frozen=True)
 class Account:
     t_ms: int
     perps_usd: float                                                 # what the perpetual account is worth, open results included
@@ -29,3 +38,4 @@ class Account:
     separate: bool                                                   # two balances, one for each
     positions: Mapping[str, Position] = field(default_factory=dict)
     spot: Mapping[str, float] = field(default_factory=dict)          # coins
+    resting: tuple[Resting, ...] = ()                                # the stops that wait at the exchange

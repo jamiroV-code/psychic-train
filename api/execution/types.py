@@ -80,8 +80,8 @@ class StrategyPaused(Strict):
 
 
 class StrategyClosed(Strict):
-    """What `close_and_pause` asked is done: no position of this strategy is left."""
-    strategy: Name
+    """What `close_and_pause` asked is done: no position of this strategy is left, or of none of them."""
+    strategy: Name | None
 
 
 class Made(Strict):
@@ -89,6 +89,7 @@ class Made(Strict):
     day_ms: int = Field(ge=0)
     inputs: Digest
     outputs: Digest
+    best: dict[str, float]                                           # "strategy/coin": the newest best close of what is held
 
 
 Micro = Annotated[int, Field(ge=-10**15, le=10**15)]
@@ -113,9 +114,22 @@ class Warned(Strict):
     strategy: Name
 
 
+OrderId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+
+
+class LegBody(Strict):
+    side: Literal[-1, 1]
+    size: float
+    share: float
+    room: float
+    stop: float
+    since_ms: int
+    best: float
+
+
 class Sent(Strict):
     """Written before the order leaves. `losses`: what the whole book with this order would lose in the three shocks, as parts of the account."""
-    id: Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+    id: OrderId
     strategy: Name
     coin: Short
     market: Market
@@ -125,6 +139,23 @@ class Sent(Strict):
     limit: Short
     usd_micro: Micro
     losses: dict[str, float] | None
+    had: float                                                       # coins before it, and those that are there when all of it is filled
+    goal: float
+    before: LegBody | None                                           # what the strategy remembers of it, before and after
+    after: LegBody | None
+    keep: float | None                                               # spot: the part that is never sold
+
+
+class Answered(Strict):
+    """The end of an order: exactly one for every `sent`. An order without one is open business after a new start."""
+    order: OrderId
+    how: Literal["filled", "part", "not_placed", "refused"]
+    code: Code | None
+
+
+class HeldBack(Strict):
+    order: OrderId
+    why: Code
 
 
 class Filled(Strict):
@@ -136,13 +167,67 @@ class Filled(Strict):
     size: Short                                                      # with its sign
     price: Short
     fee_micro: Micro
-    by: Literal["order", "stop", "exchange"]
+    by: Literal["order", "stop", "exchange", "inferred"]             # `inferred`: read from the position; the fill itself was not seen yet
+
+
+class Priced(Strict):
+    """The fill behind an inferred one, seen later: it changes no size."""
+    order: OrderId
+    strategy: Name
+    coin: Short
+    price: Short
+    fee_micro: Micro
+
+
+class StopSent(Strict):
+    id: OrderId
+    strategy: Name
+    coin: Short
+    buy: bool
+    size: Short
+    trigger: Short
+    limit: Short
+    emergency: bool
+
+
+class StopThere(Strict):
+    id: OrderId
+
+
+class StopGone(Strict):
+    id: OrderId
+    why: Literal["filled", "cancelled", "refused", "lost"]
+
+
+class Funded(Strict):
+    """What holding cost (below zero) or brought."""
+    strategy: Name
+    coin: Short
+    usd_micro: Micro
+
+
+class Counted(Strict):
+    """Both balances at the first look: from here on the ledger knows them by itself."""
+    perps_micro: Micro
+    spot_micro: Micro
+
+
+class Told(Strict):
+    severity: Literal["info", "alarm"]
+    code: Code
+    text: Annotated[str, Field(max_length=500)]
+
+
+class DayChecked(Strict):
+    day_ms: int
+    same: bool
 
 
 BODIES: dict[str, type[Strict]] = {
     "started": Started, "commanded": Commanded, "file_refused": FileRefused, "stop": Stop, "throttled": Throttled, "eased": Eased, "locked": Locked,
     "strategy_paused": StrategyPaused, "strategy_closed": StrategyClosed, "made": Made, "looked": Looked, "moved": Moved, "warned": Warned,
-    "sent": Sent, "filled": Filled,
+    "sent": Sent, "answered": Answered, "held_back": HeldBack, "filled": Filled, "priced": Priced, "stop_sent": StopSent, "stop_there": StopThere, "stop_gone": StopGone,
+    "funded": Funded, "counted": Counted, "told": Told, "day_checked": DayChecked,
 }
 
 

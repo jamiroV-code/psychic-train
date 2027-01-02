@@ -55,6 +55,9 @@ def apply(b: Brakes, e: Event) -> Brakes:
             results = {n: (r, max(r, b.results.get(n, (0, 0))[1])) for n, r in e.body["results_micro"].items()}
             return replace(b, equity=equity, top=top, day=day, day_start=b.day_start if day == b.day else b.equity if b.equity is not None else equity, braking=e.body["braking"],
                            results=dict(b.results) | results)
+        case "counted":                                              # the first money: money that comes after it moves the floor, also before the first look
+            usd = e.body["perps_micro"]
+            return replace(b, equity=usd, top=usd, day=e.t_ms // DAY, day_start=usd)
         case "moved" if b.equity is not None:
             usd = e.body["usd_micro"]
             return replace(b, equity=b.equity + usd, top=b.top + usd, day_start=b.day_start + usd, moved=b.moved + usd)

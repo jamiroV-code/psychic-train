@@ -50,7 +50,7 @@ def test_a_day_is_decided_once_also_after_a_restart(tmp_path):
         got = decide(i)
         out = canonical.text(got.body()).encode()
         with Ledger(tmp_path / "l") as ledger:
-            new = New("made", {"day_ms": got.day_ms, "inputs": got.inputs_sha256, "outputs": canonical.sha256(out)}, key=f"decision:{got.day_ms}")
+            new = New("made", {"day_ms": got.day_ms, "inputs": got.inputs_sha256, "outputs": canonical.sha256(out), "best": {}}, key=f"decision:{got.day_ms}")
             if k:
                 with pytest.raises(AlreadyThere):
                     ledger.append(i.t_ms, [new], blobs=[i.raw(), out])

@@ -126,7 +126,7 @@ def apply(s: State, e: Event) -> State:
         case "strategy_paused":
             s = replace(s, paused={b["strategy"]: b["code"]} | dict(s.paused))
         case "strategy_closed":
-            return replace(s, closing=s.closing - {b["strategy"]}, seq=e.seq)
+            return replace(s, closing=s.closing - {b["strategy"] or EVERYTHING}, seq=e.seq)
         # These come and go by themselves, so they do not make a command of the owner old.
         case "throttled":
             return replace(s, throttles=dict(s.throttles) | {b["code"]: b["about"]}, seq=e.seq)
