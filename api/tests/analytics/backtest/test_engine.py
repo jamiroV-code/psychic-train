@@ -97,7 +97,7 @@ def test_closed_inside_the_bar_and_then_flat():
     lost = go(legs, [5 * MIN], lambda k, e: {"X": 4 * e}, leverage=4)
     limit = 75 / 0.9875
     assert [(f.t_ms // H, f.price) for f in lost.fills] == [(1, 100), (5, pytest.approx(limit))]
-    assert lost.ruined and lost.account.booked == 0 and lost.account.counts["liquidations"] == 1
+    assert lost.ruined and lost.account.booked == 0 and lost.account.counts["liquidations"] == 1 and lost.account.liquidated == [lost.fills[-1].t_ms]
     assert amounts(lost, "liquidation_penalty") == [(5, "liquidation_penalty", -round((limit - 75) * 400 * 1e6))]
     just_above = go({"X": hours([100] * 30, low={5: 75.95})}, [5 * MIN], lambda k, e: {"X": 4 * e}, leverage=4)
     assert just_above.account.counts["liquidations"] == 0

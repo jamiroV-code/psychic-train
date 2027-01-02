@@ -104,6 +104,7 @@ POLICY: tuple[PolicyRule, ...] = (
     PolicyRule("regime:justowling:broad_dollar:", True, "derived from US Federal Reserve FRED series", "FRED/ALFRED terms, checked 30-12-26"),
     PolicyRule("regime:justowling:rrp_release:", True, "derived from US Federal Reserve FRED series", "FRED/ALFRED terms, checked 30-12-26"),
     PolicyRule("onchain:aws-bnb:", True, "AWS Open Data BNB Chain public Parquet dataset", "onchain-sources-change-note, checked 27-12-26"),
+    PolicyRule("onchain:solana-substreams:", False, "counted at Pinax, whose free part is for evaluation", "Pinax terms, section 26, checked 27-12-26"),
     PolicyRule("narrative:exchange:", True, "derived from primary exchange market listings", "exchange listing metadata, checked 31-12-26"),
 )
 

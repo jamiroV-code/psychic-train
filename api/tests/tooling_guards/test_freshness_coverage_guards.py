@@ -50,6 +50,7 @@ PAGE_ROUTER_CONTRACTS: dict[str, dict[str, object]] = {
         "health_files": ("models/war_room.py",),
     },
     "direction.py": {"domains": ("direction",), "health_files": ("models/direction.py", "analytics/direction.py")},
+    "backtest.py": {"domains": ("research_lake",), "health_files": ("models/backtest.py",)},
     "research_direction.py": {"domains": ("direction",), "health_files": ("models/research_direction.py",)},
     "screener.py": {"domains": ("screener",), "health_files": ("models/screener.py",)},
     "equities.py": {"domains": ("equities",), "health_files": ("models/screener.py",)},

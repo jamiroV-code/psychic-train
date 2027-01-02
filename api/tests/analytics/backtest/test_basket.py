@@ -156,7 +156,7 @@ def test_a_whole_basket_is_the_same_bytes_on_both_paths(made_up, tmp_path):
     held = decided[decided["signal"].fillna(0) != 0]
     assert len(held) > 3 and np.allclose(held.filter(like="share_").abs().sum(axis=1).astype(float), 1.5)
     assert np.allclose((held["share_BTC"] + held["beta"] * (held["share_ETH"] / 0.75)).astype(float), 0)
-    assert set(got["yardsticks"]) == {"always-on", "constant-mix"} and got["results"]["taker-1x"]["fills"] > 6
+    assert set(got["yardsticks"]) == {"always-on", "constant-mix", "slow-mix"} and got["results"]["taker-1x"]["fills"] > 6
     ledger = pd.read_parquet(tmp_path / "quick" / "ledger.parquet")
     assert set(ledger["leg"]) == {"ETH", "SOL", "BTC"}
     assert ledger["micro"].sum() / MICRO == pytest.approx(got["results"]["taker-1x"]["account_end"] - 10_000)

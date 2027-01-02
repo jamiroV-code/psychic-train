@@ -118,6 +118,9 @@ def test_immutable_snapshot_backfill_then_live_as_of_and_catalog_rolling_sums(tm
     # 1. Backfill run (clock = 2026-05-01 12:00 UTC, well after first 69 business days)
     t_backfill = datetime(2026, 5, 1, 12, 0, tzinfo=timezone.utc)
     monkeypatch.setattr(cs, "_now", lambda: pd.Timestamp(t_backfill))
+    # The store of the site: it is full, and has never heard of this dataset.
+    cs.append_batch("raw_exchange", pd.DataFrame({"series_id": ["ohlcv:test:BTC:1d:close"], "event_ts_utc": [pd.Timestamp("2026-01-01", tz="UTC")], "value": [1.0], "quality_flag": ["ok"]}),
+                    knowledge_ts_utc=None, source_version_base="test", run_meta={"dataset_id": "lake_test"})
 
     def backfill_handler(req: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"data": page1_records, "meta": {"total-pages": 1, "total-count": len(page1_records)}})
@@ -214,12 +217,12 @@ def test_immutable_snapshot_backfill_then_live_as_of_and_catalog_rolling_sums(tm
 
 def test_store_read_error_stops_without_fetching_or_writing(tmp_path, monkeypatch):
     monkeypatch.setenv("SCREENER_DATA_ROOT", str(tmp_path))
-    # Create a catalog file so _latest_stored_day attempts cs.latest()
+    # Create a catalog file so _latest_stored_day asks the store
     cat = cs.lake_root() / "catalog.sqlite3"
     cat.parent.mkdir(parents=True, exist_ok=True)
     cat.write_bytes(b"")
 
-    monkeypatch.setattr(cs, "latest", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("store busy")))
+    monkeypatch.setattr(cs, "series_state", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("store busy")))
     http_called: list[str] = []
 
     def handler(req: httpx.Request) -> httpx.Response:

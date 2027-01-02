@@ -5,6 +5,7 @@ Per name a list of `[from, [[notional, highest leverage], ...]]`. Before the fir
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+import datetime as dt
 import json
 import math
 from pathlib import Path
@@ -70,6 +71,10 @@ class TierBook:
         if t_ms < entries[0][0]:
             return entries[0][1], BACKDATED
         return next(table for start, table in reversed(entries) if t_ms >= start), None
+
+    def highest(self, name: str, day: dt.date) -> float:
+        """The most leverage the exchange allowed for a small position on that day."""
+        return self.at(name, int(dt.datetime.combine(day, dt.time(), dt.timezone.utc).timestamp() * 1000))[0][0].leverage
 
     def until(self, name: str, t_ms: int) -> float:
         """The moment after `t_ms` at which another table begins to hold; infinite when none does."""

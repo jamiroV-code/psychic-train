@@ -109,14 +109,17 @@ def funding_days(raw: bytes) -> dict[int, float]:
     return out
 
 
-def position(raw: bytes, sunday: date) -> tuple[float, float, float] | None:
-    """Open interest in coins, public and large traders: the last whole reading of that day. The archive writes 0 where it has nothing."""
+def position(raw: bytes, sunday: date) -> tuple[float | None, ...]:
+    """Open interest in coins, and the public and the large traders: the last reading of that day. The archive has an empty field or a 0 where it
+    has nothing, and for most of 2022 that is so for the large traders alone: then the open interest still counts. The public and the large traders
+    are only used against each other, so those two come from one and the same moment."""
     head, *body = rows(raw)
-    columns = [head.index(n) for n in ("sum_open_interest", "count_long_short_ratio", "sum_toptrader_long_short_ratio")]
-    for r in sorted(body, key=lambda r: r[head.index("create_time")], reverse=True):
-        if r[head.index("create_time")].startswith(sunday.isoformat()) and all(r[c] and float(r[c]) > 0 for c in columns):
-            return tuple(float(r[c]) for c in columns)
-    return None
+    body = sorted((r for r in body if r[head.index("create_time")].startswith(sunday.isoformat())), key=lambda r: r[head.index("create_time")], reverse=True)
+
+    def last(*names: str) -> tuple[float | None, ...]:
+        at = [head.index(n) for n in names]
+        return next((tuple(float(r[c]) for c in at) for r in body if all(r[c] and float(r[c]) > 0 for c in at)), (None,) * len(at))
+    return *last("sum_open_interest"), *last("count_long_short_ratio", "sum_toptrader_long_short_ratio")
 
 
 def _months(until: date) -> list[str]:
@@ -233,7 +236,7 @@ def panel(folder: Path, until: date) -> test.Panel:
         for day, values in _load(folder / "positions" / path.name).items():
             if values and 0 <= (i := (date.fromisoformat(day) - BEGIN).days) < shape[0]:
                 for name, value in zip(("open_interest", "public", "large"), values):
-                    made[name][i, j] = value
+                    made[name][i, j] = np.nan if value is None else value
         for day, value in _load(folder / "views" / path.name).get("views", {}).items():
             if 0 <= (i := (date.fromisoformat(day) - BEGIN).days) < shape[0]:
                 made["views"][i, j] = value

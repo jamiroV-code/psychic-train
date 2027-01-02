@@ -36,7 +36,7 @@ def test_jobs_are_taken_oldest_first_and_keep_what_was_asked(clock):
     assert q.finish(first, "w1", result={"rows": 3})
     assert (q.get(first).status, q.get(first).result, q.get(first).lease_owner) == ("done", {"rows": 3}, None)
     assert q.finish(second, "w2", error_code="lake_missing") and q.get(second).error_code == "lake_missing"
-    assert q.counts() == {"pending_input": 0, "queued": 0, "claimed": 0, "done": 1, "failed": 1, "cancelled": 0}
+    assert q.counts() == {"pending_input": 0, "queued": 0, "claimed": 0, "done": 1, "failed": 1, "cancelled": 0, "interrupted": 0}
 
 
 def test_the_connection_that_stays_can_write(clock, monkeypatch):
@@ -61,6 +61,20 @@ def test_the_connection_that_stays_can_write(clock, monkeypatch):
     monkeypatch.setattr(q, "_patiently", lambda *_: (_ for _ in ()).throw(sqlite3.OperationalError("disk I/O error")))
     with pytest.raises(sqlite3.OperationalError, match="disk"), q.kept_open():
         pass
+
+
+def test_a_write_that_came_in_at_that_moment_opens_another_connection(clock, monkeypatch):
+    q.enqueue("canary_selftest")                                                             # the file has today's version
+    real, failed = q._patiently, []
+
+    def once(con, sql):
+        if sql == "BEGIN IMMEDIATE" and not failed:
+            failed.append(con)
+            raise sqlite3.OperationalError("attempt to write a readonly database")
+        real(con, sql)
+
+    monkeypatch.setattr(q, "_patiently", once)
+    assert q.enqueue("lake_probe") and len(failed) == 1
 
 
 @pytest.mark.parametrize("kind, params", [("something_else", {}), ("lake_probe", {"x": float("nan")}), (q.DIAGNOSTIC, {})])
@@ -101,11 +115,12 @@ def test_after_three_lost_leases_the_job_has_failed(clock):
     assert (q.get(job_id).status, q.get(job_id).error_code) == ("failed", "lease_lost")
 
 
-def test_only_a_waiting_job_can_be_cancelled(clock):
+def test_a_waiting_job_ends_at_once_and_a_running_one_is_asked_to_stop(clock):
     a, b = q.enqueue("lake_probe"), q.enqueue("lake_probe")
     taken = q.claim("w").job_id
     waiting = b if taken == a else a
-    assert q.cancel(waiting) and not q.cancel(taken) and not q.cancel("nothing")
+    assert q.cancel(waiting) and q.cancel(taken) and not q.cancel("nothing")
+    assert [(q.get(j).status, q.asked_to_stop(j)) for j in (waiting, taken)] == [("cancelled", False), ("claimed", True)]
     assert q.claim("w2") is None
 
 
@@ -303,7 +318,7 @@ def test_a_queue_of_the_first_kind_is_taken_over_with_its_jobs(clock):
                      "CREATE INDEX jobs_open ON jobs (status, created_utc); PRAGMA user_version = 1;")
     db.close()
     assert (q.get(done).result, q.get(waiting).status) == (5, "queued")
-    assert rows("PRAGMA user_version") == [(q.SCHEMA_VERSION,)] and rows("SELECT name FROM sqlite_master WHERE name = 'jobs_1'") == []
+    assert rows("PRAGMA user_version") == [(q.SCHEMA_VERSION,)] and rows("SELECT name FROM sqlite_master WHERE name = 'jobs_before'") == []
     clock(seconds=1)
     assert q.submit({}, "A", b"1").status == "queued" and q.claim("w").job_id == waiting
 

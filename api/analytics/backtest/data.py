@@ -1,8 +1,8 @@
 """The only way from the research store into a replay (Step 5 spec (b), plan P7). Two doors that cannot be confused:
 
 - `decision_frame`: what was known at one moment. Open on every store: it gives what a page can show too.
-- `outcome_frame`: what really happened, also after a decision. **Locked on real prices** until Step 6 counts every look: a
-  result that is seen before it is counted makes every later test worthless. It opens only a store of made-up prices."""
+- `outcome_frame`: what really happened, also after a decision. **Locked on real prices** without a token of the ledger: a result
+  that is seen before it is counted makes every later test worthless. A store of made-up prices opens without one."""
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from api.analytics.backtest.spec import SpecError
-from api.data import catalog_store as cs
+from api.data import catalog_store as cs, trial_ledger
 
 Availability = Literal["observed", "exchange_close"]
 MARK, MADE_UP = "FIXTURE", "made_up_store@"
@@ -77,9 +77,9 @@ def history(series_ids: Iterable[str], until: Any, *, ingest_cutoff: int, start:
     return History(cs.versions(series_ids, until, ingest_cutoff=ingest_cutoff, start=start, availability=availability), ingest_cutoff)
 
 
-def outcome_frame(series_ids: Iterable[str], start: Any, end: Any, *, ingest_cutoff: int) -> OutcomeFrame:
+def outcome_frame(series_ids: Iterable[str], start: Any, end: Any, *, ingest_cutoff: int, token: str | None = None) -> OutcomeFrame:
     """The newest value up to `ingest_cutoff` of every moment from `start` to `end`."""
-    only_made_up_prices()
+    may_look(token)
     return OutcomeFrame(cs.latest(series_ids, start=start, end=end, ingest_cutoff=ingest_cutoff), ingest_cutoff)
 
 
@@ -94,15 +94,21 @@ def interval(series_id: str) -> str:
     return cs.parse_series_id(series_id)["interval"]
 
 
-def only_made_up_prices() -> None:
-    """The lock. The mark alone is not enough: a copy of the real store with a mark put in by hand holds real loads."""
+def may_look(token: str | None, spec_sha256: str | None = None) -> None:
+    """The lock. `token`: of the job whose look stands in the ledger (`experiments_queue.looking`), for as long as that job runs, in its own thread
+    and for its own description."""
+    if not (trial_ledger.admitted(token, spec_sha256) or made_up()):
+        raise SpecError("needs-trial-ledger", "results on real prices open only for a try that is registered and counted")
+
+
+def made_up() -> bool:
+    """A store of made-up prices. The mark alone is not enough: a copy of the real store with a mark put in by hand holds real loads."""
     if (cs.lake_root() / MARK).is_file():
         with cs.reader() as con:
             loads, real = con.execute("SELECT count(*), count(*) FILTER (NOT starts_with(source_version, ?)) FROM lake.ingest_runs",
                                       [MADE_UP]).fetchall()[0]
-        if loads and not real:
-            return
-    raise SpecError("needs-trial-ledger", "results on real prices stay closed until Step 6 counts every look")
+        return bool(loads and not real)
+    return False
 
 
 def newest_run() -> int:

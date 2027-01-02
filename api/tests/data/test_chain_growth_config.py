@@ -38,8 +38,7 @@ def test_shipped_config_loads_all_nine(caplog):
     assert [by["tron"].metric(m) for m in cfg.METRICS] == [cfg.MetricSource(source="coinmetrics", source_key="trx")] * 2
     assert [by["bnb"].metric(m) for m in cfg.METRICS] == [cfg.MetricSource(source="aws-bnb", source_key="bnb")] * 2
     for m in cfg.METRICS:
-        ms = by["solana"].metric(m)
-        assert ms.source == "none" and ms.unavailable_reason == "source-unavailable"
+        assert by["solana"].metric(m) == cfg.MetricSource(source="solana-substreams", source_key="solana")
     for c in chains[:6]:
         assert [m for m, _ in c.metrics] == ["active_addresses", "transactions"]
 

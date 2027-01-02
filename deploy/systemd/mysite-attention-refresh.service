@@ -19,6 +19,10 @@ Environment=SCREENER_LAYOUT_PATH=/var/lib/my_site/lists/layout.json
 Environment=SCREENER_CHART_MARKERS_PATH=/var/lib/my_site/lists/chart_markers.json
 Environment=SCREENER_DUCKDB_EXTENSIONS=/opt/mysite-duckdb
 Environment=PYTHONUNBUFFERED=1
+# The number that hides the names of people who post. By itself it would be looked for in the home folder, which is closed here
+Environment=SCREENER_REDDIT_SALT_FILE=/var/lib/my_site/attention/voice-salt
+# Never a new one by itself: with another number the count of different people begins anew
+Environment=SCREENER_REDDIT_SALT_CREATE=0
 EnvironmentFile=-/etc/my_site/attention.env
 ExecStart=/opt/my_site/api/.venv/bin/python api/scripts/attention_daily.py refresh
 TimeoutStartSec=3h

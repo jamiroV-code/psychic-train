@@ -175,5 +175,5 @@ def test_a_writer_readers_and_two_workers_get_along(tmp_path):
     got = lake_soak.soak(tmp_path / "root", seconds=6, readers=2, workers=2, jobs=12, kill_one=True)
     assert got["errors"] == []
     assert got["commits"] >= 3 and got["reads"] >= 3
-    assert got["jobs"] == {"pending_input": 0, "queued": 0, "claimed": 0, "done": 12, "failed": 0, "cancelled": 0}
+    assert got["jobs"] == {"pending_input": 0, "queued": 0, "claimed": 0, "done": 12, "failed": 0, "cancelled": 0, "interrupted": 0}
     assert got["rows"] == got["rows_written"]

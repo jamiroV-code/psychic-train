@@ -39,7 +39,7 @@ Out: every non-goal of S5 except spot; the kind `trend_book` (SV, phase V-4); th
 | F6 | Half of the impact spread, middle value per coin over 9 days: 0.22 bp above 500 million dollars a day, 0.65 (100 to 500), 1.64 (25 to 100), 2.58 (5 to 25), 4.27 (1 to 5), 16.6 below 1. The largest single coin at 5 to 25 million: 57.5 | MF's prior (1, 3, 8, 20, 50) is on the careful side in the middle, not for every coin. P6 |
 | F7 | The research worker on Linux can read the store only while the API has it open; S1's plan leaves the repair to this step | P15 |
 | F8 | Polars, SciPy, the panel pipeline and MF-3's cross-section operations are on `main`. Of S5's five basket operations only `log_return` exists | PR 4 adds four |
-| F9 | AC-MF-7 asks a measurement of the store after 30 days **before** MF-4. The store was switched on by the owner on 30-12-26. The spread prior is calibrated on 30 days of contexts, which end on 20-01-27 | PR 7 cannot start before about 30 January 2027. AC-MF-7 stands before the **plan** of MF-4, so agy checks the part of this plan about PR 7 once more, with the measured size, before that PR starts |
+| F9 | AC-MF-7 asks a measurement of the store after 30 days **before** MF-4. The store was switched on by the owner on 30-12-26. The spread prior is calibrated on 30 days of contexts, which end on 20-01-27 | **Changed 02-01-27 (owner: agreed):** PR 7 is cut in two. **7a, the program,** may be built at once, on made-up prices, with its own table `xs_factor/constants.json`, in which `"measured": false` stands. As long as that is so, `xs_factor` does not run on real prices: `run.run` refuses it beside `may_look`, before anything is read, with every token, and `campaigns.read` refuses it at registering (`prior-not-measured`; test: a real store, a valid token, zero values read). `strategy_book` has the same lock on its own file, `spread_prior.json` with `"frozen": false`, since Step 6 PR 1: so freezing that file on 20-01-27 opens the books and not the factor. **7b, the numbers:** not before about 30 January 2027 the prior is measured and frozen, AC-MF-7 (the size of the store after 30 days) is written down, and agy checks both; then the mark goes |
 | F10 | The store holds no spot bars of BTC and ETH. Pair Trading's spot bars are a page store that the worker may not read | P9 |
 | F11 | The PC has 7.9 GB, about 1.2 GB of it free with the site running. The owner lets heavy calculations wait for the server | P16 |
 
@@ -77,7 +77,8 @@ Out: every non-goal of S5 except spot; the kind `trend_book` (SV, phase V-4); th
 | 4 Basket | `basket`, BTC hedge, four operations in Step 2's registry | G14 | PR 3 |
 | 5 Strategies | `strategies/{rules,room,selection,book_rules,spot_season,trend_legs,strong_weak}.py`, purity guard | T4, T5, T6 | Step 2 (merged). Can be reviewed beside PR 4 |
 | 6 Strategy book | Kind `strategy_book`: several strategies on one account, spot and perpetuals, both sides, three shocks, `late_hours`, blocked trades, alone and together | T7 to T12 | PR 3 and 5 |
-| 7 Momentum factor (MF-4) | `xs_factor/{spec,universe,construct,hysteresis,weights,costs,report}.py`, `constants.json` | AC-MF-17 to AC-MF-24, AC-MF-7, MF 8.1 | PR 3; the 30 days of F9 |
+| 7a Momentum factor, the program (MF-4) | `xs_factor/{spec,universe,construct,hysteresis,weights,costs,report}.py`, `constants.json` with `"measured": false` | AC-MF-17 to AC-MF-24, MF 8.1, all on made-up prices; `prior-not-measured` on a real store with a valid token | PR 3, Step 6 PR 1 |
+| 7b Momentum factor, the numbers | `spread_prior.json`, `constants.json`, `hyperps.json` | AC-MF-7 with the measured size; the frozen prior with its checksum; agy checks both | 7a; the 30 days of F9 |
 
 S5's file list changes accordingly: `catalogue.py`, `lanes.py` and `signals.py` become `compass.py` and one small decider per kind; `transforms.py` is not made, because Step 2's `feature_pipeline` is that adapter already.
 
@@ -145,8 +146,8 @@ S5's file list changes accordingly: `catalogue.py`, `lanes.py` and `signals.py` 
 33. `late_hours = 8` for opening and enlarging, not for stops and closing.
 34. One reference size; the report says up to which size its shares may be scaled (1 % of the trade in that hour) and refuses the statement when the shares between strategies change.
 
-**PR 7 Momentum factor**
-35. The measurement of AC-MF-7 and the frozen spread prior.
+**PR 7a and 7b Momentum factor**
+35. 7b: the measurement of AC-MF-7 and the frozen spread prior; then `measured` becomes true. 36 to 38 are 7a.
 36. Universe U1 to U7 as known at the decision, with removed names. U5 (contracts without a spot market) needs an outside fact; see "Outside facts".
 37. Score through `panel_pipeline`, buffer band, seven parts, weights with a cap, dead zone, twelve cost cells.
 38. The six trials of MF 9.2 as specs that the closed grid accepts; every other combination is refused.

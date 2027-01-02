@@ -433,10 +433,29 @@ def test_the_yardsticks_by_hand(monkeypatch):
     prices = {c: replace(flat(96), usd=np.full(96, 1e9)) for c in ("X", "Y")}
     s = Script([{"trend_legs": {"X": 0.4}, "strong_weak": {"Y": -0.2}}, {"trend_legs": {"X": 0.4}}, {}, {}], prices)
     s.play(monkeypatch)
-    out, _, _ = book_report.play(s.player, 4)
+    out, _, _, series = book_report.play(s.player, 4)
     mix, long = out["yardsticks"]["constant-mix"]["perps"], out["yardsticks"]["always-long"]["perps"]
     assert mix["traded"] == pytest.approx(2 * 100 + 2 * 25) and long["traded"] == pytest.approx(2 * 1_000)
+    # The slow mix knows only the days before: nothing on day 1; X 200 x 23 / 24 on day 2, and then the average of two and of three days.
+    slow = out["yardsticks"]["slow-mix"]["perps"]
+    x, y = [200 * 23 / 24, 200 * 47 / 48, 200 * 48 / 72], [100 * 23 / 24, 100 * 24 / 48, 100 * 24 / 72]
+    assert slow["traded"] == pytest.approx(sum(v[0] + abs(v[1] - v[0]) + abs(v[2] - v[1]) + v[2] for v in (x, y)), rel=1e-6)
+    assert {n: int(g.sum()) for n, (_, g) in series.items() if "/perps" in n} == {
+        f"{n}/perps": round((v["perps"]["account_end"] - v["perps"]["account_start"]) * MICRO) for n, v in (out["results"] | out["yardsticks"]).items()}
     assert mix["average_exposure"] == pytest.approx(0.075 * 95 / 96, rel=1e-3) and long["average_exposure"] == pytest.approx(95 / 96, rel=2e-3)
+
+
+def test_a_later_price_changes_nothing_of_the_slow_mix_before(monkeypatch):
+    """U9: after the midnight that ends the second day everything is different; the first two days of the yardstick, costs too, are the same."""
+    def gains(after):
+        price = np.r_[np.linspace(100, 110, 49), np.full(47, after)]
+        bars = replace(flat(96), usd=np.full(96, 1e9), **{f: price for f in ("open", "high", "low", "close")})
+        s = Script([{"trend_legs": {"X": 0.4}}] * 4, {"X": bars})
+        s.play(monkeypatch)
+        return book_report.play(s.player, 4)[3]["slow-mix/perps"][1]
+
+    calm, wild = gains(110.0), gains(140.0)
+    assert calm[:2].tolist() == wild[:2].tolist() and calm[1] > 0 and calm[2] != wild[2]
 
 
 def test_up_to_which_size_it_may_be_read(monkeypatch):
@@ -484,7 +503,7 @@ def test_every_part_of_the_report_is_there(whole):
     assert set(got["results"]) == {f"{r}-{x}x" for r in ("taker", "maker") for x in ("1", "1.5", "2")}
     assert all(s["legs"] > 2 and s["alone"]["fills"] > 4 for s in got["strategies"].values()), got["strategies"]
     assert {"assumed-spread", "spot-price-proxy"} <= set(got["marks"]) and got["shocks"]["worst"] in got["shocks"]["found"]
-    assert set(got["yardsticks"]) == {"always-long", "constant-mix"} and got["yardsticks"]["constant-mix"]["spot"]["fills"] > 1
+    assert set(got["yardsticks"]) == {"always-long", "constant-mix", "slow-mix"} and got["yardsticks"]["constant-mix"]["spot"]["fills"] > 1
     assert got["beside"]["late"]["hours"] == 8 and got["beside"]["late"]["account_end"] != got["results"]["taker-1x"]["account_end"]
     assert got["size"]["times"] > 0 and got["limits"] == ["one_side", "gross", "shorts", "shock", "change_usd", "change_part", "order_usd"]
     fills_ = pd.read_parquet(folder / "one" / "fills.parquet")

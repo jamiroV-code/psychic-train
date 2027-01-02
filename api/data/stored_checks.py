@@ -46,6 +46,7 @@ def _htf() -> bool:
 CHECKS: dict[str, Callable[[], bool]] = {
     "onchain_growth": lambda: _onchain("onchain_growth"),
     "onchain_bnb": lambda: _onchain("onchain_bnb"),
+    "onchain_solana": lambda: _onchain("onchain_solana"),
     "narrative_proxies": _narrative,
     "fred_liquidity": _fred,
     "defillama_stablecoins": lambda: len(cache.read_liquidity_series(defillama_adapter.SERIES_ID)) > 0,

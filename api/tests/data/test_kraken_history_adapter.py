@@ -243,6 +243,9 @@ def test_first_run_backfill_visible_in_exchange_close_replay_and_second_run_live
     t_first = datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc)
     monkeypatch.setattr(cs, "_now", lambda: pd.Timestamp(t_first))
     with httpx.Client(transport=_range_transport({urls[0]: p0, urls[1]: p1})) as arch_client:
+        # The store of the site: it is full, and has never heard of this dataset.
+        cs.append_batch("raw_exchange", pd.DataFrame({"series_id": ["ohlcv:test:BTC:1d:close"], "event_ts_utc": [pd.Timestamp("2026-01-01", tz="UTC")], "value": [1.0], "quality_flag": ["ok"]}),
+                        knowledge_ts_utc=None, source_version_base="test", run_meta={"dataset_id": "lake_test"})
         res1 = kha.ingest_archive_and_tail(
             now_utc=t_first,
             archive_part_urls=urls,
@@ -298,7 +301,7 @@ def test_store_read_error_stops_without_fetching(tmp_path, monkeypatch):
     cat = cs.lake_root() / "catalog.sqlite3"
     cat.parent.mkdir(parents=True, exist_ok=True)
     cat.write_bytes(b"")
-    monkeypatch.setattr(cs, "latest", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("store busy")))
+    monkeypatch.setattr(cs, "series_state", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("store busy")))
     called: list[str] = []
 
     def handler(req: httpx.Request) -> httpx.Response:

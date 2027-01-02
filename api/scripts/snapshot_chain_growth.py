@@ -73,8 +73,8 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def merge_series(source: str, chain_id: str, metric: str, points: list[tuple[str, float]],
-                 today: str, now_iso: str, window_days: int) -> SeriesSummary:
+def audited(source: str, chain_id: str, metric: str, points: list[tuple[str, float]], now_iso: str) -> tuple[list[tuple[str, float]], str | None]:
+    """The points that may be stored, and the reason when none may. Writes nothing in the archive."""
     # Step R (R1): Write-Audit-Publish. The archive never corrects a value older than its revision window, so a
     # wrong value stored here would be permanent.
     key = f"{source}/{chain_id}/{metric}"
@@ -92,9 +92,17 @@ def merge_series(source: str, chain_id: str, metric: str, points: list[tuple[str
         ),
     )
     if verdict.verdict == "quarantine":
-        return SeriesSummary(source, chain_id, metric, ok=False, reason=verdict.note)
+        return [], verdict.note or "quarantined"
     if verdict.accepted is not batch:
         points = [(str(d)[:10], float(v)) for d, v in zip(verdict.accepted["date"], verdict.accepted["value"])]
+    return points, None
+
+
+def merge_series(source: str, chain_id: str, metric: str, points: list[tuple[str, float]],
+                 today: str, now_iso: str, window_days: int) -> SeriesSummary:
+    points, refused = audited(source, chain_id, metric, points, now_iso)
+    if refused:
+        return SeriesSummary(source, chain_id, metric, ok=False, reason=refused)
     res = cache.merge_onchain_series(source, chain_id, metric, points, today=today,
                                      now_utc=now_iso, window_days=window_days)
     stored = cache.read_onchain_series(source, chain_id, metric)

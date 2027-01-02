@@ -507,7 +507,8 @@ class TelegramNotifier:
             payload = {}
 
         send_res: dict[str, Any] = {"sent": False, "error_code": None}
-        if was_sent:
+        # What was not worth waking anybody for is not worth it either when it is over.
+        if was_sent and not (existing["severity"] == "warning" and is_quiet_hours_brussels(now)):
             send_res = self.send_text(f"[RECOVERED] {alert_key} resolved at {now_str}")
             if send_res["sent"]:
                 self._record_notifier_event(
@@ -749,7 +750,15 @@ class TelegramNotifier:
             except Exception:  # noqa: BLE001 - digest never fails on the note about the backup
                 return "⚠️ Backup: its age could not be read."
 
-        backup_line = _backup_line()
+        def _ledger_line() -> str | None:
+            try:
+                from api.data import experiments_queue
+
+                return experiments_queue.ledger_line()
+            except Exception:  # noqa: BLE001 - digest never fails on the note about the ledger
+                return "⚠️ Ledger of the tests: it could not be read."
+
+        backup_line, ledger_line = _backup_line(), _ledger_line()
         gate_line = _gate_line()
         exit_line_txt, self._last_digest_exit_day = _exit_line()
         self._last_digest_exit_line = exit_line_txt
@@ -768,7 +777,7 @@ class TelegramNotifier:
             lines = [
                 f"Daily Freshness Digest ({local_date} Europe/Brussels)",
                 f"Datasets: current={counts['current']} warning={counts['warning']} unavailable={counts['unavailable']} bootstrapping={counts['bootstrapping']} paused={counts['turned_off']}",
-                *([backup_line] if backup_line else []),             # high up: a long message is cut off at its end
+                *(line for line in (backup_line, ledger_line) if line),   # high up: a long message is cut off at its end
                 "",
                 "RUNNING:",
             ]

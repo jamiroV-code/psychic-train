@@ -1,0 +1,37 @@
+[Unit]
+Description=my_site Solana's day, counted at night
+After=network-online.target tailscaled.service
+Wants=network-online.target tailscaled.service
+# During the trial the PC does this work
+ConditionPathExists=!/etc/my_site/trial.env
+
+[Service]
+Type=oneshot
+User=mysite
+UMask=0027
+Slice=research-batch.slice
+WorkingDirectory=/opt/my_site
+Environment=SCREENER_DATA_ROOT=/var/lib/my_site
+Environment=SCREENER_CACHE_ROOT=/var/lib/my_site/cache
+Environment=SCREENER_WATCHLIST_PATH=/var/lib/my_site/lists/watchlist.json
+Environment=SCREENER_EQUITIES_PATH=/var/lib/my_site/lists/equities.json
+Environment=SCREENER_LAYOUT_PATH=/var/lib/my_site/lists/layout.json
+Environment=SCREENER_CHART_MARKERS_PATH=/var/lib/my_site/lists/chart_markers.json
+Environment=SCREENER_DUCKDB_EXTENSIONS=/opt/mysite-duckdb
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/etc/my_site/onchain.env
+ExecStart=/opt/my_site/api/.venv/bin/python -m api.scripts.snapshot_solana_activity
+TimeoutStartSec=60min
+MemoryMax=600M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictRealtime=yes
+InaccessiblePaths=-/var/lib/my_site_exec -/var/lib/my_site_exec_paper -/var/lib/my_site_backup
+SocketBindDeny=any
+ReadWritePaths=/var/lib/my_site

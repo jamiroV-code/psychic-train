@@ -17,8 +17,10 @@ from api.data import logging_config
 from api.data.supervisor_store import SupervisorStore
 from api.data.telegram_notifier import TelegramNotifier
 
-KEYS = ("web_build_failed", "api_sync_failed", "attention_refresh_failed", "attention_social_keys_missing", "pair_collector_restart_failed")
+KEYS = ("web_build_failed", "api_sync_failed", "attention_refresh_failed", "attention_voices_failed", "attention_social_keys_missing", "pair_collector_restart_failed")
 REPEAT_AFTER_SECONDS = 24 * 3600.0
+# These rounds run between 01:30 and 06:30: nobody is woken for them. What still fails at 07:00 is told then, and again every next morning.
+CALM, CALM_REPEAT = ("attention_voices_failed",), 18 * 3600.0
 
 
 def _alert_key(key: str) -> str:
@@ -31,12 +33,12 @@ def raise_alert(
     notifier = notifier or TelegramNotifier(SupervisorStore(), hysteresis_threshold=1)
     return notifier.record_fault(
         _alert_key(key),
-        severity="urgent",
+        severity="warning" if key in CALM else "urgent",
         reason=reason,
         action_required="check-deploy-log",
         immediate=True,
         now_utc=now_utc,
-        repeat_after_seconds=REPEAT_AFTER_SECONDS,
+        repeat_after_seconds=CALM_REPEAT if key in CALM else REPEAT_AFTER_SECONDS,
     )
 
 

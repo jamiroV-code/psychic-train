@@ -83,6 +83,7 @@ KEY_FILES: dict[str, list[str]] = {
     "attention.env": ["NARRATIVE_GITHUB_TOKEN", "NARRATIVE_YOUTUBE_KEY", "NARRATIVE_NEYNAR_KEY", "NARRATIVE_MONID_KEY",
                       "PAIR_TRADING_COINGECKO_DEMO_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", STORE_KEY],
     "collector.env": [],
+    "onchain.env": ["SOLANA_PINAX_KEY", "SOLANA_MARKET_KEY"],
     "narrative.env": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_AI_TOKEN", "GROQ_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"],
     "pair-trading.env": ["PAIR_TRADING_COINGECKO_DEMO_KEY", SEC, STORE_KEY],
     "research-worker.env": [],
@@ -93,7 +94,7 @@ KEY_FILES: dict[str, list[str]] = {
 
 # What fetches, speaks or calculates. Off as long as TRIAL is there; the move is: remove that file, and `install.py --apply`.
 AFTER_THE_MOVE = ("mysite-pair-collector.service", "mysite-narrative-bot.service", "mysite-research-worker.service",
-                  "mysite-pair-archive.timer", "mysite-attention-refresh.timer", "mysite-attention-voices.timer")
+                  "mysite-pair-archive.timer", "mysite-attention-refresh.timer", "mysite-attention-voices.timer", "mysite-solana.timer")
 
 # What a user may do with which programs. Everybody else whose name begins with `mysite` may do nothing.
 MAY_CONTROL: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {

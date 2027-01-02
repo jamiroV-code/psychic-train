@@ -47,6 +47,7 @@ class Account:
         self.entries: list[Entry] = []
         self.counts: Counter[str] = Counter()
         self.opened: dict[str, int] = {}                             # when the position of now, or the last one, was opened
+        self.liquidated: list[int] = []
         self._booked = 0
 
     # --- what happens ---------------------------------------------------------------------------------------------------
@@ -112,6 +113,7 @@ class Account:
         else:
             self._book(t_ms, leg, "liquidation_penalty", -left)
         self.counts["liquidations"] += 1
+        self.liquidated.append(t_ms)
         self.positions[leg] = Position()
 
     def _pay(self, t_ms: int, leg: str, held: Position, change: float, price: float, fee: float, slip: float) -> None:

@@ -28,6 +28,7 @@ from api.data.attention.web_queries import SUBREDDIT_RE, SYMBOL_RE
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SALT_ENV = "SCREENER_REDDIT_SALT_FILE"
+CREATE_ENV = "SCREENER_REDDIT_SALT_CREATE"                  # "0" on the server: a salt that is gone is an error there, never a new one
 DEFAULT_SALT_NAME = ".screener-reddit-salt"  # under the owner's home folder, outside any repository
 MIN_SALT_BYTES = 16
 REDDIT_ID_RE = re.compile(r"t[13]_[a-z0-9]{1,16}")
@@ -50,10 +51,11 @@ def salt_path() -> Path:
 
 
 def load_salt(path: Path | None = None, *, create: bool = False) -> bytes:
-    """Read the salt; with `create`, write a new random one (owner-only permissions) when none exists."""
+    """Read the salt; with `create`, write a new random one (owner-only permissions) when none exists
+    and this machine may make one."""
     path = path or salt_path()
     if not path.exists():
-        if not create:
+        if not create or os.environ.get(CREATE_ENV) == "0":
             raise SaltError("author salt missing")
         path.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

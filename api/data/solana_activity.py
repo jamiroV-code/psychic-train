@@ -31,6 +31,7 @@ from api.data import cache
 
 HERE = Path(__file__).with_name("solana")
 OFFICIAL = "https://api.mainnet-beta.solana.com"
+VOTE, BUDGET = "Vote111111111111111111111111111111111111111", "ComputeBudget111111111111111111111111111111"
 SAMPLE = 16                                                          # one address in so many, chosen by its hash
 WIDTH = 5                                                            # bytes of the hash that are sent
 PART, STEP = 20_000, 1_000                                           # slots; the providers read in steps of 1,000
@@ -270,6 +271,19 @@ class Node:
             if t := self._ask("getBlockTime", s).get("result"):
                 return t
         raise DayProblem("no-block-in-200-slots")
+
+    def block(self, slot: int) -> tuple[int, int]:
+        """The transactions of one block without the votes, and how many of them failed. About 8 MB."""
+        got = self._ask("getBlock", slot, {"encoding": "json", "transactionDetails": "full", "maxSupportedTransactionVersion": 1, "rewards": False})["result"]
+        counted = []
+        for row in got["transactions"]:
+            sent = row["transaction"]["message"]
+            loaded = row["meta"].get("loadedAddresses") or {}
+            accounts = [*sent["accountKeys"], *loaded.get("writable", ()), *loaded.get("readonly", ())]
+            programs = {accounts[i["programIdIndex"]] for i in sent["instructions"] if i["programIdIndex"] < len(accounts)}
+            if not (VOTE in programs and programs <= {VOTE, BUDGET}):
+                counted.append(row["meta"]["err"] is not None)
+        return len(counted), sum(counted)
 
     def before(self, at: int, lo: int, hi: int) -> int:
         """A slot before a moment, at most 500 slots of it."""

@@ -78,15 +78,15 @@ def names(coins: Iterable[str], venue: Venue) -> list[str]:
     return sorted(known)
 
 
-def load(coins: Iterable[str], venue: Venue, start: int, end: int, *, ingest_cutoff: int) -> Market:
+def load(coins: Iterable[str], venue: Venue, start: int, end: int, *, ingest_cutoff: int, token: str | None = None) -> Market:
     """From the hour `start` up to `end`, both on the hour, in UTC milliseconds."""
     coins = tuple(coins)
     first, last = (pd.Timestamp(t, unit="ms", tz="UTC") for t in (start - DAY, end))
-    frame = outcome_frame(names(coins, venue), first, last, ingest_cutoff=ingest_cutoff)
+    frame = outcome_frame(names(coins, venue), first, last, ingest_cutoff=ingest_cutoff, token=token)
     return Market(start, {coin: _coin(frame, coin, venue, start, end) for coin in coins})
 
 
-def several(coins: Iterable[str], venue: Venue, start: int, end: int, *, ingest_cutoff: int) -> Market:
+def several(coins: Iterable[str], venue: Venue, start: int, end: int, *, ingest_cutoff: int, token: str | None = None) -> Market:
     """`load` for a book of many coins: with what was traded in every hour, days that have no hours, a guess of the spread by what was traded
     where none was measured (`guessed`), and coins that leave the exchange."""
     coins = tuple(coins)
@@ -94,7 +94,8 @@ def several(coins: Iterable[str], venue: Venue, start: int, end: int, *, ingest_
     known = there(set().union(*(_of(c, venue) for c in coins)))
     if missing := sorted(c for c in coins if not {DAYS[venue].format(c) + f for f in PRICES} <= known):
         raise SpecError("no-hl-perp" if venue == "hyperliquid" else "series-not-in-lake", ", ".join(missing[:4]))
-    return Market(start, {c: _with_days(outcome_frame(sorted(_of(c, venue) & known), first, last, ingest_cutoff=ingest_cutoff), c, venue, start, end) for c in coins})
+    return Market(start, {c: _with_days(outcome_frame(sorted(_of(c, venue) & known), first, last, ingest_cutoff=ingest_cutoff, token=token), c, venue, start, end)
+                          for c in coins})
 
 
 def _of(coin: str, venue: Venue) -> set[str]:

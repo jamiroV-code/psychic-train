@@ -1,8 +1,9 @@
 # Brings the keys of this PC to the home server, without showing them (plan S7, P7). The owner runs it.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\pc\send-keys.ps1 -Server <you>@<server>
 #   ... -Heartbeat     asks only for the ping key of Healthchecks.io, and sends that
+#   ... -Solana        sends only the two keys of the Solana providers
 # They go over ssh into a file that only you can read. Then, on the server: install.py --take-keys, which wipes that file.
-param([Parameter(Mandatory = $true)][string]$Server, [switch]$Heartbeat)
+param([Parameter(Mandatory = $true)][string]$Server, [switch]$Heartbeat, [switch]$Solana)
 $ErrorActionPreference = "Stop"
 . (Join-Path (Split-Path -Parent $PSScriptRoot) "_common.ps1")
 $names = @()
@@ -10,6 +11,16 @@ if ($Heartbeat) {
     $secure = Read-Host "Paste the ping key of Healthchecks.io (it is not shown)" -AsSecureString
     $env:HEARTBEAT_PING_KEY = (New-Object System.Net.NetworkCredential("", $secure)).Password.Trim()
     $names = @("HEARTBEAT_PING_KEY")
+} elseif ($Solana) {
+    $files = [ordered]@{ "SOLANA_PINAX_KEY" = "pinax-key.dat"; "SOLANA_MARKET_KEY" = "graph-market-key.dat" }
+    foreach ($n in $files.Keys) {
+        $path = Join-Path $env:LOCALAPPDATA "my_site\$($files[$n])"
+        if (Test-Path -LiteralPath $path) {
+            $secure = ConvertTo-SecureString -String ([IO.File]::ReadAllText($path).Trim())
+            [Environment]::SetEnvironmentVariable($n, (New-Object System.Net.NetworkCredential("", $secure)).Password.Trim(), "Process")
+        }
+    }
+    $names = @($files.Keys)
 } else {
     Import-TelegramConfig; Import-FredApiKey; Import-LseApiKey; Import-LlmKeys
     $stream = Import-StreamKeys

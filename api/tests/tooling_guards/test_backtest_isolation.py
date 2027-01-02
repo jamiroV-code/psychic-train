@@ -22,8 +22,11 @@ READS = ("api.data.catalog_store", "api.data.cache", "api.data.direction_store",
 def test_the_site_never_loads_it():
     code = "import sys, api.main; print(sorted(m for m in sys.modules if m.startswith('api.analytics.backtest')))"
     got = subprocess.run([sys.executable, "-c", code], cwd=REPO_ROOT, capture_output=True, text=True, timeout=300, env={**os.environ, "SCREENER_REFRESH_WORKER": "0"})
-    assert got.stdout.strip().splitlines()[-1] == "[]", got.stderr[-500:]
-    asks = [p.name for p in walk_py(API_DIR / "routers") if any(m.startswith("api.analytics.backtest") for m in imports(p))]
+    # It may read a description and register it (Step 6, H13): nothing that calculates, and nothing that opens the store for a replay.
+    assert got.stdout.strip().splitlines()[-1] == str(["api.analytics.backtest", "api.analytics.backtest.campaigns", "api.analytics.backtest.costs", "api.analytics.backtest.margin",
+                                                       "api.analytics.backtest.spec",
+                                                       "api.analytics.backtest_desk"]), got.stderr[-500:]
+    asks = [p.name for p in walk_py(API_DIR / "routers") if any(m.startswith("api.analytics.backtest.") for m in imports(p))]
     assert asks == []
 
 
