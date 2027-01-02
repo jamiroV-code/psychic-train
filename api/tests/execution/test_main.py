@@ -37,7 +37,7 @@ class World:
         self.clock = Clock(START)
         self.x = FakeExchange(self.clock, PRICES, size_decimals=5)
         self.said, self.actions, self.die_at, self.p = [], 0, None, None
-        self.reading = lambda: Reading(state="up", t_ms=self.clock.now_ms - HOUR, version=V)
+        self.reading = lambda: Reading(state="up", t_ms=self.clock.now_ms - HOUR, version=V, allowed=True)
         self.start()
 
     def _before(self, _: object) -> None:

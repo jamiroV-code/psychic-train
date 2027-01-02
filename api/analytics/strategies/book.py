@@ -120,12 +120,13 @@ def settled(memory: Memory, key: Key, order: Order | None, *, goal: float | None
     """What became of one coin since the last decision. `held`: the coins that are there now; `goal`: those the order asked for, None when that
     is not known and all of it counts as filled. `was_there`: a position that was opened and is gone again: a stop, or the exchange."""
     legs, last = dict(memory.legs), dict(memory.last)
-    leg = legs.pop(key, None)
+    leg = legs.get(key)                                              # it keeps its place: who was opened first comes first when a limit is nearly full
     sides = {x.side for x in (leg, order.after if order else None) if x is not None}
     check(not held or any(side * held > 0 for side in sides), f"a position on a side that nobody asked for: {key}")
     if order is not None and order.after is None:
         goal = 0.0
     if not held:
+        legs.pop(key, None)
         leg = leg or (order.after if order and was_there else None)
         if leg is not None:
             last[key] = leg.side

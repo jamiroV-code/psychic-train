@@ -42,7 +42,7 @@ class Program:
         self.m: Mind | None = None
         self.state = State()
         self.told: list[dict[str, Any]] = []
-        self.looked_ms = self.armed_ms = 0
+        self.looked_ms = self.armed_ms = self.last_ms = 0
         self.made: Decided | None = None
         events = list(self.ledger.read())
         self.state = fold(events)
@@ -63,6 +63,7 @@ class Program:
 
     def _note(self, events: list[Event]) -> None:
         for e in events:
+            self.last_ms = e.t_ms
             if e.kind == "told":
                 self.told.append({"t_ms": e.t_ms, **e.body})
             if e.kind == "commanded" and e.body["refused"] is None and e.body["command"]["cmd"] == "arm" and not self.armed_ms:
@@ -100,7 +101,7 @@ class Program:
 
     def tick(self) -> None:
         now = self.clock.now_ms
-        self.inbox.take(self.ledger, lambda: self.state, now, self._take, more=self._approve)
+        self.inbox.take(self.ledger, lambda: self.state, max(now, self.last_ms), self._take, more=self._approve)            # a clock that was put back makes no old command young
         if self.signed and self.m is None:
             self._wake()
         m = self.m

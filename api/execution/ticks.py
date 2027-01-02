@@ -35,13 +35,18 @@ def ceil_price(x: float | Decimal, size_decimals: int, market: str = "perp") -> 
     return _snap(x, size_decimals, market, ROUND_CEILING)
 
 
+def _size(x: float | Decimal, size_decimals: int) -> Decimal:
+    """Without the last digits of a subtraction (0.7 - 1.0 is not quite -0.3): they would make it a whole step more or less."""
+    return abs(exact(round(x, size_decimals + 4) if isinstance(x, float) else x))
+
+
 def cut_size(x: float | Decimal, size_decimals: int) -> Decimal:
-    return abs(exact(x)).quantize(Decimal(1).scaleb(-size_decimals), ROUND_DOWN)
+    return _size(x, size_decimals).quantize(Decimal(1).scaleb(-size_decimals), ROUND_DOWN)
 
 
 def part_of(x: float | Decimal, held: float | Decimal, size_decimals: int) -> Decimal:
     """The size that takes `x` away from what is held: a step more rather than one too few, and never more than there is."""
-    return min(abs(exact(x)).quantize(Decimal(1).scaleb(-size_decimals), ROUND_UP), cut_size(held, size_decimals))
+    return min(_size(x, size_decimals).quantize(Decimal(1).scaleb(-size_decimals), ROUND_UP), cut_size(held, size_decimals))
 
 
 def text(x: Decimal) -> str:

@@ -18,7 +18,7 @@ What = Literal["pause", "close_and_pause", "stop_all"]
 
 
 class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True, allow_inf_nan=False)
 
 
 class Command(Strict):
@@ -80,7 +80,7 @@ class StrategyPaused(Strict):
 
 
 class StrategyClosed(Strict):
-    """What `close_and_pause` asked is done: no position of this strategy is left, or of none of them."""
+    """What `close_and_pause` asked is done: no position of this strategy is left, or of any when it was asked for all."""
     strategy: Name | None
 
 
@@ -137,7 +137,7 @@ class Sent(Strict):
     buy: bool
     size: Short
     limit: Short
-    usd_micro: Micro
+    usd_micro: Micro = Field(ge=0)
     losses: dict[str, float] | None
     had: float                                                       # coins before it, and those that are there when all of it is filled
     goal: float

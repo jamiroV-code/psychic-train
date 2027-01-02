@@ -329,7 +329,7 @@ def test_money_funding_and_the_brakes(life):
     me.x.fund("AAA", -1.5)
     me.x.put_in(100.0)
     me.again(core.look)
-    assert me.m.brakes.moved == 100_000_000 and me.m.held.earned["trend_legs"] == -1_590_000 and me.m.state.lock is None
+    assert me.m.brakes.given == 1_100_000_000 and me.m.held.earned["trend_legs"] == -1_590_000 and me.m.state.lock is None
     me.same()
     me.x.move("AAA", 91.0)                                           # 1098.41 - 18: above the floor of 1,000
     me.again(core.look)

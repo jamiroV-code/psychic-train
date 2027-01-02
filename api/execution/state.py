@@ -46,7 +46,7 @@ class State:
 
     def may_open(self, strategy: str) -> bool:
         """May this strategy open or enlarge something, as far as the state is concerned?"""
-        return self.status == "ARMED" and strategy in self.started and not {strategy, EVERYTHING} & (self.paused.keys() | self.closing)
+        return self.status == "ARMED" and not self.over and strategy in self.started and not {strategy, EVERYTHING} & (self.paused.keys() | self.closing)
 
 
 def refusal(state: State, c: Command) -> str | None:
@@ -74,7 +74,7 @@ def refusal(state: State, c: Command) -> str | None:
         case "disarm":
             return None if state.armed and not state.lock else "not-armed"
         case "reset":
-            return None if state.lock and state.lock == c.target else "another-lock" if state.lock else "not-locked"
+            return "trial-over" if state.over else None if state.lock and state.lock == c.target else "another-lock" if state.lock else "not-locked"
         case "start_strategy":
             return "already-started" if c.strategy in state.started else None if state.rules else "rules-not-approved"
         case "resume_strategy":
@@ -132,10 +132,11 @@ def apply(s: State, e: Event) -> State:
             return replace(s, throttles=dict(s.throttles) | {b["code"]: b["about"]}, seq=e.seq)
         case "made":
             return replace(s, decided_ms=b["day_ms"], seq=e.seq)
-        case "eased":
+        case "eased" if b["code"] != REPLAY:                         # a difference that was found goes away by the owner's signature alone
             return replace(s, throttles=_without(s.throttles, b["code"]), seq=e.seq)
-    # What changed nothing makes no command old: else a site that asks to pause every second keeps the owner from his own program.
-    return replace(s, seq=e.seq) if s == old else replace(s, head=e.digest, seq=e.seq)
+    # What changed nothing makes no command old, and neither does closing once more what is paused: else a site that asks for it every second keeps the
+    # owner from his own program. While it closes, `resume_strategy` is refused for that reason alone.
+    return replace(s, seq=e.seq) if replace(s, closing=old.closing) == old else replace(s, head=e.digest, seq=e.seq)
 
 
 def fold(events: Iterable[Event], state: State | None = None) -> State:
