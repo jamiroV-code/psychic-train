@@ -18,6 +18,8 @@ Environment=SCREENER_CHART_MARKERS_PATH=/var/lib/my_site/lists/chart_markers.jso
 Environment=SCREENER_DUCKDB_EXTENSIONS=/opt/mysite-duckdb
 Environment=PYTHONUNBUFFERED=1
 EnvironmentFile=-/etc/my_site/pair-trading.env
+# 2: everything is stored and something in it is marked, for example a page that forbids reading. The reason stands in the status file.
+SuccessExitStatus=2
 ExecStart=/opt/my_site/api/.venv/bin/python api/scripts/pair_trading_archive_supply.py
 MemoryMax=1G
 NoNewPrivileges=yes
