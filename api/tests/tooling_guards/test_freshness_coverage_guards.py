@@ -177,6 +177,7 @@ SQLITE_CONNECT_ALLOWLIST: frozenset[str] = frozenset({
     "api/data/htf_store.py",
     "api/data/portfolio/store.py",
     "api/data/supervisor_store.py",
+    "api/execution/ledger.py",  # D-42: the ledger of the order program
     "api/scripts/refresh_htf.py",
 })
 
@@ -269,7 +270,7 @@ def find_telegram_leaks(api_root: Path) -> list[str]:
 def find_raw_atomic_write_violations(api_root: Path) -> list[str]:
     violations: list[str] = []
     cache_py = (api_root / "data" / "cache.py").resolve()
-    for sub in ("data", "analytics", "routers", "scripts"):
+    for sub in ("data", "analytics", "execution", "routers", "scripts"):
         base = api_root / sub
         if not base.is_dir():
             continue
@@ -289,7 +290,7 @@ def find_raw_atomic_write_violations(api_root: Path) -> list[str]:
 def find_storage_and_db_violations(api_root: Path) -> list[str]:
     violations: list[str] = []
     repo_root = api_root.parent
-    for sub in ("data", "analytics", "routers", "scripts"):
+    for sub in ("data", "analytics", "execution", "routers", "scripts"):
         base = api_root / sub
         if not base.is_dir():
             continue
@@ -327,7 +328,7 @@ EXTENSION_INSTALLER = "api/scripts/install_duckdb_extensions.py"
 def find_lake_violations(api_root: Path) -> list[str]:
     """D-39: one door to the lake, rows only added, extensions installed by hand, the catalog kept on spec 1.0."""
     violations: list[str] = []
-    for sub in ("data", "analytics", "routers", "scripts"):
+    for sub in ("data", "analytics", "execution", "routers", "scripts"):
         for py_path in sorted(walk_py(api_root / sub)):
             rel = _rel_posix(py_path, api_root.parent)
             text = py_path.read_text(encoding="utf-8", errors="ignore")
@@ -446,7 +447,7 @@ def test_negative_unapproved_cache_root_parents_and_db_connect_fail_guard(tmp_pa
 
 
 def test_negative_lake_guard(tmp_path):
-    for sub in ("data", "analytics", "routers", "scripts"):
+    for sub in ("data", "analytics", "execution", "routers", "scripts"):
         (tmp_path / "api" / sub).mkdir(parents=True)
     planted = {
         "analytics/a.py": "con.execute(\"ATTACH 'ducklake:sqlite:x' AS lake\")\n",

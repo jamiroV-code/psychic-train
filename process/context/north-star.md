@@ -66,10 +66,12 @@ Nothing below is allowed in code until the owner says go and the step's own PR r
 ## Non-goals
 
 - Signal generation, scoring, ranking-as-advice, or any bullish/bearish output.
+  - Exception (D-55, 30-12-26): one page, `/trade`, shows what the system trades and why: sides, sizes, stops, largest losses and results. No probability and no confidence anywhere.
 - A computed "outperforming" label, rank text or "rising/hottest" verdict on any chart.
 - Auth, billing, multi-tenancy or any second user.
 - Public deployment or a publicly reachable URL.
 - Trade execution or order placement.
+  - Exception (D-42, 21-12-26, and D-55, 30-12-26): the separate program `mysite-exec` may place orders, switched on and sized by the owner's signature only. Never the site, a page, a model or an AI; the site can show it and stop it, never start it.
 - A standalone charts/indicators page.
 - A preset equities ticker list.
 - New paid market-data feeds, and yfinance as a provider.
