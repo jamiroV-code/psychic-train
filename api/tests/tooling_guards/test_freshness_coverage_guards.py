@@ -45,6 +45,10 @@ BANNED_COPY_RE = re.compile(
 # Page router files (relative to api/routers/) -> registered domain(s) + model/analytics modules
 PAGE_ROUTER_CONTRACTS: dict[str, dict[str, object]] = {
     "catalog.py": {"domains": CATALOG_DOMAINS, "health_files": ("models/catalog.py",)},
+    "war_room.py": {
+        "domains": ("screener", "regime", "bitcoin_context", "research_lake"),
+        "health_files": ("models/war_room.py",),
+    },
     "direction.py": {"domains": ("direction",), "health_files": ("models/direction.py", "analytics/direction.py")},
     "backtest.py": {"domains": ("research_lake",), "health_files": ("models/backtest.py",)},
     "research_direction.py": {"domains": ("direction",), "health_files": ("models/research_direction.py",)},

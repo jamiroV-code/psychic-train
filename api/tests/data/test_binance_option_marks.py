@@ -329,7 +329,8 @@ def test_shape_drift_archives_raw_body(isolated_cache):
 
 def test_scope_guard_only_three_modules_name_the_dataset(tmp_path):
     api_root = Path(__file__).resolve().parents[2]
-    allowed = {"data/binance_option_marks_adapter.py", "data/dataset_registry.py", "data/supervisor_adapters.py"}
+    # The war room names it in its list of series that are switched off, with the reason; it reads nothing of it.
+    allowed = {"analytics/war_room/cycles.py", "data/binance_option_marks_adapter.py", "data/dataset_registry.py", "data/supervisor_adapters.py"}
     assert set(bom.modules_naming_dataset(api_root)) == allowed
     planted = tmp_path / "api"
     (planted / "data").mkdir(parents=True)

@@ -1,0 +1,100 @@
+/* BTC War Room drawing layer, toolbar, notices, and inspector (Step F, F-3 PR 4).
+   Uses Paper / Dusk tokens from web/app/globals.css and neutral colours only (D-56, F-G6). */
+
+.wr-drawing-layer { display: flex; flex-direction: column; gap: var(--sp-1, 4px); min-width: 0; }
+
+.wr-drawing-toolbar,
+.wr-drawing-inspector,
+.wr-drawing-text-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--sh-rule, #c9bbab);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--sh-1, #f9f5ed);
+  color: var(--ink-1, #27211c);
+  font-size: var(--fs-xs, 12px);
+}
+.wr-drawing-toolbar { min-height: 36px; }
+.wr-drawing-toolbar__group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.wr-drawing-toolbar__sep { width: 1px; height: 20px; background: var(--sh-rule, #c9bbab); margin: 0 2px; }
+
+.wr-drawing-btn {
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--control-rule, #7a6c5e);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--sh-0, #f3eee5);
+  color: var(--ink-1, #27211c);
+  font-family: var(--font-sans, sans-serif);
+  font-size: var(--fs-xs, 12px);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wr-drawing-btn:hover:not(:disabled) { background: var(--sh-2, #e9dfd1); }
+.wr-drawing-btn:focus-visible { outline: 2px solid var(--focus, #27211c); outline-offset: 2px; }
+.wr-drawing-btn[aria-pressed="true"] {
+  background: var(--ink-1, #27211c);
+  color: var(--sh-1, #f9f5ed);
+  border-color: var(--ink-1, #27211c);
+  font-weight: 600;
+}
+.wr-drawing-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.wr-drawing-field { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs, 12px); color: var(--ink-2, #55483d); }
+.wr-drawing-check { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs, 12px); color: var(--ink-1, #27211c); white-space: nowrap; }
+.wr-drawing-select,
+.wr-drawing-input {
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--control-rule, #7a6c5e);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--sh-0, #f3eee5);
+  color: var(--ink-1, #27211c);
+  font-family: var(--font-sans, sans-serif);
+  font-size: var(--fs-xs, 12px);
+}
+.wr-drawing-input--num { width: 58px; font-variant-numeric: tabular-nums; }
+.wr-drawing-input--note { min-width: 180px; flex: 1 1 200px; }
+
+.wr-drawing-overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; display: block; }
+.wr-drawing-overlay--active { pointer-events: auto; cursor: crosshair; }
+
+.wr-drawing-banners { display: flex; flex-direction: column; gap: 4px; }
+.wr-drawing-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--sh-rule, #c9bbab);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--sh-1, #f9f5ed);
+  color: var(--ink-1, #27211c);
+  font-size: var(--fs-xs, 12px);
+}
+.wr-drawing-banner--warn { border-color: var(--sev-prov, #704600); }
+.wr-drawing-banner--unsaved { border-style: dashed; border-color: var(--sev-prov, #704600); }
+.wr-drawing-banner__actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+.wr-drawing-unsaved-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px dashed var(--sev-prov, #704600);
+  border-radius: var(--radius-sm, 4px);
+  color: var(--sev-prov, #704600);
+  font-size: var(--fs-xs, 12px);
+  font-weight: 600;
+}
+.wr-drawing-error-text { color: var(--sev-prov, #704600); font-size: var(--fs-xs, 12px); }
+
+/* On a phone (< 640 px), drawings stay visible read-only and creation UI is absent (0 px shift). */
+@media (max-width: 639px) {
+  .wr-drawing-toolbar,
+  .wr-drawing-inspector,
+  .wr-drawing-text-prompt { display: none; }
+}

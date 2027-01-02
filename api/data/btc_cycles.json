@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "heading": "3 cycles: context for the eye, cannot be tested",
+  "price_source_rule": "Kraken BTC/USD daily low to high",
+  "cycles": [
+    {
+      "id": "cycle-1",
+      "label": "Cycle 1 (2015-2017)",
+      "start_date": "2015-01-14",
+      "start_value_usd": null,
+      "end_date": "2017-12-17",
+      "end_value_usd": null,
+      "dates_verified": false,
+      "open_ended": false,
+      "note": "Kraken daily low to high; dates and values to be filled from stored Kraken history"
+    },
+    {
+      "id": "cycle-2",
+      "label": "Cycle 2 (2018-2021)",
+      "start_date": "2018-12-15",
+      "start_value_usd": null,
+      "end_date": "2021-11-10",
+      "end_value_usd": null,
+      "dates_verified": false,
+      "open_ended": false,
+      "note": "Kraken daily low to high; dates and values to be filled from stored Kraken history"
+    },
+    {
+      "id": "cycle-3",
+      "label": "Cycle 3 (2022-2025)",
+      "start_date": "2022-11-21",
+      "start_value_usd": null,
+      "end_date": "2025-10-06",
+      "end_value_usd": null,
+      "dates_verified": true,
+      "open_ended": false,
+      "note": "Owner marks: 2022-11-21 low to 2025-10-06 high"
+    },
+    {
+      "id": "since-last-high",
+      "label": "Since the last high",
+      "anchor_date": "2025-10-06",
+      "start_date": "2025-10-07",
+      "start_value_usd": null,
+      "end_date": null,
+      "end_value_usd": null,
+      "dates_verified": true,
+      "open_ended": true,
+      "note": "Days after the 2025-10-06 high to today"
+    }
+  ]
+}
