@@ -16,6 +16,7 @@ from api.execution.inputs import Inputs, rates
 
 Purpose = Literal["open", "enlarge", "reduce", "close"]
 SAME = 1e-9
+FEES = 0.001                                                         # more than the exchange asks for one spot purchase
 
 
 class Out(NamedTuple):
@@ -87,6 +88,8 @@ def _perp(i: Inputs, sha: str, o: books.Order) -> tuple[list[Out], list[Note]]:
         larger, signed = purpose in ("open", "enlarge"), i.rules.strategies[strategy].largest * i.rules.perps_usd
         size = ticks.cut_size(change, x.fact.size_decimals) if larger else ticks.part_of(change, o.had, x.fact.size_decimals)
         value = float(size) * x.mark
+        limit = _worst(change > 0, x.mark, i.rules.band_open if larger else i.rules.band_close, x.fact.size_decimals, "perp")
+        at = None if stop is None else _stop(stop, goal > 0, x.fact.size_decimals)
         why = None
         if not size:                                                 # the exchange reads a size of 0 as "close everything"
             why = "size-zero"
@@ -98,12 +101,15 @@ def _perp(i: Inputs, sha: str, o: books.Order) -> tuple[list[Out], list[Note]]:
             why = "only-passive-orders"
         elif larger and (x.fact.leaving_ms is not None or x.fact.third_party):
             why = "leaves-the-exchange"
+        elif larger and stop is not None and (o.ask.past_its_stop(x.mark) or (float(at) - x.mark) * goal >= 0):
+            why = "opened-past-its-stop"                             # the price of now is there already
+        elif larger and (float(limit) - x.mark) * change <= 0 or not float(limit) or at is not None and not float(at):
+            why = "no-valid-tick"                                    # the steps of this coin are wider than the band
         if why:
             notes.append(Note(strategy, coin, why, change * x.mark, 0.0))
-            continue
+            break                                                    # and then not the other half of a turn either
         out.append(Out(_id(sha, strategy, coin, purpose, part), strategy, coin, "perp", purpose, part, change > 0, ticks.text(size),
-                       _worst(change > 0, x.mark, i.rules.band_open if larger else i.rules.band_close, x.fact.size_decimals, "perp"),
-                       None if stop is None else _stop(stop, goal > 0, x.fact.size_decimals), not larger))
+                       limit, at, not larger))
     return out, notes
 
 
@@ -122,20 +128,26 @@ def _spot(i: Inputs, sha: str) -> tuple[list[Out], tuple[Note, ...]]:
     rules = i.rules
     if SPOT not in rules.strategies:
         return [], ()
-    asks, notes = books.decide_spot(rules.book(), i.seen(), {c: Spot(s.amount, s.kept) for c, s in i.spot.items()}, min(i.spot_cash, rules.spot_usd), i.spot_equity)
+    cash = min(i.spot_cash, max(0.0, rules.spot_usd * rules.strategies[SPOT].share - sum(s.amount * s.mark for s in i.spot.values())))       # never more than was signed, gains included
+    asks, notes = books.decide_spot(rules.book(), i.seen(), {c: Spot(s.amount, s.kept) for c, s in i.spot.items()}, cash, i.spot_equity)
     out, left = [], list(notes)
+    bill = sum(max(ask.size - i.spot[c].amount, 0.0) * i.spot[c].mark for c, ask in asks.items()) * (1 + rules.band_open + FEES)
+    part = min(1.0, cash / bill) if bill else 1.0                    # all of it payable at the worst price of now: else the last purchase does not go
     for coin, ask in sorted(asks.items()):
         x, change = i.spot[coin], ask.size - i.spot[coin].amount
         buy = change > 0
-        size = ticks.cut_size(change, x.fact.size_decimals) if buy else ticks.part_of(change, x.amount, x.fact.size_decimals)
+        change *= part if buy else 1.0
+        size = ticks.cut_size(change, x.fact.size_decimals)          # also of a sale: what is never sold stays whole
         why = "paused" if buy and SPOT in i.paused else "size-zero" if not size else "below-smallest-order" if float(size) * x.mark < rules.limits.order_usd else (
             "larger-than-signed" if buy and ask.size * x.mark > rules.strategies[SPOT].largest * rules.spot_usd * (1 + SAME) else None)
+        if not why and buy and (x.fact.passive_only or x.fact.leaving_ms is not None or x.fact.third_party):
+            why = "only-passive-orders" if x.fact.passive_only else "leaves-the-exchange"
         if why:
             left.append(Note(SPOT, coin, why, change * x.mark, 0.0))
             continue
         purpose = "close" if not ask.size else "open" if not x.amount else "enlarge" if buy else "reduce"
         out.append(Out(_id(sha, SPOT, coin, purpose, 0), SPOT, coin, "spot", purpose, 0, buy, ticks.text(size),
-                       _worst(buy, x.mark, rules.band_open, x.fact.size_decimals, "spot"), None, False))
+                       _worst(buy, x.mark, rules.band_open if buy else rules.band_close, x.fact.size_decimals, "spot"), None, False))
     return out, tuple(left)
 
 

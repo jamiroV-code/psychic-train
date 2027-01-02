@@ -656,7 +656,7 @@ def test_the_order_program_decides_what_the_replay_decided(made_up, tmp_path):
             leverage = {c: tiers.at(c, t)[0][0].leverage for c in coins}
             facts = {n: live.Fact(size_decimals=5, leverage=((0, leverage[c]),)) for c in coins for n in (c, f"{c}-spot")}
             marks = {c: now.price(c) for c in coins} | {f"{c}-spot": now.spot.get(c, 1.0) for c in coins}
-            reading_ = None if now.compass is None else live.Reading(state=now.compass.state, t_ms=t, version=rules.compass_version)
+            reading_ = None if now.compass is None else live.Reading(state=now.compass.state, t_ms=t, version=rules.compass_version, allowed=True)
             i = live.gather(rules, kept, facts, marks, t_ms=t, code="x", compass=reading_, memory=self.memory, held=held, equity=equity, spot={}, spot_cash=spec.spot_season.money,
                             spot_equity=spec.spot_season.money, braking=self.braking, paused=())
             i = live.Inputs.model_validate_json(i.raw())

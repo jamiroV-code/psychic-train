@@ -23,7 +23,7 @@ def test_a_rule_set_has_one_digest_however_it_was_written():
     dict(order=["trend_legs"]), dict(order=["trend_legs", "trend_legs"]), dict(strategies__trend_legs__share=0.6), dict(strategies__trend_legs__warn=0.4), dict(decision_time="00:44"),
     dict(decision_time="01:00"), dict(reductions=dict(up=1.0)), dict(reductions=dict(up=1.1, down=1.0)), dict(band_open=0.06), dict(compass_age_hours=9.0), dict(v=2), dict(fall__on=0.05),
     dict(strategies__trend_legs__what__rule=RULES["strategies"]["strong_weak"]["what"]["rule"]), dict(strategies__trend_legs__what__rule=TREND | dict(extra=1)), dict(day_nothing_new=0.7),
-    dict(perps_usd=-1.0), dict(perps_usd=float("inf")), dict(strategies__momentum=RULES["strategies"]["trend_legs"]), dict(limits__gross="1")])
+    dict(perps_usd=-1.0), dict(limits__funding=dict(long=-1.0, short=0.3)), dict(perps_usd=float("inf")), dict(strategies__momentum=RULES["strategies"]["trend_legs"]), dict(limits__gross="1")])
 def test_what_is_not_whole_is_refused(change):
     with pytest.raises(RulesRefused, match="rules-not-whole"):
         rules(**change)
@@ -51,9 +51,9 @@ def test_less_at_once_and_more_after_a_day():
 def test_one_signature_may_give_less_here_and_more_there():
     now = rules()
     new = rules(limits__gross=0.6, limits__shorts=0.6, strategies__trend_legs__wait_hours=48.0, strategies__strong_weak__wait_hours=0.0, fall__on=0.1, fall__off=0.05, floor_usd=300.0,
-                limits__shock__crash_others=0.4, room__table=dict(up=[0.5, 1.0], down=[0.5, 1.0]), strategies__trend_legs__what__rule=TREND | dict(entry_days=6))
+                limits__shock__crash_others=0.6, limits__shock__one_coin=0.6, room__table=dict(up=[0.5, 1.0], down=[0.5, 1.0]), strategies__trend_legs__what__rule=TREND | dict(entry_days=6))
     got = in_force([(now, 0), (new, 10)], 11)
-    assert (got.limits.gross, got.limits.shorts, got.fall.on, got.floor_usd, got.limits.shock.crash_others) == (0.6, 0.5, 0.1, 350.0, 0.4)
+    assert (got.limits.gross, got.limits.shorts, got.fall.on, got.floor_usd, got.limits.shock.crash_others, got.limits.shock.rise) == (0.6, 0.5, 0.1, 350.0, now.limits.shock.crash_others, now.limits.shock.rise)
     assert (got.strategies["trend_legs"].wait_hours, got.strategies["strong_weak"].wait_hours) == (48.0, 24.0)
     assert got.room.table["up"] == (0.5, 0.5) and got.strategies["trend_legs"].what.rule.entry_days == 5
     assert in_force([(now, 0), (new, 10)], 10 + WAITS_MS) == new

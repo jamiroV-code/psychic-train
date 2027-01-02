@@ -55,7 +55,7 @@ def inputs(**change: Any) -> Inputs:
     """Two that rise and two that fall, nothing held, the compass up."""
     some = dict(AAA=coin(0.05), BBB=coin(0.04, price=20.0), CCC=coin(-0.05), DDD=coin(-0.04, price=3.0))
     spot = {c: SpotIn(fact=Fact(size_decimals=5, leverage=()), mark=p, close=p, amount=0.0, kept=0.0) for c, p in (("BTC", 60_000.0), ("ETH", 3_000.0))}
-    base = dict(t_ms=AT, code="abc", rules=rules(), compass=Reading(state="up", t_ms=AT - 3_600_000, version=V), coins=some, spot=spot, legs=[], last=[], equity=1000.0, spot_cash=500.0,
+    base = dict(t_ms=AT, code="abc", rules=rules(), compass=Reading(state="up", t_ms=AT - 3_600_000, version=V, allowed=True), coins=some, spot=spot, legs=[], last=[], equity=1000.0, spot_cash=500.0,
                 spot_equity=500.0, braking=False, paused=[])
     return Inputs(**(base | change))
 

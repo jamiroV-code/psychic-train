@@ -18,7 +18,7 @@ What = Literal["pause", "close_and_pause", "stop_all"]
 
 
 class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True, allow_inf_nan=False)
 
 
 class Command(Strict):

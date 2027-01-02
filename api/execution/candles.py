@@ -40,52 +40,60 @@ class Candles:
         self._known: dict[str, set[tuple[str, int, tuple[float, ...]]]] = {}
 
     def _path(self, coin: str) -> Path:
+        """`c_` before it and `_` before a small letter: Windows knows names it does not take (`CON`), and no difference between `btc` and `BTC`."""
         if not NAME.fullmatch(coin):
             raise ValueError(f"not a name of a coin: {coin!r}")
-        return self.folder / f"{coin}.jsonl"
+        base, dash, spot = coin.partition("-")
+        return self.folder / f"c_{''.join(f'_{x}' if x.islower() else x for x in base)}{dash}{spot}.jsonl"
 
     def _load(self, coin: str) -> dict[str, dict[int, tuple[float, ...]]]:
+        """Reads alone; half a line at the end is passed by."""
         if coin in self._kept:
             return self._kept[coin]
         path, kept, known = self._path(coin), {"day": {}, "hour": {}}, set()
         raw = path.read_bytes() if path.is_file() else b""
-        whole, _, half = raw.rpartition(b"\n")
+        whole = raw.rpartition(b"\n")[0]
         for n, line in enumerate(whole.split(b"\n") if whole else [], 1):
             try:
-                kind, t, *values = json.loads(line)
-                values = tuple(float(v) for v in values[:-1])        # the last one is when it was seen
-                if kind not in FIELDS or len(values) != len(FIELDS[kind]) or not isinstance(t, int):
+                kind, t, *values, seen_ms = json.loads(line)
+                values = _right(kind, t, values)
+                if type(seen_ms) is not int or t + STEP[kind] > seen_ms:
                     raise ValueError
             except (ValueError, TypeError) as e:
                 raise CandlesBroken(f"{path.name}, line {n}") from e
             kept[kind].setdefault(t, values)
             known.add((kind, t, values))
-        if half:                                                     # never read, and taken away before the next line is added
-            with path.open("r+b") as f:
-                f.truncate(len(raw) - len(half))
         self._kept[coin], self._known[coin] = kept, known
         return kept
 
     def add(self, coin: str, kind: Kind, rows: Iterable[Sequence[float]], *, seen_ms: int) -> list[Difference]:
-        """`rows`: the start of the day or hour, then its values. Only what is closed is taken. What is already there, the same, costs nothing."""
-        kept, lines, out = self._load(coin), [], []
+        """`rows`: the start of the day or hour, then its values. Only what is closed is taken. What is already there, the same, costs nothing.
+        All rows or none: nothing counts before it stands on the disk."""
+        kept, known, fresh = self._load(coin), self._known[coin], {}
         for t, *values in rows:
-            t, new = int(t), tuple(float(v) for v in values)
-            if len(new) != len(FIELDS[kind]) or t % STEP[kind] or not all(map(math.isfinite, new)) or kind == "day" and not (0 < new[1] <= new[2] <= new[0] and new[3] >= 0):
-                raise ValueError(f"{coin}: a {kind} that cannot be right")
-            if t + STEP[kind] > seen_ms or (kind, t, new) in self._known[coin]:
-                continue
+            try:
+                new = _right(kind, t, values)
+            except (ValueError, TypeError) as e:
+                raise ValueError(f"{coin}: a {kind} that cannot be right") from e
+            if t + STEP[kind] <= seen_ms and (kind, t, new) not in known:
+                fresh[t, new] = None
+        if not fresh:
+            return []
+        self.folder.mkdir(parents=True, exist_ok=True)
+        with self._path(coin).open("a+b") as f:
+            f.seek(0)
+            half = len(f.read().rpartition(b"\n")[2])                # of a program that died while it wrote
+            if half:
+                f.truncate(f.seek(0, os.SEEK_END) - half)
+            f.write("".join(canonical.text([kind, t, *new, seen_ms]) + "\n" for t, new in fresh).encode("ascii"))
+            f.flush()
+            os.fsync(f.fileno())
+        out = []
+        for t, new in fresh:
             if t in kept[kind]:
                 out.append(Difference(coin, kind, t, kept[kind][t], new))
             kept[kind].setdefault(t, new)
-            self._known[coin].add((kind, t, new))
-            lines.append(canonical.text([kind, t, *new, seen_ms]))
-        if lines:
-            self.folder.mkdir(parents=True, exist_ok=True)
-            with self._path(coin).open("ab") as f:
-                f.write(("\n".join(lines) + "\n").encode("ascii"))
-                f.flush()
-                os.fsync(f.fileno())
+            known.add((kind, t, new))
         return out
 
     def last(self, coin: str, kind: Kind, before_ms: int, many: int) -> list[tuple[float, ...] | None]:
@@ -93,6 +101,13 @@ class Candles:
         kept, step = self._load(coin)[kind], STEP[kind]
         end = before_ms // step * step
         return [kept.get(end - k * step) for k in range(many, 0, -1)]
+
+
+def _right(kind: str, t: int, values: Sequence[float]) -> tuple[float, ...]:
+    new = tuple(float(v) for v in values)
+    if type(t) is not int or t < 0 or t % STEP[kind] or len(new) != len(FIELDS[kind]) or not all(map(math.isfinite, new)) or kind == "day" and not (0 < new[1] <= new[2] <= new[0] and new[3] >= 0):
+        raise ValueError
+    return new
 
 
 def columns(rows: Sequence[tuple[float, ...] | None], kind: Kind) -> Mapping[str, list[float | None]]:
