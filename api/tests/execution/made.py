@@ -28,12 +28,14 @@ RULES: dict[str, Any] = dict(
     limits=dict(one_side=True, one_strategy=True, gross=1.0, shorts=0.5, funding=dict(long=0.5, short=0.25),
                 shock=dict(limit=0.9, crash=dict(BTC=0.2), crash_others=0.3, shorts_that_stay=0.5, rise=dict(BTC=0.1), rise_others=0.3, one_coin=0.5, not_alone=["BTC"]),
                 change_usd=15.0, change_part=0.1, order_usd=10.0),
-    funding_hours=24, leverage=1.0, fall=dict(on=0.15, off=0.075, room=0.5), floor_usd=350.0, closes_at_fall=0.3, day_nothing_new=0.5, day_closes=0.6, band_open=0.02, band_close=0.08,
+    funding_hours=24, leverage=1.0, fall=dict(on=0.15, off=0.075, room=0.5), lose_usd=650.0, closes_at_fall=0.3, day_nothing_new=0.5, day_closes=0.6, band_open=0.02, band_close=0.08,
     outage_locks_s=300, compass_version=V, compass_age_hours=8.0, required_feeds=[])
 
 
 def rules(**change: Any) -> RuleSet:
-    """`limits__gross=0.5` changes a field that lies deeper."""
+    """`limits__gross=0.5` changes a field that lies deeper. With less money the loss that is signed is at most all of it."""
+    if "lose_usd" not in change and 0 <= change.get("perps_usd", 1e9) < RULES["lose_usd"]:
+        change["lose_usd"] = change["perps_usd"]
     raw = copy.deepcopy(RULES)
     for path, value in change.items():
         *way, last = path.split("__")

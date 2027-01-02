@@ -76,6 +76,8 @@ class Candles:
                 fresh[t, new] = None
         if not fresh:
             return []
+        if type(seen_ms) is not int:
+            raise ValueError("the moment of seeing is not a whole number")
         self.folder.mkdir(parents=True, exist_ok=True)
         with self._path(coin).open("a+b") as f:
             f.seek(0)
@@ -102,6 +104,6 @@ class Candles:
 
 def _right(kind: str, t: int, values: Sequence[float]) -> tuple[float, ...]:
     new = tuple(float(v) for v in values)
-    if type(t) is not int or t < 0 or t % STEP[kind] or len(new) != len(FIELDS[kind]) or not all(map(math.isfinite, new)) or kind == "day" and not (0 < new[1] <= new[2] <= new[0] and new[3] >= 0):
+    if kind not in FIELDS or type(t) is not int or t < 0 or t % STEP[kind] or len(new) != len(FIELDS[kind]) or not all(map(math.isfinite, new)) or kind == "day" and not (0 < new[1] <= new[2] <= new[0] and new[3] >= 0):
         raise ValueError
     return new
