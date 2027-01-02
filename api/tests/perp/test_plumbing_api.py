@@ -215,6 +215,17 @@ def test_json_charset_and_repeated_http_confirm_are_idempotent(setup):
     assert log.log_path().read_bytes() == before and len(log.read().records) == 1
 
 
+def test_requests_of_one_program_wait_in_line(setup, monkeypatch):
+    """The lock file waits two seconds and has no order. Here each holds it for so long that without a line most would be refused."""
+    client, _ = setup
+    body = {"reading": "mora", "data_day": "2026-01-09", "model_version": "1"}
+    real = log.textlog.locked
+    monkeypatch.setattr(log.textlog, "locked", lambda path, *, wait_seconds, **kw: real(path, wait_seconds=0, **kw))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        codes = list(pool.map(lambda _: client.post("/api/perp/models/fixture-one/confirm", json=body).status_code, range(24)))
+    assert set(codes) == {200} and len(log.read().records) == 1
+
+
 @pytest.mark.parametrize("model_id", ["unknown", "..", "bad%2Fname"])
 def test_invalid_identity_before_log_path(setup, monkeypatch, model_id):
     client, _ = setup
